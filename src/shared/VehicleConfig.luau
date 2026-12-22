@@ -69,7 +69,7 @@ local Catalogue: { VehicleStats } = {
 	},
 	{
 		id = "Supercar", name = "Zenith V12", tagline = "The fastest parcel in town",
-		price = 60000, tier = 5, topSpeed = 176, accel = 88, brake = 160, grip = 205, reverseSpeed = 38,
+		price = 75000, tier = 5, topSpeed = 176, accel = 88, brake = 160, grip = 205, reverseSpeed = 38,
 		steerLow = 42, steerHigh = 3.3, payBonus = 1.9, level = 12, character = "Glued down and very quick", steerRate = 1.2, lean = 0.65, bonusFor = "VIP", bonusAmount = 0.3, enginePitch = { 0.8, 2.4 }, gears = 7,
 	},
 	{

@@ -39,3 +39,13 @@ Overnight session. Newest phase last. Test counts come from `tools/check.sh`.
 - Showroom: turning preview, and a line saying what each car is good at.
 - Checked: 137 tests, including every car's handling at 60, 30 and 20 fps.
 - Not checked: how the cars feel to drive. That needs a person in Studio.
+
+## Phase 5: Delivery variety
+
+- Order twists on about a third of offers: Big tipper, In a hurry, Heavy load (slows the car while loaded) and the rare Golden order (2.75x). They sit in one table in `DeliveryConfig` and get their own receipt line.
+- New Medical run type from the hospital and pharmacy. Its speed tip is worth up to 100% of the fee.
+- Rush Shift: an optional 8-minute challenge with bronze, silver and gold medals, a cooldown and a saved best score. Timed and counted on the server (`ShiftService`).
+- A new player's first job is close, short and has 50% more time.
+- Civic buildings are delivery targets.
+- Zenith V12 went from £60,000 to £75,000 because average income rose by about 13%.
+- Checked: 148 tests, including medals, cooldown, level lock and pay lines.

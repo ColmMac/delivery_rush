@@ -13,7 +13,7 @@ return {
 	Raid = {
 		MinLevel = 3,
 		MinDeliveries = 5,
-		Chance = { Standard = 0.1, Express = 0.14, LongDistance = 0.22, VIP = 0.35, Fragile = 0, MultiDrop = 0.12, Secure = 1 },
+		Chance = { Standard = 0.1, Express = 0.14, LongDistance = 0.22, VIP = 0.35, Fragile = 0, MultiDrop = 0.12, Medical = 0, Secure = 1 },
 		Cooldown = 150, -- seconds between random raids on the same player
 		Warning = 5, -- seconds between the alert and the first raider moving
 		Duration = 42,

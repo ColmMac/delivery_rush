@@ -15,6 +15,18 @@ return {
 		{ minutes = 3, cash = 100 }, { minutes = 8, cash = 200 }, { minutes = 15, boost = 5 },
 		{ minutes = 25, cash = 450 }, { minutes = 40, cash = 700 }, { minutes = 60, cash = 1200, boost = 10 },
 	},
+	-- Rush Shift: on-time drops inside Duration seconds
+	Shift = {
+		Duration = 480,
+		Cooldown = 420,
+		MinLevel = 2,
+		Medals = {
+			{ name = "Bronze medal", icon = "🥉", drops = 4, cash = 250, xp = 60 },
+			{ name = "Silver medal", icon = "🥈", drops = 6, cash = 650, xp = 120 },
+			{ name = "Gold medal", icon = "🥇", drops = 9, cash = 1500, xp = 220 },
+		},
+	},
+
 	LevelScale = 0.08, -- free cash grows with level so it stays worth collecting
 	LevelUpCash = 120, -- x new level
 

@@ -229,7 +229,7 @@ local from = vehicle.chassis.Position
 local far, farD
 for id, l in RN.LocationById do
 	local d = (l.x - from.X) ^ 2 + (l.z - from.Z) ^ 2
-	if not farD or d > farD then
+	if (not farD or d > farD) and not table.find(offer.dropoffs, id) then
 		far, farD = l, d
 	end
 end
@@ -435,6 +435,39 @@ c0 = data.cash
 check("quest claim", remote("ClaimQuest", 1) and data.cash > c0 and quest.claimed)
 Engine.run(1)
 check("quest claim once", not remote("ClaimQuest", 1))
+
+print("rush shift")
+local Shift = S("ShiftService")
+local xpBefore = data.xp
+data.xp = 0
+check("shift locked at level 1", not remote("StartShift"))
+data.xp = 5000
+Engine.run(1.1)
+check("shift starts", remote("StartShift") and Store.get("Shift").active)
+Engine.run(1.1)
+check("cannot start twice", not remote("StartShift"))
+for _ = 1, 4 do
+	Shift.drop(player)
+end
+c0 = data.cash
+Engine.skip(485)
+Engine.run(1)
+check("four drops earn bronze", data.cash == c0 + Store.get("Shift").medals[1] and Store.get("ShiftResult").medal == 1 and data.shiftBest == 4, data.cash - c0)
+check("cooldown between shifts", not Store.get("Shift").active and not remote("StartShift"))
+Shift.drop(player)
+check("drops outside a shift do not count", data.shiftBest == 4)
+data.xp = xpBefore
+
+print("heavy loads")
+local StoreModule = CL("Store")
+local real = StoreModule.get("Delivery")
+local light = Drive.ride and Drive.ride.stats.accel
+if light then
+	StoreModule.set("Delivery", { stage = "ToDropoff", deadline = nil, target = RN.LocationById[far.id].id, stop = 1, integrity = 1, loading = false, job = { id = "T", type = "Standard", item = "Piano", modifier = "Heavy", bonus = 10, payment = 100, dropoffs = { far.id }, timeLimit = 60 } })
+	check("a heavy load slows the car", Drive.ride.stats.accel < light * 0.8)
+	StoreModule.set("Delivery", real)
+	check("and unloading restores it", Drive.ride.stats.accel == light)
+end
 
 print("purchases")
 local MC = serverEnv.require(Shared.MonetizationConfig)

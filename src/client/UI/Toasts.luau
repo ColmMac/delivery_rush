@@ -4,6 +4,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local DeliveryConfig = require(Shared.DeliveryConfig)
 local Format = require(Shared.Format)
 local MonetizationConfig = require(Shared.MonetizationConfig)
+local RewardConfig = require(Shared.RewardConfig)
 local VehicleConfig = require(Shared.VehicleConfig)
 
 local Audio = require(script.Parent.Parent.Audio)
@@ -135,6 +136,12 @@ function Toasts.start()
 				Toasts.notice(`{t.icon} {t.name} unlocked`, t.blurb, "good")
 			end
 		end
+	end)
+	Store.on("ShiftResult", function(result)
+		Audio.play(if result.medal > 0 then "Complete" else "Late")
+		local medal = RewardConfig.Shift.Medals[result.medal]
+		local count = `{result.drops} on-time drop{if result.drops == 1 then "" else "s"}` .. (if result.record then ", a new best" else "")
+		Toasts.notice(if medal then `{medal.icon} Shift over: {medal.name}!` else "Shift over", if medal then `{count}  ·  +{Format.money(result.cash)}` else `{count}. {RewardConfig.Shift.Medals[1].drops} earns bronze`, if medal then "good" else nil)
 	end)
 	Store.on("LevelUp", function(result)
 		for _, stats in VehicleConfig.List do

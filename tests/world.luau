@@ -101,7 +101,7 @@ check(`{#Paths.Loops} loops smooth, facing forwards and on the road`, #Paths.Loo
 
 print("jobs")
 local rng = Engine.Random(5)
-local tally, problems = {}, {}
+local tally, problems, twists = {}, {}, {}
 for i = 1, 700 do
 	local level = i % 30 + 1
 	local offers = Jobs.offers(rng, rng:NextInteger(-740, 740), rng:NextInteger(-740, 740), level, i % 5 + 1, if i % 4 == 0 then 4 else nil)
@@ -112,6 +112,13 @@ for i = 1, 700 do
 	for _, job in offers do
 		local t = Config.Types[job.type]
 		tally[job.type] = (tally[job.type] or 0) + 1
+		local twist = job.modifier and Config.Modifiers[job.modifier]
+		if twist then
+			twists[job.modifier] = (twists[job.modifier] or 0) + 1
+		end
+		if (twist and (level < twist.minLevel or job.bonus <= 0)) or (not twist and job.bonus ~= 0) then
+			table.insert(problems, "bad modifier")
+		end
 		if level < t.minLevel then
 			table.insert(problems, job.type .. " below its level")
 		end
@@ -132,6 +139,21 @@ for _, id in Config.Order do
 	all = all and tally[id] ~= nil
 end
 check("every delivery type appears", all)
+for _, id in Config.ModifierOrder do
+	all = all and twists[id] ~= nil
+end
+check("every offer twist appears, golden the rarest", all and twists.Golden < twists.Hurry, twists.Golden)
+local worst, slowest = 0, 0
+for _ = 1, 200 do
+	local first = Jobs.offers(rng, City.Points.player.x, City.Points.player.z, 1, 1, nil, true)[1]
+	worst = math.max(worst, first.distance + first.pickupDistance)
+	slowest = math.max(slowest, (first.distance / (Vehicles.ById.Hatchback.topSpeed * 0.45)) / first.timeLimit)
+end
+check("a beginner's first job is short and generous", worst < 1100 and slowest < 0.75, `{worst} studs, {slowest}`)
+local sample = Jobs.create(Engine.Random(1), 0, 0, 10, 3, "Express", {}, {})
+sample.modifier, sample.bonus = "Golden", 300
+local golden = Jobs.payout(sample, { vehicle = Vehicles.ById.Hatchback, timeLeft = -1, streak = 0 })
+check("a twist gets its own receipt line", golden.lines[2].label == "Golden order" and golden.lines[2].amount == 300)
 
 print("handling")
 local Vector3, CFrame = Engine.roblox.Vector3, Engine.roblox.CFrame

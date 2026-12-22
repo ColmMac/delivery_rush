@@ -8,6 +8,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local DeliveryConfig = require(Shared.DeliveryConfig)
 local Format = require(Shared.Format)
 local GameConfig = require(Shared.GameConfig)
+local RewardConfig = require(Shared.RewardConfig)
 local RoadNetwork = require(Shared.RoadNetwork)
 
 local Audio = require(script.Parent.Parent.Audio)
@@ -88,6 +89,12 @@ function Hud.start()
 		Position = if Kit.touch then UDim2.new(1, -14, 0, top) else UDim2.fromOffset(14, top + 80), Size = UDim2.fromOffset(300, 34), Visible = false, Parent = gui },
 		{ eventLabel, Kit.stroke(C.amber, 1.5, 0.3), Kit.scale() })
 
+	-- rush shift -------------------------------------------------------------------------------
+	local shiftLabel = Kit.label({ Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -24, 1, 0), TextSize = 13, RichText = true, TextXAlignment = Enum.TextXAlignment.Center })
+	local shiftPill = pill({ Name = "Shift", AnchorPoint = Vector2.new(if Kit.touch then 1 else 0, 0),
+		Position = if Kit.touch then UDim2.new(1, -14, 0, top + 32) else UDim2.fromOffset(14, top + 120), Size = UDim2.fromOffset(300, 34), Visible = false, Parent = gui },
+		{ shiftLabel, Kit.stroke(C.accent, 1.5, 0.3), Kit.scale() })
+
 	-- raid -----------------------------------------------------------------------------------
 	local raidText = Kit.label({ Position = UDim2.fromOffset(16, 7), Size = UDim2.new(1, -32, 0, 18), TextSize = 15, TextXAlignment = Enum.TextXAlignment.Center })
 	local raidBar, raidFill = Kit.bar({ Position = UDim2.new(0, 16, 0, 30), Size = UDim2.new(1, -32, 0, 8) }, C.red)
@@ -118,7 +125,7 @@ function Hud.start()
 		icon.Text = t.icon
 		icon.BackgroundColor3 = t.color
 		if d.stage == "ToPickup" then
-			heading.Text = `Collect {d.job.item:lower()}`
+			heading.Text = (if d.job.modifier then DeliveryConfig.Modifiers[d.job.modifier].icon .. " " else "") .. `Collect {d.job.item:lower()}`
 			detail.Text = target.name
 		else
 			local many = #d.job.dropoffs > 1
@@ -149,7 +156,7 @@ function Hud.start()
 					Audio.play("Tick")
 				end
 			else
-				timer.Text = Format.money(d.job.payment)
+				timer.Text = Format.money(d.job.payment + d.job.bonus)
 				timer.TextColor3 = C.accent
 				timeFill.Size = UDim2.fromScale(0, 1)
 			end
@@ -159,6 +166,18 @@ function Hud.start()
 		eventPill.Visible = event and event.endsAt > now() or false
 		if eventPill.Visible then
 			eventLabel.Text = `{event.icon} {event.body}  <font color="#F7BE48">{Format.time(event.endsAt - now())}</font>`
+		end
+
+		local shift = Store.get("Shift")
+		shiftPill.Visible = shift ~= nil and shift.active and shift.endsAt > now()
+		if shiftPill.Visible then
+			local goal = nil
+			for _, medal in RewardConfig.Shift.Medals do
+				if not goal and shift.drops < medal.drops then
+					goal = medal
+				end
+			end
+			shiftLabel.Text = `⏱️ {Format.time(shift.endsAt - now())}   ` .. (if goal then `{shift.drops} of {goal.drops} drops for {goal.icon}` else `{shift.drops} drops  🥇`)
 		end
 
 		local raid = Store.get("Raid")

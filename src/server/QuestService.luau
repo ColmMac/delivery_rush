@@ -66,10 +66,13 @@ local function roll(player: Player, data: DataService.SaveData)
 	end
 end
 
-local function scale(player: Player, cash: number?): number
+-- Free cash grows with the player's level
+function QuestService.scale(player: Player, cash: number?): number
 	local factor = 1 + RewardConfig.LevelScale * (EconomyService.level(player) - 1)
 	return math.floor((cash or 0) * factor / 5 + 0.5) * 5
 end
+
+local scale = QuestService.scale
 
 -- Next calendar slot (1-7) and whether it can be claimed now
 local function dailyState(data: DataService.SaveData): (number, boolean)

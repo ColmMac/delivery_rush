@@ -37,6 +37,7 @@ export type SaveData = {
 	playtime: { day: number, seconds: number, claimed: { boolean } },
 	quests: { day: number, week: number, list: { { id: string, progress: number, claimed: boolean } } },
 	depot: { couriers: number, banked: number, seen: number },
+	shiftBest: number, -- most drops in one Rush Shift
 	receipts: { string }, -- recent PurchaseIds, so a purchase is granted exactly once
 }
 export type Profile = { data: SaveData, persistent: boolean }
@@ -76,6 +77,7 @@ local function default(): SaveData
 		playtime = { day = 0, seconds = 0, claimed = {} },
 		quests = { day = 0, week = 0, list = {} },
 		depot = { couriers = 0, banked = 0, seen = 0 },
+		shiftBest = 0,
 		receipts = {},
 	}
 end

@@ -11,6 +11,7 @@ local Format = require(Shared.Format)
 local GameConfig = require(Shared.GameConfig)
 local MonetizationConfig = require(Shared.MonetizationConfig)
 local PaintConfig = require(Shared.PaintConfig)
+local RewardConfig = require(Shared.RewardConfig)
 local RoadNetwork = require(Shared.RoadNetwork)
 local VehicleConfig = require(Shared.VehicleConfig)
 local VehicleStats = require(Shared.VehicleStats)
@@ -97,8 +98,13 @@ local function jobCard(parent: Instance, job: any, order: number, onAccept: (() 
 	local to = if #job.dropoffs > 1 then `{#job.dropoffs} stops, ending {last.name}` else last.name
 	local f = card(parent, if onAccept then 148 else 104, order)
 	Kit.new("TextLabel", { Parent = f, BackgroundTransparency = 0, BackgroundColor3 = t.color, Text = `{t.icon} {t.name}`, Position = UDim2.fromOffset(12, 11), Size = UDim2.fromOffset(118, 22), TextSize = 12 }, { Kit.corner(7) })
-	text(f, Format.money(job.payment), WIDTH - 122, 7, 110, 22, { TextXAlignment = Enum.TextXAlignment.Right, Font = Kit.Black, TextColor3 = C.accent })
-	text(f, job.item, 12, 39, WIDTH - 24, 15)
+	text(f, Format.money(job.payment + job.bonus), WIDTH - 122, 7, 110, 22, { TextXAlignment = Enum.TextXAlignment.Right, Font = Kit.Black, TextColor3 = C.accent })
+	local twist = job.modifier and DeliveryConfig.Modifiers[job.modifier]
+	if twist then
+		Kit.new("TextLabel", { Parent = f, BackgroundTransparency = 0, BackgroundColor3 = twist.color, Text = `{twist.icon} {twist.name}`, Position = UDim2.fromOffset(WIDTH - 132, 38), Size = UDim2.fromOffset(120, 20), TextSize = 11 }, { Kit.corner(7) })
+		Kit.stroke(twist.color, 1.5, 0.2).Parent = f
+	end
+	text(f, job.item, 12, 39, if twist then WIDTH - 152 else WIDTH - 24, 15)
 	text(f, `<font color="#4A9EF0">●</font> {from.name}`, 12, 60, WIDTH - 24, 12, { Font = Kit.Medium, TextColor3 = C.muted, RichText = true })
 	text(f, `<font color="#19C37D">●</font> {to}`, 12, 77, WIDTH - 24, 12, { Font = Kit.Medium, TextColor3 = C.muted, RichText = true })
 	if onAccept then
@@ -113,9 +119,10 @@ function Pages.Jobs(container: Frame, phone: any)
 	local list = Kit.scroller({ Parent = container, Size = UDim2.fromScale(1, 1) }, 9)
 	local refresh: TextButton? = nil
 	local refreshAt = 0
+	local shiftButton: TextButton? = nil
 	local function render()
 		Kit.clear(list)
-		refresh = nil
+		refresh, shiftButton = nil, nil
 		local delivery, offers, event = Store.get("Delivery"), Store.get("Offers"), Store.get("TownEvent")
 		if event then
 			local f = card(list, 44, 0)
@@ -138,6 +145,22 @@ function Pages.Jobs(container: Frame, phone: any)
 			end)
 			return
 		end
+		local shift = Store.get("Shift")
+		if shift and not shift.active and Store.get("Profile").level >= RewardConfig.Shift.MinLevel then
+			local S = RewardConfig.Shift
+			local f = card(list, 96, 8)
+			text(f, "⏱️ Rush Shift", 12, 9, 170, 15)
+			text(f, `Best: {shift.best} drops`, WIDTH - 122, 11, 110, 12, { TextColor3 = C.muted, TextXAlignment = Enum.TextXAlignment.Right })
+			local goals = {}
+			for i, medal in S.Medals do
+				goals[i] = `{medal.icon} {medal.drops}: {Format.money(shift.medals[i])}`
+			end
+			text(f, `{S.Duration // 60} minutes, on-time drops only`, 12, 29, WIDTH - 24, 12, { Font = Kit.Medium, TextColor3 = C.muted })
+			text(f, table.concat(goals, "   "), 12, 47, WIDTH - 24, 12)
+			shiftButton = Kit.button({ Parent = f, Text = "Start the clock", Position = UDim2.fromOffset(12, 66), Size = UDim2.fromOffset(WIDTH - 24, 24), TextSize = 13, BackgroundColor3 = C.amber }, function()
+				act("StartShift")
+			end)
+		end
 		header(list, "Available now", 1)
 		for i, job in offers and offers.jobs or {} do
 			jobCard(list, job, i + 1, function()
@@ -151,11 +174,15 @@ function Pages.Jobs(container: Frame, phone: any)
 			act("RefreshJobs")
 		end)
 	end
-	live(container, { "Offers", "Delivery", "TownEvent" }, render)
+	live(container, { "Offers", "Delivery", "TownEvent", "Shift" }, render)
 	RunService.Heartbeat:Connect(function()
 		if refresh and container.Visible then
 			local wait = refreshAt - Workspace:GetServerTimeNow()
 			refresh.Text = if wait > 0 then `New jobs in {math.ceil(wait)}s` else "Refresh jobs"
+		end
+		if shiftButton and container.Visible then
+			local wait = Store.get("Shift").readyAt - Workspace:GetServerTimeNow()
+			shiftButton.Text = if wait > 0 then `Next shift in {Format.time(wait)}` else "Start the clock"
 		end
 	end)
 end

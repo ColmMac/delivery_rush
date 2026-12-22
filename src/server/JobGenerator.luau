@@ -16,6 +16,8 @@ export type Job = {
 	distance: number,
 	timeLimit: number,
 	payment: number, -- before vehicle, tip and streak bonuses
+	modifier: string?, -- DeliveryConfig.Modifiers key
+	bonus: number, -- extra pay from the modifier
 	difficulty: number,
 	xp: number,
 }
@@ -57,6 +59,28 @@ local function chooseType(rng: Random, level: number, tier: number, taken: { [st
 	return pool[1][1]
 end
 
+local function chooseModifier(rng: Random, level: number): string?
+	if rng:NextNumber() > DeliveryConfig.ModifierChance then
+		return nil
+	end
+	local total = 0
+	for _, id in DeliveryConfig.ModifierOrder do
+		local m = DeliveryConfig.Modifiers[id]
+		total += if level >= m.minLevel then m.weight else 0
+	end
+	local roll = rng:NextNumber() * total
+	for _, id in DeliveryConfig.ModifierOrder do
+		local m = DeliveryConfig.Modifiers[id]
+		if level >= m.minLevel then
+			roll -= m.weight
+			if roll <= 0 then
+				return id
+			end
+		end
+	end
+	return nil
+end
+
 local function pick(rng: Random, list: { any }): any
 	return list[rng:NextInteger(1, #list)]
 end
@@ -84,19 +108,24 @@ local function pickInBand(rng: Random, list: { any }, distanceTo: (any) -> numbe
 	return best, bestDist
 end
 
-function JobGenerator.create(rng: Random, x: number, z: number, level: number, tier: number, forced: string?, taken: { [string]: number }, used: { [string]: boolean }): Job
+function JobGenerator.create(rng: Random, x: number, z: number, level: number, tier: number, forced: string?, taken: { [string]: number }, used: { [string]: boolean }, starter: boolean?): Job
 	local C = DeliveryConfig
 	local t = if forced then C.Types[forced] else chooseType(rng, level, tier, taken)
 
+	local near = if starter then C.Starter.pickupDistance else C.PickupDistance
+	local band = if starter then C.Starter.distance else t.distance
+	local modifier = if starter then nil else chooseModifier(rng, level)
+	local twist = if modifier then C.Modifiers[modifier] else nil
+
 	local pickup, pickupDistance = pickInBand(rng, candidates(t.pickups), function(l)
 		return RoadNetwork.distance(x, z, l.x, l.z)
-	end, C.PickupDistance[1], C.PickupDistance[2], used)
+	end, near[1], near[2], used)
 	used[pickup.id] = true
 	local dropoffs, distance, last = {}, 0, pickup
 	for _ = 1, if t.stops then rng:NextInteger(t.stops[1], t.stops[2]) else 1 do
 		local stop, leg = pickInBand(rng, candidates(t.dropoffs), function(l)
 			return RoadNetwork.distance(last.x, last.z, l.x, l.z)
-		end, t.distance[1], t.distance[2], used)
+		end, band[1], band[2], used)
 		used[stop.id] = true
 		table.insert(dropoffs, stop.id)
 		distance += leg
@@ -104,11 +133,12 @@ function JobGenerator.create(rng: Random, x: number, z: number, level: number, t
 	end
 
 	local timeFactor = math.max(C.MinTimeFactor, 1 - C.LevelTimeCut * (level - 1))
-	local timeLimit = math.ceil((distance / t.refSpeed + t.grace + 5 * (#dropoffs - 1)) * timeFactor)
+	local timeLimit = math.ceil((distance / t.refSpeed + t.grace + 5 * (#dropoffs - 1)) * timeFactor * (if starter then C.Starter.timeFactor elseif twist then twist.time else 1))
 	local levelBonus = 1 + C.LevelPayBonus * (level - 1)
 	local payment = (t.basePay + distance * t.payPerStud + pickupDistance * C.PickupLegPay) * levelBonus
 	local difficulty = t.difficulty + (if distance > 1600 then 1 else 0) + (if timeFactor < 0.88 then 1 else 0)
 
+	payment = math.floor(payment / 5 + 0.5) * 5
 	serial += 1
 	return {
 		id = `J{serial}`,
@@ -119,17 +149,19 @@ function JobGenerator.create(rng: Random, x: number, z: number, level: number, t
 		pickupDistance = math.floor(pickupDistance),
 		distance = math.floor(distance),
 		timeLimit = timeLimit,
-		payment = math.floor(payment / 5 + 0.5) * 5,
+		payment = payment,
+		modifier = modifier,
+		bonus = if twist then math.floor(payment * (twist.pay - 1) / 5 + 0.5) * 5 else 0,
 		difficulty = math.clamp(difficulty, 1, 5),
-		xp = t.xp + math.floor(distance / 100),
+		xp = math.floor((t.xp + distance / 100) * (if twist then twist.xp else 1)),
 	}
 end
 
 -- Three distinct offers; the first is always a Standard job so there is an easy option.
-function JobGenerator.offers(rng: Random, x: number, z: number, level: number, tier: number, count: number?): { Job }
+function JobGenerator.offers(rng: Random, x: number, z: number, level: number, tier: number, count: number?, starter: boolean?): { Job }
 	local jobs, taken, used = {}, {}, {}
 	for i = 1, count or DeliveryConfig.OfferCount do
-		local job = JobGenerator.create(rng, x, z, level, tier, if i == 1 then "Standard" else nil, taken, used)
+		local job = JobGenerator.create(rng, x, z, level, tier, if i == 1 then "Standard" else nil, taken, used, starter and i == 1)
 		taken[job.type] = (taken[job.type] or 0) + 1
 		table.insert(jobs, job)
 	end
@@ -161,6 +193,10 @@ function JobGenerator.payout(job: Job, ctx: PayoutContext): Payout
 	end
 
 	add("Delivery fee", job.payment)
+	local twist = if job.modifier then C.Modifiers[job.modifier] else nil
+	if twist then
+		add(twist.name, job.bonus)
+	end
 	local vehicle = ctx.vehicle
 	add(`{vehicle.name} bonus`, job.payment * (vehicle.payBonus - 1 + (if vehicle.bonusFor == job.type then vehicle.bonusAmount else 0)))
 	local core = total
@@ -173,7 +209,7 @@ function JobGenerator.payout(job: Job, ctx: PayoutContext): Payout
 		add("Stolen by raiders", -core * EventConfig.Raid.StealPenalty)
 	end
 	if onTime then
-		add("Speed tip", job.payment * C.SpeedTip * math.clamp(ctx.timeLeft / job.timeLimit, 0, 1))
+		add("Speed tip", job.payment * (C.Types[job.type].tip or C.SpeedTip) * math.clamp(ctx.timeLeft / job.timeLimit, 0, 1))
 		add(`Streak x{ctx.streak}`, core * C.StreakBonus * math.min(ctx.streak, C.StreakCap))
 	else
 		add("Late", -total * (1 - C.LatePay))

@@ -21,6 +21,7 @@ local JobGenerator = require(script.Parent.JobGenerator)
 local Network = require(script.Parent.Network)
 local QuestService = require(script.Parent.QuestService)
 local RaidService = require(script.Parent.RaidService)
+local ShiftService = require(script.Parent.ShiftService)
 local VehicleService = require(script.Parent.VehicleService)
 
 type Active = {
@@ -73,10 +74,10 @@ local function pushActive(player: Player, session: Session)
 end
 
 local function newOffers(player: Player, session: Session)
-	local p = position(player)
+	local p, data = position(player), DataService.get(player)
 	local tier = EconomyService.garageStats(player)
 	session.offers = JobGenerator.offers(rng, p.X, p.Z, EconomyService.level(player), tier,
-		DeliveryConfig.OfferCount + (if EconomyService.hasPass(player, "PriorityDispatch") then 1 else 0))
+		DeliveryConfig.OfferCount + (if EconomyService.hasPass(player, "PriorityDispatch") then 1 else 0), data ~= nil and data.deliveries == 0)
 	session.refreshAt = now() + (if EconomyService.hasPass(player, "PriorityDispatch") then 1 else DeliveryConfig.RefreshCooldown)
 	pushOffers(player, session)
 end
@@ -177,8 +178,12 @@ local function complete(player: Player, session: Session, active: Active, vehicl
 	Network.send(player, "Completed", { job = job, payout = payout, xp = xp, streak = data.streak, timeLeft = timeLeft })
 
 	local stats: { [string]: number } = { deliveries = 1, cash = payout.total, distance = job.distance, [job.type] = 1 }
+	if job.modifier then
+		stats[job.modifier] = 1
+	end
 	if payout.onTime then
 		stats.onTime = 1
+		ShiftService.drop(player)
 	end
 	if fragile and active.integrity >= 1 then
 		stats.perfectFragile = 1
@@ -256,6 +261,9 @@ function DeliveryService.step(dt: number)
 					startRaid(player, session, active)
 				elseif active.stop < #active.job.dropoffs then
 					active.stop += 1
+					if active.deadline and now() < active.deadline then
+						ShiftService.drop(player)
+					end
 					active.legStart, active.legFrom, active.dwell = now(), target, 0
 					pushActive(player, session)
 				else

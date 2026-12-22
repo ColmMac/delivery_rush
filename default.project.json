@@ -27,7 +27,8 @@
         "CollectDepot": { "$className": "RemoteFunction" },
         "Raiders": { "$className": "UnreliableRemoteEvent" },
         "ExitVehicle": { "$className": "RemoteFunction" },
-        "ResetVehicle": { "$className": "RemoteFunction" }
+        "ResetVehicle": { "$className": "RemoteFunction" },
+        "StartShift": { "$className": "RemoteFunction" }
       }
     },
     "ServerScriptService": { "Server": { "$path": "src/server" } },

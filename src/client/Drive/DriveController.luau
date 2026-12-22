@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local DeliveryConfig = require(Shared.DeliveryConfig)
 local EventConfig = require(Shared.EventConfig)
 local Dynamics = require(Shared.VehicleDynamics)
 local VehicleGeometry = require(Shared.VehicleGeometry)
@@ -93,6 +94,13 @@ local function resolve(id: string): (any, any)
 	local profile = Store.get("Profile")
 	local stats = VehicleStats.effective(id, profile and profile.upgrades and profile.upgrades[id])
 	stats.grip *= wet
+	-- a heavy parcel weighs the car down until it is delivered
+	local delivery = Store.get("Delivery")
+	local twist = delivery and delivery.stage == "ToDropoff" and delivery.job.modifier and DeliveryConfig.Modifiers[delivery.job.modifier]
+	if twist then
+		stats.accel *= twist.accel or 1
+		stats.grip *= twist.grip or 1
+	end
 	local nitroStats = table.clone(stats)
 	nitroStats.topSpeed *= NITRO_SPEED
 	nitroStats.accel *= NITRO_ACCEL
@@ -231,20 +239,21 @@ function DriveController.start()
 			simulate(ride, dt)
 		end
 	end)
+	local function refresh()
+		local ride = DriveController.ride
+		if ride then
+			ride.stats, ride.nitroStats = resolve(ride.id)
+		end
+	end
+	Store.on("Delivery", refresh)
 	-- new upgrades apply without getting out of the car
 	Store.on("Profile", function(profile)
 		overdrive = profile.passes ~= nil and profile.passes.Overdrive == true
-		local ride = DriveController.ride
-		if ride then
-			ride.stats, ride.nitroStats = resolve(ride.id)
-		end
+		refresh()
 	end)
 	Store.on("TownEvent", function(event)
 		wet = if event and event.kind == "Rain" then EventConfig.Town.Rain.grip else 1
-		local ride = DriveController.ride
-		if ride then
-			ride.stats, ride.nitroStats = resolve(ride.id)
-		end
+		refresh()
 	end)
 end
 

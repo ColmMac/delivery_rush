@@ -91,9 +91,21 @@ local function shot(name)
 	print("dumped", name .. suffix)
 end
 
+do -- a mid-game job list with every kind of badge
+	data.xp, data.deliveries = 1900, 31
+	S("EconomyService").pushProfile(player)
+	S("ShiftService").push(player)
+	local jobs = S("JobGenerator").offers(Engine.Random(3), P.player.x, P.player.z, 8, 3)
+	for i, id in { "Golden", "Heavy", "Hurry" } do
+		jobs[i].modifier, jobs[i].bonus = id, math.floor(jobs[i].payment * 0.6 / 5) * 5
+	end
+	service("ReplicatedStorage").Remotes.State:FireClient(player, "Offers", { jobs = jobs, refreshAt = 0 })
+	Engine.run(0.2)
+end
 UI("Phone").open("Jobs")
 Engine.run(0.8)
 shot("jobs")
+S("DeliveryService").pushAll(player)
 data.cash, data.xp, data.streak, data.deliveries, data.earned = 6480, 1900, 4, 31, 7200
 data.owned.DeliveryVan = true
 data.paints.Hatchback = 7
@@ -123,6 +135,7 @@ shot("dealership")
 UI("Dealership").close()
 -- driving with a delivery, an event and a raid
 S("EventService").begin("RushHour")
+S("ShiftService").begin(player)
 S("VehicleService").seat(player)
 Engine.run(0.5)
 local offers = cEnv.require(Client.Store).get("Offers").jobs
