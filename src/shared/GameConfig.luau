@@ -3,6 +3,7 @@
 return {
 	Currency = "£",
 	StartingCash = 500,
+	ResprayCost = 250,
 	StarterVehicle = "Hatchback",
 
 	-- studs/s -> displayed mph

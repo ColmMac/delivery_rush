@@ -18,6 +18,12 @@
         "RefreshJobs": { "$className": "RemoteFunction" },
         "BuyVehicle": { "$className": "RemoteFunction" },
         "SpawnVehicle": { "$className": "RemoteFunction" },
+        "BuyUpgrade": { "$className": "RemoteFunction" },
+        "Respray": { "$className": "RemoteFunction" },
+        "ClaimDaily": { "$className": "RemoteFunction" },
+        "ClaimPlaytime": { "$className": "RemoteFunction" },
+        "ClaimQuest": { "$className": "RemoteFunction" },
+        "Raiders": { "$className": "UnreliableRemoteEvent" },
         "ExitVehicle": { "$className": "RemoteFunction" },
         "ResetVehicle": { "$className": "RemoteFunction" }
       }

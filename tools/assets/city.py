@@ -206,8 +206,18 @@ def build(lib, vehicles):
                         put("Hedge", px - 20, fz + side * 2, ry); put("Hedge", px + 5, fz + side * 2, ry)
                         put("Bush", px - 22, fz + side * 15); put("Bush", px + 9, fz + side * 13)
                         put(rnd.choice(trees), px + rnd.uniform(-22, 20), cz - side * rnd.uniform(6, 13))
-                for k in range(int(iw // 11)):
-                    put("Fence", ix0 + 6 + k * 11, cz)
+                if D < 300:
+                    for k in range(int(iw // 11)):
+                        put("Fence", ix0 + 6 + k * 11, cz)
+                else:                                              # shared green behind the houses
+                    g.box(cx, SLAB - 0.05, cz, iw - 20, 0.12, 9, "paving", "Pavement", name="Path")
+                    g.box(cx, SLAB - 0.05, cz, 9, 0.16, 220, "paving", "Pavement", name="Path")
+                    g.cyl(cx, SLAB - 0.02, cz, 44, 0.24, "paving", "Pavement", name="Path")
+                    put("Fountain", cx, cz)
+                    for s in (-1, 1):
+                        for k in (-1, 1):
+                            put("Gazebo" if s * k > 0 else "TreeOak", cx + s * 50, cz + k * 55)
+                            put("TreeBlossom", cx + s * 22, cz + k * 30); put("TreeOak", cx + s * 74, cz + k * 28); put("Bench", cx + s * 8, cz + k * 60, 90 if s < 0 else -90)
             elif kind == "H":
                 lot = (r + c) % 3 == 2                          # some blocks trade shops for a car park
                 for ry, fz, line, side in rows:

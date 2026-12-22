@@ -3,13 +3,58 @@
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local CityData = require(Shared.CityData)
 local GameConfig = require(Shared.GameConfig)
+local PaintConfig = require(Shared.PaintConfig)
 local Progression = require(Shared.Progression)
+local RewardConfig = require(Shared.RewardConfig)
 local VehicleConfig = require(Shared.VehicleConfig)
+local VehicleStats = require(Shared.VehicleStats)
 
 local DataService = require(script.Parent.DataService)
 local Network = require(script.Parent.Network)
 
 local EconomyService = {}
+
+-- Session-only state: gamepasses are re-checked with Roblox every join, never saved
+type Session = { passes: { [string]: boolean }, passVehicles: { [string]: boolean }, lostStreak: number }
+local sessions: { [Player]: Session } = {}
+
+local function session(player: Player): Session
+	local s = sessions[player]
+	if not s then
+		s = { passes = {}, passVehicles = {}, lostStreak = 0 }
+		sessions[player] = s
+	end
+	return s
+end
+
+function EconomyService.removePlayer(player: Player)
+	sessions[player] = nil
+end
+
+function EconomyService.setPass(player: Player, key: string, vehicle: string?)
+	session(player).passes[key] = true
+	if vehicle then
+		session(player).passVehicles[vehicle] = true
+	end
+end
+
+function EconomyService.hasPass(player: Player, key: string): boolean
+	return session(player).passes[key] == true
+end
+
+function EconomyService.owns(player: Player, id: string): boolean
+	local data = DataService.get(player)
+	return data ~= nil and (data.owned[id] == true or session(player).passVehicles[id] == true)
+end
+
+local function ownedSet(player: Player): { [string]: boolean }
+	local data = DataService.get(player)
+	local owned = if data then table.clone(data.owned) else {}
+	for id in session(player).passVehicles do
+		owned[id] = true
+	end
+	return owned
+end
 
 function EconomyService.createLeaderstats(player: Player)
 	local folder = Instance.new("Folder")
@@ -43,8 +88,12 @@ function EconomyService.pushProfile(player: Player)
 		earned = data.earned,
 		streak = data.streak,
 		bestStreak = data.bestStreak,
-		owned = data.owned,
+		owned = ownedSet(player),
 		equipped = data.equipped,
+		upgrades = data.upgrades,
+		paints = data.paints,
+		passes = session(player).passes,
+		lostStreak = session(player).lostStreak,
 	})
 end
 
@@ -56,22 +105,53 @@ end
 -- Highest vehicle tier and fastest top speed the player owns
 function EconomyService.garageStats(player: Player): (number, number)
 	local tier, top = 1, 0
-	local data = DataService.get(player)
-	if data then
-		for id in data.owned do
-			local stats = VehicleConfig.ById[id]
-			tier = math.max(tier, stats.tier)
-			top = math.max(top, stats.topSpeed)
-		end
+	for id in ownedSet(player) do
+		local stats = VehicleConfig.ById[id]
+		tier = math.max(tier, stats.tier)
+		top = math.max(top, stats.topSpeed)
 	end
 	return tier, top
 end
 
+-- Pays level-up cash and tells the client when the level changed
+local function checkLevel(player: Player, data: DataService.SaveData, before: number)
+	local after = Progression.fromXP(data.xp)
+	if after > before then
+		local bonus = 0
+		for level = before + 1, after do
+			bonus += RewardConfig.LevelUpCash * level
+		end
+		data.cash += bonus
+		Network.send(player, "LevelUp", { level = after, cash = bonus })
+	end
+end
+
+-- Quest, calendar and crate rewards
+function EconomyService.grant(player: Player, cash: number, xp: number)
+	local data = DataService.get(player)
+	if data then
+		local before = Progression.fromXP(data.xp)
+		data.cash += math.max(0, math.floor(cash))
+		data.xp += math.max(0, math.floor(xp))
+		checkLevel(player, data, before)
+		EconomyService.pushProfile(player)
+	end
+end
+
+function EconomyService.restoreStreak(player: Player)
+	local data = DataService.get(player)
+	local s = session(player)
+	if data and s.lostStreak > 0 then
+		data.streak = math.max(data.streak, s.lostStreak)
+		s.lostStreak = 0
+	end
+end
+
 -- Called by DeliveryService once per validated completion.
-function EconomyService.rewardDelivery(player: Player, cash: number, xp: number, onTime: boolean): (number, number)
+function EconomyService.rewardDelivery(player: Player, cash: number, xp: number, onTime: boolean)
 	local data = DataService.get(player)
 	if not data then
-		return 1, 1
+		return
 	end
 	assert(cash >= 0 and cash < 1e7 and cash == cash, "bad reward")
 	local before = Progression.fromXP(data.xp)
@@ -82,17 +162,20 @@ function EconomyService.rewardDelivery(player: Player, cash: number, xp: number,
 	if onTime then
 		data.onTime += 1
 		data.streak += 1
+		session(player).lostStreak = 0
 		data.bestStreak = math.max(data.bestStreak, data.streak)
 	else
+		session(player).lostStreak = data.streak
 		data.streak = 0
 	end
+	checkLevel(player, data, before)
 	EconomyService.pushProfile(player)
-	return before, (Progression.fromXP(data.xp))
 end
 
 function EconomyService.breakStreak(player: Player)
 	local data = DataService.get(player)
 	if data and data.streak > 0 then
+		session(player).lostStreak = data.streak
 		data.streak = 0
 		EconomyService.pushProfile(player)
 	end
@@ -115,8 +198,11 @@ function EconomyService.buy(player: Player, id: unknown): (boolean, string?)
 	if not stats or not data then
 		return false, "Unknown vehicle"
 	end
-	if data.owned[stats.id] then
+	if EconomyService.owns(player, stats.id) then
 		return false, "You already own this"
+	end
+	if stats.pass then
+		return false, "This one is a gamepass exclusive"
 	end
 	if not nearDealership(player) then
 		return false, "Visit Rush Motors to buy vehicles"
@@ -133,6 +219,45 @@ function EconomyService.buy(player: Player, id: unknown): (boolean, string?)
 	return true, stats.name
 end
 
+function EconomyService.upgrade(player: Player, id: unknown, part: unknown): (boolean, string?)
+	local data = DataService.get(player)
+	if not data or type(id) ~= "string" or type(part) ~= "string" or not VehicleStats.Upgrades[part] or not EconomyService.owns(player, id) then
+		return false, "You don't own that vehicle"
+	end
+	local levels = data.upgrades[id] or {}
+	local level = levels[part] or 0
+	if level >= VehicleStats.MaxUpgrade then
+		return false, "Already maxed out"
+	end
+	local cost = VehicleStats.upgradeCost(id, level + 1)
+	if data.cash < cost then
+		return false, "Not enough cash yet"
+	end
+	data.cash -= cost
+	levels[part] = level + 1
+	data.upgrades[id] = levels
+	EconomyService.pushProfile(player)
+	return true
+end
+
+function EconomyService.paint(player: Player, id: unknown, index: unknown): (boolean, string?)
+	local data = DataService.get(player)
+	if not data or type(id) ~= "string" or type(index) ~= "number" or not PaintConfig[index] or not EconomyService.owns(player, id) then
+		return false, "You don't own that vehicle"
+	end
+	if data.paints[id] == index then
+		return false, "Already that colour"
+	end
+	if data.cash < GameConfig.ResprayCost then
+		return false, "Not enough cash yet"
+	end
+	data.cash -= GameConfig.ResprayCost
+	data.paints[id] = index
+	EconomyService.pushProfile(player)
+	return true
+end
+
 Network.handle("BuyVehicle", 0.5, EconomyService.buy)
+Network.handle("BuyUpgrade", 0.15, EconomyService.upgrade)
 
 return EconomyService

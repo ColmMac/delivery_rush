@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared.GameConfig)
+local PaintConfig = require(Shared.PaintConfig)
 local RoadNetwork = require(Shared.RoadNetwork)
 local VehicleConfig = require(Shared.VehicleConfig)
 local VehicleGeometry = require(Shared.VehicleGeometry)
@@ -174,7 +175,7 @@ function VehicleService.spawn(player: Player, id: string, sit: boolean): (boolea
 	local data = DataService.get(player)
 	local stats = VehicleConfig.ById[id]
 	local root = player.Character and player.Character.PrimaryPart
-	if not data or not stats or not data.owned[id] then
+	if not data or not stats or not EconomyService.owns(player, id) then
 		return false, "You don't own that vehicle"
 	end
 	if not root then
@@ -188,6 +189,8 @@ function VehicleService.spawn(player: Player, id: string, sit: boolean): (boolea
 	model:SetAttribute("Owner", player.UserId)
 	model:SetAttribute("VehicleId", id)
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+
+	VehicleService.applyPaint(model, data.paints[id])
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Drive"
@@ -234,6 +237,17 @@ function VehicleService.spawn(player: Player, id: string, sit: boolean): (boolea
 		VehicleService.seat(player)
 	end
 	return true
+end
+
+function VehicleService.applyPaint(model: Model, index: number?)
+	local paint = PaintConfig[index or 0]
+	if paint then
+		for _, part in (model:FindFirstChild("Body") :: Instance):GetChildren() do
+			if part:GetAttribute("Paint") then
+				(part :: BasePart).Color = paint.color
+			end
+		end
+	end
 end
 
 function VehicleService.remove(player: Player)
@@ -341,6 +355,14 @@ function VehicleService.start()
 		end
 		lastSpawn[player] = t
 		return VehicleService.spawn(player, id, true)
+	end)
+	Network.handle("Respray", 0.2, function(player, id, index)
+		local ok, message = EconomyService.paint(player, id, index)
+		local vehicle = vehicles[player]
+		if ok and vehicle and vehicle.stats.id == id then
+			VehicleService.applyPaint(vehicle.model, index)
+		end
+		return ok, message
 	end)
 	Network.handle("ExitVehicle", 0.4, VehicleService.exit)
 	Network.handle("ResetVehicle", GameConfig.Vehicle.ResetCooldown, VehicleService.reset)

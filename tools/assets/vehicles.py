@@ -120,4 +120,27 @@ def build():
     a.box(0, 2.95, 8.05, 5.0, 0.2, 0.5, "neonred", "Neon", glow=True, name="BrakeLight")
     for k in range(4):
         a.box(0, 3.95 - k * 0.14, 3.6 + k * 0.75, 3.8, 0.14, 0.4, "black", rx=14)
+    # 6. Volt EV: smooth one-box electric coupe (gamepass)
+    a = vehicle("VoltEV",
+                body=[(-7.9, 2.0), (-7.6, 2.7), (-6.4, 3.2), (-4.6, 3.55), (0, 3.7), (4.6, 3.9), (7.2, 3.8), (7.8, 3.3), (7.9, 2.3)],
+                lower=[(-8.0, 1.15), (-7.8, 1.6), (7.7, 1.6), (7.95, 1.15)],
+                cabin=[(-4.9, 3.4), (-1.9, 5.2), (0.2, 5.55), (2.4, 5.35), (6.9, 3.8)], roof=(-1.7, 2.6, 5.5),
+                W=7.4, wheel=3.0, track=6.5, front=-5.1, back=5.0, color="silver", cabin_w=6.0, light_y=2.5, tail_y=3.0,
+                rim="accent", clearance=0.85, cargo=(0, 5.7, 1.0), seat=(-1.4, 0.85, 0.9, 14), grille=False)
+    a.box(0, 2.85, -7.62, 5.2, 0.16, 0.5, "accent", "Neon", glow=True); a.box(0, 3.4, 7.62, 6.2, 0.18, 0.5, "neonred", "Neon", glow=True, name="BrakeLight")
+    for s in (-1, 1):
+        a.box(s * 3.72, 1.75, 0, 0.1, 0.14, 6.6, "accent", "Neon", glow=True)
+    # 7. Big Stomper: monster pickup (gamepass)
+    a = vehicle("BigStomper",
+                body=[(-8.2, 4.7), (-7.9, 5.6), (-6.6, 6.0), (-3.4, 6.2), (2.4, 6.3), (2.5, 6.0), (7.9, 6.0), (8.1, 5.0)],
+                lower=[(-8.4, 3.6), (-8.2, 4.1), (8.0, 4.1), (8.3, 3.6)],
+                cabin=[(-3.8, 6.1), (-1.9, 8.4), (-0.6, 8.6), (2.2, 8.5), (2.6, 6.2)], roof=(-1.8, 2.3, 8.6),
+                W=7.8, wheel=5.0, track=8.2, front=-5.2, back=5.0, color="red", cabin_w=6.8, light_y=4.9, tail_y=5.1,
+                clearance=2.9, cargo=(0, 6.1, 5.2), seat=(-1.5, 4.0, 0.4, 0), rim="yellow")
+    for s in (-1, 1):
+        a.box(s * 1.9, 8.9, -0.6, 1.1, 0.7, 0.6, "neonamber", "Neon", glow=True); a.box(s * 0.65, 8.9, -0.6, 1.1, 0.7, 0.6, "neonamber", "Neon", glow=True)
+        a.box(s * 2.7, 2.3, 0, 0.6, 0.6, 12.5, "charcoal", "Metal"); a.cyl(s * 3.0, 6.2, 2.9, 0.6, 4.2, "silver", "Metal")
+        for z in (-5.2, 5.0):
+            a.box(s * 1.8, 2.6, z, 3.4, 0.6, 0.8, "charcoal", "Metal"); a.cyl(s * 2.4, 2.6, z + 1.0, 0.7, 2.2, "yellow", "Metal")
+    a.box(0, 8.75, -0.6, 5.6, 0.25, 0.8, "charcoal"); a.box(0, 3.2, -8.9, 7.0, 1.0, 0.8, "charcoal", "Metal")
     return VEHICLES

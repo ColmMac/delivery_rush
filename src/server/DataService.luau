@@ -12,7 +12,9 @@ local Players = game:GetService("Players")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local GameConfig = require(Shared.GameConfig)
+local PaintConfig = require(Shared.PaintConfig)
 local VehicleConfig = require(Shared.VehicleConfig)
+local VehicleStats = require(Shared.VehicleStats)
 local Config = GameConfig.Data
 
 export type SaveData = {
@@ -26,6 +28,13 @@ export type SaveData = {
 	bestStreak: number,
 	owned: { [string]: boolean },
 	equipped: string,
+	upgrades: { [string]: { [string]: number } },
+	paints: { [string]: number },
+	boostLeft: number, -- seconds of 2x cash, only spent while playing
+	daily: { day: number, index: number }, -- UTC day last claimed, calendar slot last claimed
+	playtime: { day: number, seconds: number, claimed: { boolean } },
+	quests: { day: number, week: number, list: { { id: string, progress: number, claimed: boolean } } },
+	receipts: { string }, -- recent PurchaseIds, so a purchase is granted exactly once
 }
 export type Profile = { data: SaveData, persistent: boolean }
 
@@ -57,7 +66,18 @@ local function default(): SaveData
 		bestStreak = 0,
 		owned = { [GameConfig.StarterVehicle] = true },
 		equipped = GameConfig.StarterVehicle,
+		upgrades = {},
+		paints = {},
+		boostLeft = 0,
+		daily = { day = 0, index = 0 },
+		playtime = { day = 0, seconds = 0, claimed = {} },
+		quests = { day = 0, week = 0, list = {} },
+		receipts = {},
 	}
+end
+
+local function whole(value: any, max: number): number
+	return if type(value) == "number" and value == value then math.clamp(math.floor(value), 0, max) else 0
 end
 
 -- Never trust stored data blindly: fill gaps, drop unknown vehicles, repair bad numbers.
@@ -81,6 +101,43 @@ function DataService.reconcile(raw: any): SaveData
 	end
 	if type(raw.equipped) == "string" and data.owned[raw.equipped] then
 		data.equipped = raw.equipped
+	end
+	for id, levels in if type(raw.upgrades) == "table" then raw.upgrades else {} do
+		if VehicleConfig.ById[id] and type(levels) == "table" then
+			data.upgrades[id] = {}
+			for _, part in VehicleStats.UpgradeOrder do
+				data.upgrades[id][part] = whole(levels[part], VehicleStats.MaxUpgrade)
+			end
+		end
+	end
+	for id, index in if type(raw.paints) == "table" then raw.paints else {} do
+		if VehicleConfig.ById[id] then
+			data.paints[id] = whole(index, #PaintConfig)
+		end
+	end
+	if type(raw.daily) == "table" then
+		data.daily = { day = whole(raw.daily.day, 1e6), index = whole(raw.daily.index, 7) }
+	end
+	if type(raw.playtime) == "table" then
+		data.playtime.day = whole(raw.playtime.day, 1e6)
+		data.playtime.seconds = whole(raw.playtime.seconds, 86400)
+		for i = 1, 12 do
+			-- dense booleans: DataStores mangle sparse arrays
+			data.playtime.claimed[i] = type(raw.playtime.claimed) == "table" and raw.playtime.claimed[i] == true
+		end
+	end
+	if type(raw.quests) == "table" and type(raw.quests.list) == "table" then
+		data.quests.day, data.quests.week = whole(raw.quests.day, 1e6), whole(raw.quests.week, 1e6)
+		for _, quest in raw.quests.list do
+			if type(quest) == "table" and type(quest.id) == "string" then
+				table.insert(data.quests.list, { id = quest.id, progress = whole(quest.progress, 1e9), claimed = quest.claimed == true })
+			end
+		end
+	end
+	for _, receipt in if type(raw.receipts) == "table" then raw.receipts else {} do
+		if type(receipt) == "string" then
+			table.insert(data.receipts, receipt)
+		end
 	end
 	return data
 end

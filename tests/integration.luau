@@ -1,0 +1,423 @@
+--[[ lune run tests/integration   (needs build/DeliveryRush.rbxl: rojo build -o build/DeliveryRush.rbxl)
+	Boots the real server and client from the built place and drives real deliveries end to end.
+]]
+local Engine = require("./engine")
+local process = require("@lune/process")
+
+local passed, failed = 0, 0
+local function check(name, ok, info)
+	if ok then
+		passed += 1
+		print("  ok   " .. name)
+	else
+		failed += 1
+		print(`  FAIL {name}  {tostring(info or "")}`)
+	end
+end
+
+Engine.loadPlace("build/DeliveryRush.rbxl")
+local serverCache, clientCache = {}, {}
+local serverEnv, clientEnv = Engine.environment(serverCache), Engine.environment(clientCache)
+local service = Engine.service
+local Server = service("ServerScriptService").Server
+local Client = service("StarterPlayer").StarterPlayerScripts.Client
+local Shared = service("ReplicatedStorage").Shared
+
+-- enable the shop with fake ids before anything reads the config
+local shopConfig = Shared.MonetizationConfig
+local source = Engine.raw[shopConfig].props.Source
+local nextId = 100
+Engine.raw[shopConfig].props.Source = source:gsub("id = 0", function()
+	nextId += 1
+	return `id = {nextId}`
+end)
+
+local S = function(name)
+	return serverEnv.require(Server[name])
+end
+local CL = function(...)
+	local at = Client
+	for _, n in { ... } do
+		at = at[n]
+	end
+	return clientEnv.require(at)
+end
+
+print("boot")
+Engine.task.spawn(Engine.load(Server, serverEnv))
+local player = Engine.addPlayer("Tester", 1001, true)
+Engine.fire(service("Players"), "PlayerAdded", player)
+local Points = serverEnv.require(Shared.CityData).Points
+Engine.spawnCharacter(player, Points.player.x, Points.player.z)
+Engine.task.spawn(Engine.load(Client, clientEnv))
+Engine.run(2.5)
+check("no script errors at boot", #Engine.errors == 0)
+
+local Store = CL("Store")
+local profile = Store.get("Profile")
+check("profile replicated with £500", profile and profile.cash == 500)
+check("three offers", Store.get("Offers") and #Store.get("Offers").jobs == 3)
+check("rewards replicated", Store.get("Rewards") and #Store.get("Rewards").quests == 4)
+local Vehicles, Delivery, Economy, Data = S("VehicleService"), S("DeliveryService"), S("EconomyService"), S("DataService")
+local Quests, Raids, Money, Events = S("QuestService"), S("RaidService"), S("MonetizationService"), S("EventService")
+local vehicle = Vehicles.get(player)
+check("starter car waiting and anchored", vehicle and vehicle.chassis.Anchored)
+
+local function remote(name, ...)
+	local result
+	local args = table.pack(...)
+	Engine.task.spawn(function()
+		result = table.pack(service("ReplicatedStorage").Remotes[name]:InvokeServer(table.unpack(args, 1, args.n)))
+	end)
+	for _ = 1, 400 do
+		if result then
+			break
+		end
+		Engine.step(1 / 60)
+	end
+	assert(result, name .. " never answered")
+	return table.unpack(result, 1, result.n)
+end
+
+print("driving")
+Engine.fire(vehicle.prompt, "Triggered", player)
+Engine.run(0.5)
+local Drive = CL("Drive", "DriveController")
+local Navigator = CL("World", "Navigator")
+check("seated and simulating", Drive.ride ~= nil and not vehicle.chassis.Anchored)
+Engine.run(1.5)
+local ground = Engine.groundY(vehicle.chassis.Position.X, vehicle.chassis.Position.Z)
+check("settles at ride height", math.abs(vehicle.model:GetPivot().Y - ground) < 0.15, vehicle.model:GetPivot().Y - ground)
+check("does not creep when idle", vehicle.chassis.AssemblyLinearVelocity.Magnitude < 0.3, vehicle.chassis.AssemblyLinearVelocity.Magnitude)
+
+-- a simple human-ish driver: follow the GPS line on the left, brake for corners and stops
+local keys = Engine.keys
+local stats = { maxRoll = 0, off = 0, samples = 0, top = 0 }
+local function drive(timeout, untilFn)
+	local start = Engine.now()
+	while Engine.now() - start < timeout do
+		if untilFn() then
+			keys.W, keys.S, keys.A, keys.D = false, false, false, false
+			return true, Engine.now() - start
+		end
+		local v = Vehicles.get(player)
+		local target = Navigator.target
+		local p, look = v.chassis.Position, v.chassis.CFrame.LookVector
+		local speed = v.chassis.AssemblyLinearVelocity:Dot(look)
+		if target then
+			local route = Navigator.route
+			-- lookahead point along the route, offset to the left lane
+			local ahead = math.clamp(speed * 0.55, 16, 45)
+			local px, pz, dx, dz = target.x, target.z, 0, 0
+			local corner = math.huge
+			local walked, found = 0, false
+			for i = 1, #route - 1 do
+				local a, b = route[i], route[i + 1]
+				local len = math.sqrt((b.x - a.x) ^ 2 + (b.z - a.z) ^ 2)
+				if not found and walked + len >= ahead then
+					local t = (ahead - walked) / len
+					px, pz = a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t
+					dx, dz = (b.x - a.x) / len, (b.z - a.z) / len
+					found = true
+				end
+				walked += len
+				local c = route[i + 2]
+				if c and corner == math.huge and math.abs((b.x - a.x) * (c.z - b.z) - (b.z - a.z) * (c.x - b.x)) > 1 then
+					corner = walked -- a real turn, not just a junction we drive straight through
+				end
+			end
+			if found then
+				px, pz = px + dz * 10, pz - dx * 10
+			else
+				px, pz = target.x, target.z
+			end
+			local toX, toZ = px - p.X, pz - p.Z
+			local side = toX * -look.Z + toZ * look.X -- right-hand component
+			local front = toX * look.X + toZ * look.Z
+			local bearing = math.atan2(side, front)
+			local steer = bearing + v.chassis.AssemblyAngularVelocity.Y * 0.28 -- anticipate, like a person easing off the key
+			keys.D, keys.A = steer > 0.05, steer < -0.05
+			local left = math.sqrt((target.x - p.X) ^ 2 + (target.z - p.Z) ^ 2)
+			local wanted = 200
+			wanted = math.min(wanted, math.sqrt(30 ^ 2 + 2 * 45 * math.max(0, corner - 22)))
+			if math.min(left, walked) < 150 then
+				wanted = math.min(wanted, math.sqrt(2 * 45 * math.max(0, left - 6)))
+			end
+			if math.abs(bearing) > 0.7 then
+				wanted = math.min(wanted, 16)
+			end
+			if left < 11 then
+				wanted = 0
+			end
+			keys.W = speed < wanted - 2
+			keys.S = speed > wanted + 5 and speed > 1.5
+			keys.LeftShift = Raids.isActive(player) and corner > 150
+		end
+		if process.env.TRACE and stats.samples % 60 == 0 then
+			local r = Raids.debug and Raids.debug(player)
+			print(string.format("   t%.0f p(%.0f,%.0f) v%.0f head(%.1f,%.1f) tgt(%.0f,%.0f) route%d keys%s%s%s%s %s", Engine.now(), p.X, p.Z, speed, look.X, look.Z, target and target.x or 0, target and target.z or 0, #Navigator.route, keys.W and "W" or "", keys.S and "S" or "", keys.A and "A" or "", keys.D and "D" or "", r or ""))
+		end
+		stats.top = math.max(stats.top, speed)
+		stats.samples += 1
+		stats.maxRoll = math.max(stats.maxRoll, 1 - v.chassis.CFrame.UpVector.Y)
+		if serverEnv.require(Shared.RoadNetwork).snap(p.X, p.Z).off > 30 then
+			stats.off += 1
+		end
+		Engine.step(1 / 60)
+	end
+	keys.W, keys.S, keys.A, keys.D = false, false, false, false
+	return false, timeout
+end
+
+local function deliver(job)
+	local ok, message = remote("AcceptJob", job.id)
+	assert(ok, message)
+	local before = Data.get(player).deliveries
+	local done, seconds = drive(300, function()
+		return Data.get(player).deliveries > before or not Store.get("Delivery")
+	end)
+	Engine.run(0.3)
+	return done and Data.get(player).deliveries == before + 1, seconds
+end
+
+print("deliveries")
+local count = tonumber(process.args[1]) or 4
+local cash0 = Data.get(player).cash
+local total, onTime = 0, 0
+for i = 1, count do
+	local job = Store.get("Offers").jobs[1]
+	local cashBefore = Data.get(player).cash
+	local ok, seconds = deliver(job)
+	local result = Store.get("Completed")
+	total += seconds
+	if ok and result.payout.onTime then
+		onTime += 1
+	end
+	check(string.format("%s: %d+%d studs, limit %ds, %.0fs total, left %.0fs, £%d", job.type, job.pickupDistance, job.distance, job.timeLimit, seconds, result and result.timeLeft or 0, Data.get(player).cash - cashBefore), ok)
+	if not ok then
+		break
+	end
+	local sum = 0
+	for _, line in result.payout.lines do
+		sum += line.amount
+	end
+	if sum ~= result.payout.total then
+		check("receipt adds up", false, sum)
+	end
+	Engine.run(1)
+end
+check("money earned", Data.get(player).cash > cash0)
+check("most deliveries on time", onTime >= count * 0.7, onTime)
+check(string.format("stays upright (max tilt %.3f) and on roads (%.1f%% off), top %.0f studs/s", stats.maxRoll, stats.off / stats.samples * 100, stats.top), stats.maxRoll < 0.1 and stats.off / stats.samples < 0.05)
+print(string.format("  average delivery %.0fs", total / count))
+check("client HUD cash matches server", Store.get("Profile").cash == Data.get(player).cash)
+
+print("security")
+local ok = remote("AcceptJob", "J999999")
+check("unknown job refused", not ok)
+Engine.run(1)
+check("junk arguments refused", not remote("AcceptJob", { evil = true }))
+Engine.run(1)
+local offer = Store.get("Offers").jobs[1]
+check("accept works", remote("AcceptJob", offer.id))
+Engine.run(1)
+check("second job refused while active", not remote("AcceptJob", offer.id))
+Engine.run(1)
+-- teleport straight to the pickup: must not load before the trip is physically possible
+local RN = serverEnv.require(Shared.RoadNetwork)
+local from = vehicle.chassis.Position
+local far, farD
+for id, l in RN.LocationById do
+	local d = (l.x - from.X) ^ 2 + (l.z - from.Z) ^ 2
+	if not farD or d > farD then
+		far, farD = l, d
+	end
+end
+offer.pickup = far.id -- same table as the server's copy in this harness
+vehicle.model:PivotTo(Engine.roblox.CFrame.new(far.x, 0.1, far.z))
+vehicle.chassis.AssemblyLinearVelocity = Engine.roblox.Vector3.zero
+Engine.run(3)
+check("teleporting does not load the parcel", Store.get("Delivery").stage == "ToPickup", Store.get("Delivery").stage)
+Engine.run(14)
+check("loads once the time is plausible", Store.get("Delivery").stage == "ToDropoff", Store.get("Delivery").stage)
+Engine.run(1)
+local streakBefore = Data.get(player).streak
+check("cancel", remote("CancelJob") and Data.get(player).streak == 0 and streakBefore > 0)
+check("cancel removes cargo", vehicle.model:FindFirstChild("Cargo") == nil)
+check("cannot refresh instantly", not remote("RefreshJobs"))
+
+print("dealership")
+local data = Data.get(player)
+data.cash = 100000
+Engine.run(1)
+vehicle.model:PivotTo(Engine.roblox.CFrame.new(700, 0.1, 700))
+check("cannot buy from across town", not remote("BuyVehicle", "DeliveryVan"))
+vehicle.model:PivotTo(Engine.roblox.CFrame.new(Points.dealer.x, 0.1, Points.dealer.z))
+Engine.run(1)
+data.cash = 2499
+check("cannot buy when £1 short", not remote("BuyVehicle", "DeliveryVan"))
+data.cash = 2600
+Engine.run(1)
+check("buy van", remote("BuyVehicle", "DeliveryVan"))
+check("charged exactly once", data.cash == 100 and data.owned.DeliveryVan)
+Engine.run(1)
+check("cannot buy twice", not remote("BuyVehicle", "DeliveryVan"))
+Engine.run(1)
+check("gamepass car not buyable with cash", not remote("BuyVehicle", "VoltEV"))
+check("spawn unowned refused", not remote("SpawnVehicle", "Supercar"))
+Engine.run(4)
+check("spawn van and get seated", remote("SpawnVehicle", "DeliveryVan"))
+Engine.run(1)
+vehicle = Vehicles.get(player)
+check("driving the van", vehicle.stats.id == "DeliveryVan" and Drive.ride and Drive.ride.id == "DeliveryVan")
+data.cash = 5000
+check("upgrade", remote("BuyUpgrade", "DeliveryVan", "Engine") and data.upgrades.DeliveryVan.Engine == 1 and data.cash < 5000)
+Engine.run(0.5)
+check("upgrade reaches the physics", Drive.ride.stats.topSpeed > 88)
+check("bad upgrade refused", not remote("BuyUpgrade", "DeliveryVan", "Wings"))
+check("respray", remote("Respray", "DeliveryVan", 3) and data.paints.DeliveryVan == 3)
+Engine.run(0.5)
+check("bad paint refused", not remote("Respray", "DeliveryVan", 99))
+check("exit", remote("ExitVehicle"))
+Engine.run(0.5)
+check("car parks and controls return", vehicle.chassis.Anchored and Drive.ride == nil)
+Engine.fire(vehicle.prompt, "Triggered", player)
+Engine.run(0.5)
+check("reset", remote("ResetVehicle"))
+Engine.run(1)
+check("still driving after reset", Drive.ride ~= nil and not vehicle.chassis.Anchored)
+
+print("raids")
+data.deliveries, data.xp = 10, 5000
+Economy.pushProfile(player)
+local outcome
+Raids.begin(player, 2, function(o)
+	outcome = o
+end)
+Engine.run(5.5)
+check("raiders drawn on the client", #CL("World", "Raiders").mine() == 2)
+Engine.run(40)
+check("sitting still gets you robbed", outcome == "stolen", outcome)
+outcome = nil
+-- run away along the ring road
+local JG = S("JobGenerator")
+Engine.run(1)
+Navigator.setOverride({ x = 700, z = -700, name = "x", color = Engine.roblox.Color3.new(1, 1, 1), radius = 20 })
+Raids.begin(player, 1, function(o)
+	outcome = o
+end)
+local laps = { { 700, 700 }, { -700, 700 }, { -700, -700 }, { 700, -700 } }
+local lap = 1
+drive(60, function()
+	if not Navigator.target then
+		local c = laps[lap % 4 + 1]
+		lap += 1
+		Navigator.setOverride({ x = c[1], z = c[2], name = "x", color = Engine.roblox.Color3.new(1, 1, 1), radius = 20 })
+	end
+	return outcome ~= nil
+end)
+Navigator.setOverride(nil)
+check("driving hard shakes them off", outcome == "escaped", outcome)
+
+print("events")
+Events.begin("CrateDrop")
+Engine.run(0.3)
+local crate = Store.get("TownEvent").crates[1]
+check("crates announced", crate ~= nil)
+vehicle = Vehicles.get(player)
+vehicle.model:PivotTo(Engine.roblox.CFrame.new(crate.x, 0.1, crate.z))
+local c0, n0 = data.cash, #Store.get("TownEvent").crates
+Events.step()
+Engine.run(0.3)
+check("crate pays the first to arrive", data.cash > c0 and #Store.get("TownEvent").crates == n0 - 1)
+Events.begin("RushHour")
+check("rush hour multiplier", Events.multipliers("Shop")[1].factor == 1.5)
+Events.finish()
+
+print("rewards")
+c0 = data.cash
+check("daily claim", remote("ClaimDaily") and data.cash > c0)
+Engine.run(1)
+check("daily claim only once", not remote("ClaimDaily"))
+Engine.dayOffset = 1
+Engine.run(1)
+check("next day advances the calendar", remote("ClaimDaily") and data.daily.index == 2)
+Engine.dayOffset = 9
+Engine.run(1)
+check("long break restarts at day 1", remote("ClaimDaily") and data.daily.index == 1)
+check("quests roll over", #data.quests.list == 4)
+check("playtime locked early", not remote("ClaimPlaytime", 6))
+Engine.skip(200)
+check("playtime reward after 3 minutes", remote("ClaimPlaytime", 1))
+Engine.run(1)
+check("playtime reward once", not remote("ClaimPlaytime", 1))
+check("junk quest index refused", not remote("ClaimQuest", 77))
+Quests.progress(player, S("QuestService") and "deliveries", 0)
+local quest = data.quests.list[1]
+quest.progress = 1e6
+Engine.run(1)
+c0 = data.cash
+check("quest claim", remote("ClaimQuest", 1) and data.cash > c0 and quest.claimed)
+Engine.run(1)
+check("quest claim once", not remote("ClaimQuest", 1))
+
+print("purchases")
+local MC = serverEnv.require(Shared.MonetizationConfig)
+local function receipt(id, purchase)
+	local decision
+	Engine.task.spawn(function()
+		decision = Money.processReceipt({ PlayerId = 1001, ProductId = id, PurchaseId = purchase })
+	end)
+	Engine.run(8)
+	return tostring(decision)
+end
+c0 = data.cash
+local small = MC.ByKey.CashSmall
+check("cash pack granted", receipt(small.id, "p1"):find("PurchaseGranted") and data.cash == c0 + 2500)
+check("same receipt never grants twice", receipt(small.id, "p1"):find("PurchaseGranted") and data.cash == c0 + 2500)
+Engine.storeFailures = 3
+check("not confirmed while saving fails", receipt(small.id, "p2"):find("NotProcessedYet") and data.cash == c0 + 5000)
+check("retry confirms without a second grant", receipt(small.id, "p2"):find("PurchaseGranted") and data.cash == c0 + 5000)
+check("unknown product refused", receipt(5, "p3"):find("NotProcessedYet"))
+Engine.fire(service("MarketplaceService"), "PromptGamePassPurchaseFinished", player, MC.ByKey.VoltEV.id, true)
+check("gamepass car owned immediately", Economy.owns(player, "VoltEV"))
+check("gamepass car never written to the save", data.owned.VoltEV == nil)
+Engine.run(4)
+check("gamepass car drives", remote("SpawnVehicle", "VoltEV"))
+Engine.run(1)
+
+print("saving")
+local expected = data.cash
+Engine.fire(service("Players"), "PlayerRemoving", player)
+player.Parent = nil
+Engine.run(1)
+local saved = Engine.stores.DeliveryRush_Player_v1.Player_1001
+check("saved on leave", saved and saved.data.cash == expected and saved.data.owned.DeliveryVan)
+check("lock released", saved and saved.lock == nil)
+check("car removed", #service("Workspace").Vehicles:GetChildren() == 0)
+local again = Engine.addPlayer("Tester", 1001, false)
+Engine.fire(service("Players"), "PlayerAdded", again)
+Engine.run(1)
+check("reload restores progress", Data.get(again) and Data.get(again).cash == expected and Data.get(again).upgrades.DeliveryVan.Engine == 1)
+-- a different server holds the lock
+Engine.stores.DeliveryRush_Player_v1.Player_7 = { data = { cash = 999 }, lock = { id = "other", time = 1.8e9 + 1e9 } }
+local locked = Engine.addPlayer("Locked", 7, false)
+Engine.fire(service("Players"), "PlayerAdded", locked)
+Engine.skip(40)
+check("locked save is never overwritten", Engine.stores.DeliveryRush_Player_v1.Player_7.data.cash == 999 and Data.waitForProfile(locked, 1).persistent == false)
+check("corrupt save repaired", (function()
+	local d = Data.reconcile({ cash = 0 / 0, owned = { Nope = true, Supercar = true }, equipped = "Nope", paints = { Supercar = "x" } })
+	return d.cash == 500 and not d.owned.Nope and d.owned.Supercar and d.equipped == "Hatchback"
+end)())
+for _, f in Engine.closeCallbacks do
+	Engine.task.spawn(f)
+end
+Engine.run(1)
+check("lock released on shutdown", Engine.stores.DeliveryRush_Player_v1.Player_1001.lock == nil)
+
+check(`no script errors in the whole run`, #Engine.errors == 0, #Engine.errors)
+for _, w in Engine.warnings do
+	print("  warn: " .. w:sub(1, 160))
+end
+print(`\n{passed} passed, {failed} failed`)
+process.exit(if failed == 0 then 0 else 1)

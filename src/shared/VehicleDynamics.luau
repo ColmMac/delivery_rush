@@ -83,7 +83,7 @@ function Dynamics.step(
 	local vf, vr = vel:Dot(forward), vel:Dot(right)
 	local speed = math.abs(vf)
 	local top = stats.topSpeed
-	local blend = math.clamp(speed / top, 0, 1) ^ 0.55
+	local blend = math.clamp(speed / top, 0, 1) ^ 0.7
 	local angle = math.rad(stats.steerLow + (stats.steerHigh - stats.steerLow) * blend) * state.steer
 
 	local localAng = cf:VectorToObjectSpace(angVel)

@@ -6,4 +6,6 @@ return {
 	SportsSedan = { width = 7.2, length = 16.4, front = -8.2, back = 8.2, wheel = 2.8, track = 6.3, axles = { -5.2, 4.9 }, clearance = 0.9, bodyTop = 3.65, seat = { 1.45, 0.85, 1, 12 }, cargo = { 0, 5.6, 1.2 } },
 	Performance = { width = 7.5, length = 16.3, front = -8.2, back = 8.1, wheel = 2.9, track = 6.6, axles = { -5.2, 4.9 }, clearance = 0.85, bodyTop = 3.85, seat = { 1.4, 0.65, 1.3, 18 }, cargo = { 0, 5.3, 1.3 } },
 	Supercar = { width = 7.9, length = 16.8, front = -8.5, back = 8.3, wheel = 2.9, track = 6.95, axles = { -5.4, 4.8 }, clearance = 0.7, bodyTop = 3.65, seat = { 1.35, 0.45, 0.8, 24 }, cargo = { 0, 5, 0.6 } },
+	VoltEV = { width = 7.4, length = 15.8, front = -7.9, back = 7.9, wheel = 3, track = 6.5, axles = { -5.1, 5 }, clearance = 0.85, bodyTop = 3.9, seat = { 1.4, 0.85, 0.9, 14 }, cargo = { 0, 5.7, 1 } },
+	BigStomper = { width = 7.8, length = 16.3, front = -8.2, back = 8.1, wheel = 5, track = 8.2, axles = { -5.2, 5 }, clearance = 2.9, bodyTop = 6.3, seat = { 1.5, 4, 0.4, 0 }, cargo = { 0, 6.1, 5.2 } },
 }

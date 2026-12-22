@@ -2,17 +2,26 @@
 -- Server entry point: wires the services together in dependency order.
 local Players = game:GetService("Players")
 
+local GameConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").GameConfig)
 local DataService = require(script.DataService)
 local DeliveryService = require(script.DeliveryService)
 local EconomyService = require(script.EconomyService)
+local EventService = require(script.EventService)
 local MeshOverrides = require(script.MeshOverrides)
+local MonetizationService = require(script.MonetizationService)
 local Network = require(script.Network)
+local QuestService = require(script.QuestService)
+local RaidService = require(script.RaidService)
 local VehicleService = require(script.VehicleService)
 local WorldService = require(script.WorldService)
 
 MeshOverrides.apply()
 VehicleService.start()
 WorldService.start()
+QuestService.start()
+MonetizationService.start()
+RaidService.start()
+EventService.start()
 DeliveryService.start()
 
 Network.handle("GetSnapshot", 0.5, function(player)
@@ -21,6 +30,8 @@ Network.handle("GetSnapshot", 0.5, function(player)
 	end
 	EconomyService.pushProfile(player)
 	DeliveryService.pushAll(player)
+	QuestService.push(player)
+	EventService.push(player)
 	return true
 end)
 
@@ -38,14 +49,18 @@ local function onPlayer(player: Player)
 			tone = "warn",
 		})
 	end
+	MonetizationService.addPlayer(player)
 	DeliveryService.addPlayer(player)
+	QuestService.push(player)
 
 	-- a car is waiting at the kerb whenever you (re)spawn without one
 	local function onCharacter(character: Model)
 		character:WaitForChild("HumanoidRootPart", 10)
 		task.wait(0.5)
 		if player.Parent and not VehicleService.get(player) then
-			VehicleService.spawn(player, profile.data.equipped, false)
+			local id = profile.data.equipped
+			-- an equipped gamepass car is only available once ownership is confirmed
+			VehicleService.spawn(player, if EconomyService.owns(player, id) then id else GameConfig.StarterVehicle, false)
 		end
 	end
 	player.CharacterAdded:Connect(onCharacter)
@@ -62,6 +77,8 @@ end
 Players.PlayerRemoving:Connect(function(player)
 	DeliveryService.removePlayer(player)
 	VehicleService.removePlayer(player)
+	RaidService.removePlayer(player)
+	EconomyService.removePlayer(player)
 	Network.forget(player)
 	DataService.release(player)
 end)
