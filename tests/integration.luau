@@ -283,6 +283,15 @@ check("traffic stands on the road, not in it", counted > 0 and sunk == 0, `{sunk
 check("townsfolk are out walking nearby", #service("Workspace").Pedestrians:GetChildren() > 0, #service("Workspace").Pedestrians:GetChildren())
 check("the sky keeps time", service("Lighting").ClockTime ~= 15.2)
 
+print("sound and feel")
+local mySounds = service("SoundService")
+CL("Audio").setNight(1)
+check("night sounds replace the street", mySounds.Night.Volume > 0.1 and mySounds.City.Volume < 0.1)
+Engine.fire(service("UserInputService"), "InputBegan", { KeyCode = Engine.roblox.Enum.KeyCode.H, UserInputType = Engine.roblox.Enum.UserInputType.Keyboard }, false)
+check("the horn sounds", mySounds.Horn.Volume > 0 and CL("Store").get("Horn") ~= nil)
+check("one switch mutes everything", CL("Audio").toggle() == false and mySounds.Game.Volume == 0 and mySounds.Horn.SoundGroup == mySounds.Game)
+CL("Audio").toggle()
+
 print("security")
 local ok = remote("AcceptJob", "J999999")
 check("unknown job refused", not ok)

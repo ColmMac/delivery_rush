@@ -1,7 +1,10 @@
 --!strict
 -- Cosmetics for every nearby car: spinning and steering wheels, brake lights, engine and tyre audio.
+local GuiService = game:GetService("GuiService")
+local HapticService = game:GetService("HapticService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -200,7 +203,38 @@ local function animate(rig: Rig, dt: number, cameraPosition: Vector3)
 	rig.skid.Volume = if skidding then math.clamp(sideways / 60, 0.1, 0.4) else 0
 end
 
+local boosting = false
+
+-- Sounds and controller rumble that belong to your own car only
+local function feedback()
+	if DriveController.nitroActive ~= boosting then
+		boosting = DriveController.nitroActive
+		if boosting then
+			Audio.play("Nitro")
+		end
+	end
+end
+
+local function rumble(strength: number, seconds: number)
+	if UserInputService:GetLastInputType() ~= Enum.UserInputType.Gamepad1 or GuiService.ReducedMotionEnabled then
+		return
+	end
+	HapticService:SetMotor(Enum.UserInputType.Gamepad1, Enum.VibrationMotor.Large, strength)
+	task.delay(seconds, function()
+		HapticService:SetMotor(Enum.UserInputType.Gamepad1, Enum.VibrationMotor.Large, 0)
+	end)
+end
+
 function VehicleEffects.start()
+	local crashedAt = 0
+	DriveController.onImpact(function(lost)
+		local strength = math.clamp(lost / 45, 0.25, 1)
+		rumble(strength, 0.12 + 0.18 * strength)
+		if os.clock() - crashedAt > 0.35 then
+			crashedAt = os.clock()
+			Audio.play("Crash", strength, 1.25 - 0.35 * strength)
+		end
+	end)
 	local folder = Workspace:WaitForChild("Vehicles")
 	folder.ChildRemoved:Connect(function(model)
 		rigs[model] = nil
@@ -210,6 +244,7 @@ function VehicleEffects.start()
 		if not camera then
 			return
 		end
+		feedback()
 		for _, model in folder:GetChildren() do
 			local rig = rigs[model]
 			if not rig then

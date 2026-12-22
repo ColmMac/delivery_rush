@@ -1,5 +1,6 @@
 --[[ lune run tests/world : data, jobs, pay, traffic, handling and pacing checks ]]
 local Engine = require("./engine")
+local fs = require("@lune/fs")
 local process = require("@lune/process")
 local passed, failed = 0, 0
 local function check(name, ok, info)
@@ -173,6 +174,28 @@ for t = 0, Day.Length do
 	brightest, darkest = math.min(brightest, dark), math.max(darkest, dark)
 end
 check("days run smoothly from light to dark and back", smooth and brightest == 0 and darkest == 1)
+
+print("sounds")
+local missing = {}
+for name, def in R("SoundConfig") do
+	if def.id == 0 and def.fallback ~= "" and not def.fallback:find("^rbxasset://sounds/") then
+		table.insert(missing, name)
+	end
+end
+check("sounds without an uploaded id only fall back to bundled files", #missing == 0, table.concat(missing, ", "))
+local used = {}
+for _, folder in { "src/client", "src/client/UI", "src/client/World", "src/client/Drive" } do
+	for _, file in fs.readDir(folder) do
+		if file:find("%.luau$") then
+			for name in fs.readFile(`{folder}/{file}`):gmatch('Audio%.%a+%("(%a+)"') do
+				if not R("SoundConfig")[name] then
+					table.insert(used, name)
+				end
+			end
+		end
+	end
+end
+check("every sound the client plays is defined", #used == 0, table.concat(used, ", "))
 
 print("jobs")
 local rng = Engine.Random(5)

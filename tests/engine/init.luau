@@ -744,6 +744,10 @@ method("Workspace", "BulkMoveTo", function(_, parts, frames)
 		part.CFrame = frames[i]
 	end
 end)
+Engine.rumble = 0
+method("HapticService", "SetMotor", function(_, _, _, strength)
+	Engine.rumble = strength
+end)
 method("GuiService", "GetGuiInset", function()
 	return roblox.Vector2.new(0, 36), roblox.Vector2.zero
 end)

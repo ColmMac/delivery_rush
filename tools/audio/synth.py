@@ -80,3 +80,33 @@ save("notify", seq([880.0, 1174.7], 0.07, 0.35, 9))
 x = t(0.05)
 save("click", np.sin(2 * np.pi * 1500 * x) * np.exp(-x * 130) + 0.3 * rng.standard_normal(len(x)) * np.exp(-x * 400), 0.5)
 save("tick", np.sin(2 * np.pi * 2100 * x) * np.exp(-x * 160), 0.5)
+
+
+# game feel -------------------------------------------------------------------------------------
+def burst(sec, lo, hi, decay, tilt=0.0):
+    n = noise_loop(sec, lo, hi, tilt)
+    return n / n.std() * np.exp(-t(sec) * decay)
+
+
+x = t(0.55)
+save("crash", 1.3 * burst(0.55, 60, 900, 9, 0.8) + 0.7 * burst(0.55, 1500, 7000, 18) + 2.2 * np.sin(2 * np.pi * (70 * x - 40 * x * x)) * np.exp(-x * 11)
+     + 0.35 * sum(np.sin(2 * np.pi * f * x) for f in (613, 1187, 1731)) * np.exp(-x * 14), 0.85)
+x = t(0.9)
+rise = np.minimum(1, x / 0.06) * np.exp(-x * 3.2)
+save("nitro", (burst(0.9, 300, 6000, 0, 0.5) * 0.8 + burst(0.9, 50, 260, 0, 0.6)) * rise + 0.3 * np.sin(2 * np.pi * (180 * x + 420 * x * x)) * rise, 0.75)
+x = t(0.42)
+save("whoosh", burst(0.42, 350, 3800, 0, 0.4) * np.sin(np.pi * x / 0.42) ** 3, 0.6)
+x = t(0.45)
+env = np.minimum(1, x / 0.012) * np.minimum(1, (0.45 - x) / 0.05)
+save("horn", np.tanh(1.6 * sum(np.sin(2 * np.pi * f * k * x) / k for f in (392.0, 493.9) for k in (1, 2, 3, 5))) * env, 0.55)
+save("level_up", seq([523.3, 659.3, 784.0, 1046.5, 1318.5], 0.075, 1.1, 3.4, 0.45))
+save("coins", seq([1975.5, 2637.0, 2349.3, 3136.0], 0.045, 0.3, 14, 0.4), 0.55)
+# crickets over a soft low bed; every chirp fits inside the loop
+L = 8.0
+x = t(L)
+bed = noise_loop(L, 80, 400, 0.9)
+night = 0.35 * bed / bed.std()
+for start, f0, amp in [(0.3 + 0.8 * k, 4300, 0.5) for k in range(9)] + [(0.65 + 1.3 * k, 4850, 0.3) for k in range(5)]:
+    a = x - start
+    night += np.where((a > 0) & (a < 0.28), amp * np.sin(2 * np.pi * f0 * a) * np.sin(np.pi * np.clip(a / 0.28, 0, 1)) * (0.5 + 0.5 * np.sin(2 * np.pi * 26 * a)), 0)
+save("night_ambience", night, 0.4)

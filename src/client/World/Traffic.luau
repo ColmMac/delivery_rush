@@ -28,7 +28,7 @@ local function strike(car: Car, cf: CFrame, ride: DriveController.Ride)
 	car.fling = Vector3.new(v.X, 0, v.Z) * 0.9 + Vector3.new(0, 26 + v.Magnitude * 0.18, 0)
 	chassis.AssemblyLinearVelocity = Vector3.new(v.X * 0.6, v.Y, v.Z * 0.6)
 	combo = 0
-	Audio.play("Late")
+	Audio.play("Crash", 1, 0.95 + math.random() * 0.15)
 end
 
 local function interact(car: Car, cf: CFrame)
@@ -54,6 +54,7 @@ local function interact(car: Car, cf: CFrame)
 			comboAt = os.clock()
 			DriveController.addNitro(0.1 + 0.03 * math.min(combo, 5))
 			Store.set("NearMiss", combo)
+			Audio.play("NearMiss", 1, 1 + 0.06 * math.min(combo, 6))
 		end
 	end
 end

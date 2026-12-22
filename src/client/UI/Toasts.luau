@@ -96,6 +96,9 @@ local function receipt(result: any)
 	task.spawn(function()
 		for i = 1, 24 do
 			total.Text = Format.money(payout.total * (1 - (1 - i / 24) ^ 3))
+			if good and i % 6 == 0 then
+				Audio.play("Coins", 0.7, 0.9 + i / 80)
+			end
 			task.wait(1 / 40)
 		end
 	end)
@@ -128,7 +131,7 @@ function Toasts.start()
 		receipt(result)
 	end)
 	Store.on("LevelUp", function(result)
-		Audio.play("Purchase")
+		Audio.play("LevelUp")
 		Toasts.notice(`Level {result.level}!`, `Level-up bonus {Format.money(result.cash)}`, "good")
 		for _, id in DeliveryConfig.Order do
 			local t = DeliveryConfig.Types[id]

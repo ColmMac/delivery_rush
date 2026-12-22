@@ -87,6 +87,11 @@ function Phone.start()
 	Kit.onResize(fitHeight)
 	Kit.button({ Parent = frame, Text = "✕", Position = UDim2.new(1, -52, 0, 14), Size = UDim2.fromOffset(34, 32), BackgroundColor3 = C.raised, TextSize = 15 }, Phone.close)
 
+	local speaker
+	speaker = Kit.button({ Parent = frame, Text = "🔊", Name = "Sound", Position = UDim2.new(1, -92, 0, 14), Size = UDim2.fromOffset(34, 32), BackgroundColor3 = C.raised, TextSize = 15 }, function()
+		speaker.Text = if Audio.toggle() then "🔊" else "🔇"
+	end)
+
 	local bar = Kit.new("Frame", { Name = "Tabs", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(300, 52), BackgroundColor3 = C.card, Parent = frame }, { Kit.corner(18) })
 	for i, tab in TABS do
 		local name = tab[1]

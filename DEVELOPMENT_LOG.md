@@ -81,3 +81,13 @@ Overnight session. Newest phase last. Test counts come from `tools/check.sh`.
 - Traffic cars had no saved pivot, so Roblox would have positioned them by the middle of the model, half sunk into the road. The test engine wrongly assumed the origin and hid it; both are fixed. The cargo box on the van was affected in the same way.
 
 **Needs Studio**: night brightness, lamp light position, how pedestrians look up close, and frame rate on a phone.
+
+## Phase 9 – Audio and game feel
+
+- Seven new original sounds, synthesised in `tools/audio/synth.py`: crash, nitro, whoosh, horn, level up, coins, night ambience.
+- Crashes sound harder the more speed you lose; near misses rise in pitch with the combo; the receipt counts up with a coin tick; crickets replace street noise at night.
+- Horn on H, L3 or the touch button. Pedestrians hop aside for it. Only the driver hears it for now.
+- Controller rumble on impact (off when the player asks for reduced motion). A speaker button on the phone mutes the game for the session.
+- **No asset IDs were invented.** Every `id` in `SoundConfig` is still 0. Until the wavs are uploaded, one-shot sounds fall back to files bundled with Roblox, and the engine, skid, rain, city and night loops are silent.
+
+**Needs Studio**: whether each bundled fallback file still exists in the current client, and the volume balance.

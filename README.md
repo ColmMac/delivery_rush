@@ -22,6 +22,7 @@ rojo serve
 | Drive / brake and reverse | W / S | RT / LT | GAS / BRAKE |
 | Steer | A / D | Left stick | < > |
 | Drift | Space | X | DRIFT |
+| Horn | H | L3 | 📢 |
 | Nitro | Shift | A | 🔥 |
 | Get in / out | E / F | prompt | prompt / Get out |
 | Reset car | R | | Reset |

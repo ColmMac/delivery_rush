@@ -10,6 +10,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local WalkPaths = require(Shared.WalkPaths)
 local DriveController = require(script.Parent.Parent.Drive.DriveController)
+local Store = require(script.Parent.Parent.Store)
 local Kit = require(script.Parent.Parent.UI.Kit)
 
 local Pedestrians = {}
@@ -95,6 +96,7 @@ function Pedestrians.start()
 		local ride = DriveController.ride
 		local car = ride and not ride.chassis.Anchored and ride.chassis.Position
 		local fast = math.abs(DriveController.telemetry.forwardSpeed) > 10
+		local honked = os.clock() - (Store.get("Horn") or -10) < 0.2
 		local parts, frames = {}, {}
 		for _, w in walkers do
 			local s = clock % 86400 * w.speed + w.phase
@@ -114,7 +116,8 @@ function Pedestrians.start()
 				continue
 			end
 			local since = os.clock() - w.hopAt
-			if car and fast and since > 2 and (car.X - x) ^ 2 + (car.Z - z) ^ 2 < 13 * 13 then
+			local reach = if honked then 30 elseif fast then 13 else 0
+			if car and since > 2 and (car.X - x) ^ 2 + (car.Z - z) ^ 2 < reach * reach then
 				w.hopAt, since = os.clock(), 0
 				shout(w)
 			end

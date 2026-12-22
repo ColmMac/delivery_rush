@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local DayCycle = require(ReplicatedStorage:WaitForChild("Shared").DayCycle)
+local Audio = require(script.Parent.Parent.Audio)
 local Kit = require(script.Parent.Parent.UI.Kit)
 
 local DayNight = {}
@@ -55,6 +56,7 @@ function DayNight.start()
 			local hour = DayCycle.hour(Workspace:GetServerTimeNow())
 			local dark = DayCycle.darkness(hour)
 			DayNight.darkness = dark
+			Audio.setNight(dark)
 			Lighting.ClockTime = hour
 			Lighting.Ambient = day.Ambient:Lerp(NIGHT.Ambient, dark)
 			Lighting.OutdoorAmbient = day.OutdoorAmbient:Lerp(NIGHT.OutdoorAmbient, dark)

@@ -2,6 +2,7 @@
 -- Driving buttons for touch screens, plus the exit / reset actions on every platform.
 local UserInputService = game:GetService("UserInputService")
 
+local Audio = require(script.Parent.Parent.Audio)
 local DriveController = require(script.Parent.Parent.Drive.DriveController)
 local Store = require(script.Parent.Parent.Store)
 local Input = require(script.Parent.Parent.Drive.Input)
@@ -53,6 +54,18 @@ function Controls.start()
 		hold(gui, "nitro", "🔥", UDim2.new(1, -176, 1, -152), 64)
 		hold(gui, "drift", "DRIFT", UDim2.new(1, -262, 1, -56), 66)
 	end
+	local honkedAt = 0
+	local function honk()
+		if os.clock() - honkedAt > 0.4 then
+			honkedAt = os.clock()
+			Audio.play("Horn")
+			Store.set("Horn", honkedAt)
+		end
+	end
+	if Kit.touch then
+		local horn = Kit.button({ Parent = gui, Name = "Horn", Text = "📢", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 124, 1, -156), Size = UDim2.fromOffset(52, 52), BackgroundColor3 = C.bg, TextSize = 20, Radius = 26 }, honk)
+		Kit.scale().Parent = horn
+	end
 	local row = Kit.new("Frame", {
 		Parent = gui, Name = "Actions", BackgroundTransparency = 1, Size = UDim2.fromOffset(190, 34),
 		AnchorPoint = if Kit.touch then Vector2.new(0.5, 1) else Vector2.new(1, 1), Position = if Kit.touch then UDim2.new(0.5, 0, 1, -56) else UDim2.new(1, -14, 1, -112),
@@ -101,6 +114,8 @@ function Controls.start()
 		end
 		if input.KeyCode == Enum.KeyCode.F or input.KeyCode == Enum.KeyCode.ButtonB then
 			request("ExitVehicle")
+		elseif input.KeyCode == Enum.KeyCode.H or input.KeyCode == Enum.KeyCode.ButtonL3 then
+			honk()
 		elseif input.KeyCode == Enum.KeyCode.R or input.KeyCode == Enum.KeyCode.DPadDown then
 			request("ResetVehicle")
 		end
