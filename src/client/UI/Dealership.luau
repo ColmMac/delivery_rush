@@ -145,9 +145,9 @@ end
 function Dealership.start()
 	local gui = Kit.screen("Dealership", 25)
 	panel = Kit.new("Frame", {
-		Name = "Showroom", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 14), Size = UDim2.fromOffset(640, 490), BackgroundColor3 = C.bg, Visible = false, Active = true, Parent = gui,
+		Name = "Showroom", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, if Kit.touch then 0 else 14), Size = UDim2.fromOffset(640, 490), BackgroundColor3 = C.bg, Visible = false, Active = true, Parent = gui,
 	}, {
-		Kit.corner(24), Kit.stroke(C.line, 2), Kit.scale(),
+		Kit.corner(24), Kit.stroke(C.line, 2), Kit.scale(490),
 		Kit.label({ Text = "Rush Motors", Position = UDim2.fromOffset(22, 16), Size = UDim2.fromOffset(300, 30), TextSize = 25, Font = Kit.Black }),
 		Kit.new("Frame", { Name = "Detail", BackgroundTransparency = 1, Position = UDim2.fromOffset(248, 62), Size = UDim2.new(1, -270, 1, -80) }),
 	})

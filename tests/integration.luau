@@ -49,8 +49,11 @@ local player = Engine.addPlayer("Tester", 1001, true)
 Engine.fire(service("Players"), "PlayerAdded", player)
 local Points = serverEnv.require(Shared.CityData).Points
 Engine.spawnCharacter(player, Points.player.x, Points.player.z)
+Engine.task.spawn(Engine.load(service("ReplicatedFirst").Loading, clientEnv))
+local covered = player.PlayerGui:FindFirstChild("Loading") ~= nil
 Engine.task.spawn(Engine.load(Client, clientEnv))
 Engine.run(2.5)
+check("loading screen shows, then lifts", covered and player:GetAttribute("Ready") == true and player.PlayerGui:FindFirstChild("Loading") == nil)
 check("no script errors at boot", #Engine.errors == 0)
 
 local Store = CL("Store")
@@ -212,6 +215,21 @@ check(string.format("stays upright (max tilt %.3f) and on roads (%.1f%% off), to
 print(string.format("  average delivery %.0fs", total / count))
 check("client HUD cash matches server", Store.get("Profile").cash == Data.get(player).cash)
 
+local data
+print("quick accept")
+Engine.run(1)
+local nextCard = player.PlayerGui.Hud.NextJob
+check("next job is offered while driving", nextCard.Visible)
+Engine.fire(service("UserInputService"), "InputBegan", { KeyCode = Engine.roblox.Enum.KeyCode.T, UserInputType = Engine.roblox.Enum.UserInputType.Keyboard }, false)
+Engine.run(0.5)
+check("T accepts it", Store.get("Delivery") and Store.get("Delivery").stage == "ToPickup" and not nextCard.Visible)
+Engine.run(1)
+data = Data.get(player)
+local keptStreak = data.streak
+check("cancelling before pickup", remote("CancelJob"))
+data.streak = keptStreak
+Engine.run(1)
+
 print("security")
 local ok = remote("AcceptJob", "J999999")
 check("unknown job refused", not ok)
@@ -247,7 +265,7 @@ check("cancel removes cargo", vehicle.model:FindFirstChild("Cargo") == nil)
 check("cannot refresh instantly", not remote("RefreshJobs"))
 
 print("dealership")
-local data = Data.get(player)
+data = Data.get(player)
 data.cash = 100000
 Engine.run(1)
 vehicle.model:PivotTo(Engine.roblox.CFrame.new(700, 0.1, 700))

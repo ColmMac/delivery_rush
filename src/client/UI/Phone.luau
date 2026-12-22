@@ -1,6 +1,8 @@
 --!strict
 -- The delivery app: a phone that slides in from the right.
+local GuiService = game:GetService("GuiService")
 local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
 
 local Audio = require(script.Parent.Parent.Audio)
 local Store = require(script.Parent.Parent.Store)
@@ -19,8 +21,9 @@ local title: TextLabel
 local current = "Jobs"
 local launcher: TextButton
 
-local SHOWN = UDim2.new(1, -16, 0.5, 14)
+local SHOWN = UDim2.new(1, -16, 0.5, if Kit.touch then 0 else 14)
 local HIDDEN = UDim2.new(1, 420, 0.5, 14)
+local HEIGHT = 590
 
 function Phone.show(tab: string)
 	current = tab
@@ -38,11 +41,15 @@ function Phone.open(tab: string?)
 	frame.Visible = true
 	Phone.show(tab or current)
 	Kit.tween(frame, 0.35, { Position = SHOWN })
+	if Kit.device() == "pad" then
+		GuiService.SelectedObject = pages[current]:FindFirstChildWhichIsA("TextButton", true) or buttons[current]
+	end
 end
 
 function Phone.close()
 	open = false
 	launcher.Visible = true
+	GuiService.SelectedObject = nil
 	Kit.tween(frame, 0.3, { Position = HIDDEN })
 	task.delay(0.3, function()
 		if not open then
@@ -71,6 +78,12 @@ function Phone.start()
 	frame = Kit.new("Frame", {
 		Name = "Phone", AnchorPoint = Vector2.new(1, 0.5), Position = HIDDEN, Size = UDim2.fromOffset(336, 590), BackgroundColor3 = C.bg, Visible = false, Active = true, Parent = gui,
 	}, { Kit.corner(30), Kit.stroke(Color3.fromRGB(70, 80, 100), 3), title, Kit.scale() })
+	local function fitHeight(f: number)
+		-- short screens get a shorter phone, not smaller text
+		local camera = Workspace.CurrentCamera
+		frame.Size = UDim2.fromOffset(336, math.clamp(((if camera then camera.ViewportSize.Y else 720) - 24) / f, 380, HEIGHT))
+	end
+	Kit.onResize(fitHeight)
 	Kit.button({ Parent = frame, Text = "✕", Position = UDim2.new(1, -52, 0, 14), Size = UDim2.fromOffset(34, 32), BackgroundColor3 = C.raised, TextSize = 15 }, Phone.close)
 
 	local bar = Kit.new("Frame", { Name = "Tabs", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(300, 52), BackgroundColor3 = C.card, Parent = frame }, { Kit.corner(18) })
@@ -91,13 +104,18 @@ function Phone.start()
 	-- launcher
 	local badge = Kit.new("Frame", { Name = "Badge", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -5, 0, 5), Size = UDim2.fromOffset(14, 14), BackgroundColor3 = C.red, Visible = false }, { Kit.corner(7) })
 	launcher = Kit.button({
-		Parent = gui, Text = if Kit.touch then "📱\nJobs" else "📱\nQ", TextSize = 17, BackgroundColor3 = C.bg, Radius = 18, AnchorPoint = Vector2.new(1, 0.5), ZIndex = 0,
-		Position = UDim2.new(1, -14, 0.5, if Kit.touch then -96 else 0), Size = UDim2.fromOffset(62, 66),
+		Parent = gui, Text = if Kit.touch then "📱\nJobs" else "📱\nQ", TextSize = 17, BackgroundColor3 = C.bg, Radius = 18, AnchorPoint = if Kit.touch then Vector2.zero else Vector2.new(1, 0.5), ZIndex = 0,
+		Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(62, 66),
 	}, function()
 		Phone.toggle()
 	end)
 	Kit.stroke(C.accent, 2, 0.2).Parent = launcher
 	Kit.scale().Parent = launcher
+	if Kit.touch then
+		Kit.onResize(function(f)
+			launcher.Position = UDim2.fromOffset(24 + 196 * f, 12 + Kit.topInset()) -- beside the wallet, clear of both thumbs
+		end)
+	end
 	badge.Parent = launcher
 	Store.on("Rewards", function(r)
 		local waiting = r.dailyClaimable

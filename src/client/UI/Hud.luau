@@ -2,6 +2,7 @@
 -- Always-on information: cash, level, active delivery, speed, nitro, events, raid meter and hints.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -14,8 +15,10 @@ local RoadNetwork = require(Shared.RoadNetwork)
 local Audio = require(script.Parent.Parent.Audio)
 local DriveController = require(script.Parent.Parent.Drive.DriveController)
 local Navigator = require(script.Parent.Parent.World.Navigator)
+local Net = require(script.Parent.Parent.Net)
 local Store = require(script.Parent.Parent.Store)
 local Kit = require(script.Parent.Kit)
+local Phone = require(script.Parent.Phone)
 local C = Kit.Color
 
 local Hud = {}
@@ -111,9 +114,46 @@ function Hud.start()
 		Position = if Kit.touch then UDim2.new(1, -14, 1, -196) else UDim2.new(1, -14, 1, -14),
 	}, { speedText, mph, nitroBar, nitroLabel, Kit.scale() })
 
+	-- next job: accept the best offer without opening the phone --------------------------------
+	local nextText = Kit.label({ Position = UDim2.fromOffset(16, 8), Size = UDim2.new(1, -150, 0, 20), TextSize = 16, TextTruncate = Enum.TextTruncate.AtEnd })
+	local nextDetail = Kit.label({ Position = UDim2.fromOffset(16, 29), Size = UDim2.new(1, -150, 0, 18), TextSize = 13, Font = Kit.Medium, TextColor3 = C.muted, TextTruncate = Enum.TextTruncate.AtEnd })
+	local nextCard = pill({ Name = "NextJob", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, top), Size = UDim2.fromOffset(410, 56), Visible = false, Parent = gui }, { nextText, nextDetail, Kit.scale() })
+	local nextJob: any = nil
+	local function takeNext()
+		if nextCard.Visible and nextJob then
+			local ok, message = Net.call("AcceptJob", nextJob.id)
+			if not ok and message then
+				require(script.Parent.Toasts).notice(tostring(message), nil, "warn")
+			end
+		end
+	end
+	local nextButton = Kit.button({ Parent = nextCard, Text = "Accept", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -9, 0.5, 0), Size = UDim2.fromOffset(118, 38), TextSize = 14 }, takeNext)
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if not processed and (input.KeyCode == Enum.KeyCode.T or input.KeyCode == Enum.KeyCode.DPadRight) then
+			takeNext()
+		end
+	end)
+	Store.on("Offers", function(offers)
+		-- most pay per stud driven, the same sum a sensible courier would do
+		nextJob = nil
+		local best = 0
+		for _, job in offers.jobs do
+			local value = (job.payment + job.bonus) / (job.distance + job.pickupDistance + 300)
+			if value > best then
+				nextJob, best = job, value
+			end
+		end
+		if nextJob then
+			local t = DeliveryConfig.Types[nextJob.type]
+			local twist = nextJob.modifier and DeliveryConfig.Modifiers[nextJob.modifier]
+			nextText.Text = `{if twist then twist.icon else t.icon} {if twist then twist.name else t.name}  {Format.money(nextJob.payment + nextJob.bonus)}`
+			nextDetail.Text = `{RoadNetwork.LocationById[nextJob.pickup].name}  ·  {Format.distance(nextJob.pickupDistance + nextJob.distance)} in all`
+		end
+	end)
+
 	-- hint -----------------------------------------------------------------------------------
-	local hint = Kit.label({ Position = UDim2.fromScale(0, 0), Size = UDim2.fromScale(1, 1), TextSize = 15, RichText = true, TextXAlignment = Enum.TextXAlignment.Center })
-	local hintPill = pill({ Name = "Hint", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, if Kit.touch then -20 else -28), Size = UDim2.fromOffset(430, 38), Parent = gui }, { hint, Kit.scale() })
+	local hint = Kit.label({ Position = UDim2.fromScale(0, 0), Size = UDim2.fromScale(1, 1), TextSize = if Kit.touch then 14 else 15, TextScaled = false, RichText = true, TextXAlignment = Enum.TextXAlignment.Center })
+	local hintPill = pill({ Name = "Hint", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, if Kit.touch then -20 else -28), Size = UDim2.fromOffset(if Kit.touch then 360 else 430, 38), Parent = gui }, { hint, Kit.scale() })
 
 	Store.on("Delivery", function(d)
 		card.Visible = d ~= false
@@ -194,6 +234,13 @@ function Hud.start()
 			speedText.Text = tostring(math.floor(math.abs(DriveController.telemetry.forwardSpeed) * GameConfig.SpeedDisplayFactor + 0.5))
 			nitroFill.Size = UDim2.fromScale(DriveController.nitro, 1)
 			nitroFill.BackgroundColor3 = if DriveController.nitroActive then C.amber else C.blue
+		end
+
+		local known = Store.get("Profile")
+		nextCard.Visible = ride ~= nil and not d and nextJob ~= nil and known ~= nil and known.deliveries > 0 and not Phone.isOpen()
+		if nextCard.Visible then
+			local device = Kit.device()
+			nextButton.Text = if device == "touch" then "Accept" elseif device == "pad" then "Accept  ▶" else "Accept   T"
 		end
 
 		-- one line of guidance, only while it is useful

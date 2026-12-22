@@ -113,24 +113,38 @@ function Kit.label(props: { [string]: any }): TextLabel
 end
 
 -- Panels scale with the viewport so the same layout works on phones and monitors
-local scaled: { UIScale } = {}
-local function factor(): number
+-- `fit` is a panel's full height: tall panels shrink further rather than run off a short screen.
+local scaled: { { scale: UIScale, fit: number? } } = {}
+local resized: { (number) -> () } = {}
+local function factor(fit: number?): number
 	local camera = Workspace.CurrentCamera
 	local size = if camera then camera.ViewportSize else Vector2.new(1280, 720)
-	return math.clamp(math.min(size.X / 1180, size.Y / 700), 0.55, 1.25)
+	-- phones are held close but text still needs a readable size, so they shrink less than a small window does
+	local f = if Kit.touch
+		then math.clamp(math.min(size.X / 1000, size.Y / 520), 0.72, 1.25)
+		else math.clamp(math.min(size.X / 1180, size.Y / 700), 0.55, 1.25)
+	return if fit then math.min(f, (size.Y - 20) / fit) else f
 end
 
-function Kit.scale(): UIScale
-	local s = Kit.new("UIScale", { Scale = factor() })
-	table.insert(scaled, s)
+function Kit.scale(fit: number?): UIScale
+	local s = Kit.new("UIScale", { Scale = factor(fit) })
+	table.insert(scaled, { scale = s, fit = fit })
 	return s
+end
+
+-- Calls back with the current factor now and whenever the screen changes
+function Kit.onResize(callback: (number) -> ())
+	table.insert(resized, callback)
+	callback(factor())
 end
 
 function Kit.watchViewport()
 	local function apply()
-		local f = factor()
-		for _, s in scaled do
-			s.Scale = f
+		for _, entry in scaled do
+			entry.scale.Scale = factor(entry.fit)
+		end
+		for _, callback in resized do
+			callback(factor())
 		end
 	end
 	local function hook()
@@ -162,6 +176,12 @@ function Kit.button(props: { [string]: any }, onClick: () -> ()): TextButton
 	local radius = props.Radius or 10
 	props.Radius = nil
 	local button = Kit.new("TextButton", props, { Kit.corner(radius) }) :: TextButton
+	button.MouseEnter:Connect(function()
+		Kit.tween(button, 0.12, { BackgroundTransparency = 0.14 })
+	end)
+	button.MouseLeave:Connect(function()
+		Kit.tween(button, 0.18, { BackgroundTransparency = 0 })
+	end)
 	local busy = false
 	button.Activated:Connect(function()
 		if busy then

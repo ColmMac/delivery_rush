@@ -55,7 +55,7 @@ function Controls.start()
 	end
 	local row = Kit.new("Frame", {
 		Parent = gui, Name = "Actions", BackgroundTransparency = 1, Size = UDim2.fromOffset(190, 34),
-		AnchorPoint = if Kit.touch then Vector2.new(0.5, 1) else Vector2.new(1, 1), Position = if Kit.touch then UDim2.new(0.5, 0, 1, -64) else UDim2.new(1, -14, 1, -112),
+		AnchorPoint = if Kit.touch then Vector2.new(0.5, 1) else Vector2.new(1, 1), Position = if Kit.touch then UDim2.new(0.5, 0, 1, -56) else UDim2.new(1, -14, 1, -112),
 	}, { Kit.list(8, true, Enum.HorizontalAlignment.Right), Kit.scale() })
 	Kit.button({ Parent = row, LayoutOrder = 1, Text = if Kit.touch then "Reset" else "Reset  R", Size = UDim2.fromOffset(86, 34), BackgroundColor3 = C.bg, TextSize = 13 }, function()
 		request("ResetVehicle")

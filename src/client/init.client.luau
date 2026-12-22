@@ -59,3 +59,4 @@ task.spawn(VehicleEffects.start)
 while not Net.call("GetSnapshot") do
 	task.wait(1)
 end
+game:GetService("Players").LocalPlayer:SetAttribute("Ready", true) -- lifts the loading screen

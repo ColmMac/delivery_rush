@@ -681,6 +681,9 @@ method("ServiceProvider", "GetService", function(_, name)
 	return Engine.service(name)
 end)
 Engine.closeCallbacks = {}
+method("DataModel", "IsLoaded", function()
+	return true
+end)
 method("DataModel", "BindToClose", function(_, f)
 	table.insert(Engine.closeCallbacks, f)
 end)
@@ -710,6 +713,7 @@ end)
 method("UserInputService", "GetFocusedTextBox", function()
 	return nil
 end)
+method("ReplicatedFirst", "RemoveDefaultLoadingScreen", function() end)
 method("UserInputService", "GetLastInputType", function()
 	return roblox.Enum.UserInputType.Keyboard
 end)

@@ -49,3 +49,12 @@ Overnight session. Newest phase last. Test counts come from `tools/check.sh`.
 - Civic buildings are delivery targets.
 - Zenith V12 went from £60,000 to £75,000 because average income rose by about 13%.
 - Checked: 148 tests, including medals, cooldown, level lock and pay lines.
+
+## Phase 6: UI
+
+- Phones: panels and text are about 35% larger than before on a typical handset. Short screens get a shorter phone panel with the same text size, and the jobs button sits beside the wallet, away from both thumbs.
+- "Next job" card: after a delivery the best-paid nearby offer can be accepted with one tap or T, without opening the phone.
+- Loading screen with a progress bar and tips. It lifts when the save has loaded, or after 25 seconds at most.
+- Hints name the controls actually in use (keyboard, gamepad or touch). Opening the phone with a gamepad selects its first button.
+- Buttons respond to the mouse. Job cards show their twist and an outline in its colour.
+- Checked: 152 tests and approximate screenshots in Chromium at 1280x720 and 844x390. Roblox's own text rendering still needs a look in Studio.

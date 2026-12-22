@@ -158,4 +158,7 @@ service("ReplicatedStorage").Remotes.State:FireClient(player, "Completed", {
 })
 Engine.run(3)
 shot("receipt")
+S("DeliveryService").cancel(player)
+Engine.run(6)
+shot("next")
 assert(#Engine.errors == 0, "script errors")
