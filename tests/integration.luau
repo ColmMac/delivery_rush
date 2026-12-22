@@ -292,12 +292,27 @@ check("traffic stands on the road, not in it", counted > 0 and sunk == 0, `{sunk
 check("townsfolk are out walking nearby", #service("Workspace").Pedestrians:GetChildren() > 0, #service("Workspace").Pedestrians:GetChildren())
 check("the sky keeps time", service("Lighting").ClockTime ~= 15.2)
 
+print("slow devices")
+local Quality = CL("World", "Quality")
+local strikes, down = 0, false
+for _, fps in { 20, 20, 60, 20, 20 } do
+	strikes, down = Quality.judge(strikes, fps)
+end
+check("a brief dip changes nothing", strikes == 2 and not down)
+check("a steady one steps down", select(2, Quality.judge(strikes, 20)) == true)
+Quality.set(2)
+Engine.run(0.6)
+check("lowest quality clears pedestrians and shadows", #service("Workspace").Pedestrians:GetChildren() == 0 and service("Lighting").GlobalShadows == false)
+Quality.set(0)
+
 print("sound and feel")
 local mySounds = service("SoundService")
 CL("Audio").setNight(1)
 check("night sounds replace the street", mySounds.Night.Volume > 0.1 and mySounds.City.Volume < 0.1)
 Engine.fire(service("UserInputService"), "InputBegan", { KeyCode = Engine.roblox.Enum.KeyCode.H, UserInputType = Engine.roblox.Enum.UserInputType.Keyboard }, false)
 check("the horn sounds", mySounds.Horn.Volume > 0 and CL("Store").get("Horn") ~= nil)
+Engine.run(0.3)
+check("the server passes the horn on, not too often", (Vehicles.get(player).model:GetAttribute("Honk") or 0) >= 1 and not (remote("Honk") and remote("Honk")))
 check("one switch mutes everything", CL("Audio").toggle() == false and mySounds.Game.Volume == 0 and mySounds.Horn.SoundGroup == mySounds.Game)
 CL("Audio").toggle()
 

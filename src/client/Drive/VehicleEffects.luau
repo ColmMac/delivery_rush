@@ -148,6 +148,14 @@ local function build(model: Model): Rig?
 		return sound
 	end
 	setGlow(model, chassis, model:GetAttribute("Glow"))
+	local horn = Audio.create("Horn", chassis)
+	horn.RollOffMinDistance, horn.RollOffMaxDistance = 18, 260
+	model:GetAttributeChangedSignal("Honk"):Connect(function()
+		local ride = DriveController.ride
+		if horn.SoundId ~= "" and not (ride and ride.model == model) then -- the driver has already heard it
+			horn:Play()
+		end
+	end)
 	model:GetAttributeChangedSignal("Glow"):Connect(function()
 		setGlow(model, chassis, model:GetAttribute("Glow"))
 	end)

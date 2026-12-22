@@ -130,3 +130,5 @@ Pacing after the changes: second car at about 8 minutes, Strada 22, Kestrel 50, 
 - Friend bonus: 10% more delivery pay while a Roblox friend is in the same server.
 - Fallback sounds now use only bundled files the game already relied on. A web search suggested `swoosh` is no longer supported and could not confirm two others. Nitro is silent until its wav is uploaded.
 - The cinema was renamed to Lumen to avoid a real chain's name.
+- `World/Quality.luau`: when the frame rate stays under 32 for three four-second windows, the client drops shadows, pedestrians, lamp lights and distant traffic in two steps. The thresholds have not been measured on a device.
+- Other players hear your horn, from your car.

@@ -7,6 +7,7 @@ local Workspace = game:GetService("Workspace")
 local TrafficSignals = require(ReplicatedStorage:WaitForChild("Shared").TrafficSignals)
 local CityModels = require(script.Parent.CityModels)
 local DayNight = require(script.Parent.DayNight)
+local Quality = require(script.Parent.Quality)
 
 local Ambience = {}
 local LAMPS = {
@@ -111,7 +112,7 @@ local function lighthouse(model: Model)
 end
 
 local function fountain(model: Model)
-	local jet = Instance.new("Part")
+	local jet = Instance.new("Part") -- the spray stops on slow devices
 	jet.Name = "FountainJet"
 	jet.Size = Vector3.one
 	jet.Transparency = 1
@@ -128,6 +129,9 @@ local function fountain(model: Model)
 	spray.Size = NumberSequence.new(0.8, 1.6)
 	spray.Transparency = NumberSequence.new(0.35, 1)
 	spray.Parent = jet
+	Quality.onChanged(function(level)
+		spray.Enabled = level == 0
+	end)
 	jet.Parent = Workspace
 end
 

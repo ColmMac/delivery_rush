@@ -12,6 +12,8 @@ local Audio = require(script.Parent.Parent.Audio)
 local DriveController = require(script.Parent.Parent.Drive.DriveController)
 local Store = require(script.Parent.Parent.Store)
 
+local Quality = require(script.Parent.Quality)
+
 local Traffic = {}
 local MODELS = { "ParkedCoral", "ParkedNavy", "ParkedCream", "ParkedVan" }
 local DRAW, HIT_LONG, HIT_WIDE, MISS_WIDE = 520, 14, 6.6, 11
@@ -96,7 +98,7 @@ function Traffic.start()
 			local x, z, heading = TrafficPaths.at(car.loop, (TrafficPaths.progress(car.loop, car.index, clock)))
 			local cf = CFrame.new(x, 0, z) * CFrame.Angles(0, heading, 0)
 			local since = os.clock() - car.hitAt
-			local show = (cf.Position - eye).Magnitude < DRAW
+			local show = (cf.Position - eye).Magnitude < DRAW * (1 - 0.25 * Quality.level)
 			if since < RESPAWN then
 				show = since < 1.6
 				local t = since

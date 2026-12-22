@@ -67,6 +67,7 @@ function Controls.start()
 			honkedAt = os.clock()
 			Audio.play("Horn")
 			Store.set("Horn", honkedAt)
+			task.spawn(Net.call, "Honk")
 		end
 	end
 	if Kit.touch then

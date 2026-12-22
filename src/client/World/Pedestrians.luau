@@ -11,6 +11,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local WalkPaths = require(Shared.WalkPaths)
 local DriveController = require(script.Parent.Parent.Drive.DriveController)
 local Store = require(script.Parent.Parent.Store)
+local Quality = require(script.Parent.Quality)
 local Kit = require(script.Parent.Parent.UI.Kit)
 
 local Pedestrians = {}
@@ -126,13 +127,14 @@ function Pedestrians.start()
 		local fast = math.abs(DriveController.telemetry.forwardSpeed) > 10
 		local honked = os.clock() - (Store.get("Horn") or -10) < 0.2
 		local parts, frames = {}, {}
+		local draw = if Quality.level == 0 then DRAW elseif Quality.level == 1 then DRAW * 0.6 else 0
 		for _, w in walkers do
 			local s = clock % 86400 * w.speed + w.phase
 			local x, z, heading, inX, inZ = WalkPaths.at(w.loop, s)
 			if w.speed < 0 then
 				heading += math.pi
 			end
-			local show = (x - eye.X) ^ 2 + (z - eye.Z) ^ 2 < DRAW * DRAW
+			local show = (x - eye.X) ^ 2 + (z - eye.Z) ^ 2 < draw * draw
 			if show and not w.body then
 				w.body = build(w);
 				(w.body :: Model).Parent = folder

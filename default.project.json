@@ -30,7 +30,8 @@
         "ResetVehicle": { "$className": "RemoteFunction" },
         "StartShift": { "$className": "RemoteFunction" },
         "ClaimMilestone": { "$className": "RemoteFunction" },
-        "SetGlow": { "$className": "RemoteFunction" }
+        "SetGlow": { "$className": "RemoteFunction" },
+        "Honk": { "$className": "RemoteFunction" }
       }
     },
     "ReplicatedFirst": { "Loading": { "$path": "src/first/Loading.client.luau" } },

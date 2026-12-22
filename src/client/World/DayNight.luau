@@ -7,6 +7,7 @@ local Workspace = game:GetService("Workspace")
 local DayCycle = require(ReplicatedStorage:WaitForChild("Shared").DayCycle)
 local Audio = require(script.Parent.Parent.Audio)
 local CityModels = require(script.Parent.CityModels)
+local Quality = require(script.Parent.Quality)
 local Kit = require(script.Parent.Parent.UI.Kit)
 
 local DayNight = {}
@@ -56,8 +57,9 @@ function DayNight.start()
 			Lighting.OutdoorAmbient = day.OutdoorAmbient:Lerp(NIGHT.OutdoorAmbient, dark)
 			Lighting.Brightness = day.Brightness + (NIGHT.Brightness - day.Brightness) * dark
 			local camera = Workspace.CurrentCamera
-			for _, light in lights do
+			for i, light in lights do
 				light.Brightness = 3.2 * dark
+				light.Enabled = dark > 0 and i <= POOL / 2 ^ Quality.level
 			end
 			if dark > 0.02 and camera then
 				local focus = camera.CFrame.Position + camera.CFrame.LookVector * 45

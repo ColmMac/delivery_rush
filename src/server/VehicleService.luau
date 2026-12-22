@@ -415,6 +415,15 @@ function VehicleService.start()
 		end
 		return ok, message
 	end)
+	-- other players' clients watch this counter and sound the horn from the car
+	Network.handle("Honk", 0.35, function(player)
+		local vehicle = vehicles[player]
+		if not vehicle or vehicle.chassis.Anchored then
+			return false
+		end
+		vehicle.model:SetAttribute("Honk", ((vehicle.model:GetAttribute("Honk") or 0) + 1) % 1000)
+		return true
+	end)
 	Network.handle("ExitVehicle", 0.4, VehicleService.exit)
 	Network.handle("ResetVehicle", GameConfig.Vehicle.ResetCooldown, VehicleService.reset)
 

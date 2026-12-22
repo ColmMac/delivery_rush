@@ -14,7 +14,7 @@ All work is on the branch `claude/quirky-galileo-oshn3j`. Nothing was merged to 
 |---|---|---|
 | Server | `MilestoneService`, `ShiftService`, `LeaderboardService`, `FriendService` | saving, deliveries, economy, vehicles, raids, purchases |
 | Shared | `MilestoneConfig`, `CosmeticConfig`, `TrafficSignals`, `DayCycle`, `WalkPaths` | delivery, vehicle, reward, sound and depot settings, traffic paths, route finding |
-| Client | `UI/Onboarding`, `World/Ambience`, `CarFinder`, `CityModels`, `DayNight`, `Pedestrians`, `src/first/Loading` | HUD, phone, showroom, controls, camera, effects, audio, traffic |
+| Client | `UI/Onboarding`, `World/Ambience`, `CarFinder`, `CityModels`, `DayNight`, `Pedestrians`, `Quality`, `src/first/Loading` | HUD, phone, showroom, controls, camera, effects, audio, traffic |
 | Tools | `tools/assets/landmarks.py`, `tools/economy/report.luau`, `tools/traffic/search.luau` | city, vehicle and audio generators, test engine |
 | Assets | 7 sounds, landmark and vehicle models with previews | rebuilt `City.rbxm`, `Vehicles.rbxm`, `Props.rbxm`, `build/DeliveryRush.rbxl` |
 | Docs | `OVERNIGHT_AUDIT.md`, `DEVELOPMENT_LOG.md`, this file | README, Studio checklist, design notes |
@@ -29,6 +29,7 @@ Full list: `git diff --stat 097d4ea`.
 - **Interface:** readable phone screens, one-tap next job, loading screen, hints for the controls in use, mute button.
 - **Progression:** eight lifetime milestones, earned paints and underglow, streak rewards, vehicle level gates.
 - **Playing together:** weekly leaderboard board at the spawn, 10% friend bonus.
+- **Slow devices:** scenery extras step down automatically.
 - **Feel:** crash, nitro, horn, coin and night sounds, controller rumble.
 - **First minutes:** four-step checklist, £500 first-delivery bonus, next-car goal.
 - **Balance:** changes and reasons are in the Phase 10 log entry.
@@ -48,7 +49,7 @@ Full list: `git diff --stat 097d4ea`.
 
 ## 5. Remaining bugs and risks
 
-- **Phone performance is the largest unknown.** The town is about 20,400 parts, 5% more than before, plus pedestrians and lights.
+- **Phone performance is the largest unknown.** The town is about 20,400 parts, 5% more than before, plus pedestrians and lights. The game now drops shadows and extras by itself when the frame rate stays below 32, but that rule is a guess until measured.
 - Until the wavs in `assets/audio` are uploaded, the engine, skid, rain, nitro, city and night sounds are silent. No asset IDs were invented.
 - Pedestrians and traffic are drawn by each player's own machine. Knocking a car aside is seen only by the driver who hit it.
 - Leaving and rejoining clears the seven-minute Rush Shift cooldown.
@@ -61,11 +62,11 @@ Full list: `git diff --stat 097d4ea`.
 |---|---|
 | Rojo build, StyLua, Selene | Pass, no lint warnings |
 | `tests/world` (map, traffic, jobs, handling, pacing) | 53 of 53 |
-| `tests/integration` (real scripts in the imitation engine, including attacks on the remotes) | 133 of 133 |
+| `tests/integration` (real scripts in the imitation engine, including attacks on the remotes) | 137 of 137 |
 | Interface screenshots at 1280x720 and 844x390 | Looked at; approximate, drawn in a browser |
 | Blender renders of town and vehicles | Looked at; not Roblox lighting |
 
-The session began with 117 tests and ends with 186. **Not done:** Studio play, real multiplayer, real saving, purchases, frame rate, sound.
+The session began with 117 tests and ends with 190. **Not done:** Studio play, real multiplayer, real saving, purchases, frame rate, sound.
 
 ## 7. Needs testing in Studio
 
@@ -81,7 +82,6 @@ The session began with 117 tests and ends with 186. **Not done:** Studio play, r
 ## 8. Incomplete
 
 - Uploading sounds and creating shop items. Both need your Roblox account.
-- Only the driver hears their horn.
 - Other clients do not see a car another player knocked aside.
 - Standard and Long haul clocks are still generous. They were left alone until real players can be measured.
 
