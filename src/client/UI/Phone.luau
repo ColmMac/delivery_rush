@@ -9,7 +9,7 @@ local Pages = require(script.Parent.Pages)
 local C = Kit.Color
 
 local Phone = {}
-local TABS = { { "Jobs", "📦" }, { "Garage", "🚗" }, { "Rewards", "🎁" }, { "Shop", "🛒" } }
+local TABS = { { "Jobs", "📦" }, { "Garage", "🚗" }, { "Depot", "🏢" }, { "Rewards", "🎁" }, { "Shop", "🛒" } }
 
 local frame: Frame
 local open = false
@@ -79,7 +79,7 @@ function Phone.start()
 		local page = Kit.new("Frame", { Name = name, BackgroundTransparency = 1, Position = UDim2.fromOffset(18, 56), Size = UDim2.new(1, -30, 1, -132), Visible = false, Parent = frame })
 		pages[name] = page
 		buttons[name] = Kit.new("TextButton", {
-			Parent = bar, Text = `{tab[2]}\n{name}`, TextSize = 12, BackgroundColor3 = C.raised, Position = UDim2.fromOffset(5 + (i - 1) * 73, 5), Size = UDim2.fromOffset(71, 42),
+			Parent = bar, Text = `{tab[2]}\n{name}`, TextSize = 11, BackgroundColor3 = C.raised, Position = UDim2.fromOffset(5 + (i - 1) * 58, 5), Size = UDim2.fromOffset(57, 42),
 		}, { Kit.corner(13) })
 		buttons[name].Activated:Connect(function()
 			Audio.play("Click")

@@ -69,6 +69,9 @@ for at, f0 in ((2.0, 3400), (2.25, 3700), (2.5, 3300), (8.1, 2900), (8.3, 3200),
     city += np.where((a > 0) & (a < .16), 0.35 * np.sin(2 * np.pi * (f0 * a + 2500 * a * a)) * np.sin(np.pi * np.clip(a / .16, 0, 1)), 0)
 save("city_ambience", city, 0.5)
 
+n = noise_loop(4.0, 500, 9000, 0.35)
+save("rain_loop", n / n.std() + 0.5 * noise_loop(4.0, 120, 600, 0.5) / noise_loop(4.0, 120, 600, 0.5).std(), 0.5)
+
 save("pickup", seq([659.3, 987.8], 0.09, 0.45, 7))
 save("complete", seq([523.3, 659.3, 784.0, 1046.5], 0.1, 0.9, 4, 0.4))
 save("late", seq([392.0, 311.1], 0.16, 0.6, 5, 0.5))

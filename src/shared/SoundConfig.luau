@@ -12,6 +12,7 @@ local Sounds: { [string]: SoundDef } = {
 	Accelerate = { id = 0, fallback = "", volume = 0.25, looped = true }, -- accelerate_loop.wav
 	Skid = { id = 0, fallback = "", volume = 0.3, looped = true }, -- skid_loop.wav
 	City = { id = 0, fallback = "", volume = 0.18, looped = true }, -- city_ambience.wav
+	Rain = { id = 0, fallback = "", volume = 0.25, looped = true }, -- rain_loop.wav
 	Pickup = { id = 0, fallback = "rbxasset://sounds/electronicpingshort.wav", volume = 0.6, speed = 1.2 }, -- pickup.wav
 	Complete = { id = 0, fallback = "rbxasset://sounds/victory.wav", volume = 0.5 }, -- complete.wav
 	Late = { id = 0, fallback = "rbxasset://sounds/bass.wav", volume = 0.5 }, -- late.wav

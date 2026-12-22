@@ -32,8 +32,9 @@ rojo serve
 
 - **Jobs:** three offers at a time from seven kinds: standard, express, long haul, VIP, multi-drop, fragile and secure cargo. Pay depends on distance, type, level, car, time left and on-time streak.
 - **Cars:** Pip (free), Haulster (£2,500), Strada S (£8,000), Kestrel GT (£20,000), Zenith V12 (£60,000), plus two optional gamepass cars. Four upgrades and resprays for each.
-- **Events:** AI raiders who chase you for your parcel, rush hour, surge pricing, supply drops, traffic with near-miss nitro.
+- **Events:** AI raiders who chase you for your parcel, rush hour, surge pricing, supply drops, rain, traffic with near-miss nitro.
 - **Reasons to return:** daily calendar, playtime rewards, daily and weekly quests, levels, streaks.
+- **Depot:** from level 5, hire couriers who earn a small income. The long-term use for cash.
 - **Shop:** gamepasses and products, all hidden until you add their IDs.
 
 ## Layout

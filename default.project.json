@@ -23,6 +23,8 @@
         "ClaimDaily": { "$className": "RemoteFunction" },
         "ClaimPlaytime": { "$className": "RemoteFunction" },
         "ClaimQuest": { "$className": "RemoteFunction" },
+        "HireCourier": { "$className": "RemoteFunction" },
+        "CollectDepot": { "$className": "RemoteFunction" },
         "Raiders": { "$className": "UnreliableRemoteEvent" },
         "ExitVehicle": { "$className": "RemoteFunction" },
         "ResetVehicle": { "$className": "RemoteFunction" }

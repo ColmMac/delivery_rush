@@ -61,7 +61,7 @@ local function build(model: Model): Rig?
 		hubs[i], rest[i] = hub :: Weld, hub:GetAttribute("Rest") :: any
 		if i > 2 then
 			table.insert(smoke, emitter(tyre :: BasePart, {
-				Rate = 26, Lifetime = NumberRange.new(0.5, 0.9), Speed = NumberRange.new(1, 4), SpreadAngle = Vector2.new(40, 40),
+				Texture = "rbxasset://textures/particles/smoke_main.dds", Rate = 26, Lifetime = NumberRange.new(0.5, 0.9), Speed = NumberRange.new(1, 4), SpreadAngle = Vector2.new(40, 40),
 				Color = ColorSequence.new(Color3.fromRGB(225, 228, 232)), Transparency = NumberSequence.new(0.55, 1),
 				Size = NumberSequence.new(1.6, 5), Rotation = NumberRange.new(0, 360),
 			}))
@@ -74,7 +74,7 @@ local function build(model: Model): Rig?
 		end
 	end
 	local flame = #brakes > 0 and emitter(brakes[1], {
-		Rate = 70, Lifetime = NumberRange.new(0.12, 0.22), Speed = NumberRange.new(8, 14), EmissionDirection = Enum.NormalId.Back,
+		Texture = "rbxasset://textures/particles/fire_main.dds", Rate = 70, Lifetime = NumberRange.new(0.12, 0.22), Speed = NumberRange.new(8, 14), EmissionDirection = Enum.NormalId.Back,
 		Color = ColorSequence.new(Color3.fromRGB(96, 190, 255), Color3.fromRGB(255, 150, 60)), LightEmission = 1,
 		Size = NumberSequence.new(1.3, 0.2), Transparency = NumberSequence.new(0.1, 1),
 	}) or nil

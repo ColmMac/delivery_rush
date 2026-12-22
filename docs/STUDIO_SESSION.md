@@ -38,9 +38,11 @@ To reach later content quickly, use the built-in test commands. They only exist 
 workspace:SetAttribute("Dev", "cash 100000")
 ```
 
-Other commands in place of `cash 100000`: `xp 5000`, `raid 1`, `event CrateDrop`, `event RushHour`, `event Surge`, `car VoltEV`, `car BigStomper`.
+Other commands in place of `cash 100000`: `xp 5000`, `raid 1`, `event CrateDrop`, `event RushHour`, `event Surge`, `event Rain`, `car VoltEV`, `car BigStomper`.
 
 - [ ] A raid can be escaped by driving hard, and lost by sitting still.
+- [ ] Rain looks like rain, and the road feels slippery but fair.
+- [ ] At level 5, hire a courier in the phone's Depot tab. The safe fills and Collect pays you.
 - [ ] Buy each car and drive it.
 
 ## 3. Phone and multiplayer

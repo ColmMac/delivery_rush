@@ -31,7 +31,9 @@ end
 -- Pay multipliers that apply to a job collected from `pickupKind`
 function EventService.multipliers(pickupKind: string): { { label: string, factor: number } }
 	if current then
-		if current.kind == "RushHour" then
+		if current.kind == "Rain" then
+			return { { label = "Rain bonus", factor = EventConfig.Town.Rain.payMultiplier } }
+		elseif current.kind == "RushHour" then
 			return { { label = "Rush hour", factor = EventConfig.Town.RushHour.payMultiplier } }
 		elseif current.kind == "Surge" and current.surge == pickupKind then
 			return { { label = "Surge pricing", factor = EventConfig.Town.Surge.payMultiplier } }

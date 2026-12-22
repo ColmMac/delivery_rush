@@ -9,21 +9,20 @@
 | Delivery | 1 to 3 min | Clock, tip, streak | In |
 | Session | 20 to 40 min | Quests, playtime rewards, next car | In |
 | Week | Days | Daily calendar, weekly quests | In |
-| Collection | Weeks | Five cars, upgrades, colours | In, but thin after the last car |
+| Collection | Weeks | Five cars, upgrades, colours | In |
+| Depot | Weeks | Hire ten couriers for a steady income | In |
 
-An average driver is modelled to buy the first car after about 10 minutes and the last after a little over 2 hours. **The biggest gap is what happens after that.**
+An average driver is modelled to buy the first car after about 10 minutes and the last after a little over 2 hours. After that, the depot absorbs about £270,000. **The game still needs more new things to do at that stage**, not only more to buy.
 
 ## Gameplay
 
-**In:** seven delivery kinds, raider chases, rush hour, surge pricing, supply drops, traffic and near misses, drifting that refills nitro.
+**In:** seven delivery kinds, raider chases, rush hour, surge pricing, supply drops, rain (less grip, more pay), courier depot, traffic and near misses, drifting that refills nitro.
 
-1. **Courier company.** After the last car, buy a depot and hire AI drivers for a small income, with limits so driving always pays better. Gives cash a long-term use.
-2. **Co-op convoy.** Two to four players move one big load; some drive the cargo, others block raiders. Gives friends a reason to join.
-3. **Weekly route race.** The same fixed route for everyone, with a leaderboard for each car class.
-4. **Weather.** Rain lowers grip and raises pay.
-5. **Food heat.** Hot orders cool as you drive. A gentler version of fragile.
-6. **Second district.** Hills, a tunnel or a harbour, opened at level 10.
-7. **Raider boss.** A server-wide armoured truck that players chase together for a shared payout.
+1. **Co-op convoy.** Two to four players move one big load; some drive the cargo, others block raiders. Gives friends a reason to join.
+2. **Weekly route race.** The same fixed route for everyone, with a leaderboard for each car class.
+3. **Food heat.** Hot orders cool as you drive. A gentler version of fragile.
+4. **Second district.** Hills, a tunnel or a harbour, opened at level 10.
+5. **Raider boss.** A server-wide armoured truck that players chase together for a shared payout.
 
 ## Coming back
 

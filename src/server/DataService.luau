@@ -12,6 +12,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local DepotConfig = require(Shared.DepotConfig)
 local GameConfig = require(Shared.GameConfig)
 local PaintConfig = require(Shared.PaintConfig)
 local VehicleConfig = require(Shared.VehicleConfig)
@@ -35,6 +36,7 @@ export type SaveData = {
 	daily: { day: number, index: number }, -- UTC day last claimed, calendar slot last claimed
 	playtime: { day: number, seconds: number, claimed: { boolean } },
 	quests: { day: number, week: number, list: { { id: string, progress: number, claimed: boolean } } },
+	depot: { couriers: number, banked: number, seen: number },
 	receipts: { string }, -- recent PurchaseIds, so a purchase is granted exactly once
 }
 export type Profile = { data: SaveData, persistent: boolean }
@@ -73,6 +75,7 @@ local function default(): SaveData
 		daily = { day = 0, index = 0 },
 		playtime = { day = 0, seconds = 0, claimed = {} },
 		quests = { day = 0, week = 0, list = {} },
+		depot = { couriers = 0, banked = 0, seen = 0 },
 		receipts = {},
 	}
 end
@@ -134,6 +137,11 @@ function DataService.reconcile(raw: any): SaveData
 				table.insert(data.quests.list, { id = quest.id, progress = whole(quest.progress, 1e9), claimed = quest.claimed == true })
 			end
 		end
+	end
+	if type(raw.depot) == "table" then
+		data.depot = {
+			couriers = whole(raw.depot.couriers, DepotConfig.MaxCouriers), banked = whole(raw.depot.banked, 1e6), seen = whole(raw.depot.seen, 1e11),
+		}
 	end
 	for _, receipt in if type(raw.receipts) == "table" then raw.receipts else {} do
 		if type(receipt) == "string" then

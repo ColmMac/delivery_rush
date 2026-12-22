@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local EventConfig = require(Shared.EventConfig)
 local Dynamics = require(Shared.VehicleDynamics)
 local VehicleGeometry = require(Shared.VehicleGeometry)
 local VehicleStats = require(Shared.VehicleStats)
@@ -50,6 +51,7 @@ function DriveController.onChanged(callback: (Ride?) -> ())
 	table.insert(listeners, callback)
 end
 
+local wet = 1 -- grip multiplier while it rains
 local overdrive = false -- gamepass
 local controls: any = nil
 local function setCharacterControls(enabled: boolean)
@@ -78,6 +80,16 @@ function DriveController.addNitro(amount: number)
 	DriveController.nitro = math.clamp(DriveController.nitro + amount, 0, 1)
 end
 
+local function resolve(id: string): (any, any)
+	local profile = Store.get("Profile")
+	local stats = VehicleStats.effective(id, profile and profile.upgrades and profile.upgrades[id])
+	stats.grip *= wet
+	local nitroStats = table.clone(stats)
+	nitroStats.topSpeed *= NITRO_SPEED
+	nitroStats.accel *= NITRO_ACCEL
+	return stats, nitroStats
+end
+
 local function begin(model: Model, seat: Seat): Ride?
 	local id = model:GetAttribute("VehicleId")
 	local chassis = model:FindFirstChild("Chassis") :: BasePart?
@@ -98,11 +110,7 @@ local function begin(model: Model, seat: Seat): Ride?
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { Workspace:FindFirstChild("Vehicles") :: Instance, player.Character :: Instance }
-	local profile = Store.get("Profile")
-	local stats = VehicleStats.effective(id, profile and profile.upgrades and profile.upgrades[id])
-	local nitroStats = table.clone(stats)
-	nitroStats.topSpeed *= NITRO_SPEED
-	nitroStats.accel *= NITRO_ACCEL
+	local stats, nitroStats = resolve(id)
 	return {
 		model = model, chassis = chassis, seat = seat, id = id, stats = stats, nitroStats = nitroStats,
 		wheelbase = g.axles[2] - g.axles[1], mounts = mounts, rest = rest,
@@ -203,11 +211,15 @@ function DriveController.start()
 	Store.on("Profile", function(profile)
 		overdrive = profile.passes ~= nil and profile.passes.Overdrive == true
 		local ride = DriveController.ride
-		if ride and profile.upgrades then
-			ride.stats = VehicleStats.effective(ride.id, profile.upgrades[ride.id])
-			ride.nitroStats = table.clone(ride.stats)
-			ride.nitroStats.topSpeed *= NITRO_SPEED
-			ride.nitroStats.accel *= NITRO_ACCEL
+		if ride then
+			ride.stats, ride.nitroStats = resolve(ride.id)
+		end
+	end)
+	Store.on("TownEvent", function(event)
+		wet = if event and event.kind == "Rain" then EventConfig.Town.Rain.grip else 1
+		local ride = DriveController.ride
+		if ride then
+			ride.stats, ride.nitroStats = resolve(ride.id)
 		end
 	end)
 end

@@ -5,6 +5,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local DepotConfig = require(Shared.DepotConfig)
 local DeliveryConfig = require(Shared.DeliveryConfig)
 local Format = require(Shared.Format)
 local GameConfig = require(Shared.GameConfig)
@@ -14,6 +15,7 @@ local RoadNetwork = require(Shared.RoadNetwork)
 local VehicleConfig = require(Shared.VehicleConfig)
 local VehicleStats = require(Shared.VehicleStats)
 
+local Audio = require(script.Parent.Parent.Audio)
 local Navigator = require(script.Parent.Parent.World.Navigator)
 local Net = require(script.Parent.Parent.Net)
 local Purchases = require(script.Parent.Parent.Purchases)
@@ -245,6 +247,66 @@ function Pages.Garage(container: Frame, phone: any)
 		end)
 	end
 	live(container, { "Profile" }, render)
+end
+
+-- Depot -------------------------------------------------------------------------------------------
+function Pages.Depot(container: Frame)
+	local list = Kit.scroller({ Parent = container, Size = UDim2.fromScale(1, 1) }, 9)
+	local safe: TextLabel? = nil
+	local function banked(): number
+		local d = Store.get("Depot")
+		return if d then math.floor(DepotConfig.earn(d.couriers, d.banked, math.max(0, Workspace:GetServerTimeNow() - d.stamp) / 60)) else 0
+	end
+	live(container, { "Depot", "Profile" }, function()
+		local d, p = Store.get("Depot"), Store.get("Profile")
+		if not d or not p then
+			return
+		end
+		Kit.clear(list)
+		local small = { Font = Kit.Medium, TextColor3 = C.muted, TextWrapped = true, TextTruncate = Enum.TextTruncate.None, TextYAlignment = Enum.TextYAlignment.Top }
+		local rate, full = DepotConfig.rate(d.couriers), d.couriers >= DepotConfig.MaxCouriers
+
+		local top = card(list, 132, 1)
+		text(top, "In the safe", 14, 10, 200, 13, { TextColor3 = C.muted })
+		safe = text(top, Format.money(banked()), 14, 28, 260, 30, { Font = Kit.Black, TextColor3 = C.accent })
+		text(top, if d.couriers > 0 then `Holds up to {Format.money(DepotConfig.cap(d.couriers))}` else "Hire a courier to start earning", 14, 64, 260, 12, { Font = Kit.Medium, TextColor3 = C.muted })
+		Kit.button({ Parent = top, Text = "Collect", Position = UDim2.fromOffset(12, 88), Size = UDim2.fromOffset(WIDTH - 24, 34), BackgroundColor3 = if d.couriers > 0 then C.accent else C.raised }, function()
+			act("CollectDepot")
+		end)
+
+		local crew = card(list, 142, 2)
+		text(crew, `Couriers  {d.couriers} / {DepotConfig.MaxCouriers}`, 14, 10, 180, 15)
+		text(crew, `{Format.money(rate)} / min`, WIDTH - 114, 11, 100, 13, { TextColor3 = C.accent, TextXAlignment = Enum.TextXAlignment.Right })
+		for i = 1, DepotConfig.MaxCouriers do
+			Kit.new("TextLabel", {
+				Parent = crew, Text = if i <= d.couriers then "🛵" else "", TextSize = 14, BackgroundTransparency = 0, BackgroundColor3 = C.raised,
+				Position = UDim2.fromOffset(14 + (i - 1) % 10 * 27, 40), Size = UDim2.fromOffset(24, 30),
+			}, { Kit.corner(7) })
+		end
+		local cost = DepotConfig.cost(d.couriers)
+		local locked = p.level < DepotConfig.MinLevel
+		Kit.button({
+			Parent = crew, Position = UDim2.fromOffset(12, 92), Size = UDim2.fromOffset(WIDTH - 24, 36), TextSize = 14,
+			Text = if full then "Depot full" elseif locked then `Opens at level {DepotConfig.MinLevel}` else `Hire a courier  {Format.money(cost)}`,
+			BackgroundColor3 = if full or locked or p.cash < cost then C.raised else C.accent,
+		}, function()
+			if not full and not locked and act("HireCourier") then
+				Audio.play("Purchase")
+			end
+		end)
+
+		local info = card(list, 62, 3)
+		small.Size = UDim2.fromOffset(WIDTH - 28, 44)
+		text(info, `Couriers earn while you play. They also work for up to {DepotConfig.OfflineHours} hours after you leave, at a quarter of the pace.`, 14, 10, WIDTH - 28, 12, small)
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			if safe and container.Visible then
+				safe.Text = Format.money(banked())
+			end
+		end
+	end)
 end
 
 -- Rewards -----------------------------------------------------------------------------------------

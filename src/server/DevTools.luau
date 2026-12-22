@@ -4,7 +4,7 @@
 
 		workspace:SetAttribute("Dev", "cash 100000")
 
-	cash N | xp N | raid N | event RushHour|Surge|CrateDrop | car <VehicleId>
+	cash N | xp N | raid N | event RushHour|Surge|Rain|CrateDrop | car <VehicleId>
 	(An attribute works where require() does not: the command bar gets its own copy of every module.)
 ]]
 local Players = game:GetService("Players")

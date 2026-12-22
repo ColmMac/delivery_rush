@@ -363,6 +363,34 @@ check("event command", Store.get("TownEvent") and Store.get("TownEvent").kind ==
 Events.finish()
 Engine.studio = false
 
+print("depot")
+data.cash, data.xp = 12000, 0
+Economy.pushProfile(player)
+check("depot locked at level 1", not remote("HireCourier"))
+data.xp = 5000
+Engine.run(0.5)
+check("hire charges the listed price", remote("HireCourier") and data.cash == 7000 and data.depot.couriers == 1, data.cash)
+Engine.run(0.5)
+check("second courier costs more", remote("HireCourier") and data.cash == 250, data.cash)
+Engine.run(0.5)
+check("cannot hire without cash", not remote("HireCourier"))
+Engine.skip(120)
+Engine.run(5)
+c0 = data.cash
+check("couriers earn at the stated rate", data.depot.banked > 0 and data.depot.banked <= 2 * 30 * 3, data.depot.banked)
+check("collect pays the safe out once", remote("CollectDepot") and data.cash > c0 and data.depot.banked < 1)
+Engine.run(0.6)
+data.depot.banked, data.depot.seen = 0, os.time() - 100 * 3600
+S("DepotService").addPlayer(player)
+check("offline pay is capped", math.abs(data.depot.banked - 3600) < 1, data.depot.banked)
+data.depot.banked, data.depot.seen = 0, data.depot.seen + 9999
+S("DepotService").addPlayer(player)
+check("clock going backwards pays nothing", data.depot.banked == 0)
+Events.begin("Rain")
+Engine.run(0.3)
+check("rain pays extra", Events.multipliers("Shop")[1].factor == 1.3)
+Events.finish()
+
 print("rewards")
 c0 = data.cash
 check("daily claim", remote("ClaimDaily") and data.cash > c0)
