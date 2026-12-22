@@ -43,52 +43,66 @@ function RoadNetwork.snap(x: number, z: number): Snap
 	return best :: Snap
 end
 
--- Dijkstra over ~50 nodes: cheap enough to run a few times per second.
--- Returns the polyline from start to goal along the roads and its length.
-function RoadNetwork.route(x1: number, z1: number, x2: number, z2: number): ({ Point }, number)
-	local s, g = RoadNetwork.snap(x1, z1), RoadNetwork.snap(x2, z2)
-	local function dist(node: number, p: Snap): number
-		local n = Nodes[node]
-		return math.abs(n.x - p.x) + math.abs(n.z - p.z)
-	end
-	local start: Point, goal: Point = { x = s.x, z = s.z }, { x = g.x, z = g.z }
-	if s.a == g.a and s.b == g.b then
-		return { start, goal }, math.abs(s.x - g.x) + math.abs(s.z - g.z)
-	end
-
-	local cost: { [number]: number } = { [s.a] = dist(s.a, s), [s.b] = dist(s.b, s) }
-	local from: { [number]: number } = {}
+-- Shortest paths between every pair of junctions, worked out once at load. Making a set of job offers
+-- measures hundreds of distances, so each lookup has to be cheap.
+local pathLength: { { number } } = {}
+local previous: { { number } } = {} -- previous[from][to] = junction visited just before `to`
+for source in Nodes do
+	local cost: { number }, from: { number } = table.create(#Nodes, math.huge), table.create(#Nodes, 0)
 	local done: { [number]: boolean } = {}
+	cost[source] = 0
 	while true do
-		local cur, curCost = nil :: number?, math.huge
+		local cur, curCost = 0, math.huge
 		for n, c in cost do
 			if not done[n] and c < curCost then
 				cur, curCost = n, c
 			end
 		end
-		if not cur then
+		if cur == 0 then
 			break
 		end
 		done[cur] = true
-		if done[g.a] and done[g.b] then
-			break
-		end
 		for _, link in neighbours[cur] do
-			local c = curCost + link.len
-			if not cost[link.to] or c < cost[link.to] then
-				cost[link.to] = c
+			if curCost + link.len < cost[link.to] then
+				cost[link.to] = curCost + link.len
 				from[link.to] = cur
 			end
 		end
 	end
+	pathLength[source], previous[source] = cost, from
+end
 
-	local viaA = (cost[g.a] or math.huge) + dist(g.a, g)
-	local viaB = (cost[g.b] or math.huge) + dist(g.b, g)
-	local node: number? = if viaA <= viaB then g.a else g.b
+local function toNode(node: number, p: Snap): number
+	local n = Nodes[node]
+	return math.abs(n.x - p.x) + math.abs(n.z - p.z)
+end
+
+-- Best pair of junctions to leave the first road and join the second by
+local function link(s: Snap, g: Snap): (number, number, number)
+	local bestA, bestB, best = s.a, g.a, math.huge
+	for _, a in { s.a, s.b } do
+		for _, b in { g.a, g.b } do
+			local total = toNode(a, s) + pathLength[a][b] + toNode(b, g)
+			if total < best then
+				bestA, bestB, best = a, b, total
+			end
+		end
+	end
+	return bestA, bestB, best
+end
+
+-- Returns the polyline from start to goal along the roads and its length.
+function RoadNetwork.route(x1: number, z1: number, x2: number, z2: number): ({ Point }, number)
+	local s, g = RoadNetwork.snap(x1, z1), RoadNetwork.snap(x2, z2)
+	local start: Point, goal: Point = { x = s.x, z = s.z }, { x = g.x, z = g.z }
+	if s.a == g.a and s.b == g.b then
+		return { start, goal }, math.abs(s.x - g.x) + math.abs(s.z - g.z)
+	end
+	local first, node, length = link(s, g)
 	local reversed: { Point } = { goal }
-	while node do
+	while node ~= 0 do
 		table.insert(reversed, { x = Nodes[node].x, z = Nodes[node].z })
-		node = from[node]
+		node = previous[first][node]
 	end
 	table.insert(reversed, start)
 	local points: { Point } = {}
@@ -98,12 +112,16 @@ function RoadNetwork.route(x1: number, z1: number, x2: number, z2: number): ({ P
 			table.insert(points, p)
 		end
 	end
-	return points, math.min(viaA, viaB)
+	return points, length
 end
 
 function RoadNetwork.distance(x1: number, z1: number, x2: number, z2: number): number
-	local _, d = RoadNetwork.route(x1, z1, x2, z2)
-	return d
+	local s, g = RoadNetwork.snap(x1, z1), RoadNetwork.snap(x2, z2)
+	if s.a == g.a and s.b == g.b then
+		return math.abs(s.x - g.x) + math.abs(s.z - g.z)
+	end
+	local _, _, length = link(s, g)
+	return length
 end
 
 -- A spot in the left-hand lane near (x, z), shifted `along` studs down the road.

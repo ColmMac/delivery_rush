@@ -28,6 +28,10 @@ export type Vehicle = {
 	stats: any,
 	owner: Player,
 	cargo: Instance?,
+	seenAt: Vector3?, -- last position checked by movedFairly; nil after the server moves the car
+	allowance: number, -- studs it may still cover before the move counts as a teleport
+	checked: number,
+	jumped: number, -- when it last moved impossibly far
 }
 
 local VehicleService = {}
@@ -40,6 +44,28 @@ local Assets = ReplicatedStorage:WaitForChild("Assets")
 
 function VehicleService.get(player: Player): Vehicle?
 	return vehicles[player]
+end
+
+-- Clients own their car's physics, so this looks for moves no car could make. The allowance builds up
+-- over a few seconds, which forgives lag spikes. Returns false for a while after a teleport.
+function VehicleService.movedFairly(player: Player): boolean
+	local vehicle = vehicles[player]
+	if not vehicle then
+		return false
+	end
+	local t, p = os.clock(), vehicle.chassis.Position
+	local from = vehicle.seenAt
+	local speed = vehicle.stats.topSpeed * 1.6
+	vehicle.allowance = math.min(vehicle.allowance + speed * (t - vehicle.checked), speed * 3)
+	vehicle.seenAt, vehicle.checked = p, t
+	if from then
+		local moved = Vector2.new(p.X - from.X, p.Z - from.Z).Magnitude
+		if moved > vehicle.allowance + 20 then
+			vehicle.jumped = t
+		end
+		vehicle.allowance = math.max(0, vehicle.allowance - moved)
+	end
+	return t - vehicle.jumped > 5
 end
 
 function VehicleService.onSpawned(callback: (Player) -> ())
@@ -151,6 +177,7 @@ local function park(vehicle: Vehicle)
 	if flat.Magnitude > 0.1 then
 		vehicle.model:PivotTo(CFrame.lookAt(at, at + flat))
 	end
+	vehicle.seenAt = nil
 	vehicle.prompt.Enabled = true
 end
 
@@ -200,7 +227,10 @@ function VehicleService.spawn(player: Player, id: string, sit: boolean): (boolea
 	prompt.HoldDuration = 0
 	prompt.Parent = chassis
 
-	local vehicle: Vehicle = { model = model, chassis = chassis, seat = seat, prompt = prompt, stats = stats, owner = player, cargo = nil }
+	local vehicle: Vehicle = {
+		model = model, chassis = chassis, seat = seat, prompt = prompt, stats = stats, owner = player, cargo = nil,
+		seenAt = nil, allowance = 0, checked = os.clock(), jumped = -math.huge,
+	}
 	model:PivotTo(findSpot(origin.X, origin.Z, player))
 	model.Parent = folder
 	vehicles[player] = vehicle
@@ -234,7 +264,16 @@ function VehicleService.spawn(player: Player, id: string, sit: boolean): (boolea
 		listener(player)
 	end
 	if sit then
-		VehicleService.seat(player)
+		-- the humanoid may still be leaving its old seat, so keep offering the new one for a moment
+		task.spawn(function()
+			for _ = 1, 10 do
+				if vehicles[player] ~= vehicle or seat.Occupant then
+					return
+				end
+				VehicleService.seat(player)
+				task.wait(0.1)
+			end
+		end)
 	end
 	return true
 end
@@ -297,6 +336,7 @@ function VehicleService.reset(player: Player): (boolean, string?)
 	chassis.Anchored = true
 	chassis.AssemblyLinearVelocity, chassis.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
 	vehicle.model:PivotTo(findSpot(p.X, p.Z, player))
+	vehicle.seenAt = nil
 	if vehicle.seat.Occupant then
 		task.wait(0.15)
 		if vehicles[player] == vehicle and vehicle.seat.Occupant then
@@ -370,11 +410,12 @@ function VehicleService.start()
 	local acc = 0
 	RunService.Heartbeat:Connect(function(dt)
 		acc += dt
-		if acc < 1 then
+		if acc < 0.5 then
 			return
 		end
 		acc = 0
 		for player, vehicle in vehicles do
+			VehicleService.movedFairly(player)
 			if not vehicle.chassis.Parent then
 				vehicles[player] = nil -- destroyed by the void or an admin tool
 			elseif vehicle.chassis.Position.Y < GameConfig.Vehicle.VoidY then

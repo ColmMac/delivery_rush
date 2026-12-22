@@ -106,6 +106,9 @@ function RaidService.step(dt: number)
 	for player, raid in raids do
 		local vehicle = VehicleService.get(player)
 		if not vehicle or now < raid.startsAt then
+			if now >= raid.endsAt then
+				RaidService.stop(player) -- no car to chase: call it off without a bonus
+			end
 			continue
 		end
 		local p, v = vehicle.chassis.Position, vehicle.chassis.AssemblyLinearVelocity

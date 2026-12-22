@@ -335,7 +335,11 @@ local crate = Store.get("TownEvent").crates[1]
 check("crates announced", crate ~= nil)
 vehicle = Vehicles.get(player)
 vehicle.model:PivotTo(Engine.roblox.CFrame.new(crate.x, 0.1, crate.z))
+vehicle.chassis.AssemblyLinearVelocity = Engine.roblox.Vector3.zero
 local c0, n0 = data.cash, #Store.get("TownEvent").crates
+Engine.run(0.5)
+check("teleporting to a crate collects nothing", data.cash == c0 and #Store.get("TownEvent").crates == n0)
+Engine.run(6)
 Events.step()
 Engine.run(0.3)
 check("crate pays the first to arrive", data.cash > c0 and #Store.get("TownEvent").crates == n0 - 1)
@@ -436,7 +440,12 @@ Engine.storeFailures = 3
 check("not confirmed while saving fails", receipt(small.id, "p2"):find("NotProcessedYet") and data.cash == c0 + 5000)
 check("retry confirms without a second grant", receipt(small.id, "p2"):find("PurchaseGranted") and data.cash == c0 + 5000)
 check("unknown product refused", receipt(5, "p3"):find("NotProcessedYet"))
+Engine.fire(service("MarketplaceService"), "PromptGamePassPurchaseFinished", player, MC.ByKey.BigRig.id, true)
+Engine.skip(50)
+check("faked gamepass purchase grants nothing", not Economy.owns(player, "BigStomper"))
+Engine.owned[`1001:{MC.ByKey.VoltEV.id}`] = true
 Engine.fire(service("MarketplaceService"), "PromptGamePassPurchaseFinished", player, MC.ByKey.VoltEV.id, true)
+Engine.run(0.5)
 check("gamepass car owned immediately", Economy.owns(player, "VoltEV"))
 check("gamepass car never written to the save", data.owned.VoltEV == nil)
 Engine.run(4)
@@ -451,6 +460,12 @@ Engine.run(1)
 local saved = Engine.stores.DeliveryRush_Player_v1.Player_1001
 check("saved on leave", saved and saved.data.cash == expected and saved.data.owned.DeliveryVan)
 check("lock released", saved and saved.lock == nil)
+local late
+Engine.task.spawn(function()
+	late = Data.write(player, { cash = 1 }, false)
+end)
+Engine.run(0.5)
+check("a late save cannot touch a released profile", late == false and saved.data.cash == expected and Engine.stores.DeliveryRush_Player_v1.Player_1001.lock == nil)
 check("car removed", #service("Workspace").Vehicles:GetChildren() == 0)
 local again = Engine.addPlayer("Tester", 1001, false)
 Engine.fire(service("Players"), "PlayerAdded", again)

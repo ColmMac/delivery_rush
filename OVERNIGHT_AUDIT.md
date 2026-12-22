@@ -29,7 +29,7 @@ These work and are kept. The overnight work extends them.
 3. **Gamepass ownership is taken on trust.** `PromptGamePassPurchaseFinished` can be raised by a cheating client. Ownership should be checked with Roblox.
 4. **Supply crates have no movement check**, so a teleporting car can collect every crate.
 5. **Entering a new car relies on a single `Seat:Sit`** in the same frame the player leaves the old one. That can fail in Roblox and leave the player standing.
-6. `leaderstats` uses `IntValue`, which cannot hold more than about 2.1 billion.
+6. A raid never ends while the player has no car, and then pays an escape bonus.
 7. All players autosave in the same instant.
 
 ### Performance

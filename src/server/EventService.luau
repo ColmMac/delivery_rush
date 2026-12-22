@@ -81,7 +81,7 @@ function EventService.step()
 	end
 	for _, player in Players:GetPlayers() do
 		local vehicle = VehicleService.get(player)
-		if vehicle and vehicle.seat.Occupant then
+		if vehicle and vehicle.seat.Occupant and VehicleService.movedFairly(player) then
 			local p = vehicle.chassis.Position
 			for i = #crates, 1, -1 do
 				local crate = crates[i]

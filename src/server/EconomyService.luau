@@ -22,7 +22,9 @@ local function session(player: Player): Session
 	local s = sessions[player]
 	if not s then
 		s = { passes = {}, passVehicles = {}, lostStreak = 0 }
-		sessions[player] = s
+		if player.Parent then
+			sessions[player] = s -- late callbacks must not bring back a player who has left
+		end
 	end
 	return s
 end

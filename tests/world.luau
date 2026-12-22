@@ -31,6 +31,23 @@ for _, a in City.Locations do
 	end
 end
 check(`all {#City.Locations} locations reachable from each other`, bad == 0, bad)
+local broken = 0
+for i, a in City.Locations do
+	local b = City.Locations[(i * 37) % #City.Locations + 1]
+	local points, length = Net.route(a.x, a.z, b.x, b.z)
+	local walked = 0
+	for k = 2, #points do
+		local dx, dz = math.abs(points[k].x - points[k - 1].x), math.abs(points[k].z - points[k - 1].z)
+		walked += dx + dz
+		if math.min(dx, dz) > 0.5 then
+			broken += 1 -- a leg that is not along a road
+		end
+	end
+	if math.abs(walked - length) > 2 or math.abs(length - Net.distance(a.x, a.z, b.x, b.z)) > 0.01 then
+		broken += 1
+	end
+end
+check("routes follow roads and match their stated length", broken == 0, broken)
 -- nothing solid may stand where cars must stop or drive
 local solids = {}
 for _, group in service("Workspace").City:GetChildren() do

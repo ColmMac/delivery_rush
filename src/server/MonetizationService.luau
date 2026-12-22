@@ -14,6 +14,22 @@ local QuestService = require(script.Parent.QuestService)
 local MonetizationService = {}
 local MAX_RECEIPTS = 60
 
+-- A client can fake the "purchase finished" event, so Roblox has the final word. Its answer can lag a purchase.
+local function confirmPass(player: Player, item: Config.Item): boolean
+	for attempt = 1, 6 do
+		local ok, owns = pcall(function()
+			return MarketplaceService:UserOwnsGamePassAsync(player.UserId, item.id)
+		end)
+		if ok and owns then
+			return player.Parent ~= nil
+		elseif not player.Parent then
+			return false
+		end
+		task.wait(attempt * 2)
+	end
+	return false
+end
+
 local function grantPass(player: Player, item: Config.Item)
 	EconomyService.setPass(player, item.key, item.vehicle)
 	EconomyService.pushProfile(player)
@@ -83,9 +99,14 @@ function MonetizationService.start()
 	MarketplaceService.ProcessReceipt = MonetizationService.processReceipt
 	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
 		local item = Config.PassById[passId]
-		if purchased and item then
+		if not purchased or not item or EconomyService.hasPass(player, item.key) then
+			return
+		end
+		if confirmPass(player, item) then
 			grantPass(player, item)
 			Network.send(player, "Purchased", { name = item.name, text = item.text })
+		elseif player.Parent then
+			Network.send(player, "Notice", { title = "Roblox is still confirming that", body = "Your pass will be ready when you rejoin", tone = "warn" })
 		end
 	end)
 end

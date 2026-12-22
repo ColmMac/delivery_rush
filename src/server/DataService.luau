@@ -210,21 +210,27 @@ function DataService.load(player: Player): Profile?
 	return profile
 end
 
+-- True only when the data really reached the store. A save with no lock, or somebody else's, is not ours to write.
 function DataService.write(player: Player, data: SaveData, release: boolean): boolean
 	if not store then
 		return false
 	end
 	for attempt = 1, 3 do
+		local owned = false
 		local ok, err = pcall(function()
 			(store :: any):UpdateAsync(key(player), function(old)
-				if type(old) == "table" and old.lock and old.lock.id ~= SESSION then
-					return nil -- another server owns this save now
+				owned = type(old) == "table" and old.lock ~= nil and old.lock.id == SESSION
+				if not owned then
+					return nil
 				end
 				return { data = data, lock = if release then nil else { id = SESSION, time = os.time() } }
 			end)
 		end)
 		if ok then
-			return true
+			if not owned then
+				warn(`[Data] {player.Name}'s save is no longer held by this server, so it was left alone`)
+			end
+			return owned
 		end
 		warn(`[Data] save attempt {attempt} failed for {player.Name}: {err}`)
 		task.wait(attempt)
@@ -278,6 +284,7 @@ task.spawn(function()
 		task.wait(Config.AutosaveInterval)
 		for _, player in Players:GetPlayers() do
 			task.spawn(DataService.save, player)
+			task.wait(0.25) -- spread the requests out
 		end
 	end
 end)
