@@ -206,6 +206,9 @@ function EconomyService.buy(player: Player, id: unknown): (boolean, string?)
 	if stats.pass then
 		return false, "This one is a gamepass exclusive"
 	end
+	if stats.level and EconomyService.level(player) < stats.level then
+		return false, `Reach level {stats.level} to buy this`
+	end
 	if not nearDealership(player) then
 		return false, "Visit Rush Motors to buy vehicles"
 	end

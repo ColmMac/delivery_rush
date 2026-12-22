@@ -254,6 +254,10 @@ vehicle.model:PivotTo(Engine.roblox.CFrame.new(700, 0.1, 700))
 check("cannot buy from across town", not remote("BuyVehicle", "DeliveryVan"))
 vehicle.model:PivotTo(Engine.roblox.CFrame.new(Points.dealer.x, 0.1, Points.dealer.z))
 Engine.run(1)
+data.cash = 500000
+local refused, why = remote("BuyVehicle", "Aurora")
+check("cars above your level are refused", not refused and data.cash == 500000 and tostring(why):find("level 18"), why)
+Engine.run(1)
 data.cash = 2499
 check("cannot buy when £1 short", not remote("BuyVehicle", "DeliveryVan"))
 data.cash = 2600
@@ -274,6 +278,16 @@ data.cash = 5000
 check("upgrade", remote("BuyUpgrade", "DeliveryVan", "Engine") and data.upgrades.DeliveryVan.Engine == 1 and data.cash < 5000)
 Engine.run(0.5)
 check("upgrade reaches the physics", Drive.ride.stats.topSpeed > 88)
+local hits, lostSpeed = 0, 0
+Drive.onImpact(function(lost)
+	hits, lostSpeed = hits + 1, lost
+end)
+vehicle.chassis.AssemblyLinearVelocity = vehicle.chassis.CFrame.LookVector * 60
+Engine.run(0.1)
+check("driving off is not an impact", hits == 0, lostSpeed)
+vehicle.chassis.AssemblyLinearVelocity = Engine.roblox.Vector3.zero
+Engine.run(0.1)
+check("hitting a wall is felt once", hits == 1 and lostSpeed > 30, `{hits} hits, {lostSpeed}`)
 check("bad upgrade refused", not remote("BuyUpgrade", "DeliveryVan", "Wings"))
 check("respray", remote("Respray", "DeliveryVan", 3) and data.paints.DeliveryVan == 3)
 Engine.run(0.5)

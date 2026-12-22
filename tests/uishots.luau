@@ -78,6 +78,9 @@ local function dump(i)
 		return out
 	end
 	for _, c in i:GetChildren() do
+		if c.ClassName == "BillboardGui" then
+			continue
+		end
 		table.insert(out.children, dump(c))
 	end
 	return out
@@ -114,6 +117,7 @@ shot("shop")
 UI("Phone").close()
 Engine.run(0.5)
 UI("Dealership").open()
+UI("Dealership").select("Titan")
 Engine.run(0.5)
 shot("dealership")
 UI("Dealership").close()

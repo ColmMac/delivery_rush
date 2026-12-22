@@ -301,6 +301,7 @@ if "vehicles" in args or "previews" in args:
     V = ["Hatchback", "DeliveryVan", "SportsSedan", "Performance", "Supercar"]
     # camera is on the FRONT side (+Y in Blender = -Z in Roblox)
     sheet(V, P + "vehicles.jpg", 13, (-16, 62, 24), (0, 0, 2), ry=-30)
+    sheet(["Bramble", "Colt", "Titan", "Aurora", "VoltEV", "BigStomper"], P + "vehicles_more.jpg", 14, (-22, 86, 32), (0, 0, 3), ry=-30)
     if "robloxparts" in args:
         sheet(V, P + "vehicles_parts.jpg", 13, (-24, 44, 20), (0, 0, 2), ry=-30, roblox=True)
         sheet(V, P + "vehicles_rear_parts.jpg", 13, (24, 44, 14), (0, 0, 2), ry=150, roblox=True)
@@ -349,8 +350,8 @@ if "thumbs" in args:      # car thumbnails for tests/uishots.js, same angle as s
         clear(); stage(3.0)
         scene.render.film_transparent = True
         link(build_asset(a, False) + text_objects(a["prims"]))
-        L, top = a["meta"]["length"], a["meta"]["bodyTop"]
-        k = max(L, top * 3.9) * 1.75 / math.sqrt(0.62 ** 2 + 0.38 ** 2 + 0.78 ** 2)
+        L, top = a["meta"]["length"], a["meta"]["cargo"][1]
+        k = (L * 1.75 + top * 0.7) / math.sqrt(0.62 ** 2 + 0.38 ** 2 + 0.78 ** 2)
         eye = R2B @ Vector((-0.62 * k, 0.38 * k + 2.2, -0.78 * k))
         os.makedirs(ROOT + "/build/ui", exist_ok=True)
-        render(f"{ROOT}/build/ui/car_{name}.png", eye, R2B @ Vector((0, top * 0.62, 0)), 58, (420, 260), 8)
+        render(f"{ROOT}/build/ui/car_{name}.png", eye, R2B @ Vector((0, top * 0.45, 0)), 58, (420, 260), 8)

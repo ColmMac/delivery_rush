@@ -13,7 +13,7 @@ PALETTE = {
     "yellow": "F7C948", "green": "4FB06D", "mint": "8FD3B6", "teal": "2FA39A", "sky": "7CC4EA",
     "blue": "3F7FD1", "navy": "2C4470", "purple": "7D62C4", "pink": "F2A3B8",
     "wood": "A9774A", "wooddark": "7A5233", "woodlight": "D2A46F",
-    "leaf": "5FAE57", "leaflight": "85C765", "leafdark": "3F8F50", "grass": "7DBB5C", "blossom": "F4B4C6",
+    "olive": "7E8C57", "burnt": "D9672E", "leaf": "5FAE57", "leaflight": "85C765", "leafdark": "3F8F50", "grass": "7DBB5C", "blossom": "F4B4C6",
     "glass": "9FD4E8", "glassdark": "35506B", "warm": "FFE3A3", "neonwhite": "FFFFFF", "neonred": "FF4B3E",
     "neonamber": "FFB03A", "accent": "19C37D", "water": "3E9CCB", "rubber": "22242A", "silver": "C9CED4",
 }

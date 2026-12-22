@@ -182,13 +182,16 @@ function Hud.start()
 		local profile = Store.get("Profile")
 		local novice = profile and profile.deliveries < 3
 		if not ride then
-			text = if Kit.touch then "Tap your car to drive" else "Walk to your car and press <b>E</b> to drive"
+			text = if Kit.touch then "Tap your car to drive" elseif Kit.device() == "pad" then "Walk to your car and press <b>X</b> to drive" else "Walk to your car and press <b>E</b> to drive"
+		elseif DriveController.stuckFor > 1.5 then
+			local device = Kit.device()
+			text = "Stuck? " .. (if device == "touch" then "Tap <b>Reset</b>" elseif device == "pad" then "Press <b>down</b> on the D-pad" else "Press <b>R</b>") .. " to get back on the road"
 		elseif d and d.stage == "ToPickup" and novice then
 			text = "Follow the arrows and stop inside the ring to load up"
 		elseif d and novice then
 			text = "Beat the clock for a speed tip. Stop in the green ring"
 		elseif not d and novice then
-			text = if Kit.touch then "Open 📱 <b>Jobs</b> and accept a delivery" else "Press <b>Q</b> and accept a delivery"
+			text = if Kit.touch then "Open 📱 <b>Jobs</b> and accept a delivery" elseif Kit.device() == "pad" then "Press <b>Y</b> and accept a delivery" else "Press <b>Q</b> and accept a delivery"
 		end
 		hintPill.Visible = text ~= ""
 		hint.Text = text

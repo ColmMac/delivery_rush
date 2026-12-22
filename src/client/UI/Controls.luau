@@ -3,6 +3,7 @@
 local UserInputService = game:GetService("UserInputService")
 
 local DriveController = require(script.Parent.Parent.Drive.DriveController)
+local Store = require(script.Parent.Parent.Store)
 local Input = require(script.Parent.Parent.Drive.Input)
 local Net = require(script.Parent.Parent.Net)
 local Kit = require(script.Parent.Kit)
@@ -63,14 +64,39 @@ function Controls.start()
 		request("ExitVehicle")
 	end)
 
+	-- on foot: one button brings the current car to you
+	local walk = Kit.screen("OnFoot", 8)
+	local function call()
+		local profile = Store.get("Profile")
+		if profile then
+			local ok, message = Net.call("SpawnVehicle", profile.equipped)
+			if not ok and message then
+				Toasts.notice(tostring(message), nil, "warn")
+			end
+		end
+	end
+	local callButton = Kit.button({
+		Parent = walk, Name = "Call", Text = if Kit.touch then "🚗  Call my car" else "🚗  Call my car   C", Size = UDim2.fromOffset(168, 40), TextSize = 15, BackgroundColor3 = C.bg,
+		AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -74),
+	}, call)
+	Kit.stroke(C.accent, 2, 0.2).Parent = callButton
+	Kit.scale().Parent = callButton
+
 	DriveController.onChanged(function(ride)
 		gui.Enabled = ride ~= nil
+		walk.Enabled = ride == nil
 		for field in Input.touch do
 			(Input.touch :: any)[field] = false
 		end
 	end)
 	UserInputService.InputBegan:Connect(function(input, processed)
-		if processed or not DriveController.ride then
+		if processed then
+			return
+		end
+		if not DriveController.ride then
+			if input.KeyCode == Enum.KeyCode.C or input.KeyCode == Enum.KeyCode.DPadUp then
+				call()
+			end
 			return
 		end
 		if input.KeyCode == Enum.KeyCode.F or input.KeyCode == Enum.KeyCode.ButtonB then

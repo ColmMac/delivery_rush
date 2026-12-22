@@ -71,7 +71,9 @@ local function forces(
 	end
 
 	-- steering -----------------------------------------------------------------------------------
-	local steerRate = if math.abs(input.steer) > math.abs(state.steer) then 4.5 else 7
+	-- the wheel turns in more gently at speed, so a tapped key nudges the car instead of darting
+	local pace = math.clamp(math.abs(vel:Dot(cf.LookVector)) / stats.topSpeed, 0, 1)
+	local steerRate = (if math.abs(input.steer) > math.abs(state.steer) then 5.2 - 1.9 * pace else 7) * (stats.steerRate or 1)
 	state.steer += math.clamp(input.steer - state.steer, -steerRate * dt, steerRate * dt)
 
 	local contact = grounded / 4
@@ -115,7 +117,7 @@ local function forces(
 		end
 
 		-- lateral grip ---------------------------------------------------------------------------
-		local grip = stats.grip * (if input.handbrake then 0.42 else 1)
+		local grip = stats.grip * (if input.handbrake then stats.drift or 0.42 else 1)
 		local side = math.clamp(-vr * 11, -grip, grip)
 		slip = math.clamp((math.abs(vr) - 4) / 14, 0, 1)
 		force += (forward * a + right * side) * mass * contact
@@ -131,8 +133,9 @@ local function forces(
 		local yawTorque = (-yaw - localAng.Y) * 9 * inertia.Y * contact
 
 		-- body language: squat under power, dive on the brakes, lean out of corners
-		local pitch = math.clamp(a / 90, -1, 1) * 9 * inertia.X
-		local roll = math.clamp(-side / 150, -1, 1) * 11 * inertia.Z
+		local lean = stats.lean or 1
+		local pitch = math.clamp(a / 90, -1, 1) * 9 * lean * inertia.X
+		local roll = math.clamp(-side / 150, -1, 1) * 11 * lean * inertia.Z
 		torque += cf:VectorToWorldSpace(Vector3.new(pitch, yawTorque, -roll))
 		state.airTime = 0
 	else

@@ -51,9 +51,18 @@ function DriveController.onChanged(callback: (Ride?) -> ())
 	table.insert(listeners, callback)
 end
 
+-- Called with the speed lost (studs/s) whenever the car hits something hard
+local impactListeners: { (number) -> () } = {}
+function DriveController.onImpact(callback: (number) -> ())
+	table.insert(impactListeners, callback)
+end
+
 local wet = 1 -- grip multiplier while it rains
 local overdrive = false -- gamepass
 local controls: any = nil
+local lastVelocity: Vector3? = nil
+local lastImpact = 0
+DriveController.stuckFor = 0 -- seconds of throttle without moving
 local function setCharacterControls(enabled: boolean)
 	-- the default PlayerModule would jump out of the seat on Space and draw its own thumbstick
 	if not controls then
@@ -133,9 +142,23 @@ local function simulate(ride: Ride, dt: number)
 	local chassis = ride.chassis
 	if chassis.Anchored then
 		ride.drive.Force, ride.turn.Torque = Vector3.zero, Vector3.zero
+		lastVelocity = nil
 		return -- the server is moving us
 	end
 	local input = Input.read()
+	local velocity = chassis.AssemblyLinearVelocity
+	if lastVelocity and os.clock() - lastImpact > 0.35 then
+		-- more speed gone in one frame than the brakes and tyres could take
+		local lost = (Vector3.new(lastVelocity.X, 0, lastVelocity.Z) - Vector3.new(velocity.X, 0, velocity.Z)).Magnitude - ride.stats.brake * 2 * dt
+		if lost > 9 and velocity.Magnitude < lastVelocity.Magnitude - 4 then
+			lastImpact = os.clock()
+			for _, listener in impactListeners do
+				task.spawn(listener, lost)
+			end
+		end
+	end
+	lastVelocity = velocity
+	DriveController.stuckFor = if math.abs(input.throttle) > 0.5 and velocity.Magnitude < 3 then DriveController.stuckFor + dt else 0
 	local cf = chassis.CFrame
 	local com = chassis.AssemblyCenterOfMass
 	local mass = chassis.AssemblyMass
@@ -187,7 +210,8 @@ function DriveController.start()
 			DriveController.ride = nil
 			DriveController.nitroActive = false
 			DriveController.telemetry = { forwardSpeed = 0, sideSpeed = 0, grounded = 0, steerAngle = 0, slip = 0 }
-			ride = nil
+			ride, lastVelocity = nil, nil
+			DriveController.stuckFor = 0
 			task.spawn(setCharacterControls, true)
 			for _, listener in listeners do
 				task.spawn(listener, nil)

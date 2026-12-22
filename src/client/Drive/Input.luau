@@ -22,6 +22,12 @@ local function axis(positive: boolean, negative: boolean): number
 	return (if positive then 1 else 0) - (if negative then 1 else 0)
 end
 
+-- Hold to look behind
+function Input.lookBack(): boolean
+	return key(Enum.KeyCode.C) and not UserInputService:GetFocusedTextBox()
+		or UserInputService.GamepadEnabled and UserInputService:IsGamepadButtonDown(Enum.UserInputType.Gamepad1, Enum.KeyCode.ButtonR3)
+end
+
 function Input.read(): { throttle: number, steer: number, handbrake: boolean, nitro: boolean }
 	local K = Enum.KeyCode
 	local throttle, steer, handbrake, nitro = 0, 0, false, false

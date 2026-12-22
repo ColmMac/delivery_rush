@@ -26,7 +26,7 @@ function VehicleStats.effective(id: string, upgrades: { [string]: number }?): an
 	out.accel *= 1 + 0.05 * (u.Engine or 0)
 	out.grip *= 1 + 0.05 * (u.Tyres or 0)
 	out.brake *= 1 + 0.08 * (u.Brakes or 0)
-	out.nitroSize = 1 + 0.15 * (u.Nitro or 0)
+	out.nitroSize = (out.nitro or 1) * (1 + 0.15 * (u.Nitro or 0))
 	return out
 end
 

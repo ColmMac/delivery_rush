@@ -147,4 +147,62 @@ def build():
         for z in (-5.2, 5.0):
             a.box(s * 1.8, 2.6, z, 3.4, 0.6, 0.8, "charcoal", "Metal"); a.cyl(s * 2.4, 2.6, z + 1.0, 0.7, 2.2, "yellow", "Metal")
     a.box(0, 8.75, -0.6, 5.6, 0.25, 0.8, "charcoal"); a.box(0, 3.2, -8.9, 7.0, 1.0, 0.8, "charcoal", "Metal")
+    # 8. Bramble: upright 4x4 with a spare on the back
+    a = vehicle("Bramble",
+                body=[(-7.5, 3.4), (-7.3, 4.4), (-6.6, 4.65), (-3.2, 4.8), (7.2, 4.9), (7.4, 3.6)],
+                lower=[(-7.8, 2.1), (-7.6, 2.7), (7.4, 2.7), (7.6, 2.1)],
+                cabin=[(-3.3, 4.7), (-2.3, 7.2), (-1.6, 7.45), (6.6, 7.45), (7.0, 4.8)], roof=(-2.1, 6.7, 7.5),
+                W=7.4, wheel=3.5, track=6.7, front=-4.8, back=4.6, color="olive", cabin_w=6.8, light_y=3.7, tail_y=3.7,
+                clearance=1.6, cargo=(0, 7.95, 2.4), seat=(-1.5, 2.3, 0.4, 0), rim="cream")
+    a.cyl(0, 4.7, 7.9, 3.0, 0.9, "rubber", axis="z"); a.cyl(0, 4.7, 8.05, 1.7, 0.9, "cream", axis="z")
+    a.box(0, 2.0, -7.9, 7.2, 0.8, 0.7, "charcoal", "Metal")
+    for s in (-1, 1):
+        a.box(s * 2.9, 7.85, 2.3, 0.25, 0.3, 7.6, "charcoal", "Metal"); a.box(s * 3.55, 1.7, 0, 0.7, 0.3, 5.0, "charcoal", "Metal")
+        a.cyl(s * 1.5, 7.9, -1.7, 0.9, 0.5, "neonamber", "Neon", axis="z", glow=True)
+    for z in (-0.8, 5.4):
+        a.box(0, 7.85, z, 6.0, 0.25, 0.3, "charcoal", "Metal")
+    # 9. Colt 72: long-bonnet muscle car with twin stripes
+    a = vehicle("Colt",
+                body=[(-9.2, 2.3), (-9.1, 3.4), (-7.6, 3.6), (-2.2, 3.85), (4.8, 4.0), (8.0, 3.85), (8.3, 3.4), (8.4, 2.4)],
+                lower=[(-9.3, 1.3), (-9.2, 1.8), (8.3, 1.8), (8.5, 1.3)],
+                cabin=[(-2.3, 3.75), (-0.2, 5.45), (0.8, 5.65), (2.6, 5.55), (6.9, 3.9)], roof=(-0.1, 2.7, 5.62),
+                W=7.7, wheel=3.1, track=6.7, front=-5.7, back=4.9, color="burnt", cabin_w=6.2, light_y=2.85, tail_y=3.1,
+                clearance=0.95, cargo=(0, 5.8, 1.2), seat=(-1.45, 0.95, 1.7, 12))
+    for s in (-1, 1):
+        a.box(s * 0.75, 3.62, -5.6, 0.8, 0.2, 6.4, "cream", rx=-2.5); a.box(s * 0.75, 5.72, 1.3, 0.8, 0.18, 2.7, "cream")
+        a.cyl(s * 2.3, 1.35, 8.4, 0.6, 0.8, "silver", "Metal", axis="z"); a.box(s * 3.88, 2.35, 0, 0.1, 0.22, 9.6, "cream")
+    a.box(0, 3.75, -4.6, 1.9, 0.6, 2.8, "charcoal"); a.box(0, 4.3, 7.9, 6.8, 0.25, 1.1, "burnt", paint=True, rx=-14)
+    a.box(0, 1.55, -9.35, 7.4, 0.45, 0.4, "silver", "Metal"); a.box(0, 1.55, 8.5, 7.4, 0.45, 0.4, "silver", "Metal")
+    # 10. Titan: cab-over box truck
+    a = vehicle("Titan",
+                body=[(-10.6, 3.4), (-10.5, 4.9), (-10.2, 5.4), (-5.4, 5.5), (-5.2, 3.5)],
+                lower=[(-10.9, 1.9), (-10.7, 2.7), (10.2, 2.7), (10.4, 1.9)],
+                cabin=[(-10.3, 5.3), (-9.4, 9.2), (-8.8, 9.5), (-5.6, 9.5), (-5.4, 5.4)], roof=(-9.2, -5.5, 9.55),
+                W=8.6, wheel=3.6, track=7.5, front=-7.2, back=6.0, color="navy", cabin_w=8.0, light_y=3.6, tail_y=2.95,
+                clearance=1.5, cargo=(0, 12.4, 3), seat=(-1.8, 3.2, -7.2, 0))
+    a.box(0, 2.7, 2.6, 8.4, 1.8, 15.4, "charcoal"); a.box(0, 4.4, 2.7, 8.8, 7.8, 15.2, "white")
+    a.box(0, 4.4, 2.7, 8.9, 0.4, 15.3, "silver", "Metal"); a.box(0, 11.8, 2.7, 8.9, 0.45, 15.3, "silver", "Metal")
+    a.box(0, 5.2, 2.7, 8.86, 1.0, 15.24, "navy", paint=True)
+    a.profile([(-8.6, 9.7), (-6.2, 11.6), (-5.2, 11.6), (-5.1, 9.7)], 9.6, 7.4, "navy", paint=True)
+    a.text(4.46, 8.9, 2.7, 11.5, 2.6, "DELIVERY RUSH", "navy", "white", ry=-90, key="static")
+    a.text(-4.46, 8.9, 2.7, 11.5, 2.6, "DELIVERY RUSH", "navy", "white", ry=90, key="static")
+    a.box(0, 4.8, 10.35, 7.8, 6.8, 0.12, "lightgrey", "Metal"); a.box(0, 5.8, 10.45, 0.8, 0.25, 0.15, "charcoal")
+    for s in (-1, 1):
+        a.box(s * 3.3, 2.95, 10.4, 1.5, 0.55, 0.4, "neonred", "Neon", glow=True, name="BrakeLight")
+        a.box(s * 2.6, 9.9, -9.0, 0.7, 0.3, 0.4, "neonamber", "Neon", glow=True); a.cyl(s * 4.0, 4.8, -4.8, 0.55, 6.2, "silver", "Metal")
+    a.meta.update(length=21.1, back=10.4)
+    # 11. Aurora: hypercar with a teardrop canopy and light blades
+    a = vehicle("Aurora",
+                body=[(-8.9, 1.2), (-8.6, 1.7), (-6.8, 2.6), (-5.4, 2.95), (-3.6, 2.6), (1.0, 2.75), (4.0, 3.3), (6.0, 3.45), (8.2, 3.0), (8.7, 2.5), (8.8, 1.7)],
+                lower=[(-9.2, 0.7), (-8.7, 1.1), (8.5, 1.1), (8.9, 0.7)],
+                cabin=[(-4.8, 2.5), (-1.8, 4.3), (-0.4, 4.6), (1.4, 4.5), (7.4, 3.1)], roof=(-1.6, 1.2, 4.55),
+                W=8.1, wheel=3.1, track=7.1, front=-5.6, back=5.2, color="white", cabin_w=4.9, light_y=1.95, tail_y=2.5,
+                rim="accent", clearance=0.62, cargo=(0, 4.8, 0.4), seat=(-1.2, 0.3, 0.3, 26), grille=False)
+    a.box(0, 3.35, 5.0, 0.2, 1.7, 6.4, "charcoal", rx=7)
+    a.box(0, 4.75, 8.2, 7.9, 0.22, 1.8, "charcoal", rx=-9)
+    a.box(0, 2.62, 8.75, 6.6, 0.18, 0.4, "neonred", "Neon", glow=True, name="BrakeLight"); a.box(0, 1.5, -8.86, 5.4, 0.14, 0.4, "accent", "Neon", glow=True)
+    for s in (-1, 1):
+        a.box(s * 2.6, 3.1, 8.1, 0.22, 1.8, 0.9, "charcoal", rx=14); a.box(s * 4.05, 1.25, 0, 0.1, 0.14, 7.2, "accent", "Neon", glow=True)
+        a.wedge(s * 3.75, 1.5, 2.4, 0.8, 1.4, 3.0, "charcoal"); a.box(s * 2.7, 0.75, -8.8, 2.6, 0.5, 0.5, "charcoal")
+        a.cyl(s * 0.5, 1.7, 8.75, 0.7, 0.5, "silver", "Metal", axis="z")
     return VEHICLES

@@ -214,13 +214,13 @@ local Progression = R("Progression")
 local cash, xp, minutes, deliveries, streak, owned = 500, 0, 0, 0, 0, 1
 local x, z = City.Points.hq.x, City.Points.hq.z
 local ladder, bought = {}, 0
-for i = 1, 5 do
-	ladder[i] = Vehicles.List[i]
+for i, id in { "Hatchback", "DeliveryVan", "SportsSedan", "Performance", "Supercar", "Aurora" } do
+	ladder[i] = Vehicles.ById[id]
 end
 local reached = {}
-while owned < 5 and deliveries < 2000 do
+while owned < 6 and deliveries < 3000 do
 	local level = Progression.fromXP(xp)
-	local offers = Jobs.offers(rng, x, z, level, owned)
+	local offers = Jobs.offers(rng, x, z, level, ladder[owned].tier)
 	table.sort(offers, function(a, b)
 		return a.payment / (a.distance + a.pickupDistance) > b.payment / (b.distance + b.pickupDistance)
 	end)
@@ -245,7 +245,7 @@ while owned < 5 and deliveries < 2000 do
 		bought += 1
 	end
 	local nextCar = ladder[owned + 1]
-	if bought == 8 and cash >= nextCar.price then
+	if bought == 8 and cash >= nextCar.price and level >= (nextCar.level or 1) then
 		bought = 0
 		cash -= nextCar.price
 		owned += 1
@@ -254,5 +254,6 @@ while owned < 5 and deliveries < 2000 do
 	end
 end
 check("first new car within 30 min, last one after 2-5 h of driving", reached[2] and reached[2] < 30 and reached[5] and reached[5] > 120 and reached[5] < 300, reached[5])
+check("the dearest car is a long-term goal, not an endless one", reached[6] and reached[6] < 720, reached[6])
 print(`\n{passed} passed, {failed} failed`)
 process.exit(if failed == 0 then 0 else 1)

@@ -1,17 +1,22 @@
 --!strict
 -- Chase camera: eases behind the car, widens with speed, can be orbited with right-drag / touch / stick.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local GuiService = game:GetService("GuiService")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local VehicleGeometry = require(ReplicatedStorage:WaitForChild("Shared").VehicleGeometry)
 local DriveController = require(script.Parent.DriveController)
+local Input = require(script.Parent.Input)
 
 local FollowCamera = {}
 
 local yaw, orbit, orbitPitch, lastOrbit = 0, 0, 0, 0
 local fov = 70
+local reach = 0 -- current distance behind the car; pulled in by walls, eased back out
+local shake = 0
+local cityParams: RaycastParams? = nil
 local touching: InputObject? = nil
 
 local function headingOf(cf: CFrame): number
@@ -26,6 +31,17 @@ local function turn(dx: number, dy: number)
 	orbit = wrap(orbit - dx * 0.006)
 	orbitPitch = math.clamp(orbitPitch + dy * 0.004, -0.25, 0.7)
 	lastOrbit = os.clock()
+end
+
+local function obstacles(): RaycastParams
+	local params = cityParams
+	if not params then
+		params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Include
+		params.FilterDescendantsInstances = { Workspace:FindFirstChild("City") :: Instance }
+		cityParams = params
+	end
+	return params :: RaycastParams
 end
 
 local function update(dt: number)
@@ -56,19 +72,24 @@ local function update(dt: number)
 	yaw = wrap(yaw + wrap(headingOf(cf) - yaw) * (1 - math.exp(-6.5 * dt)))
 	local g = VehicleGeometry[ride.id]
 	local distance = g.length * 1.25 + 3 + fraction * 3.5
-	local focus = cf.Position + Vector3.new(0, 3.4, 0)
-	local rotation = CFrame.Angles(0, yaw + orbit, 0) * CFrame.Angles(-0.2 - orbitPitch, 0, 0)
-	local offset = rotation * Vector3.new(0, 0, distance)
+	local behind = if Input.lookBack() then math.pi else 0
+	-- tall bodies need a higher viewpoint or they hide the road
+	local focus = cf.Position + Vector3.new(0, math.max(3.4, (g.cargo[2] - 3) * 0.85), 0)
+	local rotation = CFrame.Angles(0, yaw + orbit + behind, 0) * CFrame.Angles(-0.2 - orbitPitch, 0, 0)
+	local direction = rotation * Vector3.zAxis
 
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = { Workspace:FindFirstChild("City") :: Instance }
-	local hit = Workspace:Raycast(focus, offset * 1.05, params)
-	if hit then
-		offset = offset.Unit * math.max(5, hit.Distance - 0.8)
+	local hit = Workspace:Raycast(focus, direction * distance * 1.05, obstacles())
+	local clear = if hit then math.max(5, hit.Distance - 0.8) else distance
+	-- in at once so walls never fill the screen, out gently so passing a lamp post does not jolt
+	reach = if clear < reach then clear else reach + (clear - reach) * (1 - math.exp(-5 * dt))
+	local position = focus + direction * reach
+	local view = CFrame.lookAt(position, focus + rotation * Vector3.new(0, 0, -8))
+	if shake > 0.01 then
+		local t = os.clock() * 26
+		view *= CFrame.Angles(math.noise(t, 1) * shake * 0.05, math.noise(t, 2) * shake * 0.04, math.noise(t, 3) * shake * 0.05)
+		shake *= math.exp(-6 * dt)
 	end
-	local position = focus + offset
-	camera.CFrame = CFrame.lookAt(position, focus + rotation * Vector3.new(0, 0, -8))
+	camera.CFrame = view
 	local goal = 68 + fraction * 16 + (if DriveController.nitroActive then 9 else 0)
 	fov += (goal - fov) * (1 - math.exp(-5 * dt))
 	camera.FieldOfView = fov
@@ -79,10 +100,15 @@ function FollowCamera.start()
 		local camera = Workspace.CurrentCamera
 		if ride then
 			yaw = headingOf(ride.chassis.CFrame)
-			orbit, orbitPitch = 0, 0
+			orbit, orbitPitch, reach, shake = 0, 0, 0, 0
 		elseif camera then
 			camera.CameraType = Enum.CameraType.Custom
 			camera.FieldOfView = 70
+		end
+	end)
+	DriveController.onImpact(function(lost)
+		if not GuiService.ReducedMotionEnabled then
+			shake = math.clamp(lost / 40, 0.2, 1.2)
 		end
 	end)
 	UserInputService.InputBegan:Connect(function(input, processed)

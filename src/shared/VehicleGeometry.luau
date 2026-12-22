@@ -8,4 +8,8 @@ return {
 	Supercar = { width = 7.9, length = 16.8, front = -8.5, back = 8.3, wheel = 2.9, track = 6.95, axles = { -5.4, 4.8 }, clearance = 0.7, bodyTop = 3.65, seat = { 1.35, 0.45, 0.8, 24 }, cargo = { 0, 5, 0.6 } },
 	VoltEV = { width = 7.4, length = 15.8, front = -7.9, back = 7.9, wheel = 3, track = 6.5, axles = { -5.1, 5 }, clearance = 0.85, bodyTop = 3.9, seat = { 1.4, 0.85, 0.9, 14 }, cargo = { 0, 5.7, 1 } },
 	BigStomper = { width = 7.8, length = 16.3, front = -8.2, back = 8.1, wheel = 5, track = 8.2, axles = { -5.2, 5 }, clearance = 2.9, bodyTop = 6.3, seat = { 1.5, 4, 0.4, 0 }, cargo = { 0, 6.1, 5.2 } },
+	Bramble = { width = 7.4, length = 14.9, front = -7.5, back = 7.4, wheel = 3.5, track = 6.7, axles = { -4.8, 4.6 }, clearance = 1.6, bodyTop = 4.9, seat = { 1.5, 2.3, 0.4, 0 }, cargo = { 0, 7.95, 2.4 } },
+	Colt = { width = 7.7, length = 17.6, front = -9.2, back = 8.4, wheel = 3.1, track = 6.7, axles = { -5.7, 4.9 }, clearance = 0.95, bodyTop = 4, seat = { 1.45, 0.95, 1.7, 12 }, cargo = { 0, 5.8, 1.2 } },
+	Titan = { width = 8.6, length = 21.1, front = -10.6, back = 10.4, wheel = 3.6, track = 7.5, axles = { -7.2, 6 }, clearance = 1.5, bodyTop = 5.5, seat = { 1.8, 3.2, -7.2, 0 }, cargo = { 0, 12.4, 3 } },
+	Aurora = { width = 8.1, length = 17.7, front = -8.9, back = 8.8, wheel = 3.1, track = 7.1, axles = { -5.6, 5.2 }, clearance = 0.62, bodyTop = 3.45, seat = { 1.2, 0.3, 0.3, 26 }, cargo = { 0, 4.8, 0.4 } },
 }

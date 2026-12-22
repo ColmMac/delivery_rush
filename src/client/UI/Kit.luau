@@ -30,6 +30,15 @@ Kit.Medium = Enum.Font.GothamMedium
 
 Kit.touch = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
 
+-- Which kind of controls to name in hints right now: "keys", "pad" or "touch"
+function Kit.device(): string
+	if Kit.touch then
+		return "touch"
+	end
+	local last = UserInputService:GetLastInputType()
+	return if last == Enum.UserInputType.Gamepad1 then "pad" else "keys"
+end
+
 -- One ScreenGui per layer so popups can sit above the HUD
 function Kit.screen(name: string, order: number): ScreenGui
 	local gui = Instance.new("ScreenGui")

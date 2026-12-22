@@ -4,6 +4,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local DeliveryConfig = require(Shared.DeliveryConfig)
 local Format = require(Shared.Format)
 local MonetizationConfig = require(Shared.MonetizationConfig)
+local VehicleConfig = require(Shared.VehicleConfig)
 
 local Audio = require(script.Parent.Parent.Audio)
 local Purchases = require(script.Parent.Parent.Purchases)
@@ -132,6 +133,13 @@ function Toasts.start()
 			local t = DeliveryConfig.Types[id]
 			if t.minLevel == result.level then
 				Toasts.notice(`{t.icon} {t.name} unlocked`, t.blurb, "good")
+			end
+		end
+	end)
+	Store.on("LevelUp", function(result)
+		for _, stats in VehicleConfig.List do
+			if stats.level == result.level then
+				Toasts.notice(`🚗 {stats.name} unlocked`, `Now on sale at Rush Motors for {Format.money(stats.price)}`, "good")
 			end
 		end
 	end)

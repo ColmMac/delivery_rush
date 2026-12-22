@@ -27,3 +27,15 @@ Overnight session. Newest phase last. Test counts come from `tools/check.sh`.
 - Saved parts on containers, fences, lamps and pines. The city is 20,418 parts, up 5% from 19,369.
 - Checked: lint, 121 tests, Blender renders. The traffic lights are static until Phase 8.
 - Not checked: frame rate and streaming on a real device.
+
+## Phase 4: Vehicles
+
+- Four new cash vehicles, built with the existing generator: Bramble 4x4 (£4,800, fragile jobs), Colt 72 (£13,500, drifts), Titan 750 box truck (£34,000, slow, best pay per job) and Aurora X (£150,000, end goal).
+- Each car can now set its own drift grip, steering speed, body lean and nitro size. Cars that set nothing drive as before.
+- Steering turns in more gently at speed. Small taps no longer dart the car sideways.
+- Camera: higher behind tall vehicles, eases out after passing an obstacle, look-back (C or right stick click), a short shake on impact (off when reduced motion is on).
+- On foot: "Call my car" button (C or D-pad up) and a tag floating over the parked car. When the car is stuck, a hint explains how to reset.
+- Dearer cars need a courier level. The server enforces it and the showroom shows it. In the pacing simulation the level always arrives before the money does.
+- Showroom: turning preview, and a line saying what each car is good at.
+- Checked: 137 tests, including every car's handling at 60, 30 and 20 fps.
+- Not checked: how the cars feel to drive. That needs a person in Studio.

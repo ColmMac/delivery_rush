@@ -1,4 +1,9 @@
 {
+ "Aurora": {
+  "category": "Vehicles",
+  "objects": 7,
+  "triangles": 2212
+ },
  "Bench": {
   "category": "Props",
   "objects": 1,
@@ -24,6 +29,11 @@
   "objects": 1,
   "triangles": 72
  },
+ "Bramble": {
+  "category": "Vehicles",
+  "objects": 7,
+  "triangles": 2220
+ },
  "BusShelter": {
   "category": "Props",
   "objects": 2,
@@ -43,6 +53,11 @@
   "category": "Landmarks",
   "objects": 3,
   "triangles": 896
+ },
+ "Colt": {
+  "category": "Vehicles",
+  "objects": 7,
+  "triangles": 2168
  },
  "ConstructionFrame": {
   "category": "Landmarks",
@@ -328,6 +343,11 @@
   "category": "Vehicles",
   "objects": 7,
   "triangles": 2252
+ },
+ "Titan": {
+  "category": "Vehicles",
+  "objects": 7,
+  "triangles": 2300
  },
  "TowerCrane": {
   "category": "Landmarks",

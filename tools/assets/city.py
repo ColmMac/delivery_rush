@@ -368,12 +368,12 @@ def build(lib, vehicles):
                 put("Dealership", cx, iz1 - 44, 180, sign="RUSH MOTORS")
                 g.box(cx, SLAB - 0.05, iz1 - 8.5, 90, 0.12, 17, "paving", "Pavement", name="Path")
                 spawns.append(dict(kind="dealer", x=cx, z=LINES[r2 + 1] - half(r2 + 1) + 9))
-                for k, vid in enumerate(("DeliveryVan", "SportsSedan", "Performance", "Supercar")):
+                for k, vid in enumerate(("Bramble", "Colt", "Performance", "Supercar")):
                     px = ix0 + 22 + k * (iw - 44) / 3
                     g.cyl(px, SLAB - 0.05, iz0 + 24, 24, 0.7, "white", name="Plinth"); g.cyl(px, SLAB - 0.05, iz0 + 24, 25, 0.5, "accent", "Neon", glow=True, name="Plinth")
                     placements.append(dict(asset=vid, x=px, y=SLAB + 0.65, z=iz0 + 24, ry=-25, sign=None, display=True))
                 for dx in (-24, 24):
-                    placements.append(dict(asset="Hatchback" if dx < 0 else "Supercar", x=cx + dx, y=SLAB + 1.8, z=iz1 - 36, ry=200, sign=None, display=True))
+                    placements.append(dict(asset="SportsSedan" if dx < 0 else "Aurora", x=cx + dx, y=SLAB + 1.8, z=iz1 - 36, ry=200, sign=None, display=True))
                 for dx in (-62, 62):
                     put("TreeOak", cx + dx, iz1 - 16); put("Hedge", cx + dx, iz1 - 3)
             elif kind == "G":

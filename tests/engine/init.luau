@@ -710,6 +710,12 @@ end)
 method("UserInputService", "GetFocusedTextBox", function()
 	return nil
 end)
+method("UserInputService", "GetLastInputType", function()
+	return roblox.Enum.UserInputType.Keyboard
+end)
+method("UserInputService", "IsGamepadButtonDown", function()
+	return false
+end)
 method("UserInputService", "GetGamepadState", function()
 	return {}
 end)
