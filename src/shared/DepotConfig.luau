@@ -4,12 +4,12 @@
 local Depot = {
 	MinLevel = 5,
 	MaxCouriers = 10,
-	PayPerMinute = 30, -- per courier
+	PayPerMinute = 45, -- per courier
 	CapMinutes = 60, -- the safe holds this many minutes of income
 	OfflineShare = 0.25,
 	OfflineHours = 4,
 	FirstCost = 5000,
-	CostGrowth = 1.35,
+	CostGrowth = 1.28,
 }
 
 function Depot.cost(couriers: number): number

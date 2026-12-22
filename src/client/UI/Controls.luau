@@ -63,7 +63,7 @@ function Controls.start()
 		end
 	end
 	if Kit.touch then
-		local horn = Kit.button({ Parent = gui, Name = "Horn", Text = "📢", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 124, 1, -156), Size = UDim2.fromOffset(52, 52), BackgroundColor3 = C.bg, TextSize = 20, Radius = 26 }, honk)
+		local horn = Kit.button({ Parent = gui, Name = "Horn", Text = "📢", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -254, 1, -132), Size = UDim2.fromOffset(52, 52), BackgroundColor3 = C.bg, TextSize = 20, Radius = 26 }, honk)
 		Kit.scale().Parent = horn
 	end
 	local row = Kit.new("Frame", {

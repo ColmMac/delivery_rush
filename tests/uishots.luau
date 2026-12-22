@@ -102,6 +102,14 @@ do -- a mid-game job list with every kind of badge
 	service("ReplicatedStorage").Remotes.State:FireClient(player, "Offers", { jobs = jobs, refreshAt = 0 })
 	Engine.run(0.2)
 end
+local seasoned = { data.xp, data.deliveries }
+data.xp, data.deliveries = 0, 0
+S("VehicleService").seat(player)
+S("EconomyService").pushProfile(player)
+Engine.run(1)
+shot("first")
+data.xp, data.deliveries = seasoned[1], seasoned[2]
+S("EconomyService").pushProfile(player)
 UI("Phone").open("Jobs")
 Engine.run(0.8)
 shot("jobs")

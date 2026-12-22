@@ -183,6 +183,12 @@ local function deliver(job)
 	return done and Data.get(player).deliveries == before + 1, seconds
 end
 
+print("onboarding")
+local Onboarding, Coach = CL("UI", "Onboarding"), player.PlayerGui.Onboarding
+Engine.run(0.5)
+check("checklist shows for a new player, now on step 2", Coach.FirstShift.Visible and Onboarding.step(false, true, 1) == 2 and not Coach.NextCar.Visible)
+check("steps follow the delivery", Onboarding.step(false, false, 1) == 1 and Onboarding.step(false, false, 2) == 2 and Onboarding.step({ stage = "ToPickup" }, true, 2) == 3 and Onboarding.step({ stage = "ToDropoff" }, true, 3) == 4)
+
 print("deliveries")
 local count = tonumber(process.args[1]) or 4
 local cash0 = Data.get(player).cash
@@ -209,6 +215,9 @@ for i = 1, count do
 	end
 	Engine.run(1)
 end
+local welcome = serverEnv.require(Shared.GameConfig).FirstDeliveryBonus
+check("welcome bonus paid once", Data.get(player).cash >= cash0 + Data.get(player).earned + welcome and Data.get(player).cash < cash0 + Data.get(player).earned + welcome * 2 + 900, Data.get(player).cash - Data.get(player).earned)
+check("checklist gives way to a next-car goal", not Coach.FirstShift.Visible and Coach.NextCar.Visible and Onboarding.goal(Store.get("Profile")).id == "DeliveryVan")
 check("money earned", Data.get(player).cash > cash0)
 check("most deliveries on time", onTime >= count * 0.7, onTime)
 check(string.format("stays upright (max tilt %.3f) and on roads (%.1f%% off), top %.0f studs/s", stats.maxRoll, stats.off / stats.samples * 100, stats.top), stats.maxRoll < 0.1 and stats.off / stats.samples < 0.05)
@@ -462,6 +471,7 @@ Events.finish()
 Engine.studio = false
 
 print("depot")
+local R_DEPOT = serverEnv.require(Shared.DepotConfig)
 data.cash, data.xp = 12000, 0
 Economy.pushProfile(player)
 check("depot locked at level 1", not remote("HireCourier"))
@@ -469,18 +479,18 @@ data.xp = 5000
 Engine.run(0.5)
 check("hire charges the listed price", remote("HireCourier") and data.cash == 7000 and data.depot.couriers == 1, data.cash)
 Engine.run(0.5)
-check("second courier costs more", remote("HireCourier") and data.cash == 250, data.cash)
+check("second courier costs more", remote("HireCourier") and data.cash == 7000 - R_DEPOT.cost(1), data.cash)
 Engine.run(0.5)
 check("cannot hire without cash", not remote("HireCourier"))
 Engine.skip(120)
 Engine.run(5)
 c0 = data.cash
-check("couriers earn at the stated rate", data.depot.banked > 0 and data.depot.banked <= 2 * 30 * 3, data.depot.banked)
+check("couriers earn at the stated rate", data.depot.banked > 0 and data.depot.banked <= 2 * R_DEPOT.PayPerMinute * 3, data.depot.banked)
 check("collect pays the safe out once", remote("CollectDepot") and data.cash > c0 and data.depot.banked < 1)
 Engine.run(0.6)
 data.depot.banked, data.depot.seen = 0, os.time() - 100 * 3600
 S("DepotService").addPlayer(player)
-check("offline pay is capped", math.abs(data.depot.banked - 3600) < 1, data.depot.banked)
+check("offline pay is capped", math.abs(data.depot.banked - R_DEPOT.cap(data.depot.couriers)) < 1, data.depot.banked)
 data.depot.banked, data.depot.seen = 0, data.depot.seen + 9999
 S("DepotService").addPlayer(player)
 check("clock going backwards pays nothing", data.depot.banked == 0)

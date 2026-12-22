@@ -43,7 +43,7 @@ local Types: { [string]: DeliveryType } = {
 	Express = {
 		id = "Express", blurb = "Tight clock, better pay", name = "Express", icon = "⚡", color = Color3.fromRGB(243, 156, 61),
 		minLevel = 2, minTier = 1, weight = 7, distance = { 450, 1500 },
-		basePay = 105, payPerStud = 0.17, refSpeed = 38, grace = 11, difficulty = 3, xp = 40,
+		basePay = 110, payPerStud = 0.18, refSpeed = 43, grace = 10, difficulty = 3, xp = 40,
 		pickups = { "Restaurant", "Shop" }, dropoffs = { "House", "Office" },
 	},
 	LongDistance = {
@@ -55,7 +55,7 @@ local Types: { [string]: DeliveryType } = {
 	VIP = {
 		id = "VIP", blurb = "Picky clients, big tips", name = "VIP", icon = "👑", color = Color3.fromRGB(232, 184, 48),
 		minLevel = 5, minTier = 3, weight = 5, distance = { 800, 2300 },
-		basePay = 240, payPerStud = 0.27, refSpeed = 50, grace = 12, difficulty = 4, xp = 90,
+		basePay = 215, payPerStud = 0.21, refSpeed = 58, grace = 10, difficulty = 4, xp = 90,
 		pickups = { "Restaurant", "Shop", "Office" }, dropoffs = { "Office", "House" },
 	},
 	MultiDrop = {
@@ -79,7 +79,7 @@ local Types: { [string]: DeliveryType } = {
 	Secure = {
 		id = "Secure", blurb = "Raiders WILL come for this", name = "Secure cargo", icon = "🚨", color = Color3.fromRGB(226, 80, 74),
 		minLevel = 4, minTier = 1, weight = 4, distance = { 900, 2200 },
-		basePay = 260, payPerStud = 0.24, refSpeed = 34, grace = 18, difficulty = 5, xp = 100,
+		basePay = 230, payPerStud = 0.21, refSpeed = 34, grace = 18, difficulty = 5, xp = 100,
 		pickups = { "Warehouse", "Office" }, dropoffs = { "Office", "House" },
 	},
 }
@@ -106,6 +106,7 @@ return {
 	LevelPayBonus = 0.02, -- per level above 1
 	LevelTimeCut = 0.012, -- time limits tighten per level ...
 	MinTimeFactor = 0.8, -- ... but never below this
+	MinTimeLimit = 16, -- seconds, however short and rushed the job
 	SpeedTip = 0.35, -- max tip, scaled by time left
 	StreakBonus = 0.03, -- per consecutive on-time delivery
 	StreakCap = 10,

@@ -15,8 +15,9 @@ VehicleStats.Upgrades = {
 
 -- Upgrades cost a slice of the car's value so they stay relevant for every tier
 function VehicleStats.upgradeCost(id: string, level: number): number
-	local base = math.max(VehicleConfig.ById[id].price, 1500)
-	return math.floor(base * (0.05 + 0.035 * level) / 25 + 0.5) * 25
+	local car = VehicleConfig.ById[id]
+	local base = if car.pass then 8000 else math.max(car.price, 1500)
+	return math.floor(base * (0.04 + 0.022 * level) / 25 + 0.5) * 25
 end
 
 function VehicleStats.effective(id: string, upgrades: { [string]: number }?): any

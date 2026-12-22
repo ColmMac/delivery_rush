@@ -12,6 +12,7 @@ local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local DeliveryConfig = require(Shared.DeliveryConfig)
 local Format = require(Shared.Format)
+local GameConfig = require(Shared.GameConfig)
 local MonetizationConfig = require(Shared.MonetizationConfig)
 local RewardConfig = require(Shared.RewardConfig)
 local RoadNetwork = require(Shared.RoadNetwork)
@@ -193,6 +194,10 @@ local function complete(player: Player, session: Session, active: Active, vehicl
 	end
 	for stat, amount in stats do
 		QuestService.progress(player, stat, amount)
+	end
+	if data.deliveries == 1 then
+		EconomyService.grant(player, GameConfig.FirstDeliveryBonus, 0)
+		Network.send(player, "Notice", { title = "First delivery done!", body = `Welcome bonus +{Format.money(GameConfig.FirstDeliveryBonus)}. Rush Motors sells faster cars`, tone = "good" })
 	end
 	local streak = data.streak
 	local reward = if payout.onTime then RewardConfig.StreakRewards[streak] or (if streak > 20 and streak % RewardConfig.StreakEvery == 0 then RewardConfig.StreakRepeat else nil) else nil

@@ -91,3 +91,26 @@ Overnight session. Newest phase last. Test counts come from `tools/check.sh`.
 - **No asset IDs were invented.** Every `id` in `SoundConfig` is still 0. Until the wavs are uploaded, one-shot sounds fall back to files bundled with Roblox, and the engine, skid, rain, city and night loops are silent.
 
 **Needs Studio**: whether each bundled fallback file still exists in the current client, and the volume balance.
+
+## Phase 10 – Economy balancing
+
+`tools/economy/report.luau` prints income per minute by job type and car, upgrade payback and courier payback. It assumes a player who averages 62% of top speed; nobody has played this to confirm it.
+
+| Finding | Change |
+|---|---|
+| VIP paid about 1.7x the next best ordinary job per minute | Base £240 → £215, per stud 0.27 → 0.21, tighter clock |
+| Secure cargo came second by a wide margin | Base £260 → £230, per stud 0.24 → 0.21 |
+| Express was almost never late, so "tight clock" was untrue | Reference speed 38 → 43, slightly higher pay; never less than 16 s |
+| Maxing all four parts cost about 3x the car | Upgrade cost cut by about 30% |
+| Gamepass cars were upgraded at starter-car prices (£800 for a tier 4 engine) | They now count as an £8,000 car |
+| The tenth courier needed 41 hours to repay itself | £45 a minute instead of £30, price growth 1.28 instead of 1.35; the tenth now takes 17 hours |
+
+Pacing after the changes: second car at about 8 minutes, Strada 22, Kestrel 50, Zenith 121, Aurora 231. Starting money stays at £500.
+
+**Recommended next, once there are real players**: compare measured pay per minute with the report, and tighten Standard and Long haul clocks, which are still generous.
+
+## Phase 11 – Onboarding
+
+- A four-step "first shift" checklist (get in, accept, collect, drop off) runs until the first delivery. On phones it is a single line. Nothing blocks the player and there is no pop-up to dismiss.
+- The first delivery pays a £500 welcome bonus, once, from the server.
+- Afterwards the same spot shows the next car to save for. When it is affordable, N or a tap points the GPS at Rush Motors.

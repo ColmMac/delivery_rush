@@ -3,6 +3,7 @@
 return {
 	Currency = "£",
 	StartingCash = 500,
+	FirstDeliveryBonus = 500, -- brings the second car within reach of the first session
 	ResprayCost = 250,
 	StarterVehicle = "Hatchback",
 
