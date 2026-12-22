@@ -39,20 +39,30 @@
   "objects": 1,
   "triangles": 388
  },
+ "Cinema": {
+  "category": "Landmarks",
+  "objects": 3,
+  "triangles": 896
+ },
+ "ConstructionFrame": {
+  "category": "Landmarks",
+  "objects": 1,
+  "triangles": 760
+ },
  "ContainerBlue": {
   "category": "Props",
   "objects": 1,
-  "triangles": 460
+  "triangles": 364
  },
  "ContainerRed": {
   "category": "Props",
   "objects": 1,
-  "triangles": 460
+  "triangles": 364
  },
  "ContainerTeal": {
   "category": "Props",
   "objects": 1,
-  "triangles": 460
+  "triangles": 364
  },
  "Dealership": {
   "category": "Dealership",
@@ -74,10 +84,30 @@
   "objects": 2,
   "triangles": 876
  },
+ "Dumpster": {
+  "category": "Props",
+  "objects": 1,
+  "triangles": 100
+ },
  "Fence": {
   "category": "Props",
   "objects": 1,
-  "triangles": 156
+  "triangles": 112
+ },
+ "FerrisWheel": {
+  "category": "Landmarks",
+  "objects": 2,
+  "triangles": 2552
+ },
+ "FireStation": {
+  "category": "Landmarks",
+  "objects": 3,
+  "triangles": 1080
+ },
+ "FoodTruck": {
+  "category": "Props",
+  "objects": 1,
+  "triangles": 420
  },
  "Fountain": {
   "category": "Props",
@@ -98,6 +128,11 @@
   "category": "Props",
   "objects": 1,
   "triangles": 88
+ },
+ "Hospital": {
+  "category": "Landmarks",
+  "objects": 2,
+  "triangles": 1588
  },
  "HouseCottageBlue": {
   "category": "Houses",
@@ -129,6 +164,26 @@
   "objects": 2,
   "triangles": 800
  },
+ "Hydrant": {
+  "category": "Props",
+  "objects": 1,
+  "triangles": 92
+ },
+ "Library": {
+  "category": "Landmarks",
+  "objects": 2,
+  "triangles": 1088
+ },
+ "Lighthouse": {
+  "category": "Landmarks",
+  "objects": 2,
+  "triangles": 856
+ },
+ "MarketStall": {
+  "category": "Props",
+  "objects": 1,
+  "triangles": 316
+ },
  "OfficeBlock": {
   "category": "Offices",
   "objects": 3,
@@ -159,6 +214,26 @@
   "objects": 7,
   "triangles": 2100
  },
+ "PetrolStation": {
+  "category": "Landmarks",
+  "objects": 3,
+  "triangles": 952
+ },
+ "PhoneBox": {
+  "category": "Props",
+  "objects": 2,
+  "triangles": 220
+ },
+ "PicnicTable": {
+  "category": "Props",
+  "objects": 1,
+  "triangles": 60
+ },
+ "Playground": {
+  "category": "Props",
+  "objects": 1,
+  "triangles": 472
+ },
  "PostBox": {
   "category": "Props",
   "objects": 1,
@@ -177,17 +252,32 @@
  "RestaurantNoodle": {
   "category": "Restaurants",
   "objects": 2,
-  "triangles": 1772
+  "triangles": 2040
  },
  "RestaurantPizza": {
   "category": "Restaurants",
   "objects": 2,
   "triangles": 2272
  },
+ "Sailboat": {
+  "category": "Props",
+  "objects": 1,
+  "triangles": 108
+ },
+ "SandwichBoard": {
+  "category": "Props",
+  "objects": 1,
+  "triangles": 24
+ },
+ "School": {
+  "category": "Landmarks",
+  "objects": 2,
+  "triangles": 840
+ },
  "ShopBakery": {
   "category": "Shops",
   "objects": 2,
-  "triangles": 1816
+  "triangles": 2084
  },
  "ShopConvenience": {
   "category": "Shops",
@@ -197,7 +287,7 @@
  "ShopElectronics": {
   "category": "Shops",
   "objects": 2,
-  "triangles": 1772
+  "triangles": 2040
  },
  "ShopFlorist": {
   "category": "Shops",
@@ -227,17 +317,32 @@
  "StreetLamp": {
   "category": "Props",
   "objects": 2,
-  "triangles": 164
+  "triangles": 152
+ },
+ "StreetName": {
+  "category": "Signs",
+  "objects": 1,
+  "triangles": 60
  },
  "Supercar": {
   "category": "Vehicles",
   "objects": 7,
   "triangles": 2252
  },
+ "TowerCrane": {
+  "category": "Landmarks",
+  "objects": 1,
+  "triangles": 1092
+ },
  "TrafficCone": {
   "category": "Props",
   "objects": 1,
   "triangles": 120
+ },
+ "TrafficLight": {
+  "category": "Signals",
+  "objects": 1,
+  "triangles": 384
  },
  "TreeBirch": {
   "category": "Props",
@@ -257,7 +362,7 @@
  "TreePine": {
   "category": "Props",
   "objects": 1,
-  "triangles": 156
+  "triangles": 124
  },
  "VoltEV": {
   "category": "Vehicles",

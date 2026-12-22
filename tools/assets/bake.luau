@@ -19,7 +19,7 @@ local function cframe(p, base)
 	return if base then base * cf else cf
 end
 
-local function partFrom(p, base, sign)
+local function partFrom(p, base, sign, sign2)
 	count += 1
 	local part = Instance.new(if p.shape == "wedge" then "WedgePart" else "Part")
 	if p.shape == "cyl" then
@@ -57,7 +57,7 @@ local function partFrom(p, base, sign)
 		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 		gui.PixelsPerStud = if p.size[1] < 5 then 60 else 24
 		gui.LightInfluence = 0.6
-		gui.MaxDistance = 700
+		gui.MaxDistance = if p.size[1] < 12 then 220 else 700 -- small print is unreadable from far away
 		local label = Instance.new("TextLabel")
 		label.Name = "Label"
 		label.BackgroundTransparency = 1
@@ -66,7 +66,7 @@ local function partFrom(p, base, sign)
 		label.FontFace = roblox.Font.fromEnum(Enum.Font.GothamBlack)
 		label.TextScaled = true
 		label.TextColor3 = Color3.fromRGB(p.fgrgb[1], p.fgrgb[2], p.fgrgb[3])
-		label.Text = if sign and p.key == "sign" then sign else p.text
+		label.Text = if sign and p.key == "sign" then sign elseif sign2 and p.key == "sign2" then sign2 else p.text
 		label.Parent = gui
 		gui.Parent = part
 	end
@@ -80,10 +80,10 @@ local function newModel(name, parent)
 	return m
 end
 
-local function fill(parent, asset, base, sign)
+local function fill(parent, asset, base, sign, sign2)
 	for _, p in asset.prims do
 		if not p.wheel then
-			partFrom(p, base, sign).Parent = parent
+			partFrom(p, base, sign, sign2).Parent = parent
 		end
 	end
 end
@@ -101,7 +101,10 @@ for _, place in data.city.placements do
 	model:SetAttribute("Asset", place.asset)
 	local base = CFrame.new(place.x, place.y, place.z) * CFrame.Angles(0, math.rad(place.ry), 0)
 	model.WorldPivot = base
-	fill(model, asset, base, place.sign)
+	for name, value in place.attrs or {} do
+		model:SetAttribute(name, value)
+	end
+	fill(model, asset, base, place.sign, place.sign2)
 	if place.display then
 		for _, p in asset.prims do
 			if p.wheel then

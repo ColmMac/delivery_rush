@@ -15,6 +15,8 @@ PLAN = ["RrPPrR",
         "RhDGHr",
         "PrHRWw",
         "rRhWWW"]
+# junctions with traffic lights, as (column, row) on LINES
+SIGNALS = [(2, 2), (3, 2), (4, 2), (2, 3), (3, 3), (4, 3), (3, 4), (2, 4), (4, 4), (3, 5)]
 REMOVED = [("v", 3, 0), ("v", 5, 5), ("h", 1, 4)]   # road segments swallowed by merged blocks
 
 
@@ -28,8 +30,8 @@ def build(lib, vehicles):
     placements, locations, spawns = [], [], []
     removed = {(k, a, b) for k, a, b in REMOVED}
 
-    def put(name, x, z, ry=0, y=SLAB, sign=None):
-        placements.append(dict(asset=name, x=round(x, 2), y=y, z=round(z, 2), ry=ry, sign=sign))
+    def put(name, x, z, ry=0, y=SLAB, sign=None, **extra):
+        placements.append(dict(asset=name, x=round(x, 2), y=y, z=round(z, 2), ry=ry, sign=sign, **extra))
 
     def local(cx, cz, ry, dx, dz):
         s = {0: 1, 180: -1}[ry]
@@ -63,22 +65,26 @@ def build(lib, vehicles):
                     else:
                         g.box(mid + along, h0, p + off, l, h, w, col, mat, **kw)
                 road(0, 0, hw * 2, ln, TOP - 0.5, 0.5, "asphalt", "Asphalt", name="Road")
-                n = int(ln // 24)
+                n = int(ln // 30)
+                clear = ln - 34                          # keep the centre line out of the crossings
                 for k in range(n):
-                    road(0, -ln / 2 + (k + 0.5) * ln / n, 0.7, 10, TOP, 0.05, "white", collide=False, name="Marking")
+                    road(0, -clear / 2 + (k + 0.5) * clear / n, 0.7, 11, TOP, 0.05, "white", collide=False, name="Marking")
                 for s in (-1, 1):
                     road(s * (hw - 1.4), 0, 0.5, ln, TOP, 0.05, "yellow" if i == 3 else "white", collide=False, name="Marking")
                     if hw == RING:
                         for k in range(n // 2):
-                            road(s * 12.5, -ln / 2 + (k + 0.5) * ln / (n // 2), 0.5, 7, TOP, 0.05, "white", collide=False, name="Marking")
+                            road(s * 12.5, -ln / 2 + (k + 0.5) * ln / (n // 2), 0.5, 9, TOP, 0.05, "white", collide=False, name="Marking")
                 # zebra crossings in the middle of town
                 if 1 <= i <= 5 and hw != RING:
                     for e, end in ((-1, j), (1, j + 1)):
+                        # stop line across the left-hand lane of whoever is arriving
+                        lane = hw / 2 * (e if kind == "v" else -e)
+                        road(lane, e * (ln / 2 - (2 if end in (0, 6) else 11)), hw - 2.4, 1.1, TOP, 0.05, "white", collide=False, name="Marking")
                         if end in (0, 6):
                             continue
-                        m = 6 if hw == AVENUE else 5
+                        m = 9 if hw == AVENUE else 7
                         for k in range(m):
-                            road((k - (m - 1) / 2) * (hw * 2 - 6) / m, e * (ln / 2 - 5), 3.0, 6, TOP, 0.06, "white", collide=False, name="Marking")
+                            road((k - (m - 1) / 2) * (hw * 2 - 4) / m, e * (ln / 2 - 5), 2.7, 7, TOP, 0.06, "white", collide=False, name="Marking")
         for j, q in enumerate(LINES):
             g.box(p, TOP - 0.5, q, half(i) * 2, 0.5, half(j) * 2, "asphalt", "Asphalt", name="Road")
     # continuous outer kerb + pavement around the ring road
@@ -107,7 +113,7 @@ def build(lib, vehicles):
              ("ShopConvenience", "FRESH BASKET", "Fresh Basket"), ("ShopElectronics", "TICK TOCK", "Tick Tock Watches"),
              ("ShopBakery", "TOY BOX", "The Toy Box"), ("ShopConvenience", "SPORTS HUB", "Sports Hub"),
              ("ShopFlorist", "GLOW BEAUTY", "Glow Beauty"), ("ShopElectronics", "VINYL VAULT", "Vinyl Vault"),
-             ("ShopBakery", "HOME & HUE", "Home & Hue"), ("ShopConvenience", "PHARMACY", "High Street Pharmacy"),
+             ("ShopBakery", "HOME & HUE", "Home & Hue"), ("ShopConvenience", "PHARMACY", "High Street Pharmacy", "Medical"),
              ("ShopFlorist", "THREADS", "Threads Clothing"), ("ShopElectronics", "FIX IT", "Fix It Tools")]
     offs = [("OfficeTower", "SKYLINE TOWER", "Skyline Tower"), ("OfficeCobalt", "COBALT WORKS", "Cobalt Works"),
             ("OfficeBlock", "MERIDIAN HOUSE", "Meridian House"), ("OfficeCobalt", "QUAYSIDE ONE", "Quayside One"),
@@ -116,8 +122,14 @@ def build(lib, vehicles):
            ("WarehouseSand", "HARBOURSIDE", "Harbourside Storage"), ("WarehouseBlue", "COLDCHAIN", "ColdChain Depot"),
            ("WarehouseGrey", "BIG CRATE", "Big Crate Supplies"), ("WarehouseSand", "TIMBERLINE", "Timberline Yard"),
            ("WarehouseBlue", "SWIFTSTORE", "SwiftStore")]
+    civic = [("Hospital", "ST BLOOM HOSPITAL", "St Bloom Hospital", "Medical"), ("Cinema", "RITZ", "The Ritz Cinema", "Civic"),
+             ("PetrolStation", "RUSH FUEL", "Rush Fuel", "Civic"), ("School", "SUNNYSIDE", "Sunnyside School", "Civic"),
+             ("FireStation", "FIRE STATION", "Fire Station", "Civic"), ("Library", "TOWN LIBRARY", "Town Library", "Civic")]
+    boards = iter(["DRIVE FAST. TIP FASTER.", "LOST CAT: ANSWERS TO GARY", "NOODLE NOOK: STILL HOT", "RAIDERS? NOT TODAY.", "RITZ: THE LAST PARCEL", "RUSH ARENA OPENS SOON",
+                   "THIS WAY UP", "RUSH FUEL: SNACKS INSIDE"])
+    specials = ["TODAY: 2 FOR 1", "FRESH AT 9", "COURIERS EAT FREE*", "*NOT REALLY", "OPEN LATE", "ASK ABOUT GARY"]
     trees = ["TreeOak", "TreeBirch", "TreeOak", "TreeBlossom", "TreePine"]
-    it = {k: iter(v) for k, v in dict(food=food, shops=shops, offs=offs, whs=whs).items()}
+    it = {k: iter(v) for k, v in dict(food=food, shops=shops, offs=offs, whs=whs, civic=civic).items()}
     counters = {}
     alternating = [0]
 
@@ -213,7 +225,7 @@ def build(lib, vehicles):
                     g.box(cx, SLAB - 0.05, cz, iw - 20, 0.12, 9, "paving", "Pavement", name="Path")
                     g.box(cx, SLAB - 0.05, cz, 9, 0.16, 220, "paving", "Pavement", name="Path")
                     g.cyl(cx, SLAB - 0.02, cz, 44, 0.24, "paving", "Pavement", name="Path")
-                    put("Fountain", cx, cz)
+                    put("Fountain", cx, cz); put("Playground", cx + 52, cz)
                     for s in (-1, 1):
                         for k in (-1, 1):
                             put("Gazebo" if s * k > 0 else "TreeOak", cx + s * 50, cz + k * 55)
@@ -232,19 +244,57 @@ def build(lib, vehicles):
                         for k in range(4):
                             put("Bollard", cx - 60 + k * 14, fz - 2)
                         continue
+                    row = []
                     for k in range(3):
-                        v, what = next_commercial()
+                        row.append(next_commercial())
+                    if not any(v for v, _ in row):               # out of shops: two landmarks share the frontage
+                        g.box(cx, SLAB - 0.05, fz + side * 40, iw - 6, 0.12, 78, "lightgrey", "Pavement", name="Plaza")
+                        for dx in (-46, 46):
+                            v = next(it["civic"])
+                            put(v[0], cx + dx, fz + side * 40, ry, sign=v[1])
+                            location(v[2], v[3], cx + dx, side, line)
+                        put("Hydrant", cx, fz + side * 2, ry); put("PhoneBox", cx + 5, fz + side * 3, ry)
+                        continue
+                    for k in range(3):
+                        v, what = row[k]
                         px = ix0 + (k + 0.5) * iw / 3
                         if not v:
                             put(rnd.choice(trees), px, fz + side * 22); put("Bench", px + 8, fz + side * 16, ry)
                             put("Fountain" if k == 1 else rnd.choice(trees), px, fz + side * 44)
                             continue
                         put(v[0], px, fz + side * 30, ry, sign=v[1])
-                        location(v[2], what, px, side, line)
+                        location(v[2], v[3] if len(v) > 3 else what, px, side, line)
+                        if rnd.random() < 0.5:
+                            put("SandwichBoard", px - 8, fz + side * 5, ry, sign=rnd.choice(specials))
+                        put("Dumpster", px + rnd.choice([-12, 12]), fz + side * 54, ry + 180)
                         if what == "Restaurant":
                             put("CafeTable", px - 14, fz + side * 4.5); put("CafeTable", px + 14, fz + side * 4.5)
                         else:
                             put(rnd.choice(["PostBox", "Bin"]), px + 14, fz + side * 2.6, ry)
+                # the yard behind the shops: a market square or a shared car park, reached by a lane between the units
+                if not lot:
+                    if (r + c) % 2 == 0 or r == 4:
+                        g.box(cx, SLAB - 0.05, cz, 120, 0.14, 44, "cream", "Pavement", name="Plaza")
+                        g.cyl(cx, SLAB - 0.02, cz, 24, 0.2, "coral", "Pavement", name="Plaza")
+                        for dx in (-46, -31, 31, 46):
+                            put("MarketStall", cx + dx, cz + 13, 0); put("MarketStall", cx + dx, cz - 13, 180)
+                        put("FoodTruck", cx, cz + 1, 90)
+                        for dx in (-13, 13):
+                            put("PicnicTable", cx + dx, cz - 14, 0)
+                        for s in (-1, 1):
+                            put("TreeBlossom", cx + s * 66, cz + 12); put("TreeOak", cx + s * 66, cz - 12); put("StreetLamp", cx + s * 57, cz, 90 * s)
+                    else:
+                        g.box(cx, SLAB - 0.05, cz, 128, 0.14, 54, "asphalt", "Asphalt", name="CarPark")
+                        for s in (-1, 1):
+                            for k in range(7):
+                                lx = cx - 57 + k * 12
+                                g.box(lx, SLAB + 0.05, cz + s * 17, 0.5, 0.1, 18, "white", collide=False, name="Marking")
+                                if k < 6 and rnd.random() < 0.45:
+                                    put(rnd.choice(["ParkedCoral", "ParkedNavy", "ParkedCream", "ParkedVan"]), lx + 6, cz + s * 17, rnd.choice([0, 180]))
+                            put("StreetLamp", cx + s * 70, cz, 90 * s)
+                            put("TreeBirch", cx + s * 74, cz + 14); put("TreeBirch", cx + s * 74, cz - 14)
+                        put("SignParking", cx + 40, cz - 20)
+                    g.box(cx + 30.6, SLAB - 0.05, cz, 11, 0.15, D + 0.4, "asphalt", "Asphalt", name="Lane")
             elif kind == "O":
                 for ry, fz, line, side in rows:
                     v = next(it["offs"], None)
@@ -277,6 +327,10 @@ def build(lib, vehicles):
                             put("ContainerBlue", px + 50, fz + side * 52, 0, SLAB + 9.4)
                             put("Pallet", px + 30, fz + side * 34, rnd.randrange(0, 90)); put("Pallet", px + 34, fz + side * 60, 20)
                             put("ParkedVan", px + 44, fz + side * 22, ry)
+                        elif not any(p["asset"] == "TowerCrane" for p in placements):
+                            put("ConstructionFrame", px - 14, fz + side * 42, ry); put("TowerCrane", px + 38, fz + side * 56, 200 if ry else 20)
+                            for q in range(3):
+                                put("Pallet", px + 28 + q * 9, fz + side * 22, q * 25)
                         else:
                             for q, cn in enumerate(("ContainerBlue", "ContainerRed", "ContainerTeal", "ContainerRed", "ContainerBlue")):
                                 put(cn, px - 50 + q * 22, fz + side * 40, 0)
@@ -294,14 +348,17 @@ def build(lib, vehicles):
                     g.cyl(cx, SLAB - 0.02, cz, 74, 0.14, "sand", "Sand", name="Path")
                     g.cyl(cx, SLAB, cz, 66, 0.2, "water", "SmoothPlastic", collide=False, name="Pond")
                     put("Gazebo", cx - iw * 0.42, cz)
-                    put("Fountain", cx + iw * 0.42, cz)
+                    put("FerrisWheel", cx + iw * 0.42, cz, 90)
+                    for k in (-1, 1):
+                        put("PicnicTable", cx - iw * 0.36, cz + k * 14)
                 else:
-                    put("Fountain", cx, cz)
+                    put("Fountain", cx, cz); put("Playground", cx, cz + D * 0.34)
                 for _ in range(int(W * D / 1500)):
                     for _try in range(20):
                         tx, tz = rnd.uniform(ix0 + 6, ix1 - 6), rnd.uniform(iz0 + 6, iz1 - 6)
                         if all(abs(tz - cz - s * D * 0.22) > 9 and abs(tx - cx - s * iw * 0.3) > 9 for s in (-1, 1)) and \
-                                (tx - cx) ** 2 + (tz - cz) ** 2 > 46 ** 2 and abs(abs(tx - cx) - iw * 0.42) > 18:
+                                (tx - cx) ** 2 + (tz - cz) ** 2 > 46 ** 2 and abs(abs(tx - cx) - iw * 0.42) > 18 and \
+                                not (W <= 300 and abs(tx - cx) < 22 and abs(tz - cz - D * 0.34) < 16):
                             put(rnd.choice(trees + ["Bush"]), tx, tz, rnd.randrange(0, 360, 45))
                             break
                 for s in (-1, 1):
@@ -330,17 +387,34 @@ def build(lib, vehicles):
                     g.box(lx, SLAB + 0.05, iz0 + 20, 0.5, 0.1, 20, "white", collide=False, name="Marking")
                     if k < 7:
                         put("ParkedVan" if k % 3 else "ParkedCoral", lx + (iw - 28) / 14, iz0 + 20, 0)
-                put("Billboard", cx - 60, iz1 - 40, 180)
+                put("Billboard", cx - 60, iz1 - 40, 180, sign=next(boards))
             c += 1
 
     # greenery + billboards on the outer verge
     for s in (-1, 1):
         for k in range(30):
             t = -790 + k * 54.5 + rnd.uniform(-9, 9)
+            if t > 740:
+                continue                                 # the lighthouse stands on this corner
             put(rnd.choice(["TreePine", "TreePine", "TreeOak", "TreeBirch"]), t, s * rnd.uniform(768, 812), 0, -0.4)
             put(rnd.choice(["TreePine", "TreePine", "TreeOak", "TreeBirch"]), s * rnd.uniform(768, 812), t, 0, -0.4)
         for t in (-360, 360):
-            put("Billboard", t, s * 764, 0 if s > 0 else 180, -0.4)
+            put("Billboard", t, s * 764, 0 if s > 0 else 180, -0.4, sign=next(boards))
+    put("Lighthouse", 798, 798, 0, -0.4)
+    for x, z, ry in ((-960, -420, 30), (-1010, 260, 110), (980, -300, 200), (1040, 420, 290), (-300, 1000, 80), (420, -1010, 20)):
+        put("Sailboat", x, z, ry, -5.4)
+    # traffic lights stand on the near-left corner of each approach; street names share one corner
+    for c, r in SIGNALS:
+        p, q, a, b = LINES[c], LINES[r], half(c), half(r)
+        for ry, x, z, kind, seg in ((0, p + a + 1.6, q - b - 5, "NS", ("v", c, r - 1)), (180, p - a - 1.6, q + b + 5, "NS", ("v", c, r)),
+                                    (90, p - a - 5, q - b - 1.6, "EW", ("h", r, c - 1)), (-90, p + a + 5, q + b + 1.6, "EW", ("h", r, c))):
+            if seg not in removed:
+                put("TrafficLight", x, z, ry, attrs=dict(Axis=kind))
+    for c in range(1, 6):
+        for r in range(1, 6):
+            if ("v", c, r - 1) in removed or ("h", r, c) in removed:
+                continue
+            put("StreetName", LINES[c] + half(c) + 3.4, LINES[r] - half(r) - 10, 0, sign=STREETS_Z[r].upper(), sign2=STREETS_X[c].upper())
     for i in (1, 2, 4, 5):
         put("SignSpeed30", LINES[i] - half(i) - 3, 700 - 9, 180)
         put("SignStop", LINES[i] + half(i) + 3, -700 + 9, 0)

@@ -167,12 +167,12 @@ def build_asset(a, smooth_profiles=True):
     return objs
 
 
-def text_objects(prims, sign=None):
+def text_objects(prims, sign=None, sign2=None):
     out = []
     for p in prims:
         if "text" not in p:
             continue
-        s = sign if sign and p.get("key") == "sign" else p["text"]
+        s = sign if sign and p.get("key") == "sign" else sign2 if sign2 and p.get("key") == "sign2" else p["text"]
         cu = bpy.data.curves.new("txt", "FONT")
         cu.body, cu.align_x, cu.align_y = s, "CENTER", "CENTER"
         w, h = p["size"][0], p["size"][1]
@@ -314,27 +314,33 @@ if "vehicles" in args or "previews" in args:
 if "city" in args:
     clear(); stage(3.4)
     cache = {}
-    def inst(name, at, ry, sign=None):
+    def inst(name, at, ry, sign=None, sign2=None):
         a = DATA["assets"][name]
         if name not in cache:
             cache[name] = build_asset(a)
         copies = []
         for o in cache[name]:
             n = bpy.data.objects.new(o.name, o.data); n.location = o.location; copies.append(n)
-        link(copies + (text_objects(a["prims"], sign)), at, ry)
+        link(copies + (text_objects(a["prims"], sign, sign2)), at, ry)
     NO_BEVEL[0] = True
     link(build_asset(DATA["ground"]))
     NO_BEVEL[0] = False
     for p in DATA["city"]["placements"]:
-        inst(p["asset"], (p["x"], p["y"], p["z"]), p["ry"], p.get("sign"))
+        inst(p["asset"], (p["x"], p["y"], p["z"]), p["ry"], p.get("sign"), p.get("sign2"))
     P = ROOT + "/assets/previews/"
     S = 12
-    render(P + "city_aerial.jpg", (-1150, -1250, 760), (0, 40, 0), 38, samples=S)
-    render(P + "city_dealer.jpg", (-230, -330, 58), (-120, -190, 4), 26, samples=S)
-    render(P + "city_highstreet.jpg", (-330, 300, 62), (-120, 215, 0), 28, samples=S)
-    render(P + "city_hq.jpg", (330, -330, 60), (100, -190, 5), 26, samples=S)
-    render(P + "city_homes.jpg", (-700, 520, 55), (-560, 400, 0), 28, samples=S)
-    render(P + "city_industrial.jpg", (330, -300, 80), (520, -470, 0), 28, samples=S)
+    # Blender axes: x = Roblox x, y = -Roblox z
+    VIEWS = dict(aerial=((-1150, -1250, 760), (0, 40, 0), 38), dealer=((-230, -330, 58), (-120, -190, 4), 26), highstreet=((-330, 300, 62), (-120, 215, 0), 28),
+                 hq=((330, -330, 60), (100, -190, 5), 26), homes=((-700, 520, 55), (-560, 400, 0), 28), industrial=((330, -300, 80), (520, -470, 0), 28),
+                 street=((-252, 330, 9), (-250, 150, 7), 24), park=((-560, 740, 40), (-300, 600, 16), 26))
+    only = [a[5:] for a in args if a.startswith("view=")]
+    for name, (eye, target, lens) in VIEWS.items():
+        if not only or name in only:
+            render(P + "city_" + name + ".jpg", eye, target, lens, samples=S)
+    for a in args:                                       # eye=x,y,z,tx,ty,tz[,lens] in Roblox coordinates -> build/view_N.jpg
+        if a.startswith("eye="):
+            v = [float(q) for q in a[4:].split(",")]
+            render("%s/build/view_%d.jpg" % (ROOT, args.index(a)), (v[0], -v[2], v[1]), (v[3], -v[5], v[4]), v[6] if len(v) > 6 else 26, samples=S)
 
 if "thumbs" in args:      # car thumbnails for tests/uishots.js, same angle as src/client/UI/Preview.luau
     for name, a in DATA["assets"].items():

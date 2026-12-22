@@ -64,7 +64,7 @@ def planter(a, x, z, w=4, plant="leaf"):
 
 
 # --------------------------------------------------------------- commercial
-def storefront(name, wall, trim, c1, c2, sign, w=44, d=40, h=15, style="flat", cat="Restaurants", icon=None):
+def storefront(name, wall, trim, c1, c2, sign, w=44, d=40, h=15, style="flat", cat="Restaurants", icon=None, flat=None):
     a = asset(name, cat)
     f = -d / 2
     a.box(0, 0, 0, w + 0.8, 1.0, d + 0.8, "midgrey", "Concrete")
@@ -90,11 +90,23 @@ def storefront(name, wall, trim, c1, c2, sign, w=44, d=40, h=15, style="flat", c
     a.box(0, h - 0.2, f + 0.95, w * 0.74 + 0.8, 0.5, 2.0, trim)
     a.box(0, h + 5.0, f + 0.95, w * 0.74 + 0.8, 0.5, 2.0, trim)
     a.text(0, h + 0.6, f + 0.1, w * 0.7, 4.0, sign, "white", c1)
-    parapet(a, w, d, h, trim)
-    ac_unit(a, -w * 0.25, h, d * 0.2)
-    ac_unit(a, w * 0.22, h, d * 0.12)
-    a.cyl(w * 0.35, h, d * 0.3, 1.6, 4.5, "midgrey", "Metal")
-    a.cyl(w * 0.35, h + 4.5, d * 0.3, 2.4, 0.5, "darkgrey", "Metal")
+    top = h
+    if flat:                                             # flats above the shop, set back behind the sign
+        parapet(a, w, d, h, trim)
+        a.box(0, h, 3.5, w - 2, 12, d - 9, flat, "Brick" if flat == "brick" else "SmoothPlastic")
+        for x in (-w * 0.3, 0, w * 0.3):
+            window(a, x, h + 6, f + 8, 5.6, 4.8, "white")
+        for sx in (-1, 1):
+            window(a, sx * (w / 2 - 1), h + 5, 4, 6, 5, "white", ry=-90 if sx > 0 else 90)
+        top = h + 12
+        a.box(0, top, 3.5, w - 0.6, 1, d - 7.6, trim)
+        top += 1
+    else:
+        parapet(a, w, d, h, trim)
+    ac_unit(a, -w * 0.25, top, d * 0.2)
+    ac_unit(a, w * 0.22, top, d * 0.12)
+    a.cyl(w * 0.35, top, d * 0.3, 1.6, 4.5, "midgrey", "Metal")
+    a.cyl(w * 0.35, top + 4.5, d * 0.3, 2.4, 0.5, "darkgrey", "Metal")
     for sx in (-1, 1):
         window(a, sx * w / 2, 5, -d * 0.12, 6, 5, trim, ry=-90 if sx > 0 else 90)
         window(a, sx * w / 2, 5, d * 0.22, 6, 5, trim, ry=-90 if sx > 0 else 90)
@@ -121,12 +133,12 @@ def storefront(name, wall, trim, c1, c2, sign, w=44, d=40, h=15, style="flat", c
 def restaurants():
     storefront("RestaurantDiner", "cream", "white", "red", "white", "GOLDEN FORK", icon="burger")
     storefront("RestaurantPizza", "brick", "cream", "green", "white", "SLICE STREET", style="brick", icon="pizza")
-    storefront("RestaurantNoodle", "charcoal", "wood", "orange", "cream", "NOODLE NOOK", w=40, d=36)
+    storefront("RestaurantNoodle", "charcoal", "wood", "orange", "cream", "NOODLE NOOK", w=40, d=36, flat="brick")
     storefront("RestaurantCafe", "mint", "white", "teal", "white", "BEAN & BLOOM", w=38, d=34, h=14, icon="cup")
     storefront("ShopConvenience", "white", "blue", "blue", "white", "CORNER MART", w=46, d=38, cat="Shops")
     storefront("ShopFlorist", "cream", "leafdark", "pink", "white", "PETAL & STEM", w=38, d=34, h=14, cat="Shops")
-    storefront("ShopElectronics", "lightgrey", "charcoal", "purple", "white", "VOLT & CO", w=44, d=38, cat="Shops")
-    storefront("ShopBakery", "brick", "white", "yellow", "white", "LITTLE LOAF", w=40, d=36, style="brick", cat="Shops")
+    storefront("ShopElectronics", "lightgrey", "charcoal", "purple", "white", "VOLT & CO", w=44, d=38, cat="Shops", flat="cream")
+    storefront("ShopBakery", "brick", "white", "yellow", "white", "LITTLE LOAF", w=40, d=36, style="brick", cat="Shops", flat="white")
 
 
 # -------------------------------------------------------------- residential
@@ -322,7 +334,7 @@ def specials():
 def props():
     a = asset("StreetLamp")
     a.cyl(0, 0, 0, 1.4, 0.9, "charcoal", "Metal"); a.cyl(0, 0.9, 0, 0.55, 16, "charcoal", "Metal")
-    a.box(0, 16.4, -2.6, 0.45, 0.45, 6, "charcoal", "Metal"); a.box(0, 16.0, -5.2, 1.3, 0.6, 3, "charcoal", "Metal")
+    a.box(0, 16.3, -3.2, 0.7, 0.5, 7, "charcoal", "Metal")
     a.box(0, 15.85, -5.2, 1.0, 0.2, 2.6, "warm", "Neon", glow=True)
 
     a = asset("Bench")
@@ -343,7 +355,7 @@ def props():
     tree("TreeBlossom", [(0, 9.6, 0, 9.4, "blossom"), (3, 8.6, -1.4, 6.4, "pink"), (-2.8, 9.2, 1.4, 6.8, "blossom")], 6.5)
     a = asset("TreePine")
     a.cyl(0, 0, 0, 1.4, 4, "wooddark", "Wood")
-    for y, w, h, c in ((3, 11, 6.5, "leafdark"), (7.4, 8.6, 6, "leaf"), (11.4, 6, 6, "leafdark")):
+    for y, w, h, c in ((3, 11, 8.5, "leafdark"), (8.6, 7.6, 8.8, "leaf")):
         # crossed gables read as a faceted cone for just four parts per tier
         a.gable(0, y, 0, w * 0.52, h, w, c, "Grass", collide=False, foliage=True)
         a.gable(0, y, 0, w, h, w * 0.52, c, "Grass", along="z", collide=False, foliage=True)
@@ -353,7 +365,7 @@ def props():
     a = asset("Bush")
     a.ball(0, 0.9, 0, 3.6, "leaf", "Grass", foliage=True, collide=False); a.ball(1.5, 0.7, 0.5, 2.6, "leaflight", "Grass", foliage=True, collide=False)
     a = asset("Fence")
-    for x in (-5, 0, 5):
+    for x in (-5, 0.4):
         a.box(x, 0, 0, 0.6, 4, 0.6, "white", "Wood")
     a.box(0, 1.1, 0, 10.6, 0.6, 0.3, "white", "Wood"); a.box(0, 2.7, 0, 10.6, 0.6, 0.3, "white", "Wood")
 
@@ -402,9 +414,9 @@ def props():
     for name, c in (("ContainerRed", "red"), ("ContainerBlue", "blue"), ("ContainerTeal", "teal")):
         a = asset(name)
         a.box(0, 0.3, 0, 9, 9, 24, c, "Metal")
-        for k in range(9):
+        for k in range(5):
             for sx in (-1, 1):
-                a.box(sx * 4.55, 0.9, -10.6 + k * 2.65, 0.25, 7.8, 1.1, c, "Metal", collide=False)
+                a.box(sx * 4.55, 0.9, -9.4 + k * 4.7, 0.25, 7.8, 1.9, c, "Metal", collide=False)
         for sx in (-1, 1):
             for sz in (-1, 1):
                 a.box(sx * 4.3, 0, sz * 11.8, 0.8, 9.6, 0.8, "darkgrey", "Metal")
@@ -445,6 +457,7 @@ def parked(name, color, van=False):
 
 
 def build():
-    restaurants(); houses(); offices(); warehouses(); specials(); props()
+    import landmarks
+    restaurants(); houses(); offices(); warehouses(); specials(); props(); landmarks.build()
     parked("ParkedCoral", "coral"); parked("ParkedNavy", "navy"); parked("ParkedCream", "cream"); parked("ParkedVan", "white", True)
     return LIB
