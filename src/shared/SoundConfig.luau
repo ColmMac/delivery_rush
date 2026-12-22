@@ -19,9 +19,9 @@ local Sounds: { [string]: SoundDef } = {
 	Purchase = { id = 0, fallback = "rbxasset://sounds/electronicpingshort.wav", volume = 0.6, speed = 0.8 }, -- purchase.wav
 	Click = { id = 0, fallback = "rbxasset://sounds/clickfast.wav", volume = 0.4 }, -- click.wav
 	Notify = { id = 0, fallback = "rbxasset://sounds/electronicpingshort.wav", volume = 0.35, speed = 1.5 }, -- notify.wav
-	Crash = { id = 0, fallback = "rbxasset://sounds/collide.wav", volume = 0.6 }, -- crash.wav
-	Nitro = { id = 0, fallback = "rbxasset://sounds/Rocket whoosh 01.wav", volume = 0.35 }, -- nitro.wav
-	NearMiss = { id = 0, fallback = "rbxasset://sounds/swoosh.wav", volume = 0.5 }, -- whoosh.wav
+	Crash = { id = 0, fallback = "rbxasset://sounds/bass.wav", volume = 0.6, speed = 0.7 }, -- crash.wav
+	Nitro = { id = 0, fallback = "", volume = 0.35 }, -- nitro.wav
+	NearMiss = { id = 0, fallback = "rbxasset://sounds/electronicpingshort.wav", volume = 0.3, speed = 1.7 }, -- whoosh.wav
 	Horn = { id = 0, fallback = "rbxasset://sounds/bass.wav", volume = 0.5, speed = 1.6 }, -- horn.wav
 	LevelUp = { id = 0, fallback = "rbxasset://sounds/victory.wav", volume = 0.5, speed = 1.15 }, -- level_up.wav
 	Coins = { id = 0, fallback = "rbxasset://sounds/electronicpingshort.wav", volume = 0.3, speed = 1.9 }, -- coins.wav

@@ -876,6 +876,39 @@ method("DataStoreService", "GetDataStore", function(_, name)
 	return store
 end)
 
+-- ordered stores hold whole numbers and hand back sorted pages
+method("DataStoreService", "GetOrderedDataStore", function(_, name)
+	Engine.stores[name] = Engine.stores[name] or {}
+	local data = Engine.stores[name]
+	local store = {}
+	function store:SetAsync(key, value)
+		assert(type(key) == "string" and type(value) == "number" and value % 1 == 0, "ordered stores take whole numbers")
+		data[key] = value
+	end
+	function store:GetSortedAsync(ascending, size)
+		local list = {}
+		for key, value in data do
+			table.insert(list, { key = key, value = value })
+		end
+		table.sort(list, function(a, b)
+			return if ascending then a.value < b.value else a.value > b.value
+		end)
+		return {
+			GetCurrentPage = function()
+				return table.move(list, 1, math.min(size, #list), 1, {})
+			end,
+		}
+	end
+	return store
+end)
+method("Players", "GetNameFromUserIdAsync", function(_, userId)
+	return `User{userId}`
+end)
+Engine.friends = {}
+method("Player", "IsFriendsWithAsync", function(self, userId)
+	return Engine.friends[`{self.UserId}-{userId}`] == true or Engine.friends[`{userId}-{self.UserId}`] == true
+end)
+
 -- script environments -----------------------------------------------------------------------------
 local RandomClass = {}
 RandomClass.__index = RandomClass

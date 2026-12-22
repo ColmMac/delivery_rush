@@ -39,6 +39,7 @@ export type SaveData = {
 	playtime: { day: number, seconds: number, claimed: { boolean } },
 	quests: { day: number, week: number, list: { { id: string, progress: number, claimed: boolean } } },
 	depot: { couriers: number, banked: number, seen: number },
+	weekly: { week: number, earned: number }, -- leaderboard score
 	shiftBest: number, -- most drops in one Rush Shift
 	stats: { [string]: number }, -- lifetime totals used by milestones
 	milestones: { [string]: number }, -- tiers claimed
@@ -82,6 +83,7 @@ local function default(): SaveData
 		playtime = { day = 0, seconds = 0, claimed = {} },
 		quests = { day = 0, week = 0, list = {} },
 		depot = { couriers = 0, banked = 0, seen = 0 },
+		weekly = { week = 0, earned = 0 },
 		shiftBest = 0,
 		stats = {},
 		milestones = {},
@@ -170,6 +172,9 @@ function DataService.reconcile(raw: any): SaveData
 			banked = whole(raw.depot.banked, 1e6),
 			seen = whole(raw.depot.seen, 1e11),
 		}
+	end
+	if type(raw.weekly) == "table" then
+		data.weekly = { week = whole(raw.weekly.week, 1e6), earned = whole(raw.weekly.earned, 1e12) }
 	end
 	for _, receipt in if type(raw.receipts) == "table" then raw.receipts else {} do
 		if type(receipt) == "string" then
@@ -269,6 +274,11 @@ end
 function DataService.get(player: Player): SaveData?
 	local profile = profiles[player]
 	return profile and profile.data
+end
+
+function DataService.persistent(player: Player): boolean
+	local profile = profiles[player]
+	return profile ~= nil and profile.persistent
 end
 
 function DataService.waitForProfile(player: Player, timeout: number): Profile?

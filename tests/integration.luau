@@ -301,6 +301,29 @@ check("the horn sounds", mySounds.Horn.Volume > 0 and CL("Store").get("Horn") ~=
 check("one switch mutes everything", CL("Audio").toggle() == false and mySounds.Game.Volume == 0 and mySounds.Horn.SoundGroup == mySounds.Game)
 CL("Audio").toggle()
 
+print("together")
+local Board, Friends = S("LeaderboardService"), S("FriendService")
+local weekKey = `DeliveryRush_Week_{Data.get(player).weekly.week}`
+Board.submit(player)
+Engine.stores[weekKey]["55"] = 10
+check("weekly score matches delivery income", Engine.stores[weekKey]["1001"] == Data.get(player).weekly.earned and Data.get(player).weekly.earned > 0, Engine.stores[weekKey]["1001"])
+check("board lists couriers, best first", Board.refresh() and (function()
+	local first
+	for _, label in service("Workspace").Leaderboard.Board.Rankings:GetChildren() do
+		first = first or (label.Text:find("^1%.") and label.Text)
+	end
+	return first and first:find("User1001") ~= nil
+end)())
+check("no friend, no bonus", not Friends.has(player))
+local pal = Engine.addPlayer("Pal", 2002, false)
+Engine.friends["1001-2002"] = true
+Friends.addPlayer(pal)
+Engine.run(0.2)
+check("a friend joining starts the bonus for both", Friends.has(player) and Friends.has(pal))
+Friends.removePlayer(pal)
+pal.Parent = nil
+check("and leaving ends it", not Friends.has(player))
+
 print("security")
 local ok = remote("AcceptJob", "J999999")
 check("unknown job refused", not ok)

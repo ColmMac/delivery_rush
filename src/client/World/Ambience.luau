@@ -54,7 +54,12 @@ local function runWheel(model: Model)
 	local inverse = hub:Inverse()
 	local rest: { [BasePart]: CFrame } = {}
 	local acc = 0
-	RunService.PreRender:Connect(function(dt)
+	local connection
+	connection = RunService.PreRender:Connect(function(dt)
+		if not model.Parent then
+			connection:Disconnect() -- streamed out; a new copy gets its own
+			return
+		end
 		acc += dt
 		local camera = Workspace.CurrentCamera
 		if acc < 1 / 30 or not camera or (camera.CFrame.Position - hub.Position).Magnitude > WHEEL_RANGE then
@@ -132,8 +137,8 @@ function Ambience.start()
 		table.insert(signals, model)
 	end)
 	CityModels.each("FerrisWheel", runWheel)
-	CityModels.each("Lighthouse", lighthouse)
-	CityModels.each("Fountain", fountain)
+	CityModels.each("Lighthouse", lighthouse, true)
+	CityModels.each("Fountain", fountain, true)
 	task.spawn(runSignals, signals)
 end
 

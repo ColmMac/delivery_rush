@@ -4,11 +4,16 @@ local Workspace = game:GetService("Workspace")
 
 local CityModels = {}
 
--- Calls back once for each matching model. Watchers stay connected for the whole session.
-function CityModels.each(asset: string, callback: (Model) -> ())
+-- Calls back for each matching model. With `once`, a model that streams out and back in is not repeated.
+function CityModels.each(asset: string, callback: (Model) -> (), once: boolean?)
+	local seen: { [string]: boolean } = {}
 	local function visit(model: Instance)
 		if model:IsA("Model") and model:GetAttribute("Asset") == asset then
-			callback(model)
+			local key = tostring(model:GetAttribute("Base"))
+			if not once or not seen[key] then
+				seen[key] = true
+				callback(model)
+			end
 		end
 	end
 	local function group(folder: Instance)

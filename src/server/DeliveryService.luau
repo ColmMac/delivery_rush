@@ -21,6 +21,8 @@ local DataService = require(script.Parent.DataService)
 local EconomyService = require(script.Parent.EconomyService)
 local EventService = require(script.Parent.EventService)
 local JobGenerator = require(script.Parent.JobGenerator)
+local FriendService = require(script.Parent.FriendService)
+local LeaderboardService = require(script.Parent.LeaderboardService)
 local MilestoneService = require(script.Parent.MilestoneService)
 local Network = require(script.Parent.Network)
 local QuestService = require(script.Parent.QuestService)
@@ -193,6 +195,9 @@ local function complete(player: Player, session: Session, active: Active, vehicl
 	if EconomyService.hasPass(player, "CourierPlus") then
 		table.insert(multipliers, { label = "Courier+", factor = 1 + MonetizationConfig.CourierPlusBonus })
 	end
+	if FriendService.has(player) then
+		table.insert(multipliers, { label = "Friend bonus", factor = 1 + GameConfig.FriendBonus })
+	end
 	if data.boostLeft > 0 then
 		table.insert(multipliers, { label = "2x cash boost", factor = 2 })
 	end
@@ -207,6 +212,7 @@ local function complete(player: Player, session: Session, active: Active, vehicl
 	})
 	local xp = if payout.onTime then job.xp else job.xp // 2
 	EconomyService.rewardDelivery(player, payout.total, xp, payout.onTime)
+	LeaderboardService.record(player, payout.total)
 	VehicleService.setCargo(player, false)
 	Network.send(player, "Completed", { job = job, payout = payout, xp = xp, streak = data.streak, timeLeft = timeLeft })
 

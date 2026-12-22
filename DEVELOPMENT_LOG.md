@@ -123,3 +123,10 @@ Pacing after the changes: second car at about 8 minutes, Strada 22, Kestrel 50, 
 - Reviewed again: every remote goes through `Network.handle` with a cooldown; no client can send an amount; `StartShift`, `ClaimMilestone` and `SetGlow` check type, ownership and state. The welcome bonus depends on the saved delivery count.
 - Known gap: leaving and rejoining clears the seven-minute Rush Shift cooldown. The most it gains is an earlier start.
 - README, Studio checklist and design notes updated. New Studio commands: `time N` and `fresh`.
+
+## After Phase 12 – Playing together
+
+- "Couriers of the week" board beside the spawn: most delivery money earned this week, in a separate ordered store for each week. Unsaved sessions are never submitted.
+- Friend bonus: 10% more delivery pay while a Roblox friend is in the same server.
+- Fallback sounds now use only bundled files the game already relied on. A web search suggested `swoosh` is no longer supported and could not confirm two others. Nitro is silent until its wav is uploaded.
+- The cinema was renamed to Lumen to avoid a real chain's name.

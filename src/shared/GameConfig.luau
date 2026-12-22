@@ -4,6 +4,7 @@ return {
 	Currency = "£",
 	StartingCash = 500,
 	FirstDeliveryBonus = 500, -- brings the second car within reach of the first session
+	FriendBonus = 0.1, -- extra delivery pay while a Roblox friend is in the server
 	ResprayCost = 250,
 	StarterVehicle = "Hatchback",
 
