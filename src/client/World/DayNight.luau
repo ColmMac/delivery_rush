@@ -53,7 +53,7 @@ function DayNight.start()
 
 	task.spawn(function()
 		while true do
-			local hour = DayCycle.hour(Workspace:GetServerTimeNow())
+			local hour = DayCycle.hour(Workspace:GetServerTimeNow() + (Workspace:GetAttribute("ClockOffset") or 0)) -- offset is a Studio test tool
 			local dark = DayCycle.darkness(hour)
 			DayNight.darkness = dark
 			Audio.setNight(dark)

@@ -25,16 +25,22 @@ rojo serve
 | Horn | H | L3 | 📢 |
 | Nitro | Shift | A | 🔥 |
 | Get in / out | E / F | prompt | prompt / Get out |
-| Reset car | R | | Reset |
-| Phone / garage | Q / G | | Jobs button |
+| Reset car | R | D-pad down | Reset |
+| Phone / garage | Q / G | Y | Jobs button |
 | Dealership (when there) | B | D-pad up | prompt |
+| Accept the suggested job | T | D-pad right | Accept |
+| Call my car (on foot) | C | D-pad left | Call my car |
+| Look back | C | R3 | drag |
+| Route to the next car you can afford | N | | Show me |
 
 ## What is in it
 
-- **Jobs:** three offers at a time from seven kinds: standard, express, long haul, VIP, multi-drop, fragile and secure cargo. Pay depends on distance, type, level, car, time left and on-time streak.
-- **Cars:** Pip (free), Haulster (£2,500), Strada S (£8,000), Kestrel GT (£20,000), Zenith V12 (£60,000), plus two optional gamepass cars. Four upgrades and resprays for each.
+- **Jobs:** three offers at a time from eight kinds: standard, express, long haul, VIP, multi-drop, fragile, medical and secure cargo. About a third carry a twist, such as a big tipper, a heavy load or a rare golden order. Pay depends on distance, type, level, car, time left and on-time streak.
+- **Cars:** Pip (free), Haulster (£2,500), Bramble 4x4 (£4,800), Strada S (£8,000), Colt 72 (£13,500), Kestrel GT (£20,000), Titan 750 (£34,000), Zenith V12 (£75,000), Aurora X (£150,000), plus two optional gamepass cars. Four upgrades and resprays for each.
+- **Town:** 106 delivery stops, traffic that obeys working lights, pedestrians, day and night, landmarks.
+- **Rush Shift:** an optional eight-minute challenge with medals.
 - **Events:** AI raiders who chase you for your parcel, rush hour, surge pricing, supply drops, rain, traffic with near-miss nitro.
-- **Reasons to return:** daily calendar, playtime rewards, daily and weekly quests, levels, streaks.
+- **Reasons to return:** daily calendar, playtime rewards, daily and weekly quests, levels, streak rewards, lifetime milestones with earned paints and underglow.
 - **Depot:** from level 5, hire couriers who earn a small income. The long-term use for cash.
 - **Shop:** gamepasses and products, all hidden until you add their IDs.
 
@@ -50,6 +56,8 @@ rojo serve
 | `assets/audio` | Original sound effects, ready to upload |
 | `tools` | Scripts that generate the town, cars, FBX and audio |
 | `tests` | Automated checks |
+
+Progress notes are in `DEVELOPMENT_LOG.md`, the starting audit in `OVERNIGHT_AUDIT.md` and the hand-over in `OVERNIGHT_REPORT.md`.
 
 `CityData.luau`, `VehicleGeometry.luau` and everything in `assets/` are generated. Edit `tools/`, then rebuild:
 
@@ -70,6 +78,8 @@ Needs `rojo`, `lune`, `selene` and `stylua`:
 ```bash
 tools/check.sh
 ```
+
+Balance tables (income per minute, upgrade payback): `lune run tools/economy/report`. Traffic timings after moving roads or lights: `lune run tools/traffic/search`.
 
 This lints the code, checks the map and thousands of random jobs, runs every car through the handling model at 60, 30 and 20 fps, estimates progression pace, then starts the real server and client scripts in a small **imitation** of the Roblox engine where a bot completes deliveries and attacks the remotes.
 

@@ -1,7 +1,7 @@
 --!strict
 -- Resprays. Index 0 means factory colour. Saves store the index, so only ever add to the end.
 -- `milestone` = { id, tier }: the paint is offered once that MilestoneConfig tier has been claimed.
-export type Paint = { name: string, color: Color3, material: Enum.Material?, reflectance: number?, milestone: { any }? }
+export type Paint = { name: string, color: Color3, material: Enum.Material?, reflectance: number?, milestone: any? }
 
 local Paints: { Paint } = {
 	{ name = "Coral", color = Color3.fromRGB(242, 128, 102) },

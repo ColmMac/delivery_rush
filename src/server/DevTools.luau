@@ -4,6 +4,7 @@
 
 		workspace:SetAttribute("Dev", "cash 100000")
 
+	fresh (new-player checklist again) | time N (jump the clock N seconds; a day is 1200) |
 	cash N | xp N | raid N | event RushHour|Surge|Rain|CrateDrop | car <VehicleId>
 	(An attribute works where require() does not: the command bar gets its own copy of every module.)
 ]]
@@ -28,6 +29,11 @@ local function run(player: Player, command: string, argument: string): boolean
 		EconomyService.grant(player, n, 0)
 	elseif command == "xp" and n then
 		EconomyService.grant(player, 0, n)
+	elseif command == "fresh" then
+		data.deliveries = 0
+		EconomyService.pushProfile(player)
+	elseif command == "time" and n then
+		Workspace:SetAttribute("ClockOffset", (Workspace:GetAttribute("ClockOffset") or 0) + n)
 	elseif command == "raid" then
 		RaidService.begin(player, math.clamp(n or 1, 1, 3), function(outcome)
 			print("[Dev] raid:", outcome)

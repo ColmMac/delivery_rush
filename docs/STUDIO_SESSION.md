@@ -38,19 +38,32 @@ To reach later content quickly, use the built-in test commands. They only exist 
 workspace:SetAttribute("Dev", "cash 100000")
 ```
 
-Other commands in place of `cash 100000`: `xp 5000`, `raid 1`, `event CrateDrop`, `event RushHour`, `event Surge`, `event Rain`, `car VoltEV`, `car BigStomper`.
+Other commands in place of `cash 100000`: `time 900` (jump to dusk), `fresh` (new-player checklist again), `xp 5000`, `raid 1`, `event CrateDrop`, `event RushHour`, `event Surge`, `event Rain`, `car VoltEV`, `car BigStomper`.
 
 - [ ] A raid can be escaped by driving hard, and lost by sitting still.
 - [ ] Rain looks like rain, and the road feels slippery but fair.
 - [ ] At level 5, hire a courier in the phone's Depot tab. The safe fills and Collect pays you.
 - [ ] Buy each car and drive it.
 
+**Added overnight, never seen in Studio**
+
+- [ ] The loading screen appears, then lifts by itself.
+- [ ] The first-shift checklist ticks along, pays £500 once and is replaced by "Next: Haulster".
+- [ ] Traffic cars stand on the road, stop at red and queue without overlapping. Lights change.
+- [ ] Pedestrians walk the pavement at the right height and hop aside when you drive at them or press **H**.
+- [ ] `time 900`: dusk falls. Lamps light the pavement from the lamp heads, headlights come on, and you can still read the road.
+- [ ] The big wheel turns with level cabins, and the lighthouse sweeps at night.
+- [ ] A crash shakes the camera and makes a sound. Output shows no "failed to load sound" lines; if it does, change that `fallback` in `SoundConfig.luau`.
+- [ ] Start a Rush Shift from the Jobs tab. The timer runs and a medal is paid at the end.
+- [ ] Claim a milestone in Rewards, then fit its underglow or paint in the Garage. A second player sees both.
+- [ ] On foot, **C** brings your car to a sensible spot.
+
 ## 3. Phone and multiplayer
 
 - [ ] Test > Device: choose a phone in landscape. Buttons do not overlap each other or Roblox's own.
 - [ ] Test > start a local server with 2 players. Each sees the other's car move smoothly, with spinning wheels.
 - [ ] A player who leaves takes their car with them.
-- [ ] On a real mid-range phone after publishing: at least 30 fps. The town is about 19,000 parts, so this is the main performance risk.
+- [ ] On a real mid-range phone after publishing: at least 30 fps. The town is about 20,400 parts, so this is the main performance risk.
 
 ## 4. Publish and turn on saving
 

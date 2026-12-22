@@ -51,7 +51,7 @@ function Kit.screen(name: string, order: number): ScreenGui
 	return gui
 end
 
-function Kit.new(class: string, props: { [string]: any }, children: { Instance }?): any
+function Kit.new(class: string, props: { [string]: any }, children: { any }?): any
 	local object = Instance.new(class) :: any
 	if object:IsA("GuiObject") then
 		object.BorderSizePixel = 0
@@ -83,23 +83,23 @@ function Kit.new(class: string, props: { [string]: any }, children: { Instance }
 	return object
 end
 
-function Kit.corner(radius: number): UICorner
+function Kit.corner(radius: number): any
 	return Kit.new("UICorner", { CornerRadius = UDim.new(0, radius) })
 end
 
-function Kit.stroke(color: Color3, thickness: number?, transparency: number?): UIStroke
+function Kit.stroke(color: Color3, thickness: number?, transparency: number?): any
 	return Kit.new("UIStroke", {
 		Color = color, Thickness = thickness or 1, Transparency = transparency or 0, ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 	})
 end
 
-function Kit.padding(x: number, y: number): UIPadding
+function Kit.padding(x: number, y: number): any
 	return Kit.new("UIPadding", {
 		PaddingLeft = UDim.new(0, x), PaddingRight = UDim.new(0, x), PaddingTop = UDim.new(0, y), PaddingBottom = UDim.new(0, y),
 	})
 end
 
-function Kit.list(gap: number, horizontal: boolean?, align: Enum.HorizontalAlignment?): UIListLayout
+function Kit.list(gap: number, horizontal: boolean?, align: Enum.HorizontalAlignment?): any
 	return Kit.new("UIListLayout", {
 		Padding = UDim.new(0, gap), SortOrder = Enum.SortOrder.LayoutOrder,
 		FillDirection = if horizontal then Enum.FillDirection.Horizontal else Enum.FillDirection.Vertical,
@@ -107,7 +107,7 @@ function Kit.list(gap: number, horizontal: boolean?, align: Enum.HorizontalAlign
 	})
 end
 
-function Kit.label(props: { [string]: any }): TextLabel
+function Kit.label(props: { [string]: any }): any
 	props.TextXAlignment = props.TextXAlignment or Enum.TextXAlignment.Left
 	return Kit.new("TextLabel", props)
 end
@@ -126,7 +126,7 @@ local function factor(fit: number?): number
 	return if fit then math.min(f, (size.Y - 20) / fit) else f
 end
 
-function Kit.scale(fit: number?): UIScale
+function Kit.scale(fit: number?): any
 	local s = Kit.new("UIScale", { Scale = factor(fit) })
 	table.insert(scaled, { scale = s, fit = fit })
 	return s

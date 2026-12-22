@@ -22,7 +22,7 @@ end
 
 function VehicleStats.effective(id: string, upgrades: { [string]: number }?): any
 	local out = table.clone(VehicleConfig.ById[id]) :: any
-	local u = upgrades or {}
+	local u: { [string]: number } = upgrades or {}
 	out.topSpeed *= 1 + 0.03 * (u.Engine or 0)
 	out.accel *= 1 + 0.05 * (u.Engine or 0)
 	out.grip *= 1 + 0.05 * (u.Tyres or 0)

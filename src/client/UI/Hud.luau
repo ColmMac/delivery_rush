@@ -23,7 +23,7 @@ local C = Kit.Color
 
 local Hud = {}
 
-local function pill(props: { [string]: any }, children: { Instance }): Frame
+local function pill(props: { [string]: any }, children: { any }): Frame
 	props.BackgroundColor3 = C.bg
 	props.BackgroundTransparency = 0.12
 	local frame = Kit.new("Frame", props, children)
