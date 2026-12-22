@@ -45,8 +45,8 @@ function Controls.start()
 	local gui = Kit.screen("Controls", 8)
 	gui.Enabled = false
 	if Kit.touch then
-		hold(gui, "left", "◀", UDim2.new(0, 70, 1, -76), 92)
-		hold(gui, "right", "▶", UDim2.new(0, 178, 1, -76), 92)
+		hold(gui, "left", "<", UDim2.new(0, 70, 1, -76), 92)
+		hold(gui, "right", ">", UDim2.new(0, 178, 1, -76), 92)
 		hold(gui, "gas", "GAS", UDim2.new(1, -70, 1, -86), 104, C.accentDark)
 		hold(gui, "brake", "BRAKE", UDim2.new(1, -178, 1, -66), 84, Color3.fromRGB(96, 38, 38))
 		hold(gui, "nitro", "🔥", UDim2.new(1, -176, 1, -152), 64)

@@ -63,7 +63,7 @@ local function render()
 		local y = 214 + i * 23
 		local value = (stats :: any)[row[2]]
 		Kit.label({ Parent = right, Text = row[1], Position = UDim2.fromOffset(4, y), Size = UDim2.fromOffset(100, 18), TextSize = 13, Font = Kit.Medium, TextColor3 = C.muted })
-		local bar, fill = Kit.bar({ Parent = right, Position = UDim2.fromOffset(108, y + 5), Size = UDim2.new(1, -176, 0, 8) }, C.accent)
+		local _, fill = Kit.bar({ Parent = right, Position = UDim2.fromOffset(108, y + 5), Size = UDim2.new(1, -176, 0, 8) }, C.accent)
 		fill.Size = UDim2.fromScale(math.clamp(value / BEST[row[2]], 0.05, 1), 1)
 		Kit.label({ Parent = right, Text = if i == 1 then `{math.floor(value * GameConfig.SpeedDisplayFactor)} mph` else "", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, y), Size = UDim2.fromOffset(60, 18), TextSize = 12, TextXAlignment = Enum.TextXAlignment.Right })
 	end

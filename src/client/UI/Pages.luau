@@ -26,6 +26,27 @@ local C = Kit.Color
 local Pages = {}
 local WIDTH = 296
 
+-- Re-render on store changes, but only while the page is actually on screen
+local function live(container: Frame, topics: { string }, render: () -> ())
+	local dirty = true
+	local function update()
+		if container.Visible then
+			dirty = false
+			render()
+		else
+			dirty = true
+		end
+	end
+	for _, topic in topics do
+		Store.on(topic, update)
+	end
+	container:GetPropertyChangedSignal("Visible"):Connect(function()
+		if container.Visible and dirty then
+			update()
+		end
+	end)
+end
+
 -- Run a remote and surface its refusal message
 local function act(name: string, ...: any): boolean
 	local ok, message = Net.call(name, ...)
@@ -128,9 +149,7 @@ function Pages.Jobs(container: Frame, phone: any)
 			act("RefreshJobs")
 		end)
 	end
-	Store.on("Offers", render)
-	Store.on("Delivery", render)
-	Store.on("TownEvent", render)
+	live(container, { "Offers", "Delivery", "TownEvent" }, render)
 	RunService.Heartbeat:Connect(function()
 		if refresh and container.Visible then
 			local wait = refreshAt - Workspace:GetServerTimeNow()
@@ -225,13 +244,18 @@ function Pages.Garage(container: Frame, phone: any)
 			phone.close()
 		end)
 	end
-	Store.on("Profile", render)
+	live(container, { "Profile" }, render)
 end
 
 -- Rewards -----------------------------------------------------------------------------------------
 function Pages.Rewards(container: Frame)
 	local list = Kit.scroller({ Parent = container, Size = UDim2.fromScale(1, 1) }, 9)
-	Store.on("Rewards", function(r)
+	live(container, { "Rewards" }, function()
+		local r = Store.get("Rewards")
+		if not r then
+			return
+		end
+		local scrollTo = list.CanvasPosition
 		Kit.clear(list)
 		header(list, "Daily reward", 1)
 		local d = card(list, 146, 2)
@@ -256,7 +280,7 @@ function Pages.Rewards(container: Frame)
 			local done = quest.progress >= quest.goal
 			local q = card(list, 66, 3 + i)
 			text(q, (if quest.weekly then "Weekly: " else "") .. quest.text, 12, 8, WIDTH - 24, 13)
-			local bar, fill = Kit.bar({ Parent = q, Position = UDim2.fromOffset(12, 32), Size = UDim2.fromOffset(166, 7) }, C.accent)
+			local _, fill = Kit.bar({ Parent = q, Position = UDim2.fromOffset(12, 32), Size = UDim2.fromOffset(166, 7) }, C.accent)
 			fill.Size = UDim2.fromScale(quest.progress / quest.goal, 1)
 			text(q, `{Format.commas(quest.progress)} / {Format.commas(quest.goal)}  ·  +{quest.xp} XP`, 12, 43, 170, 11, { Font = Kit.Medium, TextColor3 = C.muted })
 			Kit.button({
@@ -284,6 +308,9 @@ function Pages.Rewards(container: Frame)
 				end
 			end)
 		end
+		task.defer(function()
+			list.CanvasPosition = scrollTo
+		end)
 	end)
 end
 
@@ -296,7 +323,7 @@ function Pages.Shop(container: Frame)
 			return
 		end
 		Kit.clear(list)
-		header(list, "Optional extras. Everything else is earned by driving", 0)
+		header(list, "Optional extras. Never needed to progress", 0)
 		local count = 0
 		for _, group in { MonetizationConfig.Passes, MonetizationConfig.Products } do
 			for _, item in group do
@@ -321,7 +348,7 @@ function Pages.Shop(container: Frame)
 			text(f, "Nothing for sale yet. Go and earn it!", 14, 36, 260, 12, { Font = Kit.Medium, TextColor3 = C.muted })
 		end
 	end
-	Store.on("Profile", render)
+	live(container, { "Profile" }, render)
 end
 
 return Pages

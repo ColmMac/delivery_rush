@@ -33,7 +33,11 @@ def vehicle(vid, body, lower, cabin, roof, W, wheel, track, front, back, color, 
         a.box(s * (W / 2 + 0.02), body_y(body, zmid) - 0.75, zmid + 1.1, 0.12, 0.2, 0.9, "silver", "Metal")
         # wheel arches
         for z in (front, back):
-            a.cyl(s * (W / 2 - 0.55), wheel / 2 + 0.42, z, wheel + 0.75, 1.24, "black", axis="x")
+            cy, r = wheel / 2 + 0.42, wheel / 2 + 0.34
+            a.cyl(s * (W / 2 - 0.55), cy, z, wheel + 0.6, 1.24, "black", axis="x")
+            for deg in (-66, -33, 0, 33, 66):  # body-coloured flare over the wheel
+                t = math.radians(deg)
+                a.box(s * (W / 2 - 0.5), cy + r * math.cos(t), z + r * math.sin(t), 1.32, 0.26, r * 0.62, color, rx=deg, **paint)
         # lights
         a.box(s * (W / 2 - 1.15), light_y, L0 + 0.28, 1.6, 0.6, 0.6, "neonwhite", "Neon", glow=True, name="Headlight")
         a.box(s * (W / 2 - 1.0), tail_y, L1 - 0.22, 1.5, 0.55, 0.5, "neonred", "Neon", glow=True, name="BrakeLight")

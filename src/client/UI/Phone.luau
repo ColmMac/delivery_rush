@@ -17,6 +17,7 @@ local pages: { [string]: Frame } = {}
 local buttons: { [string]: TextButton } = {}
 local title: TextLabel
 local current = "Jobs"
+local launcher: TextButton
 
 local SHOWN = UDim2.new(1, -16, 0.5, 14)
 local HIDDEN = UDim2.new(1, 420, 0.5, 14)
@@ -33,6 +34,7 @@ end
 
 function Phone.open(tab: string?)
 	open = true
+	launcher.Visible = false
 	frame.Visible = true
 	Phone.show(tab or current)
 	Kit.tween(frame, 0.35, { Position = SHOWN })
@@ -40,10 +42,12 @@ end
 
 function Phone.close()
 	open = false
+	launcher.Visible = true
 	Kit.tween(frame, 0.3, { Position = HIDDEN })
 	task.delay(0.3, function()
 		if not open then
 			frame.Visible = false
+			pages[current].Visible = false -- hidden pages stop re-rendering
 		end
 	end)
 end
@@ -83,11 +87,10 @@ function Phone.start()
 		end);
 		(Pages :: any)[name](page, Phone)
 	end
-	Phone.show("Jobs")
 
 	-- launcher
 	local badge = Kit.new("Frame", { Name = "Badge", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -5, 0, 5), Size = UDim2.fromOffset(14, 14), BackgroundColor3 = C.red, Visible = false }, { Kit.corner(7) })
-	local launcher = Kit.button({
+	launcher = Kit.button({
 		Parent = gui, Text = if Kit.touch then "📱\nJobs" else "📱\nQ", TextSize = 17, BackgroundColor3 = C.bg, Radius = 18, AnchorPoint = Vector2.new(1, 0.5), ZIndex = 0,
 		Position = UDim2.new(1, -14, 0.5, if Kit.touch then -96 else 0), Size = UDim2.fromOffset(62, 66),
 	}, function()

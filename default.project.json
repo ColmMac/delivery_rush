@@ -56,6 +56,8 @@
         "EnvironmentDiffuseScale": 0.6,
         "EnvironmentSpecularScale": 0.5,
         "GlobalShadows": true,
+        "LightingStyle": "Realistic",
+        "PrioritizeLightingQuality": true,
         "ShadowSoftness": 0.25
       },
       "Atmosphere": {

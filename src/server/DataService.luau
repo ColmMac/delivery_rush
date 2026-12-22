@@ -9,6 +9,7 @@
 ]]
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local GameConfig = require(Shared.GameConfig)
@@ -147,7 +148,7 @@ local function key(player: Player): string
 end
 
 local function tryLoad(player: Player): (string, SaveData?)
-	assert(store)
+	assert(store, "DataStore unavailable")
 	local status, data = "error", nil :: SaveData?
 	local ok, err = pcall(function()
 		(store :: any):UpdateAsync(key(player), function(old)
@@ -180,6 +181,9 @@ function DataService.load(player: Player): Profile?
 			end
 			if not player.Parent then
 				return nil
+			end
+			if status == "error" and RunService:IsStudio() then
+				break -- API access is probably switched off; don't make every test wait for retries
 			end
 			if attempt < Config.LockRetries then
 				task.wait(Config.LockRetryDelay)

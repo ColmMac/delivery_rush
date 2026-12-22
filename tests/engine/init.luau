@@ -483,7 +483,19 @@ method("Instance", "GetAttribute", function(self, name)
 	return raw[self].attributes[name]
 end)
 method("Instance", "SetAttribute", function(self, name, value)
-	raw[self].attributes[name] = value
+	local st = raw[self]
+	if st.attributes[name] ~= value then
+		st.attributes[name] = value
+		local signal = st.changed["@" .. name]
+		if signal then
+			signal:Fire()
+		end
+	end
+end)
+method("Instance", "GetAttributeChangedSignal", function(self, name)
+	local st = raw[self]
+	st.changed["@" .. name] = st.changed["@" .. name] or newSignal()
+	return st.changed["@" .. name]
 end)
 method("Instance", "GetPropertyChangedSignal", function(self, name)
 	local st = raw[self]
@@ -709,7 +721,7 @@ method("RunService", "BindToRenderStep", function(_, _name, priority, f)
 	Engine.service("RunService").RenderStepped:Connect(f)
 end)
 method("RunService", "IsStudio", function()
-	return false
+	return Engine.studio == true
 end)
 method("Sound", "Play", function(self)
 	Engine.played = Engine.played or {}

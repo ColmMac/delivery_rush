@@ -50,6 +50,7 @@ function DriveController.onChanged(callback: (Ride?) -> ())
 	table.insert(listeners, callback)
 end
 
+local overdrive = false -- gamepass
 local controls: any = nil
 local function setCharacterControls(enabled: boolean)
 	-- the default PlayerModule would jump out of the seat on Space and draw its own thumbstick
@@ -70,6 +71,11 @@ local function setCharacterControls(enabled: boolean)
 			controls:Disable()
 		end
 	end)
+end
+
+-- Near misses top the nitro up
+function DriveController.addNitro(amount: number)
+	DriveController.nitro = math.clamp(DriveController.nitro + amount, 0, 1)
 end
 
 local function begin(model: Model, seat: Seat): Ride?
@@ -145,7 +151,7 @@ local function simulate(ride: Ride, dt: number)
 	local size = ride.stats.nitroSize
 	local drifting = DriveController.telemetry.slip > 0.35 and moving > 30
 	DriveController.nitro = math.clamp(DriveController.nitro
-		+ dt / size * (if boosting then -NITRO_DRAIN elseif drifting then NITRO_DRIFT else NITRO_REGEN), 0, 1)
+		+ dt / size * (if boosting then -NITRO_DRAIN elseif drifting then NITRO_DRIFT else NITRO_REGEN) * (if overdrive and not boosting then 2 else 1), 0, 1)
 	DriveController.nitroActive = boosting
 	DriveController.throttle = input.throttle
 
@@ -195,6 +201,7 @@ function DriveController.start()
 	end)
 	-- new upgrades apply without getting out of the car
 	Store.on("Profile", function(profile)
+		overdrive = profile.passes ~= nil and profile.passes.Overdrive == true
 		local ride = DriveController.ride
 		if ride and profile.upgrades then
 			ride.stats = VehicleStats.effective(ride.id, profile.upgrades[ride.id])

@@ -177,7 +177,7 @@ for name, asset in data.assets do
 				part.Parent = w
 			end
 		end
-	elseif asset.category == "Props" then
+	elseif asset.category == "Props" or asset.category == "ParkedCars" then
 		local model = newModel(name, props)
 		fill(model, asset, nil, nil)
 	end

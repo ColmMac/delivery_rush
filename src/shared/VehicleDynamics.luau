@@ -36,8 +36,7 @@ function Dynamics.newState(): State
 end
 
 
--- `mounts` are suspension tops relative to the centre of mass, `rest` the ray length at ride height.
-function Dynamics.step(
+local function forces(
 	stats: any,
 	wheelbase: number,
 	mounts: { Vector3 },
@@ -151,6 +150,69 @@ function Dynamics.step(
 		steerAngle = angle,
 		slip = if contact > 0 then slip else 0,
 	}
+end
+
+local STEP = 1 / 120
+
+--[[
+	`mounts` are suspension tops relative to the centre of mass, `rest` the ray length at ride height.
+
+	Roblox holds our force for the whole frame. At 30 fps that is long enough to make a stiff spring
+	overshoot, so the frame is predicted in short steps and the average force is returned. The car
+	therefore handles the same on a slow phone as on a gaming PC.
+]]
+function Dynamics.step(
+	stats: any,
+	wheelbase: number,
+	mounts: { Vector3 },
+	rest: number,
+	body: Body,
+	input: Input,
+	contacts: { [number]: Contact },
+	state: State,
+	dt: number
+): (Vector3, Vector3, Telemetry)
+	local count = math.max(1, math.ceil(dt / STEP - 0.01))
+	local h = dt / count
+	local cf, vel, ang = body.cframe, body.velocity, body.angularVelocity
+	local inertia = body.inertia
+	-- treat the ground under each wheel as a plane for the length of the frame
+	local touch: { [number]: Vector3 } = {}
+	for i, hit in contacts do
+		touch[i] = cf * mounts[i] - cf.UpVector * hit.distance
+	end
+	local force, torque, telemetry = Vector3.zero, Vector3.zero, nil :: Telemetry?
+	local current = contacts
+	for n = 1, count do
+		local f, t, info = forces(stats, wheelbase, mounts, rest, {
+			cframe = cf, velocity = vel, angularVelocity = ang, mass = body.mass, inertia = inertia,
+		}, input, current, state, h)
+		telemetry = telemetry or info
+		force += f / count
+		torque += t / count
+		if n == count then
+			break
+		end
+		vel += (f / body.mass - Vector3.new(0, GRAVITY, 0)) * h
+		local lt, la = cf:VectorToObjectSpace(t), cf:VectorToObjectSpace(ang)
+		ang = cf:VectorToWorldSpace(la + Vector3.new(lt.X / inertia.X, lt.Y / inertia.Y, lt.Z / inertia.Z) * h)
+		local turn = ang.Magnitude * h
+		local rotation = if turn > 1e-6 then CFrame.fromAxisAngle(ang.Unit, turn) * cf.Rotation else cf.Rotation
+		cf = rotation + (cf.Position + vel * h)
+		current = {}
+		local up = cf.UpVector
+		for i, point in touch do
+			local normal = contacts[i].normal
+			local facing = up:Dot(normal)
+			if facing > 0.05 then
+				local distance = (cf * mounts[i] - point):Dot(normal) / facing
+				if distance < rest + Dynamics.RayTravel then
+					current[i] = { distance = math.max(distance, 0), normal = normal }
+				end
+			end
+		end
+	end
+	return force, torque, telemetry :: Telemetry
 end
 
 return Dynamics

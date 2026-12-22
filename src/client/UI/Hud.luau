@@ -40,7 +40,20 @@ function Hud.start()
 	local level = Kit.label({ Text = "Level 1", Position = UDim2.fromOffset(16, 37), Size = UDim2.new(0.6, 0, 0, 14), TextSize = 12, TextColor3 = C.muted })
 	local streak = Kit.label({ Text = "", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 37), Size = UDim2.new(0.4, 0, 0, 14), TextSize = 12, TextColor3 = C.amber, TextXAlignment = Enum.TextXAlignment.Right })
 	local xpBar, xpFill = Kit.bar({ Position = UDim2.new(0, 16, 0, 56), Size = UDim2.new(1, -30, 0, 5) }, C.accent)
-	pill({ Name = "Wallet", Position = UDim2.fromOffset(14, top), Size = UDim2.fromOffset(196, 70), Parent = gui }, { cash, level, streak, xpBar, Kit.scale() })
+	local boost = Kit.label({ Text = "", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 14), Size = UDim2.fromOffset(90, 16), TextSize = 13, TextColor3 = C.blue, TextXAlignment = Enum.TextXAlignment.Right })
+	pill({ Name = "Wallet", Position = UDim2.fromOffset(14, top), Size = UDim2.fromOffset(196, 70), Parent = gui }, { cash, level, streak, boost, xpBar, Kit.scale() })
+
+	local boostEnds = 0
+	Store.on("Rewards", function(rewards)
+		boostEnds = now() + rewards.boostLeft
+	end)
+	task.spawn(function()
+		while true do
+			local left = boostEnds - now()
+			boost.Text = if left > 0 then `2x  {Format.time(left)}` else ""
+			task.wait(0.5)
+		end
+	end)
 
 	local shown = 0
 	Store.on("Profile", function(p)
@@ -70,7 +83,9 @@ function Hud.start()
 
 	-- town event -----------------------------------------------------------------------------
 	local eventLabel = Kit.label({ Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -28, 1, 0), TextSize = 13, RichText = true, TextXAlignment = Enum.TextXAlignment.Center })
-	local eventPill = pill({ Name = "TownEvent", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, top), Size = UDim2.fromOffset(300, 34), Visible = false, Parent = gui },
+	local eventPill = pill({ Name = "TownEvent", AnchorPoint = Vector2.new(if Kit.touch then 1 else 0, 0),
+		-- on desktop this stays clear of Roblox's player list
+		Position = if Kit.touch then UDim2.new(1, -14, 0, top) else UDim2.fromOffset(14, top + 80), Size = UDim2.fromOffset(300, 34), Visible = false, Parent = gui },
 		{ eventLabel, Kit.stroke(C.amber, 1.5, 0.3), Kit.scale() })
 
 	-- raid -----------------------------------------------------------------------------------
@@ -177,6 +192,20 @@ function Hud.start()
 		end
 		hintPill.Visible = text ~= ""
 		hint.Text = text
+	end)
+
+	-- near-miss callout
+	local miss = Kit.label({
+		Name = "NearMiss", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.64), Size = UDim2.fromOffset(300, 40), TextSize = 26, Font = Kit.Black,
+		TextColor3 = C.blue, TextTransparency = 1, TextXAlignment = Enum.TextXAlignment.Center, Parent = gui,
+	})
+	local missStroke = Kit.new("UIStroke", { Color = C.bg, Thickness = 3, Transparency = 1, Parent = miss })
+	Kit.scale().Parent = miss
+	Store.on("NearMiss", function(combo)
+		miss.Text = if combo > 1 then `Near miss x{combo}!` else "Near miss!"
+		miss.TextTransparency, missStroke.Transparency = 0, 0
+		Kit.tween(miss, 1.1, { TextTransparency = 1 })
+		Kit.tween(missStroke, 1.1, { Transparency = 1 })
 	end)
 
 	Store.on("Raid", function(raid)

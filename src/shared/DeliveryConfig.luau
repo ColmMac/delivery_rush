@@ -80,11 +80,11 @@ return {
 	DwellTime = 1.0, -- seconds stationary in the zone
 
 	PickupLegPay = 0.03, -- per stud driven empty
-	LevelPayBonus = 0.03, -- per level above 1
+	LevelPayBonus = 0.02, -- per level above 1
 	LevelTimeCut = 0.012, -- time limits tighten per level ...
 	MinTimeFactor = 0.8, -- ... but never below this
 	SpeedTip = 0.35, -- max tip, scaled by time left
-	StreakBonus = 0.05, -- per consecutive on-time delivery
+	StreakBonus = 0.03, -- per consecutive on-time delivery
 	StreakCap = 10,
 	LatePay = 0.5, -- late parcels still earn something
 

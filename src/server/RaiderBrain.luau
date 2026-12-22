@@ -8,7 +8,7 @@ export type Raider = { x: number, z: number, heading: number, speed: number, sid
 local RaiderBrain = {}
 local TURN_RATE = 2.9
 local LUNGE = 75
-local CONTACT, CONTACT_TIME, STALL_TIME = 13, 2, 2.2
+local CONTACT, CONTACT_TIME, STALL_TIME = 13, 1.8, 3
 local ROAD_LIMIT = 21 -- never strays further than this from a road centreline
 
 function RaiderBrain.new(x: number, z: number, heading: number, side: number): Raider

@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local GameConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").GameConfig)
 local DataService = require(script.DataService)
 local DeliveryService = require(script.DeliveryService)
+local DevTools = require(script.DevTools)
 local EconomyService = require(script.EconomyService)
 local EventService = require(script.EventService)
 local MeshOverrides = require(script.MeshOverrides)
@@ -23,6 +24,7 @@ MonetizationService.start()
 RaidService.start()
 EventService.start()
 DeliveryService.start()
+DevTools.start()
 
 Network.handle("GetSnapshot", 0.5, function(player)
 	if not DataService.waitForProfile(player, 45) then
@@ -57,7 +59,10 @@ local function onPlayer(player: Player)
 	local function onCharacter(character: Model)
 		character:WaitForChild("HumanoidRootPart", 10)
 		task.wait(0.5)
-		if player.Parent and not VehicleService.get(player) then
+		local vehicle = VehicleService.get(player)
+		local root = character.PrimaryPart
+		-- after a respawn the old car may be on the other side of town
+		if player.Parent and root and (not vehicle or (vehicle.chassis.Position - root.Position).Magnitude > 120) then
 			local id = profile.data.equipped
 			-- an equipped gamepass car is only available once ownership is confirmed
 			VehicleService.spawn(player, if EconomyService.owns(player, id) then id else GameConfig.StarterVehicle, false)

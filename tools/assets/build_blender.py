@@ -335,3 +335,16 @@ if "city" in args:
     render(P + "city_hq.jpg", (330, -330, 60), (100, -190, 5), 26, samples=S)
     render(P + "city_homes.jpg", (-700, 520, 55), (-560, 400, 0), 28, samples=S)
     render(P + "city_industrial.jpg", (330, -300, 80), (520, -470, 0), 28, samples=S)
+
+if "thumbs" in args:      # car thumbnails for tests/uishots.js, same angle as src/client/UI/Preview.luau
+    for name, a in DATA["assets"].items():
+        if a["category"] != "Vehicles":
+            continue
+        clear(); stage(3.0)
+        scene.render.film_transparent = True
+        link(build_asset(a, False) + text_objects(a["prims"]))
+        L, top = a["meta"]["length"], a["meta"]["bodyTop"]
+        k = L * 1.75 / math.sqrt(0.62 ** 2 + 0.38 ** 2 + 0.78 ** 2)
+        eye = R2B @ Vector((-0.62 * k, 0.38 * k + 2.2, -0.78 * k))
+        os.makedirs(ROOT + "/build/ui", exist_ok=True)
+        render(f"{ROOT}/build/ui/car_{name}.png", eye, R2B @ Vector((0, top * 0.62, 0)), 58, (420, 260), 8)

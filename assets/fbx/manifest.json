@@ -4,6 +4,11 @@
   "objects": 1,
   "triangles": 108
  },
+ "BigStomper": {
+  "category": "Vehicles",
+  "objects": 7,
+  "triangles": 2648
+ },
  "Billboard": {
   "category": "Props",
   "objects": 1,
@@ -62,7 +67,7 @@
  "DeliveryVan": {
   "category": "Vehicles",
   "objects": 7,
-  "triangles": 1804
+  "triangles": 2044
  },
  "DispatchHQ": {
   "category": "Dealership",
@@ -87,7 +92,7 @@
  "Hatchback": {
   "category": "Vehicles",
   "objects": 7,
-  "triangles": 1740
+  "triangles": 1980
  },
  "Hedge": {
   "category": "Props",
@@ -152,7 +157,7 @@
  "Performance": {
   "category": "Vehicles",
   "objects": 7,
-  "triangles": 1860
+  "triangles": 2100
  },
  "PostBox": {
   "category": "Props",
@@ -217,7 +222,7 @@
  "SportsSedan": {
   "category": "Vehicles",
   "objects": 7,
-  "triangles": 1728
+  "triangles": 1968
  },
  "StreetLamp": {
   "category": "Props",
@@ -227,7 +232,7 @@
  "Supercar": {
   "category": "Vehicles",
   "objects": 7,
-  "triangles": 2012
+  "triangles": 2252
  },
  "TrafficCone": {
   "category": "Props",
@@ -253,6 +258,11 @@
   "category": "Props",
   "objects": 1,
   "triangles": 156
+ },
+ "VoltEV": {
+  "category": "Vehicles",
+  "objects": 7,
+  "triangles": 1980
  },
  "WarehouseBlue": {
   "category": "Warehouses",
