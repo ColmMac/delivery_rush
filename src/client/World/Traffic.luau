@@ -13,12 +13,11 @@ local DriveController = require(script.Parent.Parent.Drive.DriveController)
 local Store = require(script.Parent.Parent.Store)
 
 local Traffic = {}
-local SPEED = 34
 local MODELS = { "ParkedCoral", "ParkedNavy", "ParkedCream", "ParkedVan" }
 local DRAW, HIT_LONG, HIT_WIDE, MISS_WIDE = 520, 14, 6.6, 11
 local RESPAWN = 7
 
-type Car = { model: Model, loop: TrafficPaths.Loop, phase: number, visible: boolean, hitAt: number, from: CFrame, fling: Vector3, near: boolean, missAt: number }
+type Car = { model: Model, loop: TrafficPaths.Loop, index: number, visible: boolean, hitAt: number, from: CFrame, fling: Vector3, near: boolean, missAt: number }
 local cars: { Car } = {}
 local combo, comboAt = 0, 0
 
@@ -65,8 +64,7 @@ function Traffic.start()
 	folder.Parent = Workspace
 	local props = ReplicatedStorage:WaitForChild("Assets"):WaitForChild("Props")
 	for i, loop in TrafficPaths.Loops do
-		local count = math.clamp(math.floor(loop.length / 900), 2, 5)
-		for k = 1, count do
+		for k = 1, loop.plan.cars do
 			local model = props:WaitForChild(MODELS[(i + k) % #MODELS + 1]):Clone() :: Model
 			for _, part in model:GetDescendants() do
 				if part:IsA("BasePart") then
@@ -74,7 +72,7 @@ function Traffic.start()
 				end
 			end
 			table.insert(cars, {
-				model = model, loop = loop, phase = loop.length * k / count, visible = false, hitAt = -100, from = CFrame.identity, fling = Vector3.zero, near = false, missAt = 0,
+				model = model, loop = loop, index = k, visible = false, hitAt = -100, from = CFrame.identity, fling = Vector3.zero, near = false, missAt = 0,
 			})
 		end
 	end
@@ -84,9 +82,9 @@ function Traffic.start()
 			return
 		end
 		local eye = camera.CFrame.Position
-		local travelled = (Workspace:GetServerTimeNow() % 86400) * SPEED
+		local clock = Workspace:GetServerTimeNow()
 		for _, car in cars do
-			local x, z, heading = TrafficPaths.at(car.loop, travelled + car.phase)
+			local x, z, heading = TrafficPaths.at(car.loop, (TrafficPaths.progress(car.loop, car.index, clock)))
 			local cf = CFrame.new(x, 0, z) * CFrame.Angles(0, heading, 0)
 			local since = os.clock() - car.hitAt
 			local show = (cf.Position - eye).Magnitude < DRAW

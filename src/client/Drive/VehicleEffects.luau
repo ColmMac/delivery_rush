@@ -10,6 +10,7 @@ local VehicleConfig = require(Shared.VehicleConfig)
 local VehicleGeometry = require(Shared.VehicleGeometry)
 
 local Audio = require(script.Parent.Parent.Audio)
+local DayNight = require(script.Parent.Parent.World.DayNight)
 local DriveController = require(script.Parent.DriveController)
 
 local VehicleEffects = {}
@@ -22,6 +23,7 @@ type Rig = {
 	hubs: { Weld },
 	rest: { CFrame },
 	brakes: { BasePart },
+	headlights: { SpotLight },
 	engine: Sound,
 	accelerate: Sound,
 	skid: Sound,
@@ -98,10 +100,16 @@ local function build(model: Model): Rig?
 			}))
 		end
 	end
-	local brakes = {}
+	local brakes, headlights = {}, {}
 	for _, part in body:GetChildren() do
 		if part.Name == "BrakeLight" then
 			table.insert(brakes, part :: BasePart)
+		elseif part.Name == "Headlight" then
+			local beam = Instance.new("SpotLight")
+			beam.Face, beam.Angle, beam.Range, beam.Brightness = Enum.NormalId.Front, 62, 60, 3
+			beam.Color, beam.Shadows, beam.Enabled = Color3.fromRGB(255, 244, 220), false, false
+			beam.Parent = part
+			table.insert(headlights, beam)
 		end
 	end
 	local flame = #brakes > 0 and emitter(brakes[1], {
@@ -124,7 +132,7 @@ local function build(model: Model): Rig?
 		setGlow(model, chassis, model:GetAttribute("Glow"))
 	end)
 	return {
-		model = model, chassis = chassis, hubs = hubs, rest = rest, brakes = brakes, id = id, spin = 0, steer = 0,
+		model = model, chassis = chassis, hubs = hubs, rest = rest, brakes = brakes, headlights = headlights, id = id, spin = 0, steer = 0,
 		engine = loop("Engine"), accelerate = loop("Accelerate"), skid = loop("Skid"), flame = flame, smoke = smoke,
 	}
 end
@@ -164,6 +172,10 @@ local function animate(rig: Rig, dt: number, cameraPosition: Vector3)
 	local braking = mine and throttle < 0 and speed > 2
 	for _, light in rig.brakes do
 		light.Color = if braking then Color3.fromRGB(255, 40, 30) else Color3.fromRGB(150, 32, 30)
+	end
+	local dark = DayNight.darkness > 0.35 and not chassis.Anchored
+	for _, beam in rig.headlights do
+		beam.Enabled = dark
 	end
 	local skidding = sideways > 9 and math.abs(speed) > 10
 	for _, smoke in rig.smoke do

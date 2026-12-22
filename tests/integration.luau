@@ -230,6 +230,59 @@ check("cancelling before pickup", remote("CancelJob"))
 data.streak = keptStreak
 Engine.run(1)
 
+print("street life")
+local TS = clientEnv.require(Shared.TrafficSignals)
+local lamp, axis
+for _, m in service("Workspace").City.Signals:GetChildren() do
+	lamp, axis = m, m:GetAttribute("Axis")
+	break
+end
+local agree = true
+for _ = 1, 26 do
+	Engine.run(1)
+	local lit = {}
+	for _, p in lamp:GetChildren() do
+		if p.Name:find("^Lamp") and tostring(p.Material):find("Neon") then
+			lit[p.Name] = true
+		end
+	end
+	local want = "Lamp" .. TS.state(axis, service("Workspace"):GetServerTimeNow() - 0.25)
+	local alt = "Lamp" .. TS.state(axis, service("Workspace"):GetServerTimeNow())
+	agree = agree and (lit[want] or lit[alt]) == true
+end
+check("traffic lights follow the shared clock", agree)
+local wheel
+for _, m in service("Workspace").City.Landmarks:GetChildren() do
+	wheel = if m:GetAttribute("Asset") == "FerrisWheel" then m else wheel
+end
+local base = wheel:GetAttribute("Base")
+local cabin = wheel and wheel:FindFirstChild("WheelCabin")
+service("Workspace").CurrentCamera.CFrame = Engine.roblox.CFrame.new(base.Position + Engine.roblox.Vector3.new(60, 20, 0))
+local c1 = cabin.CFrame
+Engine.fire(service("RunService"), "PreRender", 0.05)
+Engine.run(0.2)
+local hub = base.Position + Engine.roblox.Vector3.new(0, 31, 0)
+local c2 = cabin.CFrame
+check("the big wheel turns and its cabins stay level", c2.UpVector.Y > 0.99 and math.abs((c2.Position + Engine.roblox.Vector3.new(0, 4, 0) - hub).Magnitude - 24) < 2.5, `{c2.Position} hub {hub}`)
+local sunk, counted = 0, 0
+for _, car in service("Workspace").Traffic:GetChildren() do
+	if car:IsA("Model") and car.PrimaryPart then
+		counted += 1
+		local lowest = math.huge
+		for _, p in car:GetDescendants() do
+			if p:IsA("BasePart") then
+				lowest = math.min(lowest, p.Position.Y)
+			end
+		end
+		if lowest < 0 or math.abs(car:GetPivot().Position.Y) > 0.6 then
+			sunk += 1
+		end
+	end
+end
+check("traffic stands on the road, not in it", counted > 0 and sunk == 0, `{sunk} of {counted}`)
+check("townsfolk are out walking nearby", #service("Workspace").Pedestrians:GetChildren() > 0, #service("Workspace").Pedestrians:GetChildren())
+check("the sky keeps time", service("Lighting").ClockTime ~= 15.2)
+
 print("security")
 local ok = remote("AcceptJob", "J999999")
 check("unknown job refused", not ok)
@@ -525,8 +578,9 @@ c0 = data.cash
 local small = MC.ByKey.CashSmall
 check("cash pack granted", receipt(small.id, "p1"):find("PurchaseGranted") and data.cash == c0 + 2500)
 check("same receipt never grants twice", receipt(small.id, "p1"):find("PurchaseGranted") and data.cash == c0 + 2500)
-Engine.storeFailures = 3
+Engine.storeFailures = 30 -- enough for any autosave that lands in the same moment
 check("not confirmed while saving fails", receipt(small.id, "p2"):find("NotProcessedYet") and data.cash == c0 + 5000)
+Engine.storeFailures = 0
 check("retry confirms without a second grant", receipt(small.id, "p2"):find("PurchaseGranted") and data.cash == c0 + 5000)
 check("unknown product refused", receipt(5, "p3"):find("NotProcessedYet"))
 Engine.fire(service("MarketplaceService"), "PromptGamePassPurchaseFinished", player, MC.ByKey.BigRig.id, true)

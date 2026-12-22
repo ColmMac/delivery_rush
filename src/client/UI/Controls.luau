@@ -94,7 +94,7 @@ function Controls.start()
 			return
 		end
 		if not DriveController.ride then
-			if input.KeyCode == Enum.KeyCode.C or input.KeyCode == Enum.KeyCode.DPadUp then
+			if input.KeyCode == Enum.KeyCode.C or input.KeyCode == Enum.KeyCode.DPadLeft then
 				call()
 			end
 			return

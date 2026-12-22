@@ -543,7 +543,22 @@ local function pivotOf(self)
 		return self.CFrame * self.PivotOffset
 	end
 	local pp = raw[self].props.PrimaryPart
-	return if pp then pp.CFrame * pp.PivotOffset else (raw[self].props.WorldPivot or CFrame.new())
+	if pp then
+		return pp.CFrame * pp.PivotOffset
+	elseif raw[self].props.WorldPivot then
+		return raw[self].props.WorldPivot
+	end
+	-- like Roblox: the middle of the model when nobody has set a pivot
+	local low, high
+	for _, d in descend(self, {}) do
+		if isA(raw[d].class, "BasePart") then
+			local p, r = d.CFrame.Position, d.Size.Magnitude / 2
+			local v = roblox.Vector3.new(r, r, r)
+			low = if low then low:Min(p - v) else p - v
+			high = if high then high:Max(p + v) else p + v
+		end
+	end
+	return if low then CFrame.new((low + high) / 2) else CFrame.new()
 end
 method("PVInstance", "GetPivot", pivotOf)
 method("PVInstance", "PivotTo", function(self, target)
@@ -722,6 +737,12 @@ method("UserInputService", "IsGamepadButtonDown", function()
 end)
 method("UserInputService", "GetGamepadState", function()
 	return {}
+end)
+method("Workspace", "BulkMoveTo", function(_, parts, frames)
+	assert(#parts == #frames, "BulkMoveTo needs one CFrame per part")
+	for i, part in parts do
+		part.CFrame = frames[i]
+	end
 end)
 method("GuiService", "GetGuiInset", function()
 	return roblox.Vector2.new(0, 36), roblox.Vector2.zero
@@ -959,12 +980,13 @@ local function import(source, parent)
 	end
 	return inst
 end
+local KEPT = { Ground = true, Signals = true, Landmarks = true } -- the client animates these
 function Engine.loadPlace(path, fullCity)
 	local place = roblox.deserializePlace(fs.readFile(path))
 	for _, service in place:GetChildren() do
 		if service.ClassName == "Workspace" and not fullCity then
 			for _, group in service:FindFirstChild("City"):GetChildren() do
-				if group.Name ~= "Ground" and group.ClassName ~= "SpawnLocation" then
+				if not KEPT[group.Name] and group.ClassName ~= "SpawnLocation" then
 					group:Destroy() -- scenery is irrelevant to the simulation and slow to import
 				end
 			end

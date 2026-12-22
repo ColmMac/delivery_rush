@@ -34,7 +34,7 @@ Overnight session. Newest phase last. Test counts come from `tools/check.sh`.
 - Each car can now set its own drift grip, steering speed, body lean and nitro size. Cars that set nothing drive as before.
 - Steering turns in more gently at speed. Small taps no longer dart the car sideways.
 - Camera: higher behind tall vehicles, eases out after passing an obstacle, look-back (C or right stick click), a short shake on impact (off when reduced motion is on).
-- On foot: "Call my car" button (C or D-pad up) and a tag floating over the parked car. When the car is stuck, a hint explains how to reset.
+- On foot: "Call my car" button (C or D-pad left) and a tag floating over the parked car. When the car is stuck, a hint explains how to reset.
 - Dearer cars need a courier level. The server enforces it and the showroom shows it. In the pacing simulation the level always arrives before the money does.
 - Showroom: turning preview, and a line saying what each car is good at.
 - Checked: 137 tests, including every car's handling at 60, 30 and 20 fps.
@@ -68,3 +68,16 @@ Overnight session. Newest phase last. Test counts come from `tools/check.sh`.
 - Vehicle levels came with Phase 4.
 - The save gains five optional fields. Older saves load unchanged and bad values are repaired as before.
 - Checked: 161 tests.
+
+## Phase 8 – World immersion
+
+**Done**
+- **Traffic obeys traffic lights.** 32 cars on 8 loops brake, queue and pull away. Timings are precomputed from server time, so every client agrees without networking. `tools/traffic/search.luau` finds the schedules; tests check a full 288 s cycle for overlaps and red-light running.
+- **Traffic lights change**, on a shared 24 s cycle. **Pedestrians** walk the pavements near the camera and hop aside, shouting, when you mount the kerb. They are decoration: no collisions, no penalty.
+- **Day and night** over 20 minutes, with a small pool of real lamp lights near the camera and headlights on player vehicles after dark.
+- The big wheel turns, the lighthouse sweeps at night and fountains spray.
+
+**Bugs found and fixed**
+- Traffic cars had no saved pivot, so Roblox would have positioned them by the middle of the model, half sunk into the road. The test engine wrongly assumed the origin and hid it; both are fixed. The cargo box on the van was affected in the same way.
+
+**Needs Studio**: night brightness, lamp light position, how pedestrians look up close, and frame rate on a phone.

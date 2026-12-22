@@ -122,10 +122,10 @@ def build(lib, vehicles):
            ("WarehouseSand", "HARBOURSIDE", "Harbourside Storage"), ("WarehouseBlue", "COLDCHAIN", "ColdChain Depot"),
            ("WarehouseGrey", "BIG CRATE", "Big Crate Supplies"), ("WarehouseSand", "TIMBERLINE", "Timberline Yard"),
            ("WarehouseBlue", "SWIFTSTORE", "SwiftStore")]
-    civic = [("Hospital", "ST BLOOM HOSPITAL", "St Bloom Hospital", "Medical"), ("Cinema", "RITZ", "The Ritz Cinema", "Civic"),
+    civic = [("Hospital", "ST BLOOM HOSPITAL", "St Bloom Hospital", "Medical"), ("Cinema", "LUMEN", "Lumen Cinema", "Civic"),
              ("PetrolStation", "RUSH FUEL", "Rush Fuel", "Civic"), ("School", "SUNNYSIDE", "Sunnyside School", "Civic"),
              ("FireStation", "FIRE STATION", "Fire Station", "Civic"), ("Library", "TOWN LIBRARY", "Town Library", "Civic")]
-    boards = iter(["DRIVE FAST. TIP FASTER.", "LOST CAT: ANSWERS TO GARY", "NOODLE NOOK: STILL HOT", "RAIDERS? NOT TODAY.", "RITZ: THE LAST PARCEL", "RUSH ARENA OPENS SOON",
+    boards = iter(["DRIVE FAST. TIP FASTER.", "LOST CAT: ANSWERS TO GARY", "NOODLE NOOK: STILL HOT", "RAIDERS? NOT TODAY.", "LUMEN: THE LAST PARCEL", "RUSH ARENA OPENS SOON",
                    "THIS WAY UP", "RUSH FUEL: SNACKS INSIDE"])
     specials = ["TODAY: 2 FOR 1", "FRESH AT 9", "COURIERS EAT FREE*", "*NOT REALLY", "OPEN LATE", "ASK ABOUT GARY"]
     trees = ["TreeOak", "TreeBirch", "TreeOak", "TreeBlossom", "TreePine"]

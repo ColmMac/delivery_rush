@@ -93,6 +93,7 @@ local city = newModel("City", nil)
 local ground = newModel("Ground", city)
 fill(ground, data.ground, nil, nil)
 local groups = {}
+local ANIMATED = { StreetLamp = true, FerrisWheel = true, Lighthouse = true, Fountain = true }
 for _, place in data.city.placements do
 	local asset = data.assets[place.asset]
 	local category = if place.display then "Display" else asset.category
@@ -100,7 +101,10 @@ for _, place in data.city.placements do
 	local model = newModel(place.asset, groups[category])
 	model:SetAttribute("Asset", place.asset)
 	local base = CFrame.new(place.x, place.y, place.z) * CFrame.Angles(0, math.rad(place.ry), 0)
-	model.WorldPivot = base
+	-- Lune does not save WorldPivot, so models the client animates carry their origin as an attribute
+	if ANIMATED[place.asset] then
+		model:SetAttribute("Base", base)
+	end
 	for name, value in place.attrs or {} do
 		model:SetAttribute(name, value)
 	end
@@ -183,6 +187,10 @@ for name, asset in data.assets do
 	elseif asset.category == "Props" or asset.category == "ParkedCars" then
 		local model = newModel(name, props)
 		fill(model, asset, nil, nil)
+		-- pivot at the model's origin (ground level); without this Roblox would use the middle of the model
+		local first = model:GetChildren()[1]
+		first.PivotOffset = first.CFrame:Inverse()
+		model.PrimaryPart = first
 	end
 end
 

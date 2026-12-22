@@ -99,6 +99,81 @@ for _, loop in Paths.Loops do
 end
 check(`{#Paths.Loops} loops smooth, facing forwards and on the road`, #Paths.Loops >= 5 and jumps == 0 and off == 0, `{jumps} jumps, {off} off`)
 
+local Signals = R("TrafficSignals")
+local HYPER = 12 * Signals.Period -- every loop repeats within this
+local tracks = {}
+local jumped, steps, fastest = 0, 0, 0
+for _, loop in Paths.Loops do
+	for index = 1, loop.plan.cars do
+		local track, last = {}, Paths.progress(loop, index, 0)
+		for k = 0, HYPER * 4 - 1 do
+			local t = k / 4
+			local s, v = Paths.progress(loop, index, t)
+			local x, z, h = Paths.at(loop, s)
+			track[k] = { x - math.sin(h) * 4.4, z - math.cos(h) * 4.4, x + math.sin(h) * 4.4, z + math.cos(h) * 4.4 }
+			fastest = math.max(fastest, v)
+			local moved = (s - last) % loop.length
+			steps = math.max(steps, moved)
+			for _, stop in loop.stops do
+				-- crossed the line between two samples while the light was red
+				local gap = (stop.s + 6 - last) % loop.length
+				if gap > 0 and gap <= moved and Signals.state(stop.axis, t - 0.25) == "Red" and Signals.state(stop.axis, t) == "Red" then
+					jumped += 1
+				end
+			end
+			last = s
+		end
+		table.insert(tracks, track)
+	end
+end
+local clashes = 0
+for i, a in tracks do
+	for j = i + 1, #tracks do
+		local b = tracks[j]
+		for k = 0, HYPER * 4 - 1 do
+			local p, q = a[k], b[k]
+			if (p[1] - q[1]) ^ 2 + (p[2] - q[2]) ^ 2 < 64 or (p[1] - q[3]) ^ 2 + (p[2] - q[4]) ^ 2 < 64 or (p[3] - q[1]) ^ 2 + (p[4] - q[2]) ^ 2 < 64 or (p[3] - q[3]) ^ 2 + (p[4] - q[4]) ^ 2 < 64 then
+				clashes += 1
+			end
+		end
+	end
+end
+check(`{#tracks} cars never overlap in a full {HYPER} s cycle`, clashes == 0 and #tracks >= 24, clashes)
+check(string.format("nobody jumps a red light or teleports (top %.0f studs/s)", fastest), jumped == 0 and steps < 12, `{jumped} jumped, step {steps}`)
+check("lights never show green both ways", (function()
+	for t = 0, Signals.Period, 0.1 do
+		if Signals.state("NS", t) ~= "Red" and Signals.state("EW", t) ~= "Red" then
+			return false
+		end
+	end
+	return true
+end)())
+
+local Walk, Day = R("WalkPaths"), R("DayCycle")
+local strays, leaps = 0, 0
+for _, loop in Walk.Loops do
+	local px, pz = Walk.at(loop, -1)
+	for s = 0, loop.length do
+		local x, z, h, ix, iz = Walk.at(loop, s)
+		if Net.snap(x, z).off < 24 or Engine.groundY(x, z) < 0.5 or Engine.groundY(x, z) > 0.8 then
+			strays += 1
+		end
+		if (x - px) ^ 2 + (z - pz) ^ 2 > 2.1 or math.abs(ix) + math.abs(iz) ~= 1 then
+			leaps += 1
+		end
+		px, pz = x, z
+	end
+end
+check(`{#Walk.Loops} pavement walks stay on the pavement`, #Walk.Loops >= 25 and strays == 0 and leaps == 0, `{strays} strays, {leaps} leaps`)
+local smooth, brightest, darkest = true, 1, 0
+for t = 0, Day.Length do
+	local change = (Day.hour(t + 1) - Day.hour(t)) % 24
+	smooth = smooth and change > 0 and change < 0.08
+	local dark = Day.darkness(Day.hour(t))
+	brightest, darkest = math.min(brightest, dark), math.max(darkest, dark)
+end
+check("days run smoothly from light to dark and back", smooth and brightest == 0 and darkest == 1)
+
 print("jobs")
 local rng = Engine.Random(5)
 local tally, problems, twists = {}, {}, {}

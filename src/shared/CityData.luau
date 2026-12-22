@@ -219,7 +219,7 @@ return {
 		{ id = "L107", name = "Dumpling Bar", kind = "Restaurant", x = -123, z = 251, edge = { 31, 32 } },
 		{ id = "L108", name = "Fix It Tools", kind = "Shop", x = -63.7, z = 251, edge = { 31, 32 } },
 		{ id = "L109", name = "St Bloom Hospital", kind = "Medical", x = -169, z = 469, edge = { 38, 39 } },
-		{ id = "L110", name = "The Ritz Cinema", kind = "Civic", x = -77, z = 469, edge = { 38, 39 } },
+		{ id = "L110", name = "Lumen Cinema", kind = "Civic", x = -77, z = 469, edge = { 38, 39 } },
 		{ id = "L112", name = "22 Clover Street", kind = "House", x = 123, z = 251, edge = { 32, 33 } },
 		{ id = "L113", name = "24 Clover Street", kind = "House", x = 182.3, z = 251, edge = { 32, 33 } },
 		{ id = "L115", name = "11 Quarry Road", kind = "House", x = 123, z = 469, edge = { 39, 40 } },
@@ -250,4 +250,6 @@ return {
 	},
 	Lines = { -720, -480, -240, 0, 240, 480, 720 },
 	HalfWidths = { 26, 20, 20, 26, 20, 20, 26 },
+	-- junctions with traffic lights: column and row in Lines
+	Signals = { { 3, 3 }, { 4, 3 }, { 5, 3 }, { 3, 4 }, { 4, 4 }, { 5, 4 }, { 4, 5 }, { 3, 5 }, { 5, 5 }, { 4, 6 } },
 }
