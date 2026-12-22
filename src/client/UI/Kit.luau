@@ -89,19 +89,26 @@ end
 
 function Kit.stroke(color: Color3, thickness: number?, transparency: number?): any
 	return Kit.new("UIStroke", {
-		Color = color, Thickness = thickness or 1, Transparency = transparency or 0, ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		Color = color,
+		Thickness = thickness or 1,
+		Transparency = transparency or 0,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 	})
 end
 
 function Kit.padding(x: number, y: number): any
 	return Kit.new("UIPadding", {
-		PaddingLeft = UDim.new(0, x), PaddingRight = UDim.new(0, x), PaddingTop = UDim.new(0, y), PaddingBottom = UDim.new(0, y),
+		PaddingLeft = UDim.new(0, x),
+		PaddingRight = UDim.new(0, x),
+		PaddingTop = UDim.new(0, y),
+		PaddingBottom = UDim.new(0, y),
 	})
 end
 
 function Kit.list(gap: number, horizontal: boolean?, align: Enum.HorizontalAlignment?): any
 	return Kit.new("UIListLayout", {
-		Padding = UDim.new(0, gap), SortOrder = Enum.SortOrder.LayoutOrder,
+		Padding = UDim.new(0, gap),
+		SortOrder = Enum.SortOrder.LayoutOrder,
 		FillDirection = if horizontal then Enum.FillDirection.Horizontal else Enum.FillDirection.Vertical,
 		HorizontalAlignment = align or Enum.HorizontalAlignment.Left,
 	})
@@ -120,9 +127,7 @@ local function factor(fit: number?): number
 	local camera = Workspace.CurrentCamera
 	local size = if camera then camera.ViewportSize else Vector2.new(1280, 720)
 	-- phones are held close but text still needs a readable size, so they shrink less than a small window does
-	local f = if Kit.touch
-		then math.clamp(math.min(size.X / 1000, size.Y / 520), 0.72, 1.25)
-		else math.clamp(math.min(size.X / 1180, size.Y / 700), 0.55, 1.25)
+	local f = if Kit.touch then math.clamp(math.min(size.X / 1000, size.Y / 520), 0.72, 1.25) else math.clamp(math.min(size.X / 1180, size.Y / 700), 0.55, 1.25)
 	return if fit then math.min(f, (size.Y - 20) / fit) else f
 end
 

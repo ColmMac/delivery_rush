@@ -32,7 +32,9 @@ function DepotService.addPlayer(player: Player)
 		depot.banked = DepotConfig.earn(depot.couriers, before, away / 60 * DepotConfig.OfflineShare)
 		if depot.banked - before >= 50 then
 			Network.send(player, "Notice", {
-				title = "Your couriers kept working", body = `{Format.money(depot.banked)} is waiting at the depot`, tone = "good",
+				title = "Your couriers kept working",
+				body = `{Format.money(depot.banked)} is waiting at the depot`,
+				tone = "good",
 			})
 		end
 	end

@@ -22,15 +22,35 @@ function Toasts.notice(title: string, body: string?, tone: string?)
 	order += 1
 	local color = if tone == "good" then C.accent elseif tone == "warn" then C.amber elseif tone == "bad" then C.red else C.blue
 	local toast = Kit.new("Frame", {
-		Name = "Toast", LayoutOrder = order, Size = UDim2.fromOffset(330, if body then 54 else 38), BackgroundColor3 = C.bg,
-		BackgroundTransparency = 0.05, Parent = stack,
+		Name = "Toast",
+		LayoutOrder = order,
+		Size = UDim2.fromOffset(330, if body then 54 else 38),
+		BackgroundColor3 = C.bg,
+		BackgroundTransparency = 0.05,
+		Parent = stack,
 	}, {
-		Kit.corner(12), Kit.stroke(color, 1.5, 0.25),
+		Kit.corner(12),
+		Kit.stroke(color, 1.5, 0.25),
 		Kit.new("Frame", { Size = UDim2.new(0, 4, 1, -18), Position = UDim2.fromOffset(9, 9), BackgroundColor3 = color }, { Kit.corner(2) }),
-		Kit.label({ Text = title, Position = UDim2.fromOffset(23, if body then 8 else 10), Size = UDim2.new(1, -34, 0, 18), TextSize = 15, TextTruncate = Enum.TextTruncate.AtEnd }),
+		Kit.label({
+			Text = title,
+			Position = UDim2.fromOffset(23, if body then 8 else 10),
+			Size = UDim2.new(1, -34, 0, 18),
+			TextSize = 15,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+		}),
 	})
 	if body then
-		Kit.label({ Text = body, Parent = toast, Position = UDim2.fromOffset(23, 28), Size = UDim2.new(1, -34, 0, 16), TextSize = 13, Font = Kit.Medium, TextColor3 = C.muted, TextTruncate = Enum.TextTruncate.AtEnd })
+		Kit.label({
+			Text = body,
+			Parent = toast,
+			Position = UDim2.fromOffset(23, 28),
+			Size = UDim2.new(1, -34, 0, 16),
+			TextSize = 13,
+			Font = Kit.Medium,
+			TextColor3 = C.muted,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+		})
 	end
 	local scale = Kit.new("UIScale", { Scale = 0.7, Parent = toast })
 	Kit.tween(scale, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
@@ -65,31 +85,90 @@ local function receipt(result: any)
 	local height = 116 + 21 * #payout.lines + (if offerSaver then 48 else 0)
 
 	local card = Kit.new("Frame", {
-		Name = "Receipt", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(340, height),
-		BackgroundColor3 = C.bg, BackgroundTransparency = 0.03, Parent = receiptHolder,
+		Name = "Receipt",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0),
+		Size = UDim2.fromOffset(340, height),
+		BackgroundColor3 = C.bg,
+		BackgroundTransparency = 0.03,
+		Parent = receiptHolder,
 	}, {
-		Kit.corner(18), Kit.stroke(if good then C.accent else C.amber, 2, 0.1),
-		Kit.label({ Text = if good then "Delivered!" else "Delivered late", Position = UDim2.fromOffset(20, 14), Size = UDim2.new(1, -40, 0, 24), TextSize = 21, Font = Kit.Black }),
-		Kit.label({ Text = `{t.icon} {job.item}  +{result.xp} XP`, Position = UDim2.fromOffset(20, 39), Size = UDim2.new(1, -40, 0, 18), TextSize = 13, Font = Kit.Medium, TextColor3 = C.muted }),
+		Kit.corner(18),
+		Kit.stroke(if good then C.accent else C.amber, 2, 0.1),
+		Kit.label({
+			Text = if good then "Delivered!" else "Delivered late",
+			Position = UDim2.fromOffset(20, 14),
+			Size = UDim2.new(1, -40, 0, 24),
+			TextSize = 21,
+			Font = Kit.Black,
+		}),
+		Kit.label({
+			Text = `{t.icon} {job.item}  +{result.xp} XP`,
+			Position = UDim2.fromOffset(20, 39),
+			Size = UDim2.new(1, -40, 0, 18),
+			TextSize = 13,
+			Font = Kit.Medium,
+			TextColor3 = C.muted,
+		}),
 	})
 	for i, line in payout.lines do
 		local y = 46 + i * 21
-		Kit.label({ Parent = card, Text = line.label, Position = UDim2.fromOffset(20, y), Size = UDim2.new(0.65, 0, 0, 18), TextSize = 14, Font = Kit.Medium, TextColor3 = C.muted })
 		Kit.label({
-			Parent = card, Text = (if line.amount < 0 then "-" else if i == 1 then "" else "+") .. Format.money(math.abs(line.amount)),
-			AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 0, y), Size = UDim2.new(0.35, 0, 0, 18), TextSize = 14,
-			TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = if line.amount < 0 then C.red elseif i > 1 then C.accent else C.text,
+			Parent = card,
+			Text = line.label,
+			Position = UDim2.fromOffset(20, y),
+			Size = UDim2.new(0.65, 0, 0, 18),
+			TextSize = 14,
+			Font = Kit.Medium,
+			TextColor3 = C.muted,
+		})
+		Kit.label({
+			Parent = card,
+			Text = (if line.amount < 0 then "-" else if i == 1 then "" else "+") .. Format.money(math.abs(line.amount)),
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -20, 0, y),
+			Size = UDim2.new(0.35, 0, 0, 18),
+			TextSize = 14,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			TextColor3 = if line.amount < 0 then C.red elseif i > 1 then C.accent else C.text,
 		})
 	end
 	local bottom = 72 + 21 * #payout.lines
-	local total = Kit.label({ Parent = card, Text = "£0", Position = UDim2.fromOffset(20, bottom), Size = UDim2.new(1, -40, 0, 32), TextSize = 30, Font = Kit.Black, TextColor3 = if good then C.accent else C.amber })
+	local total = Kit.label({
+		Parent = card,
+		Text = "£0",
+		Position = UDim2.fromOffset(20, bottom),
+		Size = UDim2.new(1, -40, 0, 32),
+		TextSize = 30,
+		Font = Kit.Black,
+		TextColor3 = if good then C.accent else C.amber,
+	})
 	if good and result.streak > 1 then
-		Kit.label({ Parent = card, Text = `🔥 {result.streak} on-time streak`, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 0, bottom + 8), Size = UDim2.fromOffset(180, 18), TextXAlignment = Enum.TextXAlignment.Right, TextSize = 13, TextColor3 = C.amber })
+		Kit.label({
+			Parent = card,
+			Text = `🔥 {result.streak} on-time streak`,
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -20, 0, bottom + 8),
+			Size = UDim2.fromOffset(180, 18),
+			TextXAlignment = Enum.TextXAlignment.Right,
+			TextSize = 13,
+			TextColor3 = C.amber,
+		})
 	end
 	if offerSaver then
-		Kit.button({ Parent = card, Text = `🧯 Keep your {lost} streak   {Purchases.price(saver)}`, Position = UDim2.new(0, 20, 0, bottom + 42), Size = UDim2.new(1, -40, 0, 36), BackgroundColor3 = C.raised, TextSize = 14 }, function()
-			Purchases.buy(saver)
-		end)
+		Kit.button(
+			{
+				Parent = card,
+				Text = `🧯 Keep your {lost} streak   {Purchases.price(saver)}`,
+				Position = UDim2.new(0, 20, 0, bottom + 42),
+				Size = UDim2.new(1, -40, 0, 36),
+				BackgroundColor3 = C.raised,
+				TextSize = 14,
+			},
+			function()
+				Purchases.buy(saver)
+			end
+		)
 	end
 	local scale = Kit.new("UIScale", { Scale = 0.6, Parent = card })
 	Kit.tween(scale, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
@@ -114,12 +193,20 @@ end
 function Toasts.start()
 	local gui = Kit.screen("Toasts", 30)
 	stack = Kit.new("Frame", {
-		Name = "Stack", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 148), Size = UDim2.fromOffset(330, 200),
-		BackgroundTransparency = 1, Parent = gui,
+		Name = "Stack",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 148),
+		Size = UDim2.fromOffset(330, 200),
+		BackgroundTransparency = 1,
+		Parent = gui,
 	}, { Kit.list(8, false, Enum.HorizontalAlignment.Center), Kit.scale() })
 	receiptHolder = Kit.new("Frame", {
-		Name = "ReceiptHolder", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.2, 40), Size = UDim2.fromOffset(340, 300),
-		BackgroundTransparency = 1, Parent = gui,
+		Name = "ReceiptHolder",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0.2, 40),
+		Size = UDim2.fromOffset(340, 300),
+		BackgroundTransparency = 1,
+		Parent = gui,
 	}, { Kit.scale() })
 
 	Store.on("Notice", function(n)
@@ -144,7 +231,11 @@ function Toasts.start()
 		Audio.play(if result.medal > 0 then "Complete" else "Late")
 		local medal = RewardConfig.Shift.Medals[result.medal]
 		local count = `{result.drops} on-time drop{if result.drops == 1 then "" else "s"}` .. (if result.record then ", a new best" else "")
-		Toasts.notice(if medal then `{medal.icon} Shift over: {medal.name}!` else "Shift over", if medal then `{count}  ·  +{Format.money(result.cash)}` else `{count}. {RewardConfig.Shift.Medals[1].drops} earns bronze`, if medal then "good" else nil)
+		Toasts.notice(
+			if medal then `{medal.icon} Shift over: {medal.name}!` else "Shift over",
+			if medal then `{count}  ·  +{Format.money(result.cash)}` else `{count}. {RewardConfig.Shift.Medals[1].drops} earns bronze`,
+			if medal then "good" else nil
+		)
 	end)
 	Store.on("LevelUp", function(result)
 		for _, stats in VehicleConfig.List do

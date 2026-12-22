@@ -77,7 +77,14 @@ function Phone.start()
 	local gui = Kit.screen("Phone", 20)
 	title = Kit.label({ Text = "Jobs", Position = UDim2.fromOffset(20, 16), Size = UDim2.fromOffset(200, 28), TextSize = 24, Font = Kit.Black })
 	frame = Kit.new("Frame", {
-		Name = "Phone", AnchorPoint = Vector2.new(1, 0.5), Position = HIDDEN, Size = UDim2.fromOffset(336, 590), BackgroundColor3 = C.bg, Visible = false, Active = true, Parent = gui,
+		Name = "Phone",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = HIDDEN,
+		Size = UDim2.fromOffset(336, 590),
+		BackgroundColor3 = C.bg,
+		Visible = false,
+		Active = true,
+		Parent = gui,
 	}, { Kit.corner(30), Kit.stroke(Color3.fromRGB(70, 80, 100), 3), title, Kit.scale() })
 	local function fitHeight(f: number)
 		-- short screens get a shorter phone, not smaller text
@@ -85,20 +92,53 @@ function Phone.start()
 		frame.Size = UDim2.fromOffset(336, math.clamp(((if camera then camera.ViewportSize.Y else 720) - 24) / f, 380, HEIGHT))
 	end
 	Kit.onResize(fitHeight)
-	Kit.button({ Parent = frame, Text = "✕", Position = UDim2.new(1, -52, 0, 14), Size = UDim2.fromOffset(34, 32), BackgroundColor3 = C.raised, TextSize = 15 }, Phone.close)
+	Kit.button(
+		{ Parent = frame, Text = "✕", Position = UDim2.new(1, -52, 0, 14), Size = UDim2.fromOffset(34, 32), BackgroundColor3 = C.raised, TextSize = 15 },
+		Phone.close
+	)
 
 	local speaker
-	speaker = Kit.button({ Parent = frame, Text = "🔊", Name = "Sound", Position = UDim2.new(1, -92, 0, 14), Size = UDim2.fromOffset(34, 32), BackgroundColor3 = C.raised, TextSize = 15 }, function()
-		speaker.Text = if Audio.toggle() then "🔊" else "🔇"
-	end)
+	speaker = Kit.button(
+		{
+			Parent = frame,
+			Text = "🔊",
+			Name = "Sound",
+			Position = UDim2.new(1, -92, 0, 14),
+			Size = UDim2.fromOffset(34, 32),
+			BackgroundColor3 = C.raised,
+			TextSize = 15,
+		},
+		function()
+			speaker.Text = if Audio.toggle() then "🔊" else "🔇"
+		end
+	)
 
-	local bar = Kit.new("Frame", { Name = "Tabs", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(300, 52), BackgroundColor3 = C.card, Parent = frame }, { Kit.corner(18) })
+	local bar = Kit.new(
+		"Frame",
+		{
+			Name = "Tabs",
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.new(0.5, 0, 1, -14),
+			Size = UDim2.fromOffset(300, 52),
+			BackgroundColor3 = C.card,
+			Parent = frame,
+		},
+		{ Kit.corner(18) }
+	)
 	for i, tab in TABS do
 		local name = tab[1]
-		local page = Kit.new("Frame", { Name = name, BackgroundTransparency = 1, Position = UDim2.fromOffset(18, 56), Size = UDim2.new(1, -30, 1, -132), Visible = false, Parent = frame })
+		local page = Kit.new(
+			"Frame",
+			{ Name = name, BackgroundTransparency = 1, Position = UDim2.fromOffset(18, 56), Size = UDim2.new(1, -30, 1, -132), Visible = false, Parent = frame }
+		)
 		pages[name] = page
 		buttons[name] = Kit.new("TextButton", {
-			Parent = bar, Text = `{tab[2]}\n{name}`, TextSize = 11, BackgroundColor3 = C.raised, Position = UDim2.fromOffset(5 + (i - 1) * 58, 5), Size = UDim2.fromOffset(57, 42),
+			Parent = bar,
+			Text = `{tab[2]}\n{name}`,
+			TextSize = 11,
+			BackgroundColor3 = C.raised,
+			Position = UDim2.fromOffset(5 + (i - 1) * 58, 5),
+			Size = UDim2.fromOffset(57, 42),
 		}, { Kit.corner(13) })
 		buttons[name].Activated:Connect(function()
 			Audio.play("Click")
@@ -108,10 +148,28 @@ function Phone.start()
 	end
 
 	-- launcher
-	local badge = Kit.new("Frame", { Name = "Badge", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -5, 0, 5), Size = UDim2.fromOffset(14, 14), BackgroundColor3 = C.red, Visible = false }, { Kit.corner(7) })
+	local badge = Kit.new(
+		"Frame",
+		{
+			Name = "Badge",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(1, -5, 0, 5),
+			Size = UDim2.fromOffset(14, 14),
+			BackgroundColor3 = C.red,
+			Visible = false,
+		},
+		{ Kit.corner(7) }
+	)
 	launcher = Kit.button({
-		Parent = gui, Text = if Kit.touch then "📱\nJobs" else "📱\nQ", TextSize = 17, BackgroundColor3 = C.bg, Radius = 18, AnchorPoint = if Kit.touch then Vector2.zero else Vector2.new(1, 0.5), ZIndex = 0,
-		Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(62, 66),
+		Parent = gui,
+		Text = if Kit.touch then "📱\nJobs" else "📱\nQ",
+		TextSize = 17,
+		BackgroundColor3 = C.bg,
+		Radius = 18,
+		AnchorPoint = if Kit.touch then Vector2.zero else Vector2.new(1, 0.5),
+		ZIndex = 0,
+		Position = UDim2.new(1, -14, 0.5, 0),
+		Size = UDim2.fromOffset(62, 66),
 	}, function()
 		Phone.toggle()
 	end)

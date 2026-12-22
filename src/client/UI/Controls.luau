@@ -23,8 +23,15 @@ end
 -- A hold button that survives the finger sliding off it
 local function hold(parent: Instance, field: string, label: string, position: UDim2, size: number, color: Color3?)
 	local button = Kit.new("TextButton", {
-		Parent = parent, Name = field, Text = label, TextSize = size * 0.3, AnchorPoint = Vector2.new(0.5, 0.5), Position = position, Size = UDim2.fromOffset(size, size),
-		BackgroundColor3 = color or C.bg, BackgroundTransparency = 0.35,
+		Parent = parent,
+		Name = field,
+		Text = label,
+		TextSize = size * 0.3,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = position,
+		Size = UDim2.fromOffset(size, size),
+		BackgroundColor3 = color or C.bg,
+		BackgroundTransparency = 0.35,
 	}, { Kit.corner(size), Kit.stroke(C.text, 2, 0.6), Kit.scale() }) :: TextButton
 	local owner: InputObject? = nil
 	button.InputBegan:Connect(function(input)
@@ -36,7 +43,7 @@ local function hold(parent: Instance, field: string, label: string, position: UD
 	end)
 	UserInputService.InputEnded:Connect(function(input)
 		if owner and input == owner then
-			owner = nil;
+			owner = nil
 			(Input.touch :: any)[field] = false
 			button.BackgroundTransparency = 0.35
 		end
@@ -63,19 +70,56 @@ function Controls.start()
 		end
 	end
 	if Kit.touch then
-		local horn = Kit.button({ Parent = gui, Name = "Horn", Text = "📢", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -254, 1, -132), Size = UDim2.fromOffset(52, 52), BackgroundColor3 = C.bg, TextSize = 20, Radius = 26 }, honk)
+		local horn = Kit.button(
+			{
+				Parent = gui,
+				Name = "Horn",
+				Text = "📢",
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.new(1, -254, 1, -132),
+				Size = UDim2.fromOffset(52, 52),
+				BackgroundColor3 = C.bg,
+				TextSize = 20,
+				Radius = 26,
+			},
+			honk
+		)
 		Kit.scale().Parent = horn
 	end
 	local row = Kit.new("Frame", {
-		Parent = gui, Name = "Actions", BackgroundTransparency = 1, Size = UDim2.fromOffset(190, 34),
-		AnchorPoint = if Kit.touch then Vector2.new(0.5, 1) else Vector2.new(1, 1), Position = if Kit.touch then UDim2.new(0.5, 0, 1, -56) else UDim2.new(1, -14, 1, -112),
+		Parent = gui,
+		Name = "Actions",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(190, 34),
+		AnchorPoint = if Kit.touch then Vector2.new(0.5, 1) else Vector2.new(1, 1),
+		Position = if Kit.touch then UDim2.new(0.5, 0, 1, -56) else UDim2.new(1, -14, 1, -112),
 	}, { Kit.list(8, true, Enum.HorizontalAlignment.Right), Kit.scale() })
-	Kit.button({ Parent = row, LayoutOrder = 1, Text = if Kit.touch then "Reset" else "Reset  R", Size = UDim2.fromOffset(86, 34), BackgroundColor3 = C.bg, TextSize = 13 }, function()
-		request("ResetVehicle")
-	end)
-	Kit.button({ Parent = row, LayoutOrder = 2, Text = if Kit.touch then "Get out" else "Get out  F", Size = UDim2.fromOffset(86, 34), BackgroundColor3 = C.bg, TextSize = 13 }, function()
-		request("ExitVehicle")
-	end)
+	Kit.button(
+		{
+			Parent = row,
+			LayoutOrder = 1,
+			Text = if Kit.touch then "Reset" else "Reset  R",
+			Size = UDim2.fromOffset(86, 34),
+			BackgroundColor3 = C.bg,
+			TextSize = 13,
+		},
+		function()
+			request("ResetVehicle")
+		end
+	)
+	Kit.button(
+		{
+			Parent = row,
+			LayoutOrder = 2,
+			Text = if Kit.touch then "Get out" else "Get out  F",
+			Size = UDim2.fromOffset(86, 34),
+			BackgroundColor3 = C.bg,
+			TextSize = 13,
+		},
+		function()
+			request("ExitVehicle")
+		end
+	)
 
 	-- on foot: one button brings the current car to you
 	local walk = Kit.screen("OnFoot", 8)
@@ -89,8 +133,14 @@ function Controls.start()
 		end
 	end
 	local callButton = Kit.button({
-		Parent = walk, Name = "Call", Text = if Kit.touch then "🚗  Call my car" else "🚗  Call my car   C", Size = UDim2.fromOffset(168, 40), TextSize = 15, BackgroundColor3 = C.bg,
-		AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -74),
+		Parent = walk,
+		Name = "Call",
+		Text = if Kit.touch then "🚗  Call my car" else "🚗  Call my car   C",
+		Size = UDim2.fromOffset(168, 40),
+		TextSize = 15,
+		BackgroundColor3 = C.bg,
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -74),
 	}, call)
 	Kit.stroke(C.accent, 2, 0.2).Parent = callButton
 	Kit.scale().Parent = callButton

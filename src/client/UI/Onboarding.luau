@@ -49,22 +49,66 @@ function Onboarding.start()
 	local top = 12 + Kit.topInset()
 
 	local card = Kit.new("Frame", {
-		Name = "FirstShift", Position = UDim2.fromOffset(14, top + 160), Size = UDim2.fromOffset(236, if Kit.touch then 58 else 146), BackgroundColor3 = C.bg, BackgroundTransparency = 0.12, Visible = false, Parent = gui,
+		Name = "FirstShift",
+		Position = UDim2.fromOffset(14, top + 160),
+		Size = UDim2.fromOffset(236, if Kit.touch then 58 else 146),
+		BackgroundColor3 = C.bg,
+		BackgroundTransparency = 0.12,
+		Visible = false,
+		Parent = gui,
 	}, { Kit.corner(14), Kit.stroke(C.accent, 1.5, 0.3), Kit.scale() })
 	Kit.label({ Parent = card, Text = "Your first shift", Position = UDim2.fromOffset(14, 9), Size = UDim2.fromOffset(130, 18), TextSize = 15 })
-	Kit.label({ Parent = card, Text = `+{Format.money(GameConfig.FirstDeliveryBonus)}`, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 9), Size = UDim2.fromOffset(80, 18), TextSize = 15, TextColor3 = C.accent, TextXAlignment = Enum.TextXAlignment.Right })
+	Kit.label({
+		Parent = card,
+		Text = `+{Format.money(GameConfig.FirstDeliveryBonus)}`,
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -14, 0, 9),
+		Size = UDim2.fromOffset(80, 18),
+		TextSize = 15,
+		TextColor3 = C.accent,
+		TextXAlignment = Enum.TextXAlignment.Right,
+	})
 	local rows: { TextLabel } = {}
 	for i = 1, if Kit.touch then 1 else #STEPS do
-		rows[i] = Kit.label({ Parent = card, Text = STEPS[i], Position = UDim2.fromOffset(14, 10 + i * 25 - (if Kit.touch then 3 else 0)), Size = UDim2.new(1, -28, 0, 20), TextSize = 14, Font = Kit.Medium })
+		rows[i] = Kit.label({
+			Parent = card,
+			Text = STEPS[i],
+			Position = UDim2.fromOffset(14, 10 + i * 25 - (if Kit.touch then 3 else 0)),
+			Size = UDim2.new(1, -28, 0, 20),
+			TextSize = 14,
+			Font = Kit.Medium,
+		})
 	end
 
 	local goalPill = Kit.new("TextButton", {
-		Name = "NextCar", Text = "", AutoButtonColor = true, Position = UDim2.fromOffset(14, top + 160), Size = UDim2.fromOffset(236, 52), BackgroundColor3 = C.bg, BackgroundTransparency = 0.12, Visible = false, Parent = gui,
+		Name = "NextCar",
+		Text = "",
+		AutoButtonColor = true,
+		Position = UDim2.fromOffset(14, top + 160),
+		Size = UDim2.fromOffset(236, 52),
+		BackgroundColor3 = C.bg,
+		BackgroundTransparency = 0.12,
+		Visible = false,
+		Parent = gui,
 	}, { Kit.corner(14), Kit.scale() }) :: TextButton
 	local goalStroke = Kit.stroke(C.accent, 1.5, 1)
 	goalStroke.Parent = goalPill
-	local goalName = Kit.label({ Parent = goalPill, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(1, -106, 0, 18), TextSize = 14, TextTruncate = Enum.TextTruncate.AtEnd })
-	local goalLeft = Kit.label({ Parent = goalPill, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 9), Size = UDim2.fromOffset(100, 16), TextSize = 12, TextColor3 = C.muted, TextXAlignment = Enum.TextXAlignment.Right })
+	local goalName = Kit.label({
+		Parent = goalPill,
+		Position = UDim2.fromOffset(14, 8),
+		Size = UDim2.new(1, -106, 0, 18),
+		TextSize = 14,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	})
+	local goalLeft = Kit.label({
+		Parent = goalPill,
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -14, 0, 9),
+		Size = UDim2.fromOffset(100, 16),
+		TextSize = 12,
+		TextColor3 = C.muted,
+		TextXAlignment = Enum.TextXAlignment.Right,
+	})
 	local _, goalFill = Kit.bar({ Parent = goalPill, Position = UDim2.fromOffset(14, 35), Size = UDim2.new(1, -28, 0, 6) }, C.accent)
 	if Kit.touch then
 		Kit.onResize(function(f)
@@ -124,8 +168,10 @@ function Onboarding.start()
 			local locked = goal.level ~= nil and profile.level < goal.level
 			ready = profile.cash >= goal.price and not locked
 			goalName.Text = if ready then `Buy {goal.name}` else `Next: {goal.name}`
-			goalLeft.Text = if ready then (if Kit.device() == "keys" then "Press N" else "Show me")
-				elseif profile.cash >= goal.price then `at level {goal.level}` else `{Format.money(goal.price - profile.cash)} to go`
+			goalLeft.Text = if ready
+				then (if Kit.device() == "keys" then "Press N" else "Show me")
+				elseif profile.cash >= goal.price then `at level {goal.level}`
+				else `{Format.money(goal.price - profile.cash)} to go`
 			goalLeft.TextColor3 = if ready then C.accent else C.muted
 			goalStroke.Transparency = if ready then 0.1 else 1
 			goalFill.Size = UDim2.fromScale(math.clamp(profile.cash / goal.price, 0, 1), 1)

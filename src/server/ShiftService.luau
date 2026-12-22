@@ -46,8 +46,12 @@ function ShiftService.push(player: Player)
 		medals[i] = QuestService.scale(player, medal.cash)
 	end
 	Network.send(player, "Shift", {
-		active = shift ~= nil, endsAt = if shift then shift.endsAt else 0, drops = if shift then shift.drops else 0,
-		readyAt = readyAt[player] or 0, best = data.shiftBest, medals = medals,
+		active = shift ~= nil,
+		endsAt = if shift then shift.endsAt else 0,
+		drops = if shift then shift.drops else 0,
+		readyAt = readyAt[player] or 0,
+		best = data.shiftBest,
+		medals = medals,
 	})
 end
 

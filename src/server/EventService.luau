@@ -45,7 +45,11 @@ end
 function EventService.begin(kind: string)
 	local def = (EventConfig.Town :: any)[kind]
 	local event: TownEvent = {
-		kind = kind, title = def.title, icon = def.icon, body = def.body, endsAt = workspace:GetServerTimeNow() + def.duration,
+		kind = kind,
+		title = def.title,
+		icon = def.icon,
+		body = def.body,
+		endsAt = workspace:GetServerTimeNow() + def.duration,
 	}
 	if kind == "Surge" then
 		event.surge = ({ "Restaurant", "Shop", "Warehouse" })[rng:NextInteger(1, 3)]

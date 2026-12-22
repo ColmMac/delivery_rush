@@ -9,8 +9,15 @@
 	offers never interrupt driving.
 ]]
 export type Item = {
-	key: string, id: number, robux: number, name: string, icon: string, text: string,
-	vehicle: string?, cash: number?, boostMinutes: number?,
+	key: string,
+	id: number,
+	robux: number,
+	name: string,
+	icon: string,
+	text: string,
+	vehicle: string?,
+	cash: number?,
+	boostMinutes: number?,
 }
 
 local Passes: { Item } = {
@@ -56,6 +63,11 @@ local function packFor(shortfall: number): Item?
 end
 
 return {
-	Passes = Passes, Products = Products, ByKey = byKey, PassById = passById, ProductById = productById, packFor = packFor,
+	Passes = Passes,
+	Products = Products,
+	ByKey = byKey,
+	PassById = passById,
+	ProductById = productById,
+	packFor = packFor,
 	CourierPlusBonus = 0.25,
 }

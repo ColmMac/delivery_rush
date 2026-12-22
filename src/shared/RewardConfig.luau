@@ -6,14 +6,24 @@ export type Quest = { id: string, stat: string, text: string, goal: number, cash
 return {
 	-- Miss a day or two and you keep your place; a longer break starts the week again.
 	Daily = {
-		{ cash = 250 }, { cash = 400 }, { boost = 10 }, { cash = 750 }, { cash = 1000 }, { boost = 20 }, { cash = 3000 },
+		{ cash = 250 },
+		{ cash = 400 },
+		{ boost = 10 },
+		{ cash = 750 },
+		{ cash = 1000 },
+		{ boost = 20 },
+		{ cash = 3000 },
 	} :: { Reward },
 	DailyGraceDays = 2,
 
 	-- minutes played today -> reward; ends after an hour on purpose
 	Playtime = {
-		{ minutes = 3, cash = 100 }, { minutes = 8, cash = 200 }, { minutes = 15, boost = 5 },
-		{ minutes = 25, cash = 450 }, { minutes = 40, cash = 700 }, { minutes = 60, cash = 1200, boost = 10 },
+		{ minutes = 3, cash = 100 },
+		{ minutes = 8, cash = 200 },
+		{ minutes = 15, boost = 5 },
+		{ minutes = 25, cash = 450 },
+		{ minutes = 40, cash = 700 },
+		{ minutes = 60, cash = 1200, boost = 10 },
 	} :: { { minutes: number, cash: number?, boost: number? } },
 	-- Cash for keeping an on-time streak alive; after the last entry it repeats every `StreakEvery`
 	StreakRewards = { [5] = 150, [10] = 400, [15] = 700, [20] = 1000 },

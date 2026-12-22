@@ -108,7 +108,17 @@ local function pickInBand(rng: Random, list: { any }, distanceTo: (any) -> numbe
 	return best, bestDist
 end
 
-function JobGenerator.create(rng: Random, x: number, z: number, level: number, tier: number, forced: string?, taken: { [string]: number }, used: { [string]: boolean }, starter: boolean?): Job
+function JobGenerator.create(
+	rng: Random,
+	x: number,
+	z: number,
+	level: number,
+	tier: number,
+	forced: string?,
+	taken: { [string]: number },
+	used: { [string]: boolean },
+	starter: boolean?
+): Job
 	local C = DeliveryConfig
 	local t = if forced then C.Types[forced] else chooseType(rng, level, tier, taken)
 
@@ -133,7 +143,12 @@ function JobGenerator.create(rng: Random, x: number, z: number, level: number, t
 	end
 
 	local timeFactor = math.max(C.MinTimeFactor, 1 - C.LevelTimeCut * (level - 1))
-	local timeLimit = math.max(C.MinTimeLimit, math.ceil((distance / t.refSpeed + t.grace + 5 * (#dropoffs - 1)) * timeFactor * (if starter then C.Starter.timeFactor elseif twist then twist.time else 1)))
+	local timeLimit = math.max(
+		C.MinTimeLimit,
+		math.ceil(
+			(distance / t.refSpeed + t.grace + 5 * (#dropoffs - 1)) * timeFactor * (if starter then C.Starter.timeFactor elseif twist then twist.time else 1)
+		)
+	)
 	local levelBonus = 1 + C.LevelPayBonus * (level - 1)
 	local payment = (t.basePay + distance * t.payPerStud + pickupDistance * C.PickupLegPay) * levelBonus
 	local difficulty = t.difficulty + (if distance > 1600 then 1 else 0) + (if timeFactor < 0.88 then 1 else 0)

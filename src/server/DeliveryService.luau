@@ -69,19 +69,36 @@ end
 
 local function pushActive(player: Player, session: Session)
 	local active = session.active
-	Network.send(player, "Delivery", if active
-		then {
-			job = active.job, stage = active.stage, deadline = active.deadline, loading = active.dwell > 0,
-			target = targetId(active), stop = active.stop, integrity = active.integrity, raid = active.raid,
-		}
-		else false)
+	Network.send(
+		player,
+		"Delivery",
+		if active
+			then {
+				job = active.job,
+				stage = active.stage,
+				deadline = active.deadline,
+				loading = active.dwell > 0,
+				target = targetId(active),
+				stop = active.stop,
+				integrity = active.integrity,
+				raid = active.raid,
+			}
+			else false
+	)
 end
 
 local function newOffers(player: Player, session: Session)
 	local p, data = position(player), DataService.get(player)
 	local tier = EconomyService.garageStats(player)
-	session.offers = JobGenerator.offers(rng, p.X, p.Z, EconomyService.level(player), tier,
-		DeliveryConfig.OfferCount + (if EconomyService.hasPass(player, "PriorityDispatch") then 1 else 0), data ~= nil and data.deliveries == 0)
+	session.offers = JobGenerator.offers(
+		rng,
+		p.X,
+		p.Z,
+		EconomyService.level(player),
+		tier,
+		DeliveryConfig.OfferCount + (if EconomyService.hasPass(player, "PriorityDispatch") then 1 else 0),
+		data ~= nil and data.deliveries == 0
+	)
 	session.refreshAt = now() + (if EconomyService.hasPass(player, "PriorityDispatch") then 1 else DeliveryConfig.RefreshCooldown)
 	pushOffers(player, session)
 end
@@ -115,8 +132,16 @@ function DeliveryService.accept(player: Player, id: unknown): (boolean, string?)
 	for _, job in session.offers do
 		if job.id == id then
 			session.active = {
-				job = job, stage = "ToPickup", legStart = now(), legFrom = position(player), deadline = nil, dwell = 0,
-				stop = 1, integrity = 1, lastSpeed = 0, raid = nil,
+				job = job,
+				stage = "ToPickup",
+				legStart = now(),
+				legFrom = position(player),
+				deadline = nil,
+				dwell = 0,
+				stop = 1,
+				integrity = 1,
+				lastSpeed = 0,
+				raid = nil,
 			}
 			session.offers = {} -- each offer can be used once
 			pushOffers(player, session)
@@ -173,7 +198,11 @@ local function complete(player: Player, session: Session, active: Active, vehicl
 	end
 	local fragile = DeliveryConfig.Types[job.type].fragile
 	local payout = JobGenerator.payout(job, {
-		vehicle = vehicle.stats, timeLeft = timeLeft, streak = data.streak, raid = active.raid, multipliers = multipliers,
+		vehicle = vehicle.stats,
+		timeLeft = timeLeft,
+		streak = data.streak,
+		raid = active.raid,
+		multipliers = multipliers,
 		integrity = if fragile then active.integrity else nil,
 	})
 	local xp = if payout.onTime then job.xp else job.xp // 2
@@ -197,10 +226,20 @@ local function complete(player: Player, session: Session, active: Active, vehicl
 	end
 	if data.deliveries == 1 then
 		EconomyService.grant(player, GameConfig.FirstDeliveryBonus, 0)
-		Network.send(player, "Notice", { title = "First delivery done!", body = `Welcome bonus +{Format.money(GameConfig.FirstDeliveryBonus)}. Rush Motors sells faster cars`, tone = "good" })
+		Network.send(
+			player,
+			"Notice",
+			{
+				title = "First delivery done!",
+				body = `Welcome bonus +{Format.money(GameConfig.FirstDeliveryBonus)}. Rush Motors sells faster cars`,
+				tone = "good",
+			}
+		)
 	end
 	local streak = data.streak
-	local reward = if payout.onTime then RewardConfig.StreakRewards[streak] or (if streak > 20 and streak % RewardConfig.StreakEvery == 0 then RewardConfig.StreakRepeat else nil) else nil
+	local reward = if payout.onTime
+		then RewardConfig.StreakRewards[streak] or (if streak > 20 and streak % RewardConfig.StreakEvery == 0 then RewardConfig.StreakRepeat else nil)
+		else nil
 	if reward then
 		local cash = QuestService.scale(player, reward)
 		EconomyService.grant(player, cash, 0)

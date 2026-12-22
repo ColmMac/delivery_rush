@@ -17,15 +17,31 @@ local Pedestrians = {}
 local PER_BLOCK = if Kit.touch then 2 else 4
 local DRAW = if Kit.touch then 130 else 190
 local GROUND = 0.6
-local SHIRTS = { Color3.fromRGB(226, 80, 74), Color3.fromRGB(63, 127, 209), Color3.fromRGB(247, 201, 72), Color3.fromRGB(143, 211, 182), Color3.fromRGB(125, 98, 196), Color3.fromRGB(244, 241, 234), Color3.fromRGB(243, 156, 61) }
+local SHIRTS = {
+	Color3.fromRGB(226, 80, 74),
+	Color3.fromRGB(63, 127, 209),
+	Color3.fromRGB(247, 201, 72),
+	Color3.fromRGB(143, 211, 182),
+	Color3.fromRGB(125, 98, 196),
+	Color3.fromRGB(244, 241, 234),
+	Color3.fromRGB(243, 156, 61),
+}
 local LEGS = { Color3.fromRGB(44, 68, 112), Color3.fromRGB(43, 47, 54), Color3.fromRGB(122, 82, 51), Color3.fromRGB(126, 134, 142) }
 local SKIN = { Color3.fromRGB(255, 219, 172), Color3.fromRGB(224, 172, 125), Color3.fromRGB(156, 102, 66), Color3.fromRGB(100, 66, 46) }
-local HAIR = { Color3.fromRGB(43, 32, 26), Color3.fromRGB(122, 82, 51), Color3.fromRGB(214, 176, 92), Color3.fromRGB(150, 150, 155), Color3.fromRGB(150, 60, 40) }
+local HAIR =
+	{ Color3.fromRGB(43, 32, 26), Color3.fromRGB(122, 82, 51), Color3.fromRGB(214, 176, 92), Color3.fromRGB(150, 150, 155), Color3.fromRGB(150, 60, 40) }
 local SHOUTS = { "Oi!", "Mind out!", "Whoa!", "Slow down!", "Is that my parcel?" }
 
 type Walker = {
-	loop: WalkPaths.Loop, phase: number, speed: number, look: number, body: Model?, parts: { BasePart }, tag: BillboardGui?,
-	hopAt: number, side: number,
+	loop: WalkPaths.Loop,
+	phase: number,
+	speed: number,
+	look: number,
+	body: Model?,
+	parts: { BasePart },
+	tag: BillboardGui?,
+	hopAt: number,
+	side: number,
 }
 local walkers: { Walker } = {}
 
@@ -48,8 +64,13 @@ local function build(w: Walker): Model
 	local model = Instance.new("Model")
 	model.Name = "Walker"
 	w.parts = {
-		limb(model, Vector3.new(1.7, 2, 0.95), shirt), limb(model, Vector3.new(1.25, 1.25, 1.25), skin, Enum.PartType.Ball), limb(model, Vector3.new(1.35, 0.55, 1.35), hair),
-		limb(model, Vector3.new(0.72, 2, 0.75), legs), limb(model, Vector3.new(0.72, 2, 0.75), legs), limb(model, Vector3.new(0.5, 1.8, 0.6), shirt), limb(model, Vector3.new(0.5, 1.8, 0.6), shirt),
+		limb(model, Vector3.new(1.7, 2, 0.95), shirt),
+		limb(model, Vector3.new(1.25, 1.25, 1.25), skin, Enum.PartType.Ball),
+		limb(model, Vector3.new(1.35, 0.55, 1.35), hair),
+		limb(model, Vector3.new(0.72, 2, 0.75), legs),
+		limb(model, Vector3.new(0.72, 2, 0.75), legs),
+		limb(model, Vector3.new(0.5, 1.8, 0.6), shirt),
+		limb(model, Vector3.new(0.5, 1.8, 0.6), shirt),
 	}
 	w.parts[1].CastShadow = true
 	return model
@@ -82,8 +103,15 @@ function Pedestrians.start()
 		for k = 1, PER_BLOCK do
 			local seed = i * 31 + k * 17
 			table.insert(walkers, {
-				loop = loop, phase = loop.length * (k / PER_BLOCK + (seed % 7) / 30), speed = (4.2 + seed % 5 * 0.45) * (if k % 2 == 0 then 1 else -1), look = seed,
-				body = nil, parts = {}, tag = nil, hopAt = -10, side = 0,
+				loop = loop,
+				phase = loop.length * (k / PER_BLOCK + (seed % 7) / 30),
+				speed = (4.2 + seed % 5 * 0.45) * (if k % 2 == 0 then 1 else -1),
+				look = seed,
+				body = nil,
+				parts = {},
+				tag = nil,
+				hopAt = -10,
+				side = 0,
 			})
 		end
 	end

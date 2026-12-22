@@ -35,7 +35,6 @@ function Dynamics.newState(): State
 	return { steer = 0, airTime = 0 }
 end
 
-
 local function forces(
 	stats: any,
 	wheelbase: number,
@@ -188,7 +187,11 @@ function Dynamics.step(
 	local current = contacts
 	for n = 1, count do
 		local f, t, info = forces(stats, wheelbase, mounts, rest, {
-			cframe = cf, velocity = vel, angularVelocity = ang, mass = body.mass, inertia = inertia,
+			cframe = cf,
+			velocity = vel,
+			angularVelocity = ang,
+			mass = body.mass,
+			inertia = inertia,
 		}, input, current, state, h)
 		telemetry = telemetry or info
 		force += f / count

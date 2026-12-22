@@ -4,7 +4,20 @@
 local CityData = require(script.Parent.CityData)
 local TrafficSignals = require(script.Parent.TrafficSignals)
 
-export type Loop = { x0: number, x1: number, z0: number, z1: number, length: number, plan: any, first: number, origin: number, waited: number, free: boolean, stops: { { s: number, axis: string } }, samples: { number }? }
+export type Loop = {
+	x0: number,
+	x1: number,
+	z0: number,
+	z1: number,
+	length: number,
+	plan: any,
+	first: number,
+	origin: number,
+	waited: number,
+	free: boolean,
+	stops: { { s: number, axis: string } },
+	samples: { number }?,
+}
 
 local TrafficPaths = {}
 local R = 14 -- corner radius
@@ -156,8 +169,18 @@ function TrafficPaths.make(plan: Plan): Loop?
 		local x0, x1 = L[b[1]] - lane(b[1]), L[b[2]] + lane(b[2])
 		local z0, z1 = L[b[3]] - lane(b[3]), L[b[4]] + lane(b[4])
 		local loop: Loop = {
-			x0 = x0, x1 = x1, z0 = z0, z1 = z1, length = 2 * (x1 - x0 + z1 - z0) - 8 * R + 2 * math.pi * R,
-			plan = plan, first = 0, origin = 0, waited = 0, free = false, stops = {}, samples = nil,
+			x0 = x0,
+			x1 = x1,
+			z0 = z0,
+			z1 = z1,
+			length = 2 * (x1 - x0 + z1 - z0) - 8 * R + 2 * math.pi * R,
+			plan = plan,
+			first = 0,
+			origin = 0,
+			waited = 0,
+			free = false,
+			stops = {},
+			samples = nil,
 		}
 		loop.samples, loop.waited = TrafficPaths.simulate(loop, plan)
 		return loop

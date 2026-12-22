@@ -36,9 +36,7 @@ end
 
 local function push(player: Player, outcome: string?)
 	local raid = raids[player]
-	Network.send(player, "Raid", if raid
-		then { startsAt = raid.startsAt, endsAt = raid.endsAt, meter = raid.meter }
-		else { over = outcome or "cleared" })
+	Network.send(player, "Raid", if raid then { startsAt = raid.startsAt, endsAt = raid.endsAt, meter = raid.meter } else { over = outcome or "cleared" })
 end
 
 -- Rolls the dice when a parcel is picked up. `finish` receives "escaped" or "stolen".
@@ -50,9 +48,12 @@ function RaidService.maybeStart(player: Player, jobType: string, finish: (string
 	local now = workspace:GetServerTimeNow()
 	local certain = Config.Chance[jobType] == 1
 	if not certain then
-		if EconomyService.level(player) < Config.MinLevel or data.deliveries < Config.MinDeliveries
+		if
+			EconomyService.level(player) < Config.MinLevel
+			or data.deliveries < Config.MinDeliveries
 			or now - (lastRaid[player] or 0) < Config.Cooldown
-			or rng:NextNumber() > (Config.Chance[jobType] or 0) then
+			or rng:NextNumber() > (Config.Chance[jobType] or 0)
+		then
 			return
 		end
 	end
@@ -63,7 +64,11 @@ function RaidService.begin(player: Player, count: number, finish: (string) -> ()
 	local now = workspace:GetServerTimeNow()
 	lastRaid[player] = now
 	raids[player] = {
-		raiders = {}, startsAt = now + Config.Warning, endsAt = now + Config.Warning + Config.Duration, meter = 0, finish = finish,
+		raiders = {},
+		startsAt = now + Config.Warning,
+		endsAt = now + Config.Warning + Config.Duration,
+		meter = 0,
+		finish = finish,
 	}
 	for i = 1, count do
 		table.insert(raids[player].raiders, RaiderBrain.new(0, 0, 0, if i % 2 == 0 then 1 else -1))

@@ -17,11 +17,16 @@ local EXTENT = 860
 function Minimap.start()
 	local gui = Kit.screen("Minimap", 9)
 	local window = Kit.new("Frame", {
-		Name = "Map", Size = UDim2.fromOffset(SIZE, SIZE), BackgroundColor3 = Color3.fromRGB(86, 132, 84), ClipsDescendants = true, Parent = gui,
+		Name = "Map",
+		Size = UDim2.fromOffset(SIZE, SIZE),
+		BackgroundColor3 = Color3.fromRGB(86, 132, 84),
+		ClipsDescendants = true,
+		Parent = gui,
 		AnchorPoint = if Kit.touch then Vector2.zero else Vector2.new(0, 1),
 		Position = if Kit.touch then UDim2.fromOffset(14, 66 + Kit.topInset()) else UDim2.new(0, 14, 1, -14),
 	}, { Kit.corner(16), Kit.stroke(Kit.Color.bg, 4), Kit.scale() })
-	local world = Kit.new("Frame", { Name = "World", BackgroundTransparency = 1, Size = UDim2.fromOffset(EXTENT * 2 * SCALE, EXTENT * 2 * SCALE), Parent = window })
+	local world =
+		Kit.new("Frame", { Name = "World", BackgroundTransparency = 1, Size = UDim2.fromOffset(EXTENT * 2 * SCALE, EXTENT * 2 * SCALE), Parent = window })
 
 	local function place(x: number, z: number): UDim2
 		return UDim2.fromOffset((x + EXTENT) * SCALE, (z + EXTENT) * SCALE)
@@ -41,8 +46,15 @@ function Minimap.start()
 	end
 	local function dot(size: number, color: Color3, text: string?): TextLabel
 		return Kit.new("TextLabel", {
-			AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(size, size), BackgroundTransparency = if text then 1 else 0, BackgroundColor3 = color,
-			Text = text or "", TextSize = size - 2, ZIndex = 5, Visible = false, Parent = world,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Size = UDim2.fromOffset(size, size),
+			BackgroundTransparency = if text then 1 else 0,
+			BackgroundColor3 = color,
+			Text = text or "",
+			TextSize = size - 2,
+			ZIndex = 5,
+			Visible = false,
+			Parent = world,
 		}, { Kit.corner(size) })
 	end
 	local dealer = dot(17, Kit.Color.amber, "🚗")
@@ -55,9 +67,23 @@ function Minimap.start()
 		crates[i] = dot(15, Kit.Color.amber, "🎁")
 		raiders[i] = dot(10, Kit.Color.red)
 	end
-	local me = Kit.new("TextLabel", { Name = "Me", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(22, 22), Text = "▲", TextSize = 20, TextColor3 = Kit.Color.blue, ZIndex = 8, Parent = window }, {
-		Kit.new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 2 }),
-	})
+	local me = Kit.new(
+		"TextLabel",
+		{
+			Name = "Me",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(22, 22),
+			Text = "▲",
+			TextSize = 20,
+			TextColor3 = Kit.Color.blue,
+			ZIndex = 8,
+			Parent = window,
+		},
+		{
+			Kit.new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 2 }),
+		}
+	)
 
 	RunService.RenderStepped:Connect(function()
 		local character = Players.LocalPlayer.Character

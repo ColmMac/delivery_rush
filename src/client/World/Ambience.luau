@@ -72,7 +72,12 @@ local function runWheel(model: Model)
 				end
 				table.insert(parts, part)
 				-- cabins ride round but stay level
-				table.insert(frames, if spins then hub * spin * home else hub * (CFrame.new((spin * CFrame.new(home.X, home.Y + 4, 0)).Position + Vector3.new(0, -4, home.Z)) * home.Rotation))
+				table.insert(
+					frames,
+					if spins
+						then hub * spin * home
+						else hub * (CFrame.new((spin * CFrame.new(home.X, home.Y + 4, 0)).Position + Vector3.new(0, -4, home.Z)) * home.Rotation)
+				)
 			end
 		end
 		Workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)

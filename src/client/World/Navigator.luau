@@ -98,7 +98,10 @@ local function chooseTarget(): Target?
 	local collecting = delivery.stage == "ToPickup"
 	local location = RoadNetwork.LocationById[delivery.target]
 	return {
-		x = location.x, z = location.z, name = location.name, radius = DeliveryConfig.ZoneRadius,
+		x = location.x,
+		z = location.z,
+		name = location.name,
+		radius = DeliveryConfig.ZoneRadius,
 		color = if collecting then Color3.fromRGB(63, 156, 235) else Color3.fromRGB(25, 195, 125),
 	}
 end

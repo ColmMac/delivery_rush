@@ -102,15 +102,26 @@ function QuestService.push(player: Player)
 		local def = definitions[quest.id]
 		if def then
 			table.insert(quests, {
-				index = i, text = def.text, goal = def.goal, progress = math.min(quest.progress, def.goal),
-				cash = scale(player, def.cash), xp = def.xp, claimed = quest.claimed, weekly = weekly[quest.id] == true,
+				index = i,
+				text = def.text,
+				goal = def.goal,
+				progress = math.min(quest.progress, def.goal),
+				cash = scale(player, def.cash),
+				xp = def.xp,
+				claimed = quest.claimed,
+				weekly = weekly[quest.id] == true,
 			})
 		end
 	end
 	Network.send(player, "Rewards", {
-		daily = daily, dailySlot = slot, dailyClaimable = claimable,
-		playtime = playtime, playSeconds = data.playtime.seconds, playStamp = workspace:GetServerTimeNow(),
-		quests = quests, boostLeft = data.boostLeft,
+		daily = daily,
+		dailySlot = slot,
+		dailyClaimable = claimable,
+		playtime = playtime,
+		playSeconds = data.playtime.seconds,
+		playStamp = workspace:GetServerTimeNow(),
+		quests = quests,
+		boostLeft = data.boostLeft,
 	})
 end
 

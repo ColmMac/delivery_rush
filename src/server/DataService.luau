@@ -166,7 +166,9 @@ function DataService.reconcile(raw: any): SaveData
 	end
 	if type(raw.depot) == "table" then
 		data.depot = {
-			couriers = whole(raw.depot.couriers, DepotConfig.MaxCouriers), banked = whole(raw.depot.banked, 1e6), seen = whole(raw.depot.seen, 1e11),
+			couriers = whole(raw.depot.couriers, DepotConfig.MaxCouriers),
+			banked = whole(raw.depot.banked, 1e6),
+			seen = whole(raw.depot.seen, 1e11),
 		}
 	end
 	for _, receipt in if type(raw.receipts) == "table" then raw.receipts else {} do

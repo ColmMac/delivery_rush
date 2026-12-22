@@ -73,7 +73,15 @@ function Traffic.start()
 				end
 			end
 			table.insert(cars, {
-				model = model, loop = loop, index = k, visible = false, hitAt = -100, from = CFrame.identity, fling = Vector3.zero, near = false, missAt = 0,
+				model = model,
+				loop = loop,
+				index = k,
+				visible = false,
+				hitAt = -100,
+				from = CFrame.identity,
+				fling = Vector3.zero,
+				near = false,
+				missAt = 0,
 			})
 		end
 	end

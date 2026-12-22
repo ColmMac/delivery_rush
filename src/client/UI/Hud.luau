@@ -42,10 +42,29 @@ function Hud.start()
 	-- cash + level ---------------------------------------------------------------------------
 	local cash = Kit.label({ Text = "£0", Position = UDim2.fromOffset(16, 8), Size = UDim2.new(1, -32, 0, 28), TextSize = 26, Font = Kit.Black })
 	local level = Kit.label({ Text = "Level 1", Position = UDim2.fromOffset(16, 37), Size = UDim2.new(0.6, 0, 0, 14), TextSize = 12, TextColor3 = C.muted })
-	local streak = Kit.label({ Text = "", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 37), Size = UDim2.new(0.4, 0, 0, 14), TextSize = 12, TextColor3 = C.amber, TextXAlignment = Enum.TextXAlignment.Right })
+	local streak = Kit.label({
+		Text = "",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -14, 0, 37),
+		Size = UDim2.new(0.4, 0, 0, 14),
+		TextSize = 12,
+		TextColor3 = C.amber,
+		TextXAlignment = Enum.TextXAlignment.Right,
+	})
 	local xpBar, xpFill = Kit.bar({ Position = UDim2.new(0, 16, 0, 56), Size = UDim2.new(1, -30, 0, 5) }, C.accent)
-	local boost = Kit.label({ Text = "", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 14), Size = UDim2.fromOffset(90, 16), TextSize = 13, TextColor3 = C.blue, TextXAlignment = Enum.TextXAlignment.Right })
-	pill({ Name = "Wallet", Position = UDim2.fromOffset(14, top), Size = UDim2.fromOffset(196, 70), Parent = gui }, { cash, level, streak, boost, xpBar, Kit.scale() })
+	local boost = Kit.label({
+		Text = "",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -14, 0, 14),
+		Size = UDim2.fromOffset(90, 16),
+		TextSize = 13,
+		TextColor3 = C.blue,
+		TextXAlignment = Enum.TextXAlignment.Right,
+	})
+	pill(
+		{ Name = "Wallet", Position = UDim2.fromOffset(14, top), Size = UDim2.fromOffset(196, 70), Parent = gui },
+		{ cash, level, streak, boost, xpBar, Kit.scale() }
+	)
 
 	local boostEnds = 0
 	Store.on("Rewards", function(rewards)
@@ -76,48 +95,159 @@ function Hud.start()
 	end)
 
 	-- active delivery ------------------------------------------------------------------------
-	local icon = Kit.new("TextLabel", { BackgroundTransparency = 0, Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(44, 44), TextSize = 23 }, { Kit.corner(11) })
+	local icon = Kit.new(
+		"TextLabel",
+		{ BackgroundTransparency = 0, Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(44, 44), TextSize = 23 },
+		{ Kit.corner(11) }
+	)
 	local heading = Kit.label({ Position = UDim2.fromOffset(64, 10), Size = UDim2.new(1, -172, 0, 20), TextSize = 16, TextTruncate = Enum.TextTruncate.AtEnd })
-	local detail = Kit.label({ Position = UDim2.fromOffset(64, 32), Size = UDim2.new(1, -172, 0, 18), TextSize = 13, Font = Kit.Medium, TextColor3 = C.muted, TextTruncate = Enum.TextTruncate.AtEnd })
-	local timer = Kit.label({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 8), Size = UDim2.fromOffset(92, 26), TextSize = 23, Font = Kit.Black, TextXAlignment = Enum.TextXAlignment.Right })
-	local distance = Kit.label({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 34), Size = UDim2.fromOffset(92, 16), TextSize = 13, TextColor3 = C.muted, TextXAlignment = Enum.TextXAlignment.Right })
+	local detail = Kit.label({
+		Position = UDim2.fromOffset(64, 32),
+		Size = UDim2.new(1, -172, 0, 18),
+		TextSize = 13,
+		Font = Kit.Medium,
+		TextColor3 = C.muted,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	})
+	local timer = Kit.label({
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -14, 0, 8),
+		Size = UDim2.fromOffset(92, 26),
+		TextSize = 23,
+		Font = Kit.Black,
+		TextXAlignment = Enum.TextXAlignment.Right,
+	})
+	local distance = Kit.label({
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -14, 0, 34),
+		Size = UDim2.fromOffset(92, 16),
+		TextSize = 13,
+		TextColor3 = C.muted,
+		TextXAlignment = Enum.TextXAlignment.Right,
+	})
 	local timeBar, timeFill = Kit.bar({ AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 10, 1, -7), Size = UDim2.new(1, -20, 0, 4) }, C.accent)
-	local card = pill({ Name = "Delivery", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, top), Size = UDim2.fromOffset(410, 72), Visible = false, Parent = gui },
-		{ icon, heading, detail, timer, distance, timeBar, Kit.scale() })
+	local card = pill(
+		{
+			Name = "Delivery",
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.new(0.5, 0, 0, top),
+			Size = UDim2.fromOffset(410, 72),
+			Visible = false,
+			Parent = gui,
+		},
+		{ icon, heading, detail, timer, distance, timeBar, Kit.scale() }
+	)
 
 	-- town event -----------------------------------------------------------------------------
-	local eventLabel = Kit.label({ Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -28, 1, 0), TextSize = 13, RichText = true, TextXAlignment = Enum.TextXAlignment.Center })
-	local eventPill = pill({ Name = "TownEvent", AnchorPoint = Vector2.new(if Kit.touch then 1 else 0, 0),
+	local eventLabel = Kit.label({
+		Position = UDim2.fromOffset(14, 0),
+		Size = UDim2.new(1, -28, 1, 0),
+		TextSize = 13,
+		RichText = true,
+		TextXAlignment = Enum.TextXAlignment.Center,
+	})
+	local eventPill = pill({
+		Name = "TownEvent",
+		AnchorPoint = Vector2.new(if Kit.touch then 1 else 0, 0),
 		-- on desktop this stays clear of Roblox's player list
-		Position = if Kit.touch then UDim2.new(1, -14, 0, top) else UDim2.fromOffset(14, top + 80), Size = UDim2.fromOffset(300, 34), Visible = false, Parent = gui },
-		{ eventLabel, Kit.stroke(C.amber, 1.5, 0.3), Kit.scale() })
+		Position = if Kit.touch then UDim2.new(1, -14, 0, top) else UDim2.fromOffset(14, top + 80),
+		Size = UDim2.fromOffset(300, 34),
+		Visible = false,
+		Parent = gui,
+	}, { eventLabel, Kit.stroke(C.amber, 1.5, 0.3), Kit.scale() })
 
 	-- rush shift -------------------------------------------------------------------------------
-	local shiftLabel = Kit.label({ Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -24, 1, 0), TextSize = 13, RichText = true, TextXAlignment = Enum.TextXAlignment.Center })
-	local shiftPill = pill({ Name = "Shift", AnchorPoint = Vector2.new(if Kit.touch then 1 else 0, 0),
-		Position = if Kit.touch then UDim2.new(1, -14, 0, top + 32) else UDim2.fromOffset(14, top + 120), Size = UDim2.fromOffset(300, 34), Visible = false, Parent = gui },
-		{ shiftLabel, Kit.stroke(C.accent, 1.5, 0.3), Kit.scale() })
+	local shiftLabel = Kit.label({
+		Position = UDim2.fromOffset(12, 0),
+		Size = UDim2.new(1, -24, 1, 0),
+		TextSize = 13,
+		RichText = true,
+		TextXAlignment = Enum.TextXAlignment.Center,
+	})
+	local shiftPill = pill(
+		{
+			Name = "Shift",
+			AnchorPoint = Vector2.new(if Kit.touch then 1 else 0, 0),
+			Position = if Kit.touch then UDim2.new(1, -14, 0, top + 32) else UDim2.fromOffset(14, top + 120),
+			Size = UDim2.fromOffset(300, 34),
+			Visible = false,
+			Parent = gui,
+		},
+		{ shiftLabel, Kit.stroke(C.accent, 1.5, 0.3), Kit.scale() }
+	)
 
 	-- raid -----------------------------------------------------------------------------------
-	local raidText = Kit.label({ Position = UDim2.fromOffset(16, 7), Size = UDim2.new(1, -32, 0, 18), TextSize = 15, TextXAlignment = Enum.TextXAlignment.Center })
+	local raidText =
+		Kit.label({ Position = UDim2.fromOffset(16, 7), Size = UDim2.new(1, -32, 0, 18), TextSize = 15, TextXAlignment = Enum.TextXAlignment.Center })
 	local raidBar, raidFill = Kit.bar({ Position = UDim2.new(0, 16, 0, 30), Size = UDim2.new(1, -32, 0, 8) }, C.red)
-	local raidPill = pill({ Name = "Raid", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, top + 82), Size = UDim2.fromOffset(330, 48), Visible = false, Parent = gui },
-		{ raidText, raidBar, Kit.stroke(C.red, 2, 0.1), Kit.scale() })
+	local raidPill = pill(
+		{
+			Name = "Raid",
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.new(0.5, 0, 0, top + 82),
+			Size = UDim2.fromOffset(330, 48),
+			Visible = false,
+			Parent = gui,
+		},
+		{ raidText, raidBar, Kit.stroke(C.red, 2, 0.1), Kit.scale() }
+	)
 
 	-- speed + nitro ----------------------------------------------------------------------------
-	local speedText = Kit.label({ Position = UDim2.fromOffset(0, 4), Size = UDim2.new(1, -62, 0, 50), TextSize = 46, Font = Kit.Black, TextXAlignment = Enum.TextXAlignment.Right, Text = "0" })
-	local mph = Kit.label({ Text = "mph", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 30), Size = UDim2.fromOffset(40, 18), TextSize = 14, TextColor3 = C.muted, TextXAlignment = Enum.TextXAlignment.Right })
+	local speedText = Kit.label({
+		Position = UDim2.fromOffset(0, 4),
+		Size = UDim2.new(1, -62, 0, 50),
+		TextSize = 46,
+		Font = Kit.Black,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		Text = "0",
+	})
+	local mph = Kit.label({
+		Text = "mph",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -14, 0, 30),
+		Size = UDim2.fromOffset(40, 18),
+		TextSize = 14,
+		TextColor3 = C.muted,
+		TextXAlignment = Enum.TextXAlignment.Right,
+	})
 	local nitroBar, nitroFill = Kit.bar({ Position = UDim2.new(0, 16, 0, 60), Size = UDim2.new(1, -32, 0, 8) }, C.blue)
-	local nitroLabel = Kit.label({ Text = if Kit.touch then "NITRO" else "NITRO  ·  SHIFT", Position = UDim2.fromOffset(16, 72), Size = UDim2.new(1, -32, 0, 12), TextSize = 10, TextColor3 = C.muted })
+	local nitroLabel = Kit.label({
+		Text = if Kit.touch then "NITRO" else "NITRO  ·  SHIFT",
+		Position = UDim2.fromOffset(16, 72),
+		Size = UDim2.new(1, -32, 0, 12),
+		TextSize = 10,
+		TextColor3 = C.muted,
+	})
 	local speedo = pill({
-		Name = "Speed", AnchorPoint = Vector2.new(1, 1), Size = UDim2.fromOffset(176, 90), Visible = false, Parent = gui,
+		Name = "Speed",
+		AnchorPoint = Vector2.new(1, 1),
+		Size = UDim2.fromOffset(176, 90),
+		Visible = false,
+		Parent = gui,
 		Position = if Kit.touch then UDim2.new(1, -14, 1, -196) else UDim2.new(1, -14, 1, -14),
 	}, { speedText, mph, nitroBar, nitroLabel, Kit.scale() })
 
 	-- next job: accept the best offer without opening the phone --------------------------------
 	local nextText = Kit.label({ Position = UDim2.fromOffset(16, 8), Size = UDim2.new(1, -150, 0, 20), TextSize = 16, TextTruncate = Enum.TextTruncate.AtEnd })
-	local nextDetail = Kit.label({ Position = UDim2.fromOffset(16, 29), Size = UDim2.new(1, -150, 0, 18), TextSize = 13, Font = Kit.Medium, TextColor3 = C.muted, TextTruncate = Enum.TextTruncate.AtEnd })
-	local nextCard = pill({ Name = "NextJob", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, top), Size = UDim2.fromOffset(410, 56), Visible = false, Parent = gui }, { nextText, nextDetail, Kit.scale() })
+	local nextDetail = Kit.label({
+		Position = UDim2.fromOffset(16, 29),
+		Size = UDim2.new(1, -150, 0, 18),
+		TextSize = 13,
+		Font = Kit.Medium,
+		TextColor3 = C.muted,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	})
+	local nextCard = pill(
+		{
+			Name = "NextJob",
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.new(0.5, 0, 0, top),
+			Size = UDim2.fromOffset(410, 56),
+			Visible = false,
+			Parent = gui,
+		},
+		{ nextText, nextDetail, Kit.scale() }
+	)
 	local nextJob: any = nil
 	local function takeNext()
 		if nextCard.Visible and nextJob then
@@ -127,7 +257,17 @@ function Hud.start()
 			end
 		end
 	end
-	local nextButton = Kit.button({ Parent = nextCard, Text = "Accept", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -9, 0.5, 0), Size = UDim2.fromOffset(118, 38), TextSize = 14 }, takeNext)
+	local nextButton = Kit.button(
+		{
+			Parent = nextCard,
+			Text = "Accept",
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -9, 0.5, 0),
+			Size = UDim2.fromOffset(118, 38),
+			TextSize = 14,
+		},
+		takeNext
+	)
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if not processed and (input.KeyCode == Enum.KeyCode.T or input.KeyCode == Enum.KeyCode.DPadRight) then
 			takeNext()
@@ -152,8 +292,24 @@ function Hud.start()
 	end)
 
 	-- hint -----------------------------------------------------------------------------------
-	local hint = Kit.label({ Position = UDim2.fromScale(0, 0), Size = UDim2.fromScale(1, 1), TextSize = if Kit.touch then 14 else 15, TextScaled = false, RichText = true, TextXAlignment = Enum.TextXAlignment.Center })
-	local hintPill = pill({ Name = "Hint", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, if Kit.touch then -20 else -28), Size = UDim2.fromOffset(if Kit.touch then 360 else 430, 38), Parent = gui }, { hint, Kit.scale() })
+	local hint = Kit.label({
+		Position = UDim2.fromScale(0, 0),
+		Size = UDim2.fromScale(1, 1),
+		TextSize = if Kit.touch then 14 else 15,
+		TextScaled = false,
+		RichText = true,
+		TextXAlignment = Enum.TextXAlignment.Center,
+	})
+	local hintPill = pill(
+		{
+			Name = "Hint",
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.new(0.5, 0, 1, if Kit.touch then -20 else -28),
+			Size = UDim2.fromOffset(if Kit.touch then 360 else 430, 38),
+			Parent = gui,
+		},
+		{ hint, Kit.scale() }
+	)
 
 	Store.on("Delivery", function(d)
 		card.Visible = d ~= false
@@ -217,7 +373,8 @@ function Hud.start()
 					goal = medal
 				end
 			end
-			shiftLabel.Text = `⏱️ {Format.time(shift.endsAt - now())}   ` .. (if goal then `{shift.drops} of {goal.drops} drops for {goal.icon}` else `{shift.drops} drops  🥇`)
+			shiftLabel.Text = `⏱️ {Format.time(shift.endsAt - now())}   `
+				.. (if goal then `{shift.drops} of {goal.drops} drops for {goal.icon}` else `{shift.drops} drops  🥇`)
 		end
 
 		local raid = Store.get("Raid")
@@ -248,16 +405,24 @@ function Hud.start()
 		local profile = Store.get("Profile")
 		local novice = profile and profile.deliveries < 3
 		if not ride then
-			text = if Kit.touch then "Tap your car to drive" elseif Kit.device() == "pad" then "Walk to your car and press <b>X</b> to drive" else "Walk to your car and press <b>E</b> to drive"
+			text = if Kit.touch
+				then "Tap your car to drive"
+				elseif Kit.device() == "pad" then "Walk to your car and press <b>X</b> to drive"
+				else "Walk to your car and press <b>E</b> to drive"
 		elseif DriveController.stuckFor > 1.5 then
 			local device = Kit.device()
-			text = "Stuck? " .. (if device == "touch" then "Tap <b>Reset</b>" elseif device == "pad" then "Press <b>down</b> on the D-pad" else "Press <b>R</b>") .. " to get back on the road"
+			text = "Stuck? "
+				.. (if device == "touch" then "Tap <b>Reset</b>" elseif device == "pad" then "Press <b>down</b> on the D-pad" else "Press <b>R</b>")
+				.. " to get back on the road"
 		elseif d and d.stage == "ToPickup" and novice then
 			text = "Follow the arrows and stop inside the ring to load up"
 		elseif d and novice then
 			text = "Beat the clock for a speed tip. Stop in the green ring"
 		elseif not d and novice then
-			text = if Kit.touch then "Open 📱 <b>Jobs</b> and accept a delivery" elseif Kit.device() == "pad" then "Press <b>Y</b> and accept a delivery" else "Press <b>Q</b> and accept a delivery"
+			text = if Kit.touch
+				then "Open 📱 <b>Jobs</b> and accept a delivery"
+				elseif Kit.device() == "pad" then "Press <b>Y</b> and accept a delivery"
+				else "Press <b>Q</b> and accept a delivery"
 		end
 		hintPill.Visible = text ~= ""
 		hint.Text = text
@@ -265,8 +430,16 @@ function Hud.start()
 
 	-- near-miss callout
 	local miss = Kit.label({
-		Name = "NearMiss", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.64), Size = UDim2.fromOffset(300, 40), TextSize = 26, Font = Kit.Black,
-		TextColor3 = C.blue, TextTransparency = 1, TextXAlignment = Enum.TextXAlignment.Center, Parent = gui,
+		Name = "NearMiss",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.64),
+		Size = UDim2.fromOffset(300, 40),
+		TextSize = 26,
+		Font = Kit.Black,
+		TextColor3 = C.blue,
+		TextTransparency = 1,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Parent = gui,
 	})
 	local missStroke = Kit.new("UIStroke", { Color = C.bg, Thickness = 3, Transparency = 1, Parent = miss })
 	Kit.scale().Parent = miss

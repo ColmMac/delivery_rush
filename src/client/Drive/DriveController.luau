@@ -129,9 +129,19 @@ local function begin(model: Model, seat: Seat): Ride?
 	params.FilterDescendantsInstances = { Workspace:FindFirstChild("Vehicles") :: Instance, player.Character :: Instance }
 	local stats, nitroStats = resolve(id)
 	return {
-		model = model, chassis = chassis, seat = seat, id = id, stats = stats, nitroStats = nitroStats,
-		wheelbase = g.axles[2] - g.axles[1], mounts = mounts, rest = rest,
-		drive = drive :: VectorForce, turn = turn :: Torque, state = Dynamics.newState(), params = params,
+		model = model,
+		chassis = chassis,
+		seat = seat,
+		id = id,
+		stats = stats,
+		nitroStats = nitroStats,
+		wheelbase = g.axles[2] - g.axles[1],
+		mounts = mounts,
+		rest = rest,
+		drive = drive :: VectorForce,
+		turn = turn :: Torque,
+		state = Dynamics.newState(),
+		params = params,
 	}
 end
 
@@ -189,22 +199,22 @@ local function simulate(ride: Ride, dt: number)
 	local boosting = input.nitro and input.throttle > 0 and DriveController.nitro > 0.01 and moving > 5
 	local size = ride.stats.nitroSize
 	local drifting = DriveController.telemetry.slip > 0.35 and moving > 30
-	DriveController.nitro = math.clamp(DriveController.nitro
-		+ dt / size * (if boosting then -NITRO_DRAIN elseif drifting then NITRO_DRIFT else NITRO_REGEN) * (if overdrive and not boosting then 2 else 1), 0, 1)
+	DriveController.nitro = math.clamp(
+		DriveController.nitro
+			+ dt / size * (if boosting then -NITRO_DRAIN elseif drifting then NITRO_DRIFT else NITRO_REGEN) * (if overdrive and not boosting then 2 else 1),
+		0,
+		1
+	)
 	DriveController.nitroActive = boosting
 	DriveController.throttle = input.throttle
 
-	local force, torque, telemetry = Dynamics.step(
-		if boosting then ride.nitroStats else ride.stats, ride.wheelbase, mounts, ride.rest,
-		{
-			cframe = cf.Rotation + com,
-			velocity = chassis.AssemblyLinearVelocity,
-			angularVelocity = chassis.AssemblyAngularVelocity,
-			mass = mass,
-			inertia = Vector3.new(s.Y ^ 2 + s.Z ^ 2, s.X ^ 2 + s.Z ^ 2, s.X ^ 2 + s.Y ^ 2) * (mass / 12),
-		},
-		input, contacts, ride.state, math.clamp(dt, 1 / 240, 1 / 20)
-	)
+	local force, torque, telemetry = Dynamics.step(if boosting then ride.nitroStats else ride.stats, ride.wheelbase, mounts, ride.rest, {
+		cframe = cf.Rotation + com,
+		velocity = chassis.AssemblyLinearVelocity,
+		angularVelocity = chassis.AssemblyAngularVelocity,
+		mass = mass,
+		inertia = Vector3.new(s.Y ^ 2 + s.Z ^ 2, s.X ^ 2 + s.Z ^ 2, s.X ^ 2 + s.Y ^ 2) * (mass / 12),
+	}, input, contacts, ride.state, math.clamp(dt, 1 / 240, 1 / 20))
 	ride.drive.Force = force
 	ride.turn.Torque = torque
 	DriveController.telemetry = telemetry

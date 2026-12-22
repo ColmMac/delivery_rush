@@ -7,7 +7,15 @@ return {
 		RushHour = { weight = 3, duration = 150, title = "Rush hour!", icon = "🔥", body = "Every delivery pays 50% more", payMultiplier = 1.5 },
 		Surge = { weight = 3, duration = 180, title = "Surge pricing", icon = "📈", body = "%s pickups pay double", payMultiplier = 2 },
 		Rain = { weight = 3, duration = 150, title = "Downpour", icon = "🌧️", body = "Slippery roads, 30% better pay", payMultiplier = 1.3, grip = 0.7 },
-		CrateDrop = { weight = 4, duration = 120, title = "Supply drop!", icon = "🎁", body = "Crates have landed around town. Grab one!", crates = 5, cash = { 150, 320 } },
+		CrateDrop = {
+			weight = 4,
+			duration = 120,
+			title = "Supply drop!",
+			icon = "🎁",
+			body = "Crates have landed around town. Grab one!",
+			crates = 5,
+			cash = { 150, 320 },
+		},
 	},
 
 	Raid = {

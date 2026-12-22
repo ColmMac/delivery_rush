@@ -229,8 +229,17 @@ function VehicleService.spawn(player: Player, id: string, sit: boolean): (boolea
 	prompt.Parent = chassis
 
 	local vehicle: Vehicle = {
-		model = model, chassis = chassis, seat = seat, prompt = prompt, stats = stats, owner = player, cargo = nil,
-		seenAt = nil, allowance = 0, checked = os.clock(), jumped = -math.huge,
+		model = model,
+		chassis = chassis,
+		seat = seat,
+		prompt = prompt,
+		stats = stats,
+		owner = player,
+		cargo = nil,
+		seenAt = nil,
+		allowance = 0,
+		checked = os.clock(),
+		jumped = -math.huge,
 	}
 	model:PivotTo(findSpot(origin.X, origin.Z, player))
 	model.Parent = folder
