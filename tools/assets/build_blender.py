@@ -344,7 +344,7 @@ if "thumbs" in args:      # car thumbnails for tests/uishots.js, same angle as s
         scene.render.film_transparent = True
         link(build_asset(a, False) + text_objects(a["prims"]))
         L, top = a["meta"]["length"], a["meta"]["bodyTop"]
-        k = max(L, top * 2.6) * 1.75 / math.sqrt(0.62 ** 2 + 0.38 ** 2 + 0.78 ** 2)
+        k = max(L, top * 3.9) * 1.75 / math.sqrt(0.62 ** 2 + 0.38 ** 2 + 0.78 ** 2)
         eye = R2B @ Vector((-0.62 * k, 0.38 * k + 2.2, -0.78 * k))
         os.makedirs(ROOT + "/build/ui", exist_ok=True)
         render(f"{ROOT}/build/ui/car_{name}.png", eye, R2B @ Vector((0, top * 0.62, 0)), 58, (420, 260), 8)
