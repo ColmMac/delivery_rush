@@ -106,19 +106,15 @@ local function jobCard(parent: Instance, job: any, order: number, onAccept: (() 
 	local last = RoadNetwork.LocationById[job.dropoffs[#job.dropoffs]]
 	local to = if #job.dropoffs > 1 then `{#job.dropoffs} stops, ending {last.name}` else last.name
 	local f = card(parent, if onAccept then 148 else 104, order)
-	Kit.new(
-		"TextLabel",
-		{
-			Parent = f,
-			BackgroundTransparency = 0,
-			BackgroundColor3 = t.color,
-			Text = `{t.icon} {t.name}`,
-			Position = UDim2.fromOffset(12, 11),
-			Size = UDim2.fromOffset(118, 22),
-			TextSize = 12,
-		},
-		{ Kit.corner(7) }
-	)
+	Kit.new("TextLabel", {
+		Parent = f,
+		BackgroundTransparency = 0,
+		BackgroundColor3 = t.color,
+		Text = `{t.icon} {t.name}`,
+		Position = UDim2.fromOffset(12, 11),
+		Size = UDim2.fromOffset(118, 22),
+		TextSize = 12,
+	}, { Kit.corner(7) })
 	text(
 		f,
 		Format.money(job.payment + job.bonus),
@@ -130,19 +126,15 @@ local function jobCard(parent: Instance, job: any, order: number, onAccept: (() 
 	)
 	local twist = job.modifier and DeliveryConfig.Modifiers[job.modifier]
 	if twist then
-		Kit.new(
-			"TextLabel",
-			{
-				Parent = f,
-				BackgroundTransparency = 0,
-				BackgroundColor3 = twist.color,
-				Text = `{twist.icon} {twist.name}`,
-				Position = UDim2.fromOffset(WIDTH - 132, 38),
-				Size = UDim2.fromOffset(120, 20),
-				TextSize = 11,
-			},
-			{ Kit.corner(7) }
-		)
+		Kit.new("TextLabel", {
+			Parent = f,
+			BackgroundTransparency = 0,
+			BackgroundColor3 = twist.color,
+			Text = `{twist.icon} {twist.name}`,
+			Position = UDim2.fromOffset(WIDTH - 132, 38),
+			Size = UDim2.fromOffset(120, 20),
+			TextSize = 11,
+		}, { Kit.corner(7) })
 		Kit.stroke(twist.color, 1.5, 0.2).Parent = f
 	end
 	text(f, job.item, 12, 39, if twist then WIDTH - 152 else WIDTH - 24, 15)
@@ -176,17 +168,21 @@ function Pages.Jobs(container: Frame, phone: any)
 			jobCard(list, delivery.job, 2)
 			local confirm = false
 			local button: TextButton
-			button = Kit.button(
-				{ Parent = list, LayoutOrder = 3, Text = "Cancel delivery", Size = UDim2.fromOffset(WIDTH, 38), BackgroundColor3 = C.raised, TextColor3 = C.red },
-				function()
-					if confirm then
-						act("CancelJob")
-					else
-						confirm = true
-						button.Text = "Tap again to cancel (ends your streak)"
-					end
+			button = Kit.button({
+				Parent = list,
+				LayoutOrder = 3,
+				Text = "Cancel delivery",
+				Size = UDim2.fromOffset(WIDTH, 38),
+				BackgroundColor3 = C.raised,
+				TextColor3 = C.red,
+			}, function()
+				if confirm then
+					act("CancelJob")
+				else
+					confirm = true
+					button.Text = "Tap again to cancel (ends your streak)"
 				end
-			)
+			end)
 			return
 		end
 		local shift = Store.get("Shift")
@@ -201,19 +197,16 @@ function Pages.Jobs(container: Frame, phone: any)
 			end
 			text(f, `{S.Duration // 60} minutes, on-time drops only`, 12, 29, WIDTH - 24, 12, { Font = Kit.Medium, TextColor3 = C.muted })
 			text(f, table.concat(goals, "   "), 12, 47, WIDTH - 24, 12)
-			shiftButton = Kit.button(
-				{
-					Parent = f,
-					Text = "Start the clock",
-					Position = UDim2.fromOffset(12, 66),
-					Size = UDim2.fromOffset(WIDTH - 24, 24),
-					TextSize = 13,
-					BackgroundColor3 = C.amber,
-				},
-				function()
-					act("StartShift")
-				end
-			)
+			shiftButton = Kit.button({
+				Parent = f,
+				Text = "Start the clock",
+				Position = UDim2.fromOffset(12, 66),
+				Size = UDim2.fromOffset(WIDTH - 24, 24),
+				TextSize = 13,
+				BackgroundColor3 = C.amber,
+			}, function()
+				act("StartShift")
+			end)
 		end
 		header(list, "Available now", 1)
 		for i, job in offers and offers.jobs or {} do
@@ -271,16 +264,12 @@ function Pages.Garage(container: Frame, phone: any)
 			text(u, `{info.icon} {info.name}`, 12, 8, 150, 14)
 			text(u, info.text, 12, 26, 172, 11, { Font = Kit.Medium, TextColor3 = C.muted })
 			for k = 1, VehicleStats.MaxUpgrade do
-				Kit.new(
-					"Frame",
-					{
-						Parent = u,
-						Position = UDim2.fromOffset(12 + (k - 1) * 30, 49),
-						Size = UDim2.fromOffset(26, 4),
-						BackgroundColor3 = if k <= level then C.accent else C.line,
-					},
-					{ Kit.corner(2) }
-				)
+				Kit.new("Frame", {
+					Parent = u,
+					Position = UDim2.fromOffset(12 + (k - 1) * 30, 49),
+					Size = UDim2.fromOffset(26, 4),
+					BackgroundColor3 = if k <= level then C.accent else C.line,
+				}, { Kit.corner(2) })
 			end
 			local maxed = level >= VehicleStats.MaxUpgrade
 			local cost = if maxed then 0 else VehicleStats.upgradeCost(id, level + 1)
@@ -376,38 +365,32 @@ function Pages.Garage(container: Frame, phone: any)
 						phone.close()
 					end
 				end)
-				Kit.button(
-					{
-						Parent = f,
-						Text = "Tune",
-						Position = UDim2.fromOffset(208, 50),
-						Size = UDim2.fromOffset(74, 32),
-						TextSize = 14,
-						BackgroundColor3 = C.raised,
-					},
-					function()
-						selected = stats.id
-						render()
-					end
-				)
+				Kit.button({
+					Parent = f,
+					Text = "Tune",
+					Position = UDim2.fromOffset(208, 50),
+					Size = UDim2.fromOffset(74, 32),
+					TextSize = 14,
+					BackgroundColor3 = C.raised,
+				}, function()
+					selected = stats.id
+					render()
+				end)
 			end
 		end
 		local go = card(list, 78, 99)
 		text(go, "Want something faster?", 14, 10, 260, 14)
-		Kit.button(
-			{
-				Parent = go,
-				Text = "Guide me to Rush Motors",
-				Position = UDim2.fromOffset(12, 35),
-				Size = UDim2.fromOffset(WIDTH - 24, 32),
-				BackgroundColor3 = C.amber,
-				TextSize = 14,
-			},
-			function()
-				Navigator.toDealership()
-				phone.close()
-			end
-		)
+		Kit.button({
+			Parent = go,
+			Text = "Guide me to Rush Motors",
+			Position = UDim2.fromOffset(12, 35),
+			Size = UDim2.fromOffset(WIDTH - 24, 32),
+			BackgroundColor3 = C.amber,
+			TextSize = 14,
+		}, function()
+			Navigator.toDealership()
+			phone.close()
+		end)
 	end
 	live(container, { "Profile" }, render)
 end
@@ -442,18 +425,15 @@ function Pages.Depot(container: Frame)
 			12,
 			{ Font = Kit.Medium, TextColor3 = C.muted }
 		)
-		Kit.button(
-			{
-				Parent = top,
-				Text = "Collect",
-				Position = UDim2.fromOffset(12, 88),
-				Size = UDim2.fromOffset(WIDTH - 24, 34),
-				BackgroundColor3 = if d.couriers > 0 then C.accent else C.raised,
-			},
-			function()
-				act("CollectDepot")
-			end
-		)
+		Kit.button({
+			Parent = top,
+			Text = "Collect",
+			Position = UDim2.fromOffset(12, 88),
+			Size = UDim2.fromOffset(WIDTH - 24, 34),
+			BackgroundColor3 = if d.couriers > 0 then C.accent else C.raised,
+		}, function()
+			act("CollectDepot")
+		end)
 
 		local crew = card(list, 142, 2)
 		text(crew, `Couriers  {d.couriers} / {DepotConfig.MaxCouriers}`, 14, 10, 180, 15)
@@ -649,37 +629,26 @@ function Pages.Shop(container: Frame)
 					local f = card(list, 68, count)
 					Kit.new("TextLabel", { Parent = f, Text = item.icon, Position = UDim2.fromOffset(6, 12), Size = UDim2.fromOffset(44, 44), TextSize = 28 })
 					text(f, item.name, 54, 10, 140, 14)
-					text(
-						f,
-						item.text,
-						54,
-						28,
-						140,
-						11,
-						{
-							Font = Kit.Medium,
-							TextColor3 = C.muted,
-							TextWrapped = true,
-							TextTruncate = Enum.TextTruncate.None,
-							Size = UDim2.fromOffset(142, 34),
-							TextYAlignment = Enum.TextYAlignment.Top,
-						}
-					)
-					Kit.button(
-						{
-							Parent = f,
-							Text = if owned then "Owned" else Purchases.price(item),
-							Position = UDim2.fromOffset(WIDTH - 96, 17),
-							Size = UDim2.fromOffset(84, 34),
-							TextSize = 13,
-							BackgroundColor3 = if owned then C.raised else C.accent,
-						},
-						function()
-							if not owned then
-								Purchases.buy(item)
-							end
+					text(f, item.text, 54, 28, 140, 11, {
+						Font = Kit.Medium,
+						TextColor3 = C.muted,
+						TextWrapped = true,
+						TextTruncate = Enum.TextTruncate.None,
+						Size = UDim2.fromOffset(142, 34),
+						TextYAlignment = Enum.TextYAlignment.Top,
+					})
+					Kit.button({
+						Parent = f,
+						Text = if owned then "Owned" else Purchases.price(item),
+						Position = UDim2.fromOffset(WIDTH - 96, 17),
+						Size = UDim2.fromOffset(84, 34),
+						TextSize = 13,
+						BackgroundColor3 = if owned then C.raised else C.accent,
+					}, function()
+						if not owned then
+							Purchases.buy(item)
 						end
-					)
+					end)
 				end
 			end
 		end

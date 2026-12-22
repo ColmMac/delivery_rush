@@ -156,19 +156,16 @@ local function receipt(result: any)
 		})
 	end
 	if offerSaver then
-		Kit.button(
-			{
-				Parent = card,
-				Text = `🧯 Keep your {lost} streak   {Purchases.price(saver)}`,
-				Position = UDim2.new(0, 20, 0, bottom + 42),
-				Size = UDim2.new(1, -40, 0, 36),
-				BackgroundColor3 = C.raised,
-				TextSize = 14,
-			},
-			function()
-				Purchases.buy(saver)
-			end
-		)
+		Kit.button({
+			Parent = card,
+			Text = `🧯 Keep your {lost} streak   {Purchases.price(saver)}`,
+			Position = UDim2.new(0, 20, 0, bottom + 42),
+			Size = UDim2.new(1, -40, 0, 36),
+			BackgroundColor3 = C.raised,
+			TextSize = 14,
+		}, function()
+			Purchases.buy(saver)
+		end)
 	end
 	local scale = Kit.new("UIScale", { Scale = 0.6, Parent = card })
 	Kit.tween(scale, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)

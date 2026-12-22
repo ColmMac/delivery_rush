@@ -5,6 +5,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local TrafficSignals = require(ReplicatedStorage:WaitForChild("Shared").TrafficSignals)
+local CityModels = require(script.Parent.CityModels)
 local DayNight = require(script.Parent.DayNight)
 
 local Ambience = {}
@@ -126,24 +127,14 @@ local function fountain(model: Model)
 end
 
 function Ambience.start()
-	task.spawn(function()
-		local signals = {}
-		for _, group in Workspace:WaitForChild("City"):GetChildren() do
-			for _, model in group:GetChildren() do
-				local asset = model:GetAttribute("Asset")
-				if asset == "TrafficLight" then
-					table.insert(signals, model)
-				elseif asset == "FerrisWheel" then
-					runWheel(model :: Model)
-				elseif asset == "Lighthouse" then
-					lighthouse(model :: Model)
-				elseif asset == "Fountain" then
-					fountain(model :: Model)
-				end
-			end
-		end
-		runSignals(signals)
+	local signals = {}
+	CityModels.each("TrafficLight", function(model)
+		table.insert(signals, model)
 	end)
+	CityModels.each("FerrisWheel", runWheel)
+	CityModels.each("Lighthouse", lighthouse)
+	CityModels.each("Fountain", fountain)
+	task.spawn(runSignals, signals)
 end
 
 return Ambience

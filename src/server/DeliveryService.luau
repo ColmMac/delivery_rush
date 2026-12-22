@@ -226,15 +226,11 @@ local function complete(player: Player, session: Session, active: Active, vehicl
 	end
 	if data.deliveries == 1 then
 		EconomyService.grant(player, GameConfig.FirstDeliveryBonus, 0)
-		Network.send(
-			player,
-			"Notice",
-			{
-				title = "First delivery done!",
-				body = `Welcome bonus +{Format.money(GameConfig.FirstDeliveryBonus)}. Rush Motors sells faster cars`,
-				tone = "good",
-			}
-		)
+		Network.send(player, "Notice", {
+			title = "First delivery done!",
+			body = `Welcome bonus +{Format.money(GameConfig.FirstDeliveryBonus)}. Rush Motors sells faster cars`,
+			tone = "good",
+		})
 	end
 	local streak = data.streak
 	local reward = if payout.onTime

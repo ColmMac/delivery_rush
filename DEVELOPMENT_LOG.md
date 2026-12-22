@@ -114,3 +114,12 @@ Pacing after the changes: second car at about 8 minutes, Strada 22, Kestrel 50, 
 - A four-step "first shift" checklist (get in, accept, collect, drop off) runs until the first delivery. On phones it is a single line. Nothing blocks the player and there is no pop-up to dismiss.
 - The first delivery pays a £500 welcome bonus, once, from the server.
 - Afterwards the same spot shows the next car to save for. When it is affordable, N or a tap points the GPS at Rush Motors.
+
+## Phase 12 – Final QA
+
+- `tools/check.sh` passes in full for the first time: build, format, lint, 53 world checks, 128 integration checks.
+- Every effect tied to a town model now also handles models that stream in after the client starts. Before this, a slow join could have left lights unlit or the wheel still.
+- The type checker (`luau-lsp`) still lists about 30 warnings, such as union narrowing it cannot follow. They were read through and none points to a runtime fault. It is not part of `check.sh`.
+- Reviewed again: every remote goes through `Network.handle` with a cooldown; no client can send an amount; `StartShift`, `ClaimMilestone` and `SetGlow` check type, ownership and state. The welcome bonus depends on the saved delivery count.
+- Known gap: leaving and rejoining clears the seven-minute Rush Shift cooldown. The most it gains is an earlier start.
+- README, Studio checklist and design notes updated. New Studio commands: `time N` and `fresh`.

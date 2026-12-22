@@ -67,23 +67,19 @@ function Minimap.start()
 		crates[i] = dot(15, Kit.Color.amber, "🎁")
 		raiders[i] = dot(10, Kit.Color.red)
 	end
-	local me = Kit.new(
-		"TextLabel",
-		{
-			Name = "Me",
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromOffset(22, 22),
-			Text = "▲",
-			TextSize = 20,
-			TextColor3 = Kit.Color.blue,
-			ZIndex = 8,
-			Parent = window,
-		},
-		{
-			Kit.new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 2 }),
-		}
-	)
+	local me = Kit.new("TextLabel", {
+		Name = "Me",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(22, 22),
+		Text = "▲",
+		TextSize = 20,
+		TextColor3 = Kit.Color.blue,
+		ZIndex = 8,
+		Parent = window,
+	}, {
+		Kit.new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 2 }),
+	})
 
 	RunService.RenderStepped:Connect(function()
 		local character = Players.LocalPlayer.Character

@@ -6,6 +6,7 @@ local Workspace = game:GetService("Workspace")
 
 local DayCycle = require(ReplicatedStorage:WaitForChild("Shared").DayCycle)
 local Audio = require(script.Parent.Parent.Audio)
+local CityModels = require(script.Parent.CityModels)
 local Kit = require(script.Parent.Parent.UI.Kit)
 
 local DayNight = {}
@@ -40,15 +41,8 @@ function DayNight.start()
 	folder.Parent = Workspace
 
 	local heads: { CFrame } = {}
-	task.spawn(function()
-		local city = Workspace:WaitForChild("City")
-		for _, group in city:GetChildren() do
-			for _, model in group:GetChildren() do
-				if model:GetAttribute("Asset") == "StreetLamp" then
-					table.insert(heads, (model:GetAttribute("Base") :: CFrame) * LAMP_HEAD)
-				end
-			end
-		end
+	CityModels.each("StreetLamp", function(model)
+		table.insert(heads, (model:GetAttribute("Base") :: CFrame) * LAMP_HEAD)
 	end)
 
 	task.spawn(function()

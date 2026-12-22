@@ -139,40 +139,34 @@ local function render()
 	local short = stats.price - p.cash
 	local y = 358
 	if owned then
-		Kit.button(
-			{
-				Parent = right,
-				Text = if p.equipped == selected then "In use" else "Drive it",
-				Position = UDim2.fromOffset(0, y),
-				Size = UDim2.new(1, 0, 0, 44),
-				TextSize = 17,
-				BackgroundColor3 = if p.equipped == selected then C.raised else C.accent,
-			},
-			function()
-				if Store.get("Profile").equipped ~= selected then
-					local ok, message = Net.call("SpawnVehicle", selected)
-					if ok then
-						Dealership.close()
-					else
-						Toasts.notice(tostring(message), nil, "warn")
-					end
+		Kit.button({
+			Parent = right,
+			Text = if p.equipped == selected then "In use" else "Drive it",
+			Position = UDim2.fromOffset(0, y),
+			Size = UDim2.new(1, 0, 0, 44),
+			TextSize = 17,
+			BackgroundColor3 = if p.equipped == selected then C.raised else C.accent,
+		}, function()
+			if Store.get("Profile").equipped ~= selected then
+				local ok, message = Net.call("SpawnVehicle", selected)
+				if ok then
+					Dealership.close()
+				else
+					Toasts.notice(tostring(message), nil, "warn")
 				end
 			end
-		)
+		end)
 	elseif pass then
-		Kit.button(
-			{
-				Parent = right,
-				Text = `Get the pass   {Purchases.price(pass)}`,
-				Position = UDim2.fromOffset(0, y),
-				Size = UDim2.new(1, 0, 0, 44),
-				TextSize = 17,
-				BackgroundColor3 = C.blue,
-			},
-			function()
-				Purchases.buy(pass)
-			end
-		)
+		Kit.button({
+			Parent = right,
+			Text = `Get the pass   {Purchases.price(pass)}`,
+			Position = UDim2.fromOffset(0, y),
+			Size = UDim2.new(1, 0, 0, 44),
+			TextSize = 17,
+			BackgroundColor3 = C.blue,
+		}, function()
+			Purchases.buy(pass)
+		end)
 	elseif p.level < (stats.level or 1) then
 		Kit.new("TextLabel", {
 			Parent = right,
@@ -209,19 +203,16 @@ local function render()
 			Text = `{Format.money(short)} to go` .. (if pack then "\n" else "  ·  ") .. `about {math.ceil(short / average)} deliveries`,
 		}, { Kit.corner(10) })
 		if pack then
-			Kit.button(
-				{
-					Parent = right,
-					Text = `{pack.text} pack\n{Purchases.price(pack)}`,
-					Position = UDim2.new(0.56, 8, 0, y),
-					Size = UDim2.new(0.44, -8, 0, 44),
-					TextSize = 13,
-					BackgroundColor3 = C.blue,
-				},
-				function()
-					Purchases.buy(pack)
-				end
-			)
+			Kit.button({
+				Parent = right,
+				Text = `{pack.text} pack\n{Purchases.price(pack)}`,
+				Position = UDim2.new(0.56, 8, 0, y),
+				Size = UDim2.new(0.44, -8, 0, 44),
+				TextSize = 13,
+				BackgroundColor3 = C.blue,
+			}, function()
+				Purchases.buy(pack)
+			end)
 		end
 	end
 end

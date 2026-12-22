@@ -126,17 +126,14 @@ function Hud.start()
 		TextXAlignment = Enum.TextXAlignment.Right,
 	})
 	local timeBar, timeFill = Kit.bar({ AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 10, 1, -7), Size = UDim2.new(1, -20, 0, 4) }, C.accent)
-	local card = pill(
-		{
-			Name = "Delivery",
-			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.new(0.5, 0, 0, top),
-			Size = UDim2.fromOffset(410, 72),
-			Visible = false,
-			Parent = gui,
-		},
-		{ icon, heading, detail, timer, distance, timeBar, Kit.scale() }
-	)
+	local card = pill({
+		Name = "Delivery",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, top),
+		Size = UDim2.fromOffset(410, 72),
+		Visible = false,
+		Parent = gui,
+	}, { icon, heading, detail, timer, distance, timeBar, Kit.scale() })
 
 	-- town event -----------------------------------------------------------------------------
 	local eventLabel = Kit.label({
@@ -164,33 +161,27 @@ function Hud.start()
 		RichText = true,
 		TextXAlignment = Enum.TextXAlignment.Center,
 	})
-	local shiftPill = pill(
-		{
-			Name = "Shift",
-			AnchorPoint = Vector2.new(if Kit.touch then 1 else 0, 0),
-			Position = if Kit.touch then UDim2.new(1, -14, 0, top + 32) else UDim2.fromOffset(14, top + 120),
-			Size = UDim2.fromOffset(300, 34),
-			Visible = false,
-			Parent = gui,
-		},
-		{ shiftLabel, Kit.stroke(C.accent, 1.5, 0.3), Kit.scale() }
-	)
+	local shiftPill = pill({
+		Name = "Shift",
+		AnchorPoint = Vector2.new(if Kit.touch then 1 else 0, 0),
+		Position = if Kit.touch then UDim2.new(1, -14, 0, top + 32) else UDim2.fromOffset(14, top + 120),
+		Size = UDim2.fromOffset(300, 34),
+		Visible = false,
+		Parent = gui,
+	}, { shiftLabel, Kit.stroke(C.accent, 1.5, 0.3), Kit.scale() })
 
 	-- raid -----------------------------------------------------------------------------------
 	local raidText =
 		Kit.label({ Position = UDim2.fromOffset(16, 7), Size = UDim2.new(1, -32, 0, 18), TextSize = 15, TextXAlignment = Enum.TextXAlignment.Center })
 	local raidBar, raidFill = Kit.bar({ Position = UDim2.new(0, 16, 0, 30), Size = UDim2.new(1, -32, 0, 8) }, C.red)
-	local raidPill = pill(
-		{
-			Name = "Raid",
-			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.new(0.5, 0, 0, top + 82),
-			Size = UDim2.fromOffset(330, 48),
-			Visible = false,
-			Parent = gui,
-		},
-		{ raidText, raidBar, Kit.stroke(C.red, 2, 0.1), Kit.scale() }
-	)
+	local raidPill = pill({
+		Name = "Raid",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, top + 82),
+		Size = UDim2.fromOffset(330, 48),
+		Visible = false,
+		Parent = gui,
+	}, { raidText, raidBar, Kit.stroke(C.red, 2, 0.1), Kit.scale() })
 
 	-- speed + nitro ----------------------------------------------------------------------------
 	local speedText = Kit.label({
@@ -237,17 +228,14 @@ function Hud.start()
 		TextColor3 = C.muted,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	})
-	local nextCard = pill(
-		{
-			Name = "NextJob",
-			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.new(0.5, 0, 0, top),
-			Size = UDim2.fromOffset(410, 56),
-			Visible = false,
-			Parent = gui,
-		},
-		{ nextText, nextDetail, Kit.scale() }
-	)
+	local nextCard = pill({
+		Name = "NextJob",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, top),
+		Size = UDim2.fromOffset(410, 56),
+		Visible = false,
+		Parent = gui,
+	}, { nextText, nextDetail, Kit.scale() })
 	local nextJob: any = nil
 	local function takeNext()
 		if nextCard.Visible and nextJob then
@@ -257,17 +245,14 @@ function Hud.start()
 			end
 		end
 	end
-	local nextButton = Kit.button(
-		{
-			Parent = nextCard,
-			Text = "Accept",
-			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, -9, 0.5, 0),
-			Size = UDim2.fromOffset(118, 38),
-			TextSize = 14,
-		},
-		takeNext
-	)
+	local nextButton = Kit.button({
+		Parent = nextCard,
+		Text = "Accept",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -9, 0.5, 0),
+		Size = UDim2.fromOffset(118, 38),
+		TextSize = 14,
+	}, takeNext)
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if not processed and (input.KeyCode == Enum.KeyCode.T or input.KeyCode == Enum.KeyCode.DPadRight) then
 			takeNext()
@@ -300,16 +285,13 @@ function Hud.start()
 		RichText = true,
 		TextXAlignment = Enum.TextXAlignment.Center,
 	})
-	local hintPill = pill(
-		{
-			Name = "Hint",
-			AnchorPoint = Vector2.new(0.5, 1),
-			Position = UDim2.new(0.5, 0, 1, if Kit.touch then -20 else -28),
-			Size = UDim2.fromOffset(if Kit.touch then 360 else 430, 38),
-			Parent = gui,
-		},
-		{ hint, Kit.scale() }
-	)
+	local hintPill = pill({
+		Name = "Hint",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, if Kit.touch then -20 else -28),
+		Size = UDim2.fromOffset(if Kit.touch then 360 else 430, 38),
+		Parent = gui,
+	}, { hint, Kit.scale() })
 
 	Store.on("Delivery", function(d)
 		card.Visible = d ~= false

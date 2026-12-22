@@ -98,33 +98,26 @@ function Phone.start()
 	)
 
 	local speaker
-	speaker = Kit.button(
-		{
-			Parent = frame,
-			Text = "🔊",
-			Name = "Sound",
-			Position = UDim2.new(1, -92, 0, 14),
-			Size = UDim2.fromOffset(34, 32),
-			BackgroundColor3 = C.raised,
-			TextSize = 15,
-		},
-		function()
-			speaker.Text = if Audio.toggle() then "🔊" else "🔇"
-		end
-	)
+	speaker = Kit.button({
+		Parent = frame,
+		Text = "🔊",
+		Name = "Sound",
+		Position = UDim2.new(1, -92, 0, 14),
+		Size = UDim2.fromOffset(34, 32),
+		BackgroundColor3 = C.raised,
+		TextSize = 15,
+	}, function()
+		speaker.Text = if Audio.toggle() then "🔊" else "🔇"
+	end)
 
-	local bar = Kit.new(
-		"Frame",
-		{
-			Name = "Tabs",
-			AnchorPoint = Vector2.new(0.5, 1),
-			Position = UDim2.new(0.5, 0, 1, -14),
-			Size = UDim2.fromOffset(300, 52),
-			BackgroundColor3 = C.card,
-			Parent = frame,
-		},
-		{ Kit.corner(18) }
-	)
+	local bar = Kit.new("Frame", {
+		Name = "Tabs",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -14),
+		Size = UDim2.fromOffset(300, 52),
+		BackgroundColor3 = C.card,
+		Parent = frame,
+	}, { Kit.corner(18) })
 	for i, tab in TABS do
 		local name = tab[1]
 		local page = Kit.new(
@@ -148,18 +141,14 @@ function Phone.start()
 	end
 
 	-- launcher
-	local badge = Kit.new(
-		"Frame",
-		{
-			Name = "Badge",
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.new(1, -5, 0, 5),
-			Size = UDim2.fromOffset(14, 14),
-			BackgroundColor3 = C.red,
-			Visible = false,
-		},
-		{ Kit.corner(7) }
-	)
+	local badge = Kit.new("Frame", {
+		Name = "Badge",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(1, -5, 0, 5),
+		Size = UDim2.fromOffset(14, 14),
+		BackgroundColor3 = C.red,
+		Visible = false,
+	}, { Kit.corner(7) })
 	launcher = Kit.button({
 		Parent = gui,
 		Text = if Kit.touch then "📱\nJobs" else "📱\nQ",
