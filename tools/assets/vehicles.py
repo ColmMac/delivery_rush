@@ -1,0 +1,123 @@
+"""Drivable vehicles. Origin: ground level, centre of the wheelbase; front = -Z."""
+from dsl import Asset
+
+VEHICLES = {}
+
+
+def vehicle(vid, body, lower, cabin, roof, W, wheel, track, front, back, color, trim="charcoal", cabin_w=None,
+            seat=(-1.45, 1.2, 0.6, 0), light_y=2.6, tail_y=2.9, grille=True, rim="silver", clearance=1.05, cargo=(0, 5.6, 1.5)):
+    a = Asset(vid, "Vehicles")
+    VEHICLES[vid] = a
+    L0, L1 = body[0][0], body[-1][0]
+    paint = dict(paint=True)
+    a.profile(lower, clearance, W - 0.1, trim)                       # sill / bumper band
+    a.profile(body, lower[1][1] - 0.02, W, color, **paint)          # painted shell
+    cw = cabin_w or W - 1.0
+    a.profile(cabin, min(p[1] for p in cabin), cw, "glassdark", "Glass", glass=True, transp=0.35)
+    # roof skin + pillars follow the cabin silhouette
+    a.box(0, roof[2] - 0.12, (roof[0] + roof[1]) / 2, cw + 0.12, 0.3, roof[1] - roof[0], color, **paint)
+    import math
+    for (z1, y1), (z2, y2) in zip(cabin, cabin[1:]):
+        if abs(y2 - y1) < 0.35:
+            continue
+        ln = math.hypot(z2 - z1, y2 - y1)
+        ang = -math.degrees(math.atan2(y2 - y1, z2 - z1))
+        for s in (-1, 1):
+            a.box(s * (cw / 2 - 0.12), (y1 + y2) / 2 - 0.15, (z1 + z2) / 2, 0.36, 0.3, ln, color, rx=ang, **paint)
+    for s in (-1, 1):
+        zmid = (roof[0] + roof[1]) / 2
+        a.box(s * (cw / 2 - 0.1), body_y(body, zmid) - 0.1, zmid, 0.32, roof[2] - body_y(body, zmid), 0.6, trim)
+        # mirrors, handles, sill highlight
+        mz = cabin[0][0] + 1.4
+        a.box(s * (W / 2 + 0.25), body_y(body, mz) + 0.15, mz, 0.7, 0.55, 0.45, color, **paint)
+        a.box(s * (W / 2 + 0.02), body_y(body, zmid) - 0.75, zmid + 1.1, 0.12, 0.2, 0.9, "silver", "Metal")
+        # wheel arches
+        for z in (front, back):
+            a.cyl(s * (W / 2 - 0.55), wheel / 2 + 0.42, z, wheel + 0.75, 1.24, "black", axis="x")
+        # lights
+        a.box(s * (W / 2 - 1.15), light_y, L0 + 0.28, 1.6, 0.6, 0.6, "neonwhite", "Neon", glow=True, name="Headlight")
+        a.box(s * (W / 2 - 1.0), tail_y, L1 - 0.22, 1.5, 0.55, 0.5, "neonred", "Neon", glow=True, name="BrakeLight")
+        a.box(s * (W / 2 - 1.15), light_y - 0.12, L0 + 0.36, 1.9, 0.84, 0.6, "charcoal")
+    if grille:
+        a.box(0, light_y - 0.75, L0 + 0.12, W * 0.42, 0.7, 0.4, "black"); a.box(0, light_y - 0.42, L0 + 0.06, W * 0.36, 0.1, 0.4, "silver", "Metal")
+    a.text(0, light_y - 1.45, L0 - 0.02, 1.7, 0.5, "RU5H", "charcoal", "white", key="static")
+    a.text(0, tail_y - 1.2, L1 + 0.05, 1.7, 0.5, "RU5H", "charcoal", "yellow", ry=180, key="static")
+    # wheels: exported as separate groups so the game can spin and steer them
+    for tag, sx, z in (("FL", -1, front), ("FR", 1, front), ("RL", -1, back), ("RR", 1, back)):
+        x = sx * track / 2
+        a.cyl(x, wheel / 2, z, wheel, 1.15, "rubber", axis="x", wheel=tag, name="Tyre")
+        a.cyl(x + sx * 0.07, wheel / 2, z, wheel * 0.66, 1.12, rim, "Metal", axis="x", wheel=tag, name="Rim")
+        for k in range(3):
+            a.box(x + sx * 0.62, wheel / 2 - wheel * 0.31, z, 0.1, wheel * 0.62, wheel * 0.13, "charcoal", rx=60 * k, wheel=tag, name="Spoke")
+        a.cyl(x + sx * 0.62, wheel / 2, z, wheel * 0.2, 0.24, "silver", "Metal", axis="x", wheel=tag, name="Hub")
+    a.meta.update(width=W, length=L1 - L0, front=L0, back=L1, wheel=wheel, track=track, axles=[front, back],
+                  clearance=clearance, bodyTop=max(p[1] for p in body), seat=[abs(seat[0]), *seat[1:]], cargo=list(cargo))
+    return a
+
+
+def body_y(pts, z):
+    for (z1, y1), (z2, y2) in zip(pts, pts[1:]):
+        if z1 <= z <= z2:
+            return y1 + (y2 - y1) * (z - z1) / (z2 - z1)
+    return pts[0][1]
+
+
+def build():
+    # 1. Pip: friendly compact hatchback
+    a = vehicle("Hatchback",
+                body=[(-7.3, 2.5), (-7.05, 3.05), (-6.2, 3.35), (-3.6, 3.7), (0, 3.85), (5.6, 3.95), (6.7, 3.8), (7.0, 2.9)],
+                lower=[(-7.4, 1.5), (-7.2, 1.95), (6.9, 1.95), (7.1, 1.5)],
+                cabin=[(-3.9, 3.6), (-1.3, 5.75), (0.5, 6.0), (4.2, 5.85), (6.4, 3.85)], roof=(-1.2, 4.4, 5.98),
+                W=7.0, wheel=2.7, track=6.1, front=-4.6, back=4.5, color="coral", cargo=(0, 6.2, 1.6), seat=(-1.45, 1.25, 0.9, 6))
+    a.box(0, 5.75, 4.9, 5.6, 0.25, 1.3, "coral", paint=True, rx=8)
+    for s in (-1, 1):
+        a.box(s * 2.3, 6.1, 1.6, 0.25, 0.25, 4.6, "charcoal")
+    # 2. Haulster: delivery van
+    a = vehicle("DeliveryVan",
+                body=[(-8.6, 2.7), (-8.3, 3.6), (-6.6, 4.1), (-5.6, 4.3), (8.3, 4.4), (8.6, 3.2)],
+                lower=[(-8.7, 1.6), (-8.5, 2.1), (8.5, 2.1), (8.7, 1.6)],
+                cabin=[(-6.3, 4.1), (-4.1, 7.3), (-3.4, 7.6), (0.4, 7.7)], roof=(-3.9, 0.4, 7.72),
+                W=7.6, wheel=2.9, track=6.7, front=-5.6, back=5.4, color="white", cabin_w=7.0, light_y=2.9, tail_y=3.3,
+                cargo=(0, 9.0, 4), seat=(-1.6, 2.2, -1.6, 0))
+    a.profile([(-0.2, 8.3), (0.4, 8.8), (8.0, 8.8), (8.5, 8.2)], 4.2, 7.5, "white", paint=True)
+    a.box(0, 5.0, 4.1, 7.62, 1.2, 8.2, "accent"); a.box(0, 6.5, 4.1, 7.62, 0.35, 8.2, "accent")
+    a.text(3.83, 6.9, 4.1, 7.4, 1.4, "DELIVERY RUSH", "accent", "white", ry=-90, key="static")
+    a.text(-3.83, 6.9, 4.1, 7.4, 1.4, "DELIVERY RUSH", "accent", "white", ry=90, key="static")
+    a.box(0, 3.4, 8.6, 0.15, 4.6, 0.15, "midgrey")
+    # 3. Strada S: sports sedan
+    a = vehicle("SportsSedan",
+                body=[(-8.2, 2.2), (-7.9, 2.75), (-6.8, 3.05), (-3.6, 3.4), (4.8, 3.65), (7.6, 3.6), (8.0, 3.3), (8.2, 2.5)],
+                lower=[(-8.3, 1.3), (-8.1, 1.75), (8.0, 1.75), (8.2, 1.3)],
+                cabin=[(-3.9, 3.3), (-0.9, 5.2), (0.8, 5.45), (3.0, 5.3), (6.3, 3.6)], roof=(-0.8, 3.2, 5.42),
+                W=7.2, wheel=2.8, track=6.3, front=-5.2, back=4.9, color="blue", cabin_w=6.0, light_y=2.4, tail_y=2.85,
+                clearance=0.9, cargo=(0, 5.6, 1.2), seat=(-1.45, 0.85, 1.0, 12))
+    a.box(0, 3.65, 7.6, 6.0, 0.3, 1.0, "charcoal", rx=-10); a.box(0, 3.35, -5.4, 2.0, 0.2, 2.6, "charcoal", rx=-6)
+    # 4. Kestrel GT: performance coupe
+    a = vehicle("Performance",
+                body=[(-8.2, 1.9), (-7.9, 2.5), (-6.8, 2.95), (-5.0, 3.25), (-3.2, 3.2), (2.6, 3.4), (5.0, 3.85), (7.4, 3.65), (8.0, 3.2), (8.1, 2.4)],
+                lower=[(-8.45, 1.1), (-8.1, 1.55), (7.9, 1.55), (8.2, 1.1)],
+                cabin=[(-3.3, 3.1), (-0.3, 4.95), (1.2, 5.15), (2.8, 5.0), (6.6, 3.6)], roof=(-0.2, 2.9, 5.1),
+                W=7.5, wheel=2.9, track=6.6, front=-5.2, back=4.9, color="yellow", cabin_w=5.8, light_y=2.35, tail_y=2.8,
+                rim="charcoal", clearance=0.85, cargo=(0, 5.3, 1.3), seat=(-1.4, 0.65, 1.3, 18))
+    for s in (-1, 1):
+        a.box(s * 2.4, 3.6, 7.2, 0.3, 1.5, 0.8, "charcoal"); a.box(s * 0.7, 3.1, -5.6, 0.5, 0.35, 5.0, "charcoal", rx=-7)
+    a.box(0, 5.0, 7.4, 6.8, 0.25, 1.6, "charcoal", rx=-8)
+    for s in (-1, 1):
+        a.cyl(s * 1.2, 1.45, 8.15, 0.7, 0.5, "silver", "Metal", axis="z")
+    # 5. Zenith: mid-engined supercar
+    a = vehicle("Supercar",
+                body=[(-8.5, 1.5), (-8.2, 1.95), (-6.6, 2.6), (-5.0, 2.95), (-3.8, 2.9), (0.6, 3.0), (3.6, 3.45), (5.4, 3.65), (7.6, 3.4), (8.2, 2.9), (8.3, 2.1)],
+                lower=[(-8.75, 0.85), (-8.3, 1.3), (8.1, 1.3), (8.4, 0.85)],
+                cabin=[(-4.4, 2.8), (-1.2, 4.55), (0.2, 4.8), (1.8, 4.65), (6.4, 3.4)], roof=(-1.1, 1.9, 4.74),
+                W=7.9, wheel=2.9, track=6.95, front=-5.4, back=4.8, color="purple", cabin_w=5.6, light_y=2.05, tail_y=2.75,
+                rim="yellow", clearance=0.7, cargo=(0, 5.0, 0.6), seat=(-1.35, 0.45, 0.8, 24), grille=False)
+    for s in (-1, 1):
+        a.wedge(s * 3.7, 1.7, 2.0, 0.7, 1.5, 2.4, "black")
+        a.box(s * 2.8, 3.3, 7.4, 0.25, 1.7, 0.9, "black", rx=12)
+        a.box(s * 2.2, 0.95, -8.3, 2.2, 0.6, 0.5, "black"); a.box(s * 0.9, 1.0, 8.2, 0.25, 0.7, 1.0, "charcoal")
+        a.cyl(s * 0.75, 1.9, 8.25, 0.8, 0.5, "silver", "Metal", axis="z")
+    a.box(0, 4.9, 7.7, 7.4, 0.25, 1.7, "black", rx=-10)
+    a.box(0, 2.95, 8.05, 5.0, 0.2, 0.5, "neonred", "Neon", glow=True, name="BrakeLight")
+    for k in range(4):
+        a.box(0, 3.95 - k * 0.14, 3.6 + k * 0.75, 3.8, 0.14, 0.4, "black", rx=14)
+    return VEHICLES

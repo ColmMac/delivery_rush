@@ -1,0 +1,7 @@
+build/*
+!build/DeliveryRush.rbxl
+*.blend1
+__pycache__/
+node_modules/
+sourcemap.json
+*.rbxl.lock

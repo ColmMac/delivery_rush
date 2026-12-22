@@ -1,0 +1,66 @@
+{
+  "name": "DeliveryRush",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Shared": { "$path": "src/shared" },
+      "Assets": {
+        "$className": "Folder",
+        "Vehicles": { "$path": "assets/roblox/Vehicles.rbxm" },
+        "Props": { "$path": "assets/roblox/Props.rbxm" }
+      },
+      "Remotes": {
+        "$className": "Folder",
+        "State": { "$className": "RemoteEvent" },
+        "GetSnapshot": { "$className": "RemoteFunction" },
+        "AcceptJob": { "$className": "RemoteFunction" },
+        "CancelJob": { "$className": "RemoteFunction" },
+        "RefreshJobs": { "$className": "RemoteFunction" },
+        "BuyVehicle": { "$className": "RemoteFunction" },
+        "SpawnVehicle": { "$className": "RemoteFunction" },
+        "ExitVehicle": { "$className": "RemoteFunction" },
+        "ResetVehicle": { "$className": "RemoteFunction" }
+      }
+    },
+    "ServerScriptService": { "Server": { "$path": "src/server" } },
+    "ServerStorage": { "MeshAssets": { "$className": "Folder", "$ignoreUnknownInstances": true } },
+    "StarterPlayer": {
+      "$properties": { "CameraMaxZoomDistance": 60, "CharacterWalkSpeed": 20 },
+      "StarterPlayerScripts": { "Client": { "$path": "src/client" } }
+    },
+    "Workspace": {
+      "$properties": {
+        "StreamingEnabled": true,
+        "StreamingMinRadius": 384,
+        "StreamingTargetRadius": 1200,
+        "FallenPartsDestroyHeight": -200,
+        "Gravity": 196.2
+      },
+      "City": { "$path": "assets/roblox/City.rbxm" }
+    },
+    "Lighting": {
+      "$properties": {
+        "ClockTime": 15.2,
+        "GeographicLatitude": 38,
+        "Brightness": 2.6,
+        "ExposureCompensation": 0.1,
+        "Ambient": [0.42, 0.44, 0.5],
+        "OutdoorAmbient": [0.52, 0.55, 0.62],
+        "ColorShift_Top": [0.16, 0.1, 0.02],
+        "EnvironmentDiffuseScale": 0.6,
+        "EnvironmentSpecularScale": 0.5,
+        "GlobalShadows": true,
+        "ShadowSoftness": 0.25
+      },
+      "Atmosphere": {
+        "$className": "Atmosphere",
+        "$properties": { "Density": 0.26, "Offset": 0.2, "Color": [0.78, 0.86, 0.95], "Decay": [0.95, 0.85, 0.72], "Glare": 0.15, "Haze": 1.1 }
+      },
+      "Sky": { "$className": "Sky", "$properties": { "SunAngularSize": 14, "CelestialBodiesShown": true } },
+      "Bloom": { "$className": "BloomEffect", "$properties": { "Intensity": 0.35, "Size": 24, "Threshold": 1.6 } },
+      "Grade": { "$className": "ColorCorrectionEffect", "$properties": { "Saturation": 0.14, "Contrast": 0.06, "TintColor": [1, 0.985, 0.96] } },
+      "SunRays": { "$className": "SunRaysEffect", "$properties": { "Intensity": 0.06, "Spread": 0.7 } }
+    },
+    "SoundService": { "$properties": { "RespectFilteringEnabled": true } }
+  }
+}
