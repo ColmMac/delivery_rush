@@ -2,7 +2,7 @@
 -- Vehicle thumbnails rendered live from the real models.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local PaintConfig = require(Shared.PaintConfig)
+local CosmeticConfig = require(Shared.CosmeticConfig)
 local VehicleGeometry = require(Shared.VehicleGeometry)
 local Kit = require(script.Parent.Kit)
 
@@ -25,14 +25,7 @@ function Preview.create(parent: Instance, id: string, paint: number?, props: { [
 	local frame = Kit.new("ViewportFrame", props) :: ViewportFrame
 	camera.Parent = frame
 	local model = ReplicatedStorage:WaitForChild("Assets").Vehicles:FindFirstChild(id):Clone() :: Model
-	local color = PaintConfig[paint or 0]
-	if color then
-		for _, part in (model:FindFirstChild("Body") :: Instance):GetChildren() do
-			if part:GetAttribute("Paint") then
-				(part :: BasePart).Color = color.color
-			end
-		end
-	end
+	CosmeticConfig.paint(model, paint)
 	model.Parent = frame
 	if spin then
 		-- orbiting the camera is cheaper than moving every part

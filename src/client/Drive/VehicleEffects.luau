@@ -5,6 +5,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local CosmeticConfig = require(Shared.CosmeticConfig)
 local VehicleConfig = require(Shared.VehicleConfig)
 local VehicleGeometry = require(Shared.VehicleGeometry)
 
@@ -40,6 +41,36 @@ local function emitter(parent: BasePart, props: { [string]: any }): ParticleEmit
 	e.Enabled = false
 	e.Parent = parent
 	return e
+end
+
+-- Underglow: a neon strip under each sill and one light, all local to this client
+local function setGlow(model: Model, chassis: BasePart, index: number?)
+	local old = model:FindFirstChild("Underglow")
+	if old then
+		old:Destroy()
+	end
+	local glow = CosmeticConfig.Glows[index or 0]
+	if not glow then
+		return
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "Underglow"
+	for _, side in { -1, 1 } do
+		local strip = Instance.new("Part")
+		strip.Name = "Strip"
+		strip.Size = Vector3.new(0.25, 0.15, chassis.Size.Z * 0.5)
+		strip.Color, strip.Material = glow.color, Enum.Material.Neon
+		strip.CanCollide, strip.CanTouch, strip.CanQuery, strip.CastShadow, strip.Massless = false, false, false, false, true
+		strip.CFrame = chassis.CFrame * CFrame.new(side * chassis.Size.X * 0.42, -chassis.Size.Y / 2 - 0.1, 0)
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0, weld.Part1 = chassis, strip
+		weld.Parent = strip
+		strip.Parent = folder
+	end
+	local light = Instance.new("PointLight")
+	light.Color, light.Range, light.Brightness, light.Shadows = glow.color, 13, 2.5, false
+	light.Parent = folder:FindFirstChild("Strip")
+	folder.Parent = model
 end
 
 local function build(model: Model): Rig?
@@ -88,6 +119,10 @@ local function build(model: Model): Rig?
 		end
 		return sound
 	end
+	setGlow(model, chassis, model:GetAttribute("Glow"))
+	model:GetAttributeChangedSignal("Glow"):Connect(function()
+		setGlow(model, chassis, model:GetAttribute("Glow"))
+	end)
 	return {
 		model = model, chassis = chassis, hubs = hubs, rest = rest, brakes = brakes, id = id, spin = 0, steer = 0,
 		engine = loop("Engine"), accelerate = loop("Accelerate"), skid = loop("Skid"), flame = flame, smoke = smoke,

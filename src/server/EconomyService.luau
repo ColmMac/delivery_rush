@@ -3,6 +3,7 @@
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local CityData = require(Shared.CityData)
 local GameConfig = require(Shared.GameConfig)
+local CosmeticConfig = require(Shared.CosmeticConfig)
 local PaintConfig = require(Shared.PaintConfig)
 local Progression = require(Shared.Progression)
 local RewardConfig = require(Shared.RewardConfig)
@@ -94,6 +95,8 @@ function EconomyService.pushProfile(player: Player)
 		equipped = data.equipped,
 		upgrades = data.upgrades,
 		paints = data.paints,
+		glows = data.glows,
+		milestones = data.milestones,
 		passes = session(player).passes,
 		lostStreak = session(player).lostStreak,
 	})
@@ -250,6 +253,9 @@ function EconomyService.paint(player: Player, id: unknown, index: unknown): (boo
 	if not data or type(id) ~= "string" or type(index) ~= "number" or not PaintConfig[index] or not EconomyService.owns(player, id) then
 		return false, "You don't own that vehicle"
 	end
+	if not CosmeticConfig.unlocked(PaintConfig[index], data.milestones) then
+		return false, "Reach its milestone first"
+	end
 	if data.paints[id] == index then
 		return false, "Already that colour"
 	end
@@ -258,6 +264,21 @@ function EconomyService.paint(player: Player, id: unknown, index: unknown): (boo
 	end
 	data.cash -= GameConfig.ResprayCost
 	data.paints[id] = index
+	EconomyService.pushProfile(player)
+	return true
+end
+
+-- Underglow is free once its milestone is claimed; 0 switches it off
+function EconomyService.glow(player: Player, id: unknown, index: unknown): (boolean, string?)
+	local data = DataService.get(player)
+	if not data or type(id) ~= "string" or type(index) ~= "number" or not EconomyService.owns(player, id) then
+		return false, "You don't own that vehicle"
+	end
+	local glow = CosmeticConfig.Glows[index]
+	if index ~= 0 and (not glow or not CosmeticConfig.unlocked(glow, data.milestones)) then
+		return false, "Reach its milestone first"
+	end
+	data.glows[id] = index
 	EconomyService.pushProfile(player)
 	return true
 end

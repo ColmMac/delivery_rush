@@ -57,4 +57,14 @@ Overnight session. Newest phase last. Test counts come from `tools/check.sh`.
 - Loading screen with a progress bar and tips. It lifts when the save has loaded, or after 25 seconds at most.
 - Hints name the controls actually in use (keyboard, gamepad or touch). Opening the phone with a gamepad selects its first button.
 - Buttons respond to the mouse. Job cards show their twist and an outline in its colour.
-- Checked: 152 tests and approximate screenshots in Chromium at 1280x720 and 844x390. Roblox's own text rendering still needs a look in Studio.
+- The loading-screen test failed when this phase was first committed, because the imitation engine lacked three calls it uses. Fixed in the next commit.
+- Checked: approximate screenshots in Chromium at 1280x720 and 844x390. Roblox's own text rendering still needs a look in Studio.
+
+## Phase 7: Progression
+
+- Eight lifetime milestones with 26 tiers (`MilestoneConfig`), claimed from the Rewards page. Players with existing saves keep their delivery count and best streak.
+- Cosmetic unlocks: six special paints (copper, chrome, gold and others) and six underglow colours. Both are earned from milestones and cannot be bought.
+- Streak rewards at 5, 10, 15 and 20 on-time deliveries, then every ten.
+- Vehicle levels came with Phase 4.
+- The save gains five optional fields. Older saves load unchanged and bad values are repaired as before.
+- Checked: 161 tests.

@@ -11,7 +11,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared.GameConfig)
-local PaintConfig = require(Shared.PaintConfig)
+local CosmeticConfig = require(Shared.CosmeticConfig)
 local RoadNetwork = require(Shared.RoadNetwork)
 local VehicleConfig = require(Shared.VehicleConfig)
 local VehicleGeometry = require(Shared.VehicleGeometry)
@@ -218,6 +218,7 @@ function VehicleService.spawn(player: Player, id: string, sit: boolean): (boolea
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 
 	VehicleService.applyPaint(model, data.paints[id])
+	model:SetAttribute("Glow", data.glows[id] or 0) -- drawn by VehicleEffects
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Drive"
@@ -279,14 +280,7 @@ function VehicleService.spawn(player: Player, id: string, sit: boolean): (boolea
 end
 
 function VehicleService.applyPaint(model: Model, index: number?)
-	local paint = PaintConfig[index or 0]
-	if paint then
-		for _, part in (model:FindFirstChild("Body") :: Instance):GetChildren() do
-			if part:GetAttribute("Paint") then
-				(part :: BasePart).Color = paint.color
-			end
-		end
-	end
+	CosmeticConfig.paint(model, index)
 end
 
 function VehicleService.remove(player: Player)
@@ -401,6 +395,14 @@ function VehicleService.start()
 		local vehicle = vehicles[player]
 		if ok and vehicle and vehicle.stats.id == id then
 			VehicleService.applyPaint(vehicle.model, index)
+		end
+		return ok, message
+	end)
+	Network.handle("SetGlow", 0.2, function(player, id, index)
+		local ok, message = EconomyService.glow(player, id, index)
+		local vehicle = vehicles[player]
+		if ok and vehicle and vehicle.stats.id == id then
+			vehicle.model:SetAttribute("Glow", index)
 		end
 		return ok, message
 	end)

@@ -14,6 +14,8 @@ local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local DepotConfig = require(Shared.DepotConfig)
 local GameConfig = require(Shared.GameConfig)
+local CosmeticConfig = require(Shared.CosmeticConfig)
+local MilestoneConfig = require(Shared.MilestoneConfig)
 local PaintConfig = require(Shared.PaintConfig)
 local VehicleConfig = require(Shared.VehicleConfig)
 local VehicleStats = require(Shared.VehicleStats)
@@ -38,6 +40,9 @@ export type SaveData = {
 	quests: { day: number, week: number, list: { { id: string, progress: number, claimed: boolean } } },
 	depot: { couriers: number, banked: number, seen: number },
 	shiftBest: number, -- most drops in one Rush Shift
+	stats: { [string]: number }, -- lifetime totals used by milestones
+	milestones: { [string]: number }, -- tiers claimed
+	glows: { [string]: number }, -- underglow by vehicle
 	receipts: { string }, -- recent PurchaseIds, so a purchase is granted exactly once
 }
 export type Profile = { data: SaveData, persistent: boolean }
@@ -78,6 +83,9 @@ local function default(): SaveData
 		quests = { day = 0, week = 0, list = {} },
 		depot = { couriers = 0, banked = 0, seen = 0 },
 		shiftBest = 0,
+		stats = {},
+		milestones = {},
+		glows = {},
 		receipts = {},
 	}
 end
@@ -119,6 +127,22 @@ function DataService.reconcile(raw: any): SaveData
 	for id, index in if type(raw.paints) == "table" then raw.paints else {} do
 		if VehicleConfig.ById[id] then
 			data.paints[id] = whole(index, #PaintConfig)
+		end
+	end
+	for id, index in if type(raw.glows) == "table" then raw.glows else {} do
+		if VehicleConfig.ById[id] then
+			data.glows[id] = whole(index, #CosmeticConfig.Glows)
+		end
+	end
+	for stat, amount in if type(raw.stats) == "table" then raw.stats else {} do
+		if MilestoneConfig.Stats[stat] then
+			data.stats[stat] = whole(amount, 1e12)
+		end
+	end
+	for id, tier in if type(raw.milestones) == "table" then raw.milestones else {} do
+		local milestone = MilestoneConfig.ById[id]
+		if milestone then
+			data.milestones[id] = whole(tier, #milestone.tiers)
 		end
 	end
 	if type(raw.daily) == "table" then

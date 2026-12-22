@@ -11,13 +11,16 @@ local RunService = game:GetService("RunService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local DeliveryConfig = require(Shared.DeliveryConfig)
+local Format = require(Shared.Format)
 local MonetizationConfig = require(Shared.MonetizationConfig)
+local RewardConfig = require(Shared.RewardConfig)
 local RoadNetwork = require(Shared.RoadNetwork)
 
 local DataService = require(script.Parent.DataService)
 local EconomyService = require(script.Parent.EconomyService)
 local EventService = require(script.Parent.EventService)
 local JobGenerator = require(script.Parent.JobGenerator)
+local MilestoneService = require(script.Parent.MilestoneService)
 local Network = require(script.Parent.Network)
 local QuestService = require(script.Parent.QuestService)
 local RaidService = require(script.Parent.RaidService)
@@ -191,6 +194,14 @@ local function complete(player: Player, session: Session, active: Active, vehicl
 	for stat, amount in stats do
 		QuestService.progress(player, stat, amount)
 	end
+	local streak = data.streak
+	local reward = if payout.onTime then RewardConfig.StreakRewards[streak] or (if streak > 20 and streak % RewardConfig.StreakEvery == 0 then RewardConfig.StreakRepeat else nil) else nil
+	if reward then
+		local cash = QuestService.scale(player, reward)
+		EconomyService.grant(player, cash, 0)
+		Network.send(player, "Notice", { title = `🔥 {streak} in a row!`, body = `Streak bonus +{Format.money(cash)}`, tone = "good" })
+	end
+	MilestoneService.check(player)
 	pushActive(player, session)
 	newOffers(player, session)
 end

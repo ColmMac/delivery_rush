@@ -5,6 +5,7 @@ local RewardConfig = require(Shared.RewardConfig)
 
 local DataService = require(script.Parent.DataService)
 local EconomyService = require(script.Parent.EconomyService)
+local MilestoneService = require(script.Parent.MilestoneService)
 local Network = require(script.Parent.Network)
 
 local QuestService = {}
@@ -118,6 +119,7 @@ function QuestService.progress(player: Player, stat: string, amount: number)
 	if not data then
 		return
 	end
+	MilestoneService.record(player, stat, amount)
 	roll(player, data)
 	local changed = false
 	for _, quest in data.quests.list do

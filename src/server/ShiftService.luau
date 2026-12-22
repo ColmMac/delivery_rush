@@ -8,6 +8,7 @@ local RewardConfig = require(Shared.RewardConfig)
 
 local DataService = require(script.Parent.DataService)
 local EconomyService = require(script.Parent.EconomyService)
+local MilestoneService = require(script.Parent.MilestoneService)
 local Network = require(script.Parent.Network)
 local QuestService = require(script.Parent.QuestService)
 
@@ -87,6 +88,7 @@ local function finish(player: Player, shift: Shift)
 			QuestService.progress(player, "goldMedals", 1)
 		end
 	end
+	MilestoneService.check(player)
 	Network.send(player, "ShiftResult", { drops = shift.drops, medal = index, cash = cash, record = record })
 	ShiftService.push(player)
 end

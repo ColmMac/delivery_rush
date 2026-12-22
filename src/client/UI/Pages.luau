@@ -10,6 +10,8 @@ local DeliveryConfig = require(Shared.DeliveryConfig)
 local Format = require(Shared.Format)
 local GameConfig = require(Shared.GameConfig)
 local MonetizationConfig = require(Shared.MonetizationConfig)
+local CosmeticConfig = require(Shared.CosmeticConfig)
+local MilestoneConfig = require(Shared.MilestoneConfig)
 local PaintConfig = require(Shared.PaintConfig)
 local RewardConfig = require(Shared.RewardConfig)
 local RoadNetwork = require(Shared.RoadNetwork)
@@ -225,13 +227,41 @@ function Pages.Garage(container: Frame, phone: any)
 			end)
 		end
 		header(list, `Respray  ·  {Format.money(GameConfig.ResprayCost)}`, 20)
-		local paints = card(list, 104, 21)
+		-- "reach tier 2 of On a roll" for anything still locked
+		local function locked(item: any): boolean
+			if CosmeticConfig.unlocked(item, p.milestones) then
+				return false
+			end
+			local milestone = MilestoneConfig.ById[item.milestone[1]]
+			Toasts.notice(`🔒 {item.name}`, `{milestone.name}: ` .. milestone.text:format(Format.commas(milestone.tiers[item.milestone[2]].goal)), "warn")
+			return true
+		end
+		local rows = math.ceil(#PaintConfig / 6)
+		local paints = card(list, 18 + rows * 43, 21)
 		for i, paint in PaintConfig do
 			local swatch = Kit.new("TextButton", {
 				Parent = paints, BackgroundColor3 = paint.color, Position = UDim2.fromOffset(13 + (i - 1) % 6 * 46, 12 + (i - 1) // 6 * 43), Size = UDim2.fromOffset(38, 36),
 			}, { Kit.corner(10), Kit.stroke(if p.paints[id] == i then C.text else C.line, if p.paints[id] == i then 3 else 1) }) :: TextButton
+			swatch.Text = if CosmeticConfig.unlocked(paint, p.milestones) then "" else "🔒"
 			swatch.Activated:Connect(function()
-				act("Respray", id, i)
+				if not locked(paint) then
+					act("Respray", id, i)
+				end
+			end)
+		end
+		header(list, "Underglow  ·  free with milestones", 22)
+		local glows = card(list, 58, 23)
+		local worn = p.glows[id] or 0
+		for i = 0, #CosmeticConfig.Glows do
+			local glow = CosmeticConfig.Glows[i]
+			local swatch = Kit.new("TextButton", {
+				Parent = glows, BackgroundColor3 = if glow then glow.color else C.raised, Position = UDim2.fromOffset(13 + i * 39, 11), Size = UDim2.fromOffset(33, 36), TextSize = 13,
+				Text = if not glow then "Off" elseif CosmeticConfig.unlocked(glow, p.milestones) then "" else "🔒",
+			}, { Kit.corner(17), Kit.stroke(if worn == i then C.text else C.line, if worn == i then 3 else 1) }) :: TextButton
+			swatch.Activated:Connect(function()
+				if not glow or not locked(glow) then
+					act("SetGlow", id, i)
+				end
 			end)
 		end
 	end
@@ -339,7 +369,7 @@ end
 -- Rewards -----------------------------------------------------------------------------------------
 function Pages.Rewards(container: Frame)
 	local list = Kit.scroller({ Parent = container, Size = UDim2.fromScale(1, 1) }, 9)
-	live(container, { "Rewards" }, function()
+	live(container, { "Rewards", "Milestones" }, function()
 		local r = Store.get("Rewards")
 		if not r then
 			return
@@ -378,6 +408,33 @@ function Pages.Rewards(container: Frame)
 			}, function()
 				if done and not quest.claimed then
 					act("ClaimQuest", quest.index)
+				end
+			end)
+		end
+
+		header(list, "Milestones", 10)
+		for i, m in Store.get("Milestones") or {} do
+			local def = MilestoneConfig.ById[m.id]
+			local tier = def.tiers[m.claimed + 1]
+			local goal = (tier or def.tiers[#def.tiers]).goal
+			local ready = tier ~= nil and m.value >= goal
+			local f = card(list, 66, 10 + (if ready then 0 else i))
+			text(f, `{def.icon} {def.name}  {m.claimed}/{#def.tiers}`, 12, 7, WIDTH - 24, 13)
+			text(f, if tier then def.text:format(Format.commas(goal)) else "Complete", 12, 25, 172, 11, { Font = Kit.Medium, TextColor3 = C.muted })
+			local _, fill = Kit.bar({ Parent = f, Position = UDim2.fromOffset(12, 48), Size = UDim2.fromOffset(166, 7) }, C.amber)
+			fill.Size = UDim2.fromScale(math.clamp(m.value / goal, 0, 1), 1)
+			Kit.button({
+				Parent = f, Text = if tier then Format.money(tier.cash) else "✓", Position = UDim2.fromOffset(WIDTH - 98, 26), Size = UDim2.fromOffset(86, 30), TextSize = 13, BackgroundColor3 = if ready then C.accent else C.raised,
+			}, function()
+				if ready and act("ClaimMilestone", m.id) then
+					Audio.play("Purchase")
+					for _, set in { PaintConfig :: any, CosmeticConfig.Glows :: any } do
+						for _, item in set do
+							if item.milestone and item.milestone[1] == m.id and item.milestone[2] == m.claimed + 1 then
+								Toasts.notice(`🎨 {item.name} unlocked`, "Fit it from Garage, Tune", "good")
+							end
+						end
+					end
 				end
 			end)
 		end

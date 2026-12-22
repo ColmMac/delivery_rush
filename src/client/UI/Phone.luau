@@ -4,6 +4,7 @@ local GuiService = game:GetService("GuiService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local MilestoneConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").MilestoneConfig)
 local Audio = require(script.Parent.Parent.Audio)
 local Store = require(script.Parent.Parent.Store)
 local Kit = require(script.Parent.Kit)
@@ -117,8 +118,16 @@ function Phone.start()
 		end)
 	end
 	badge.Parent = launcher
-	Store.on("Rewards", function(r)
+	local function updateBadge()
+		local r = Store.get("Rewards")
+		if not r then
+			return
+		end
 		local waiting = r.dailyClaimable
+		for _, m in Store.get("Milestones") or {} do
+			local tier = MilestoneConfig.ById[m.id].tiers[m.claimed + 1]
+			waiting = waiting or (tier ~= nil and m.value >= tier.goal)
+		end
 		for _, quest in r.quests do
 			waiting = waiting or (quest.progress >= quest.goal and not quest.claimed)
 		end
@@ -126,7 +135,9 @@ function Phone.start()
 			waiting = waiting or (r.playSeconds >= m.minutes * 60 and not m.claimed)
 		end
 		badge.Visible = waiting
-	end)
+	end
+	Store.on("Rewards", updateBadge)
+	Store.on("Milestones", updateBadge)
 
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if processed then

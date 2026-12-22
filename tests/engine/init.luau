@@ -304,7 +304,7 @@ local function getDefault(class, name)
 	return nil
 end
 
-local FALLBACK = { AssemblyLinearVelocity = Vector3.zero, AssemblyAngularVelocity = Vector3.zero, ViewportSize = nil, Health = 100, Sit = false }
+local FALLBACK = { AssemblyLinearVelocity = Vector3.zero, AssemblyAngularVelocity = Vector3.zero, ViewportSize = nil, Health = 100, Sit = false, RequestQueueSize = 0 }
 
 meta.__index = function(self, key)
 	local st = raw[self]

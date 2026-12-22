@@ -28,7 +28,9 @@
         "Raiders": { "$className": "UnreliableRemoteEvent" },
         "ExitVehicle": { "$className": "RemoteFunction" },
         "ResetVehicle": { "$className": "RemoteFunction" },
-        "StartShift": { "$className": "RemoteFunction" }
+        "StartShift": { "$className": "RemoteFunction" },
+        "ClaimMilestone": { "$className": "RemoteFunction" },
+        "SetGlow": { "$className": "RemoteFunction" }
       }
     },
     "ReplicatedFirst": { "Loading": { "$path": "src/first/Loading.client.luau" } },

@@ -487,6 +487,30 @@ if light then
 	check("and unloading restores it", Drive.ride.stats.accel == light)
 end
 
+print("milestones")
+local MiS = S("MilestoneService")
+data.deliveries, data.milestones, data.stats = 39, {}, { distance = 5 }
+MiS.check(player)
+check("tier not reached is refused", remote("ClaimMilestone", "deliveries") and not remote("ClaimMilestone", "streakk"))
+Engine.run(0.5)
+check("next tier waits for its goal", not remote("ClaimMilestone", "deliveries") and data.milestones.deliveries == 1)
+check("locked paint refused", not remote("Respray", "DeliveryVan", 13))
+data.deliveries = 40
+Engine.run(0.5)
+c0 = data.cash
+check("claiming pays the tier once", remote("ClaimMilestone", "deliveries") and data.cash == c0 + 1200 and data.milestones.deliveries == 2)
+Engine.run(0.5)
+check("unlocked paint works", remote("Respray", "DeliveryVan", 13) and data.paints.DeliveryVan == 13)
+local dressed = Vehicles.get(player)
+check("glow needs its milestone", not remote("SetGlow", dressed.stats.id, 2) and not remote("SetGlow", dressed.stats.id, 0.5))
+Engine.run(0.5)
+check("glow is drawn on the car", remote("SetGlow", dressed.stats.id, 1) and (Engine.run(0.2) or true) and dressed.model:FindFirstChild("Underglow") ~= nil)
+Engine.run(0.5)
+check("glow switches off", remote("SetGlow", dressed.stats.id, 0) and (Engine.run(0.2) or true) and dressed.model:FindFirstChild("Underglow") == nil)
+Quests.progress(player, "distance", 100)
+Quests.progress(player, "nonsense", 100)
+check("lifetime stats count only known things", data.stats.distance == 105 and data.stats.nonsense == nil)
+
 print("purchases")
 local MC = serverEnv.require(Shared.MonetizationConfig)
 local function receipt(id, purchase)

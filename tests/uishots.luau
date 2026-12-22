@@ -86,8 +86,8 @@ local function dump(i)
 	return out
 end
 fs.writeDir("build/ui")
-local function shot(name)
-	fs.writeFile(`build/ui/{name}{suffix}.json`, serde.encode("json", { size = if touch then { 844, 390 } else { 1280, 720 }, tree = dump(player.PlayerGui) }))
+local function shot(name, height)
+	fs.writeFile(`build/ui/{name}{suffix}.json`, serde.encode("json", { size = if touch then { 844, 390 } else { 1280, height or 720 }, tree = dump(player.PlayerGui) }))
 	print("dumped", name .. suffix)
 end
 
@@ -120,9 +120,31 @@ S("DepotService").push(player)
 UI("Phone").open("Depot")
 Engine.run(1.5)
 shot("depot")
+data.milestones = { deliveries = 1, streak = 0 }
+data.stats = { distance = 31000, raidsEscaped = 2, Golden = 1 }
+data.bestStreak = 6
+S("MilestoneService").push(player)
+S("EconomyService").pushProfile(player)
 UI("Phone").open("Rewards")
 Engine.run(0.5)
 shot("rewards")
+if not touch then -- whole scrolling pages at once
+	local phone = player.PlayerGui.Phone.Phone
+	local size = phone.Size
+	phone.Size = Engine.roblox.UDim2.fromOffset(336, 1420)
+	shot("rewards_full", 1500)
+	UI("Phone").open("Garage")
+	Engine.run(0.3)
+	for _, b in phone.Garage:GetDescendants() do
+		if b.ClassName == "TextButton" and b.Text == "Tune" then
+			Engine.fire(b, "Activated")
+			break
+		end
+	end
+	Engine.run(0.3)
+	shot("tune_full", 1500)
+	phone.Size = size
+end
 UI("Phone").open("Shop")
 Engine.run(0.5)
 shot("shop")
