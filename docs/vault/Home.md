@@ -1,0 +1,39 @@
+---
+tags: [index]
+aliases: [Start here]
+---
+
+# Delivery Rush
+
+A Roblox driving game. Open the courier app, pick a job, collect, race the clock, get paid, buy a faster car.
+
+![[highstreet.jpg|700]]
+
+## The game
+
+- [[Vision]]: what the game should feel like, and for whom
+- [[Driving]] and [[Car physics]]: easy drifts, and crashes that stay on the ground
+- [[Garage]]: buy, tune and style cars on a turntable. [[Parts and stages]], [[Body kits and looks]]
+- [[Daily rewards]]: the eight-day calendar
+- [[Jobs]], [[Economy]], [[Events and raiders]], [[Progress]], [[Depot]]
+- [[Shop and fairness]]: what may be sold, and what never will be
+- [[Controls]], [[Learning to play]]
+
+## The world
+
+- [[Map]]: the town, the motorway and what lies outside it
+- [[Speedway]]: the race track and its time trial
+- [[Traffic and street life]], [[Day and night]], [[Sound and music]]
+
+## Building it
+
+- [[How the code is laid out]], [[Build and test]], [[Making models]], [[Saving]]
+
+## The project
+
+- [[To do]], [[Decisions]], [[Cloud session merge]], [[Studio test log]], [[Publishing]]
+
+## Tables made from the game itself
+
+- [[Car list]], [[Part list]], [[Look list]], [[Job list]], [[Place list]], [[Daily reward list]]
+- [[Cars.base]]: every car, sortable

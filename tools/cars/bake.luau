@@ -136,16 +136,49 @@ for _, id in ids do
 		for _, entry in { { "Tyre", if s.offroad then "TyreRugged" else "Tyre" }, { "Rim", "Rim" .. s.rim } } do
 			local info = data.wheels[entry[2]]
 			local scale = Vector3.new(s.tyre_w, s.wheel, s.wheel)
-			meshPart(entry[1], `Wheels/{entry[2]}`, entry[1], v3(info.size) * scale, cf * CFrame.new(v3(info.centre) * scale), if entry[1] == "Rim" then hex(s.rim_color) else nil).Parent = wheel
+			meshPart(
+				entry[1],
+				`Wheels/{entry[2]}`,
+				entry[1],
+				v3(info.size) * scale,
+				cf * CFrame.new(v3(info.centre) * scale),
+				if entry[1] == "Rim" then hex(s.rim_color) else nil
+			).Parent =
+				wheel
 			if entry[1] == "Rim" then
 				wheel:FindFirstChild("Rim"):SetAttribute("Design", s.rim)
 			end
 		end
 		wheel.Parent = wheels
 	end
-	table.insert(geometry, string.format(
-		"\t%s = { width = %g, length = %g, front = %g, back = %g, wheel = %g, track = %g, axles = { %g, %g }, clearance = %g, bodyTop = %g, seat = { %g, %g, %g, %g }, cargo = { %g, %g, %g }, tyre = %g, rim = %q, accent = %s, open = %s },",
-		id, g.width, g.length, g.front, g.back, g.wheel, g.track, g.axles[1], g.axles[2], g.clearance, g.bodyTop, g.seat[1], g.seat[2], g.seat[3], g.seat[4], g.cargo[1], g.cargo[2], g.cargo[3], s.tyre_w, s.rim, tostring(car.parts.Accent ~= nil), tostring(g.open)))
+	table.insert(
+		geometry,
+		string.format(
+			"\t%s = { width = %g, length = %g, front = %g, back = %g, wheel = %g, track = %g, axles = { %g, %g }, clearance = %g, bodyTop = %g, seat = { %g, %g, %g, %g }, cargo = { %g, %g, %g }, tyre = %g, rim = %q, accent = %s, open = %s },",
+			id,
+			g.width,
+			g.length,
+			g.front,
+			g.back,
+			g.wheel,
+			g.track,
+			g.axles[1],
+			g.axles[2],
+			g.clearance,
+			g.bodyTop,
+			g.seat[1],
+			g.seat[2],
+			g.seat[3],
+			g.seat[4],
+			g.cargo[1],
+			g.cargo[2],
+			g.cargo[3],
+			s.tyre_w,
+			s.rim,
+			tostring(car.parts.Accent ~= nil),
+			tostring(g.open)
+		)
+	)
 end
 table.insert(geometry, "}")
 fs.writeFile("src/shared/VehicleGeometry.luau", table.concat(geometry, "\n") .. "\n")

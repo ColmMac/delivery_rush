@@ -4,8 +4,8 @@ A Roblox delivery-driving game: open the courier app, pick a job, collect, race 
 
 ![The high street](assets/previews/city_highstreet.jpg)
 
-**Status:** playable build, checked by scripts only. It has **not yet been playtested in Roblox Studio**.
-Start with [docs/STUDIO_SESSION.md](docs/STUDIO_SESSION.md).
+**Status:** playable build, checked by scripts and by scripted play in Roblox Studio. Still to test: a real phone, two players together, and saving.
+Start with [docs/STUDIO_SESSION.md](docs/STUDIO_SESSION.md). The design is written up as an Obsidian vault: open the folder `docs/vault`.
 
 ## Play it
 
@@ -22,21 +22,22 @@ rojo serve
 | Drive / brake and reverse | W / S | RT / LT | GAS / BRAKE |
 | Steer | A / D | Left stick | < > |
 | Drift | Space | X | DRIFT |
-| Nitro | Shift | A | 🔥 |
+| Nitro | Shift | A | NITRO |
 | Get in / out | E / F | prompt | prompt / Get out |
 | Reset car | R | | Reset |
-| Phone / garage | Q / G | | Jobs button |
-| Dealership (when there) | B | D-pad up | prompt |
+| Jobs / garage / map | Q / G / M | | Buttons, or tap the small map |
+| Time trial (on the speedway start line) | T | | Button |
 
 ## What is in it
 
 - **Jobs:** three offers at a time from seven kinds: standard, express, long haul, VIP, multi-drop, fragile and secure cargo. Pay depends on distance, type, level, car, time left and on-time streak.
-- **Cars:** 29 to earn, from the free Pip to the £184,000 Eclipse LM, plus two optional gamepass cars. Four upgrades for each.
-- **Style:** any paint colour, four finishes, second colour, wheel designs and colours, window tint and underglow. Trying a look is free; you pay when you fit it.
-- **Drifting:** tap Space while steering and keep the gas on. A long drift gives a boost when you straighten up.
+- **Cars:** 29 to earn, from the free Pip to the £184,000 Eclipse LM, plus two optional gamepass cars. Six parts for each, in three stages with their own models.
+- **Style:** any paint colour, four finishes, second colour, wheel designs and colours, window tint, underglow, body kits and hats. Trying a look is free; you pay when you fit it.
+- **Drifting:** hold the wheel over at speed, or tap Space while steering. A long drift gives a boost when you straighten up.
+- **World:** a central town, a motorway ring, docks, a factory, farmland, and a speedway with a weekly time trial.
 - **Events:** AI raiders who chase you for your parcel, rush hour, surge pricing, supply drops, rain, traffic with near-miss nitro, and a big order the whole server fills together.
-- **Reasons to return:** a daily calendar that never resets, a five-stamp weekly shift card, quests that pay out even if you forget to collect them, playtime rewards and +10% pay while a friend is in town.
-- **Progress:** free 28-day seasons, ranks for every kind of delivery, a town book of 57 front doors with a daily regular who tips 50%, and titles worn over your head. Nothing in it costs Robux.
+- **Reasons to return:** an eight-day calendar that waits for you and ends in a free car, a five-stamp weekly shift card, quests that pay out even if you forget to collect them, playtime rewards and +10% pay while a friend is in town.
+- **Progress:** free 28-day seasons, ranks for every kind of delivery, a town book of 119 front doors with a daily regular who tips 50%, and titles worn over your head. Nothing in it costs Robux.
 - **Depot:** from level 5, hire couriers who earn a small income. The long-term use for cash.
 - **Shop:** gamepasses and products, all hidden until you add their IDs.
 
@@ -50,7 +51,8 @@ rojo serve
 | `assets/roblox` | Models used by the game: the town in native Roblox parts, cars and plants as compressed meshes |
 | `assets/blender`, `assets/fbx` | Blender sources and FBX exports of the first, blocky version (no longer used for cars and plants) |
 | `assets/audio` | Original sound effects, ready to upload |
-| `tools` | Scripts that generate the town (`assets`), cars (`cars`), plants (`nature`), interface icons (`icons`) and audio |
+| `docs/vault` | Obsidian vault about the design, the world and the project. `lune run tools/vault` refreshes its tables |
+| `tools` | Scripts that generate the town (`assets`), cars (`cars`), tuning parts and body kits (`parts`), plants (`nature`), interface icons (`icons`) and audio |
 | `tests` | Automated checks |
 
 `CityData.luau`, `VehicleGeometry.luau` and everything in `assets/` are generated. Edit `tools/`, then rebuild:

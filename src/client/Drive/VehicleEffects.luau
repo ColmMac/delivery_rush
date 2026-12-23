@@ -111,15 +111,15 @@ local function build(model: Model): Rig?
 			make("ParticleEmitter", contact, {
 				Texture = "rbxasset://textures/particles/smoke_main.dds",
 				Enabled = false,
-				Rate = 34,
+				Rate = 60,
 				Lifetime = NumberRange.new(0.7, 1.5),
 				Speed = NumberRange.new(2, 5),
 				SpreadAngle = Vector2.new(35, 35),
 				Color = ColorSequence.new(Color3.fromRGB(240, 241, 244)),
-				Transparency = NumberSequence.new(0.42, 1),
+				Transparency = NumberSequence.new(0.22, 1),
 				Drag = 2,
 				Acceleration = Vector3.new(0, 3, 0),
-				Size = NumberSequence.new(1.6 * g.tyre, 9.5),
+				Size = NumberSequence.new(2 * g.tyre, 11),
 				Rotation = NumberRange.new(0, 360),
 				RotSpeed = NumberRange.new(-40, 40),
 			})

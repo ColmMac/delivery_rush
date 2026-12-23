@@ -34,6 +34,7 @@ local part: Model? = nil
 local view: View = "car"
 local yaw, aim, still = math.rad(-32), nil :: number?, 0
 local eye, focus = CFrame.identity, 0
+local middle, widen = 0.38, 1 -- where the free part of the screen is, and how much wider to look to fit it
 
 local function block(parent: Instance, size: Vector3, at: Vector3, color: Color3, material: Enum.Material?, props: { [string]: any }?): Part
 	local p = Instance.new("Part")
@@ -116,7 +117,7 @@ local function build(): Model
 			local lamp = block(model, Vector3.one, Vector3.new(x, H - 3.6, z), dark, nil, { Transparency = 1 })
 			local light = Instance.new("SpotLight")
 			light.Face, light.Angle, light.Range = Enum.NormalId.Bottom, 130, 44
-			light.Brightness, light.Color, light.Shadows = 2.6, Color3.fromRGB(255, 238, 212), x == 0
+			light.Brightness, light.Color, light.Shadows = 0.95, Color3.fromRGB(255, 238, 212), x == 0
 			light.Parent = lamp
 		end
 	end
@@ -140,7 +141,7 @@ local function build(): Model
 		rod(model, 20, 0.24, Vector3.new(0, y, -23.8), Color3.fromRGB(70, 205, 255), Enum.Material.Neon)
 	end
 	local glow = Instance.new("PointLight")
-	glow.Color, glow.Range, glow.Brightness = Color3.fromRGB(255, 92, 170), 22, 1.6
+	glow.Color, glow.Range, glow.Brightness = Color3.fromRGB(255, 92, 170), 18, 0.7
 	glow.Parent = board
 
 	-- roller door on the left, bench and tool board on the right
@@ -183,7 +184,7 @@ local function build(): Model
 	disc(stand, 5.2, 1.2, STAND + Vector3.new(0, 0.6, 0), Color3.fromRGB(24, 25, 31))
 	local lamp = block(stand, Vector3.one, STAND + Vector3.new(0, 11, 4), dark, nil, { Transparency = 1 })
 	local light = Instance.new("SpotLight")
-	light.Face, light.Angle, light.Range, light.Brightness = Enum.NormalId.Bottom, 60, 18, 3
+	light.Face, light.Angle, light.Range, light.Brightness = Enum.NormalId.Bottom, 60, 18, 1.6
 	light.Parent = lamp
 	lamp.CFrame = CFrame.lookAt(lamp.Position, (ORIGIN * CFrame.new(STAND)).Position) * CFrame.Angles(math.pi / 2, 0, 0)
 	stand.Parent = model
@@ -206,11 +207,11 @@ local function goal(): (CFrame, number)
 	local g = VehicleGeometry[shown or "Hatchback"]
 	local big = math.max(0, g.length - 13) * 0.9 + math.max(0, g.cargo[2] - 5.5) * 1.6
 	if view == "part" then
-		return CFrame.lookAt(Vector3.new(-4.5, 7.2, 27 + big * 0.5), Vector3.new(-1.6, 1.6, 0)), 50
+		return CFrame.lookAt(Vector3.new(-4.5, 7.2, 27 + big * 0.5), Vector3.new(-2.6, 2.4, 0)), 50
 	elseif view == "wheels" then
-		return CFrame.lookAt(Vector3.new(1.4, 4.6, 19.5 + big * 0.7), Vector3.new(1.8, 1.6, 0)), 46
+		return CFrame.lookAt(Vector3.new(1.4, 4.6, 19.5 + big * 0.7), Vector3.new(1.2, 2.2, 0)), 46
 	end
-	return CFrame.lookAt(Vector3.new(1, 7.6 + big * 0.15, 25 + big), Vector3.new(1.6, 1.2 + big * 0.12, 0)), 48
+	return CFrame.lookAt(Vector3.new(1, 7.6 + big * 0.15, 25 + big), Vector3.new(0.6, 2.7 + big * 0.12, 0)), 48
 end
 
 local function step(dt: number)
@@ -237,9 +238,11 @@ local function step(dt: number)
 	local to, fov = goal()
 	local t = 1 - math.exp(-6 * dt)
 	eye, focus = eye:Lerp(to, t), focus + (fov - focus) * t
+	-- keep the car in the part of the screen the menu leaves free
+	local half = math.tan(math.rad(focus / 2)) * widen
 	camera.CameraType = Enum.CameraType.Scriptable
-	camera.CFrame = ORIGIN * eye
-	camera.FieldOfView = focus
+	camera.FieldOfView = math.deg(math.atan(half)) * 2
+	camera.CFrame = ORIGIN * eye * CFrame.Angles(-math.atan(2 * (0.5 - middle) * half), 0, 0)
 end
 
 -- Puts a car on the turntable in the given look. Asking for the car already there only changes its look.
@@ -283,6 +286,12 @@ function Workshop.part(name: string?)
 	if name and room then
 		part = catalogue(name, room, CFrame.new(STAND + Vector3.new(0, 1.2, 0)), if name:sub(1, 6) == "Engine" then 0.95 else 1)
 	end
+end
+
+-- Tells the camera which band of the screen is free, as fractions of its height from the top
+function Workshop.frame(from: number, to: number)
+	middle = (from + to) / 2
+	widen = math.clamp(0.55 / math.max(to - from, 0.1), 0.95, 1.6)
 end
 
 function Workshop.view(name: View)

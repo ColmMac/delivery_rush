@@ -160,7 +160,7 @@ local function isA(class, base)
 end
 
 local EVENTS = {
-	Instance = { "ChildAdded", "ChildRemoved", "DescendantAdded", "AncestryChanged", "Changed", "Destroying", "AttributeChanged" },
+	Instance = { "ChildAdded", "ChildRemoved", "DescendantAdded", "DescendantRemoving", "AncestryChanged", "Changed", "Destroying", "AttributeChanged" },
 	BasePart = { "Touched", "TouchEnded" },
 	Players = { "PlayerAdded", "PlayerRemoving" },
 	Player = { "CharacterAdded", "CharacterRemoving" },

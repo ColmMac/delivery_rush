@@ -78,6 +78,7 @@ local tabs: Frame
 local row: ScrollingFrame
 local info: Frame
 local stats: Frame
+local barBox: Frame
 local buttons: Frame
 local mixer: Frame
 local hints: TextLabel
@@ -421,6 +422,7 @@ local function action(text: string, color: Color3, onClick: (() -> ())?, dark: b
 	end)
 end
 local function second(text: string, color: Color3, onClick: () -> ())
+	stats.Visible = barBox.Visible -- on a short screen this button needs the space
 	Kit.button({
 		Name = "Second",
 		Parent = buttons,
@@ -962,6 +964,7 @@ render = function()
 	drawMixer()
 	Kit.clear(buttons)
 	confirm = nil
+	stats.Visible = true
 
 	local entry = VehicleConfig.ById[car]
 	local tier = math.clamp(entry.tier, 1, 5)
@@ -1076,9 +1079,6 @@ local KEYS: { [Enum.KeyCode]: () -> () } = {
 		end
 	end,
 	[K.Backspace] = back,
-	[K.G] = function()
-		Garage.close()
-	end,
 }
 KEYS[K.ButtonL1], KEYS[K.ButtonR1], KEYS[K.DPadLeft], KEYS[K.DPadRight] = KEYS[K.Q], KEYS[K.E], KEYS[K.Left], KEYS[K.Right]
 KEYS[K.ButtonB], KEYS[K.KeypadEnter] = back, KEYS[K.Return]
@@ -1199,8 +1199,8 @@ local function build()
 			Name = `Fade{i}`,
 			Parent = gui,
 			AnchorPoint = Vector2.new(0, fade[2]),
-			Position = UDim2.fromScale(0, fade[2]),
-			Size = UDim2.fromScale(1, fade[3]),
+			Position = UDim2.new(0, -Kit.Bleed, fade[2], 0),
+			Size = UDim2.new(1, Kit.Bleed * 2, fade[3], 0),
 			BackgroundColor3 = Color3.fromRGB(10, 11, 16),
 			ZIndex = 0,
 		}, { Kit.new("UIGradient", { Rotation = fade[4], Transparency = NumberSequence.new(0.15, 1) }) })
@@ -1292,10 +1292,11 @@ local function build()
 		TextColor3 = C.cash,
 		TextXAlignment = Enum.TextXAlignment.Right,
 	})
+	barBox = Kit.new("Frame", { Name = "Bars", Parent = stats, BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 68), Size = UDim2.new(1, 0, 1, -68) })
 	for i, entry in ROWS do
-		local y = 68 + (i - 1) * 31
+		local y = (i - 1) * 31
 		Kit.label({
-			Parent = stats,
+			Parent = barBox,
 			Text = entry.name,
 			Position = UDim2.fromOffset(18, y),
 			Size = UDim2.fromOffset(130, 15),
@@ -1303,7 +1304,7 @@ local function build()
 			TextColor3 = C.muted,
 		})
 		local value = Kit.label({
-			Parent = stats,
+			Parent = barBox,
 			AnchorPoint = Vector2.new(1, 0),
 			Position = UDim2.new(1, -18, 0, y),
 			Size = UDim2.fromOffset(90, 15),
@@ -1311,7 +1312,7 @@ local function build()
 			TextXAlignment = Enum.TextXAlignment.Right,
 		})
 		local track = Kit.new("Frame", {
-			Parent = stats,
+			Parent = barBox,
 			Position = UDim2.fromOffset(18, y + 17),
 			Size = UDim2.new(1, -36, 0, 8),
 			BackgroundColor3 = C.steel,
@@ -1334,11 +1335,12 @@ local function build()
 	scaled().Parent = mixer
 
 	Kit.onLayout(function(inset, scale)
-		factor = scale
 		local camera = Workspace.CurrentCamera
-		width = (if camera then camera.ViewportSize.X else 1280) / scale
+		local size = if camera then camera.ViewportSize else Vector2.new(1280, 720)
+		scale = math.min(scale, size.Y / 560)
+		factor, width = scale, size.X / scale
 		for _, s in scales do
-			s.Scale = scale
+			Kit.setRest(s, scale)
 		end
 		-- Roblox's own buttons sit in the top corners
 		local y = if Kit.touch then math.max(8, inset * 0.35) else inset + 6
@@ -1350,6 +1352,11 @@ local function build()
 		tabs.Position = UDim2.new(0.5, 0, 1, -200 * scale)
 		info.Position = UDim2.new(0, 28, 1, -248 * scale)
 		buttons.Position = UDim2.new(1, -24, 1, -204 * scale)
+		-- a short screen has no room for the bars above the buttons, so only the rating stays
+		local compact = size.Y - y < (60 + 262 + 330) * scale
+		barBox.Visible = not compact
+		stats.Size = UDim2.fromOffset(280, if compact then 66 else 262)
+		Workshop.frame((y + 30 * scale) / size.Y, 1 - 248 * scale / size.Y)
 		if open then
 			rowFor = ""
 			render()

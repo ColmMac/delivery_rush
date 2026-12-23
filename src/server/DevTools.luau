@@ -28,6 +28,8 @@ local function run(player: Player, command: string, argument: string): boolean
 		EconomyService.grant(player, n, 0)
 	elseif command == "xp" and n then
 		EconomyService.grant(player, 0, n)
+	elseif command == "deliveries" and n then
+		data.deliveries = n
 	elseif command == "raid" then
 		RaidService.begin(player, math.clamp(n or 1, 1, 3), function(outcome)
 			print("[Dev] raid:", outcome)

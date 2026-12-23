@@ -39,7 +39,10 @@ local restore: (() -> ())? = nil
 local zoom, centre = 1, Vector2.new(0.5, 0.5) -- of the whole map showing, and the middle of the view as a fraction
 local fit = 600 -- pixels the map's longer side takes at zoom 1
 
+local signs: { UIScale } = {} -- names and pictures shrink with a small map
+local signScale = 1
 local function layout()
+	signScale = math.clamp(fit * zoom / 820, 0.42, 1.15)
 	local size = Vector2.new(MapDraw.Width, MapDraw.Depth) / math.max(MapDraw.Width, MapDraw.Depth) * fit * zoom
 	local view = window.AbsoluteSize
 	local function limit(at: number, map: number, room: number): number
@@ -49,6 +52,9 @@ local function layout()
 	centre = Vector2.new(limit(centre.X, size.X, view.X), limit(centre.Y, size.Y, view.Y))
 	world.Size = UDim2.fromOffset(size.X, size.Y)
 	world.Position = UDim2.new(0.5, -centre.X * size.X, 0.5, -centre.Y * size.Y)
+	for _, sign in signs do
+		sign.Scale = signScale
+	end
 end
 
 local function zoomTo(value: number)
@@ -198,7 +204,8 @@ function MapScreen.start()
 	Kit.new("TextButton", {
 		Name = "Shade",
 		Parent = gui,
-		Size = UDim2.fromScale(1, 1),
+		Position = UDim2.fromOffset(-Kit.Bleed, 0),
+		Size = UDim2.new(1, Kit.Bleed * 2, 1, 0),
 		BackgroundColor3 = Color3.fromRGB(12, 14, 22),
 		BackgroundTransparency = 0.25,
 		ZIndex = 0,
@@ -224,10 +231,13 @@ function MapScreen.start()
 	})
 	world = Kit.new("Frame", { Name = "World", Parent = window })
 	MapDraw.draw(world, 1.25, true)
+	local function sign(object: Instance)
+		table.insert(signs, Kit.new("UIScale", { Parent = object }))
+	end
 	for _, district in CityData.Districts do
 		local at = MapDraw.place(district.x, district.z)
-		Kit.icon(world, ICONS[district.name] or "flag", 0, 0, 44, { AnchorPoint = Vector2.new(0.5, 1), Position = at, ZIndex = 7 })
-		Kit.label({
+		sign(Kit.icon(world, ICONS[district.name] or "flag", 0, 0, 44, { AnchorPoint = Vector2.new(0.5, 1), Position = at, ZIndex = 7 }))
+		sign(Kit.label({
 			Parent = world,
 			Text = district.name,
 			AnchorPoint = Vector2.new(0.5, 0),
@@ -236,13 +246,14 @@ function MapScreen.start()
 			TextSize = 20,
 			TextXAlignment = Enum.TextXAlignment.Center,
 			ZIndex = 8,
-		})
+		}))
 	end
 	target = marker(20, nil, C.accent)
 	for i = 1, 5 do
 		crates[i] = marker(34, "gift")
 	end
 	me = MapDraw.arrow(world, 30)
+	sign(me)
 
 	local key = Kit.new("Frame", {
 		Name = "Legend",
@@ -286,11 +297,11 @@ function MapScreen.start()
 		BackgroundTransparency = 1,
 		ZIndex = 3,
 	}, { Kit.scale() })
-	for i, sign in { "+", "-" } do
+	for i, mark in { "+", "-" } do
 		Kit.button({
 			Name = if i == 1 then "ZoomIn" else "ZoomOut",
 			Parent = controls,
-			Text = sign,
+			Text = mark,
 			Position = UDim2.fromOffset(0, (i - 1) * 66),
 			Size = UDim2.fromOffset(58, 58),
 			TextSize = 38,
@@ -300,7 +311,7 @@ function MapScreen.start()
 			zoomTo(zoom * (if i == 1 then 1.5 else 1 / 1.5))
 		end)
 	end
-	Kit.button({
+	local close = Kit.button({
 		Name = "Close",
 		Parent = gui,
 		Text = "X",
@@ -312,6 +323,7 @@ function MapScreen.start()
 		Radius = 16,
 		ZIndex = 5,
 	}, MapScreen.close)
+	Kit.scale().Parent = close
 
 	-- one finger or the mouse moves the map; a press that never moved is a tap
 	local held: InputObject? = nil

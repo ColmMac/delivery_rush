@@ -29,6 +29,7 @@ local ACCEL, BRAKE = 17, 46
 local GAP = 9 -- studs left behind whatever is in front
 local REST, LONGEST = 1.6, 8 -- seconds a struck car lies still, and is left loose at most
 local RETURN = 2.4 -- seconds it takes to pull back into its lane
+local CLEARANCE = 24 -- studs of room it wants before pulling out
 local PATIENCE = 5 -- seconds before a car squeezes past something that will not move
 
 type Car = {
@@ -170,8 +171,12 @@ local function follow(car: Car, dt: number): CFrame
 	return pose
 end
 
-local function pullBack(car: Car, dt: number): CFrame
-	car.since += dt
+-- Waits for the player to get out of the way first
+local function pullBack(car: Car, dt: number, chassis: BasePart?): CFrame
+	local offset = if chassis then car.pose:PointToObjectSpace(chassis.Position) else nil
+	if not offset or offset.Magnitude > CLEARANCE then
+		car.since += dt
+	end
 	local t = math.min(1, car.since / RETURN)
 	if t >= 1 then
 		car.state = "drive"
@@ -217,7 +222,7 @@ local function update(car: Car, index: number, dt: number, eye: Vector3, chassis
 			car.s = (car.s + car.loop.speed * 0.8 * dt) % car.loop.length
 		end
 	end
-	local pose = if car.state == "loose" then follow(car, dt) elseif car.state == "return" then pullBack(car, dt) else lane(car, car.s)
+	local pose = if car.state == "loose" then follow(car, dt) elseif car.state == "return" then pullBack(car, dt, chassis) else lane(car, car.s)
 	local show = not hidden and (pose.Position - eye).Magnitude < DRAW
 	if show ~= car.visible then
 		car.visible = show
@@ -231,12 +236,20 @@ local function update(car: Car, index: number, dt: number, eye: Vector3, chassis
 		return
 	end
 	-- a body only while it could matter
-	if car.state == "drive" then
+	if car.state ~= "loose" then
 		if chassis and (chassis.Position - pose.Position).Magnitude < SOLID then
-			if Bodies.carry(car.body, pose, pose.LookVector * car.speed) then
+			if
+				Bodies.carry(
+					car.body,
+					pose,
+					if car.state == "drive" then pose.LookVector * car.speed else (pose.Position - car.pose.Position) / math.max(dt, 1 / 240)
+				)
+			then
 				loosen(car)
 			end
-			nearMiss(car, pose, chassis)
+			if car.state == "drive" then
+				nearMiss(car, pose, chassis)
+			end
 		elseif car.body.hull.Parent then
 			Bodies.store(car.body)
 		end

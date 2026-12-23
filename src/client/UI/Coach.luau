@@ -37,6 +37,7 @@ local practice: { [string]: number } = {} -- seconds spent doing each skill
 local NEEDED = { drive = 0.8, steer = 0.4, nitro = 0.4, drift = 0.01 }
 
 -- Where the things the prompts point at live on the screen
+local GARAGE = { Home = "Garage", Cars = "Showroom", Performance = "Parts", Looks = "Style", Body = "Style" }
 local PLACES: { [string]: { string } } = {
 	Garage = { "Menu", "Garage" },
 	Rewards = { "Menu", "Rewards" },
@@ -132,7 +133,7 @@ local function look(): TutorialConfig.State?
 		straight = straightAhead(),
 		stuck = still > STUCK,
 		chased = raid ~= nil and not raid.over and p.raidsEscaped == 0,
-		page = if garage then "Garage" elseif rewards then "Rewards" elseif Phone.isOpen() then Phone.page() else nil,
+		page = if garage then GARAGE[garage] elseif rewards then "Rewards" elseif Phone.isOpen() then Phone.page() else nil,
 		hasOffer = offers ~= nil and #offers.jobs > 0,
 		canUpgrade = not upgraded and p.cash >= cheapestUpgrade(p.equipped),
 		canClaim = gifts ~= nil and gifts.dailyClaimable and not p.dailyClaimed,
@@ -268,6 +269,16 @@ local function showKeys(action: string?)
 	end
 end
 
+-- At the bottom of the screen, or the top while the garage's cards are there
+local function settle()
+	local up = Garage.page() ~= nil
+	local at = if up then UDim2.new(0.5, 0, 0, 12) else UDim2.new(0.5, 0, 1, if Kit.touch then -5 else -16)
+	if bubble.Position ~= at then
+		bubble.AnchorPoint, bubble.Position = Vector2.new(0.5, if up then 0 else 1), at
+		party.AnchorPoint, party.Position = bubble.AnchorPoint, at
+	end
+end
+
 local function show(step: TutorialConfig.Step)
 	bubble.BackgroundColor3 = if step.id == "raid" then C.red else C.bg
 	Icons.set(picture, step.icon)
@@ -305,6 +316,7 @@ local function targets(step: TutorialConfig.Step?): { GuiObject }
 end
 
 local function drawPointers()
+	settle()
 	local wanted = targets(Coach.step)
 	local t = os.clock()
 	local bounce = math.abs(math.sin(t * 5))

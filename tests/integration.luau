@@ -162,6 +162,8 @@ do
 		{ "stuck", { stage = "ToDropoff", stuck = true } },
 		{ "garage", { deliveries = 1, canUpgrade = true } },
 		{ "upgrade", { deliveries = 1, canUpgrade = true, page = "Garage" } },
+		{ "upgrade", { deliveries = 1, canUpgrade = true, page = "Parts" } },
+		{ "pick", { deliveries = 9, canBuyCar = true, page = "Showroom" } },
 		{ "nitro", { deliveries = 1, stage = "ToDropoff" } },
 		{ "gift", { deliveries = 2, canClaim = true } },
 		{ "claim", { deliveries = 2, canClaim = true, page = "Rewards" } },

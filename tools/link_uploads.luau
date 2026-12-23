@@ -15,8 +15,25 @@ if process.args[1] == "prepare" then
 	module.Name = "UploadAssets"
 	module.Source = fs.readFile("tools/upload_assets.luau")
 	module.Parent = game:GetService("ServerStorage")
+	-- what was uploaded before counts as done, so only new meshes are sent
+	local log, known = roblox.Instance.new("Folder"), 0
+	log.Name = "UploadLog"
+	local function note(key: string, id: string)
+		local entry = roblox.Instance.new("StringValue")
+		entry.Name, entry.Value = key, `rbxassetid://{id}`
+		entry.Parent = log
+		known += 1
+	end
+	for key, id in fs.readFile("src/server/MeshIds.luau"):gmatch('%["([^"]+)"%] = (%d+)') do
+		note(key, id)
+	end
+	local sheet = fs.readFile("src/client/UI/Icons.luau"):match("local SHEET_ID = (%d+)")
+	if sheet and sheet ~= "0" then
+		note("Icons", sheet)
+	end
+	log.Parent = module.Parent
 	fs.writeFile(FILE, roblox.serializePlace(game))
-	print(`made {FILE}`)
+	print(`made {FILE}, {known} uploaded before`)
 	return
 end
 

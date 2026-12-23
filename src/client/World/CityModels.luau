@@ -9,7 +9,7 @@ function CityModels.each(asset: string, callback: (Model) -> (), once: boolean?)
 	local seen: { [string]: boolean } = {}
 	local function visit(model: Instance)
 		if model:IsA("Model") and model:GetAttribute("Asset") == asset then
-			local key = tostring(model:GetPivot().Position)
+			local key = tostring(model:GetAttribute("Base"))
 			if not once or not seen[key] then
 				seen[key] = true
 				callback(model)

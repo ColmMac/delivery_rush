@@ -5,3 +5,6 @@ __pycache__/
 node_modules/
 sourcemap.json
 *.rbxl.lock
+
+# Obsidian keeps its window layout here
+docs/vault/.obsidian/workspace*.json

@@ -146,6 +146,7 @@ function Phone.start()
 		rail.Position = if Kit.touch then UDim2.new(1, -10, 0, math.max(5, (inset - 66 * scale) / 2)) else UDim2.fromOffset(16, 12 + inset + 202 * scale)
 	end)
 
+	local place = 0 -- tabs close up where a button opens a screen instead
 	for i, tab in TABS do
 		local name = tab.name
 		if not tab.screen then
@@ -156,12 +157,13 @@ function Phone.start()
 				Parent = window.frame,
 				Radius = 12,
 				ZIndex = 5,
-				Position = UDim2.fromOffset(276 + (i - 1) * 53, 7),
+				Position = UDim2.fromOffset(329 + place * 53, 7),
 				Size = UDim2.fromOffset(48, 44),
 			}, function()
 				Phone.show(name)
 			end)
 			Kit.icon(tabs[name], tab.icon, 5, 1, 38, { ZIndex = 3 })
+			place += 1
 		end
 
 		local button = Kit.button({
@@ -259,7 +261,12 @@ function Phone.start()
 	end)
 
 	UserInputService.InputBegan:Connect(function(input, processed)
-		if processed or Store.get("Cutscene") or Store.get("GarageOpen") or DailyRewards.isOpen() then
+		if processed then
+			return
+		elseif input.KeyCode == Enum.KeyCode.G and Garage.page() then -- the same key shuts it again
+			Garage.close()
+			return
+		elseif Store.get("Cutscene") or Store.get("GarageOpen") or DailyRewards.isOpen() then
 			return
 		end
 		if input.KeyCode == Enum.KeyCode.Q or input.KeyCode == Enum.KeyCode.ButtonY then

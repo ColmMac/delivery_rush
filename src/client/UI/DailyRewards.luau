@@ -237,7 +237,8 @@ function DailyRewards.start()
 	Kit.new("TextButton", {
 		Name = "Shade",
 		Parent = gui,
-		Size = UDim2.fromScale(1, 1),
+		Position = UDim2.fromOffset(-Kit.Bleed, 0),
+		Size = UDim2.new(1, Kit.Bleed * 2, 1, 0),
 		BackgroundColor3 = Color3.fromRGB(12, 14, 22),
 		BackgroundTransparency = 0.14,
 		ZIndex = 0,
@@ -252,7 +253,7 @@ function DailyRewards.start()
 	})
 	scale = Kit.scale()
 	scale.Parent = stage
-	Kit.button({
+	local shut = Kit.button({
 		Name = "Close",
 		Parent = gui,
 		Text = "X",
@@ -264,6 +265,7 @@ function DailyRewards.start()
 		Radius = 16,
 		ZIndex = 5,
 	}, DailyRewards.close)
+	Kit.scale().Parent = shut
 	Store.on("Rewards", function(r)
 		render()
 		-- once per visit, and never over the top of someone who is driving or still learning

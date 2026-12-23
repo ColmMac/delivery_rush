@@ -24,7 +24,7 @@ export type State = {
 	straight: number, -- studs of road ahead before the next turn
 	stuck: boolean,
 	chased: boolean, -- by raiders, and never escaped any before
-	page: string?, -- open menu page
+	page: string?, -- open menu page; the garage is "Garage", then "Showroom" (cars), "Parts" or "Style"
 	hasOffer: boolean,
 	canUpgrade: boolean, -- has never upgraded, and can pay for one
 	canClaim: boolean, -- the daily gift is waiting and has never been claimed
@@ -68,9 +68,13 @@ function TutorialConfig.pick(s: State): Step?
 	-- with the menu open, only ever point at the button that matters on that page
 	if s.page then
 		if s.page == "Garage" and s.canUpgrade then
-			return { id = "upgrade", text = "Make it faster!", icon = "wrench", point = { "Upgrade", "Buy" } }
+			return { id = "upgrade", text = "Make it faster!", icon = "wrench", point = { "Upgrade" } }
 		elseif s.page == "Garage" and s.canBuyCar then
-			return { id = "pick", text = "Pick a new car!", icon = "car", point = { "Cars", "Buy" } }
+			return { id = "pick", text = "Pick a new car!", icon = "car", point = { "Cars" } }
+		elseif s.page == "Parts" and s.canUpgrade then
+			return { id = "upgrade", text = "Make it faster!", icon = "wrench", point = { "Buy" } }
+		elseif s.page == "Showroom" and s.canBuyCar then
+			return { id = "pick", text = "Pick a new car!", icon = "car", point = { "Buy" } }
 		elseif s.page == "Rewards" and s.canClaim then
 			return { id = "claim", text = "Tap to open!", icon = "gift", point = { "Claim" } }
 		end

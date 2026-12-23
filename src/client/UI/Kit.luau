@@ -48,11 +48,14 @@ function Kit.screen(name: string, order: number): ScreenGui
 	gui.DisplayOrder = order
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = true
+	gui.ClipToDeviceSafeArea = false -- backdrops reach under a phone's notch
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	table.insert(screens, gui)
 	return gui
 end
+
+Kit.Bleed = 120 -- pixels a backdrop goes past each side of the screen, to cover the notch margins
 
 -- Hides every layer except `keep` and any named in `also`; returns a function that brings them back
 function Kit.hideScreens(keep: ScreenGui, also: { string }?): () -> ()
@@ -338,6 +341,7 @@ function Kit.button(props: { [string]: any }, onClick: () -> ()): TextButton
 		Text = button.Text,
 		TextSize = size,
 		TextColor3 = textColor,
+		Outline = if select(3, textColor:ToHSV()) < 0.3 then false else nil, -- dark words need no dark outline
 		TextTransparency = fade,
 		RichText = button.RichText,
 		TextXAlignment = Enum.TextXAlignment.Center,

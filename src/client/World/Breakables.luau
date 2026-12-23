@@ -19,7 +19,7 @@ local GRAVITY = 130
 local FLIGHT, AWAY = 3.4, 150 -- seconds it stays in sight, studs the player must be gone before it stands again
 local KEEP = 0.985 -- share of the car's speed left after each one
 
-type Thing = { model: Model, stand: CFrame, cell: string, down: boolean }
+type Thing = { model: Model, base: CFrame, stand: CFrame?, cell: string, down: boolean } -- base: its foot; stand: the pivot it had before being hit
 type Flight = { thing: Thing, at: Vector3, turn: CFrame, velocity: Vector3, axis: Vector3, spin: number, age: number, floor: number }
 local cells: { [string]: { Thing } } = {}
 local known: { [Instance]: Thing } = {}
@@ -35,9 +35,9 @@ local function add(model: Instance)
 	if not model:IsA("Model") or not model:GetAttribute("Break") or known[model] then
 		return
 	end
-	local stand = model:GetPivot()
-	local key = keyOf(stand.X, stand.Z)
-	local thing: Thing = { model = model, stand = stand, cell = key, down = false }
+	local base = model:GetAttribute("Base") :: CFrame
+	local key = keyOf(base.X, base.Z)
+	local thing: Thing = { model = model, base = base, stand = nil, cell = key, down = false }
 	known[model] = thing
 	cells[key] = cells[key] or {}
 	table.insert(cells[key], thing)
@@ -61,20 +61,21 @@ local function knock(thing: Thing, ride: DriveController.Ride)
 	local chassis = ride.chassis
 	local v = chassis.AssemblyLinearVelocity
 	local speed = v.Magnitude
-	thing.down = true
-	local away = thing.stand.Position - chassis.Position
+	local stand = thing.model:GetPivot()
+	thing.down, thing.stand = true, stand
+	local away = thing.base.Position - chassis.Position
 	away = Vector3.new(away.X, 0, away.Z)
 	local out = if away.Magnitude > 0.1 then away.Unit else chassis.CFrame.LookVector
 	table.insert(flying, {
 		thing = thing,
-		at = thing.stand.Position,
-		turn = thing.stand.Rotation,
+		at = stand.Position,
+		turn = stand.Rotation,
 		velocity = Vector3.new(v.X, 0, v.Z) * 0.85 + out * speed * 0.22 + Vector3.new(0, 16 + speed * 0.16, 0),
 		-- topples the way it was pushed
 		axis = Vector3.yAxis:Cross(Vector3.new(v.X, 0, v.Z).Unit) + Vector3.new(0, (math.random() - 0.5) * 0.8, 0),
 		spin = 3 + speed * 0.05,
 		age = 0,
-		floor = thing.stand.Y,
+		floor = thing.base.Y + 1.2, -- lying down
 	})
 	chassis.AssemblyLinearVelocity = Vector3.new(v.X * KEEP, v.Y, v.Z * KEEP)
 	if ride.expected then
@@ -94,8 +95,8 @@ local function check(ride: DriveController.Ride)
 	for dx = -1, 1 do
 		for dz = -1, 1 do
 			for _, thing in cells[keyOf(at.X + dx * CELL, at.Z + dz * CELL)] or {} do
-				if not thing.down then
-					local offset = cf:PointToObjectSpace(Vector3.new(thing.stand.X, at.Y, thing.stand.Z))
+				if not thing.down and #thing.model:GetChildren() > 0 then
+					local offset = cf:PointToObjectSpace(Vector3.new(thing.base.X, at.Y, thing.base.Z))
 					if math.abs(offset.X) < size.X / 2 + REACH and math.abs(offset.Z) < size.Z / 2 + REACH + v.Magnitude / 60 then
 						knock(thing, ride)
 					end
@@ -121,7 +122,7 @@ local function fly(dt: number)
 		if f.age > FLIGHT or not model.Parent then
 			table.remove(flying, i)
 			table.insert(fallen, f.thing)
-			model:PivotTo(f.thing.stand - Vector3.new(0, 400, 0)) -- out of sight until it is put back
+			model:PivotTo((f.thing.stand :: CFrame) - Vector3.new(0, 400, 0)) -- out of sight until it is put back
 		else
 			model:PivotTo(f.turn + f.at)
 		end
@@ -133,9 +134,9 @@ local function tidy()
 	local eye = if camera then camera.CFrame.Position else Vector3.zero
 	for i = #fallen, 1, -1 do
 		local thing = fallen[i]
-		if (thing.stand.Position - eye).Magnitude > AWAY then
+		if (thing.base.Position - eye).Magnitude > AWAY then
 			table.remove(fallen, i)
-			thing.model:PivotTo(thing.stand)
+			thing.model:PivotTo(thing.stand :: CFrame)
 			thing.down = false
 		end
 	end

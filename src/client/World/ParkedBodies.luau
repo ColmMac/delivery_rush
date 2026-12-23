@@ -16,7 +16,14 @@ local parked: { [Instance]: Parked } = {}
 local function find(folder: Instance, spot: Instance)
 	local id = spot:GetAttribute("Vehicle")
 	local model = folder:FindFirstChild(`Parked{spot:GetAttribute("Number")}`)
-	if spot:IsA("BasePart") and type(id) == "string" and model and model:IsA("Model") and not parked[spot] then
+	if
+		spot:IsA("BasePart")
+		and type(id) == "string"
+		and model
+		and model:IsA("Model")
+		and not parked[spot]
+		and (model:GetPivot().Position - spot.Position).Magnitude < 12
+	then -- close: its parts have arrived
 		parked[spot] = { spot = spot, model = model, id = id, stand = model:GetPivot(), body = nil, moved = false, asleep = false }
 	end
 end

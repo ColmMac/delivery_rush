@@ -1,5 +1,5 @@
 --[[
-	Uploads the 257 car, wheel and plant meshes and the icon sheet to the signed-in Roblox account.
+	Uploads the car, wheel, plant and tuning part meshes and the icon sheet to the signed-in Roblox account.
 
 	`lune run tools/link_uploads prepare` puts this in build/UploadAssets.rbxl. Open that file in Studio and run
 	this in the command bar:
@@ -21,7 +21,8 @@ if not log then
 	log.Name = "UploadLog"
 	log.Parent = ServerStorage
 end
-local TOTAL = 258
+local FOLDERS = { ServerStorage.CarMeshes, ServerStorage.NatureMeshes, ServerStorage.PartMeshes }
+local TOTAL = 1 -- the icon sheet; the meshes are added when it starts
 local DRY = true
 local started, built, uploaded, failed = os.clock(), 0, 0, 0
 
@@ -165,7 +166,7 @@ local function icons(): boolean
 end
 
 local function meshes(): boolean
-	for _, folder in { ServerStorage.CarMeshes, ServerStorage.NatureMeshes } do
+	for _, folder in FOLDERS do
 		for _, value in folder:GetChildren() do
 			local data = unpackValue(value)
 			local at = 4
@@ -194,6 +195,12 @@ return function(mode: string?): string
 	assert(os.time() - (log:GetAttribute("Busy") or 0) > 180, "An upload is already running here. Let it finish; there is no need to run this again.")
 	DRY = mode ~= "upload"
 	busy()
+	TOTAL = 1
+	for _, folder in FOLDERS do
+		for _, value in folder:GetChildren() do
+			TOTAL += buffer.readu32(unpackValue(value), 0)
+		end
+	end
 	local finished = icons() and meshes()
 	log:SetAttribute("Busy", nil)
 	local noted = count()

@@ -105,7 +105,16 @@ for _, id in sorted(data.fits) do
 	local f = data.fits[id]
 	table.insert(
 		lines,
-		string.format("\t%s = { tail = Vector3.new(0, %g, %g), roof = Vector3.new(0, %g, %g), nose = %g, wing = %s },", id, f.tail[1], f.tail[2], f.roof[1], f.roof[2], f.nose, tostring(f.wing))
+		string.format(
+			"\t%s = { tail = Vector3.new(0, %g, %g), roof = Vector3.new(0, %g, %g), nose = %g, wing = %s },",
+			id,
+			f.tail[1],
+			f.tail[2],
+			f.roof[1],
+			f.roof[2],
+			f.nose,
+			tostring(f.wing)
+		)
 	)
 end
 table.insert(lines, "}")

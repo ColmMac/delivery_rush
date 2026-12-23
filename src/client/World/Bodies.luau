@@ -4,7 +4,8 @@
 	hitting one is an ordinary Roblox collision: both cars have weight, it is shoved the way it was hit, rubs to a
 	halt on its tyres, bounces off walls and always stays on top of the ground.
 
-	The body is one invisible box that exists only on this client. Until it is hit it is carried along with the
+	The body is an invisible box on four round skids that exists only on this client. Skids, because a flat box
+	stops dead against a kerb as if it were a wall. Until it is hit it is carried along with the
 	car; when its speed stops matching what it was told, something has run into it and it is let go.
 ]]
 local Workspace = game:GetService("Workspace")
@@ -13,7 +14,9 @@ local VehicleGeometry = require(game:GetService("ReplicatedStorage"):WaitForChil
 
 local Bodies = {}
 
-local SKID = PhysicalProperties.new(0.55, 0.32, 0.12, 1, 1) -- about 60% of the weight of the player's car
+local SKID = PhysicalProperties.new(0.7, 0.32, 0.12, 1, 1) -- about 60% of the weight of the player's car
+local SKID_SIZE = 3 -- balls this big ride up a 0.6 stud kerb
+local LIFT = 0.95 -- how far the box itself is off the road
 local KNOCK = 5 -- studs per second it must be thrown off its course to count as a hit
 
 export type Body = {
@@ -38,7 +41,7 @@ end
 
 function Bodies.create(id: string): Body
 	local g = VehicleGeometry[id]
-	local top, bottom = math.min(g.bodyTop, g.clearance + 3.4), 0.12
+	local top, bottom = math.min(g.bodyTop, g.clearance + 3.4), LIFT
 	local hull = Instance.new("Part")
 	hull.Name = "Hull"
 	hull.Transparency = 1
@@ -46,6 +49,20 @@ function Bodies.create(id: string): Body
 	hull.CustomPhysicalProperties = SKID
 	hull.CanTouch, hull.CanQuery, hull.CastShadow = false, false, false
 	hull.Anchored = false
+	for _, side in { -1, 1 } do
+		for _, stop in { -1, 1 } do
+			local skid = Instance.new("Part")
+			skid.Name, skid.Shape = "Skid", Enum.PartType.Ball
+			skid.Size = Vector3.one * SKID_SIZE
+			skid.Transparency, skid.Massless = 1, true
+			skid.CustomPhysicalProperties = SKID
+			skid.CanTouch, skid.CanQuery, skid.CastShadow = false, false, false
+			local weld = Instance.new("Weld")
+			weld.Part0, weld.Part1 = hull, skid
+			weld.C0 = CFrame.new(side * (hull.Size.X - SKID_SIZE) / 2, 0.02 + SKID_SIZE / 2 - (top + bottom) / 2, stop * (hull.Size.Z - SKID_SIZE) / 2)
+			weld.Parent, skid.Parent = skid, hull
+		end
+	end
 	return {
 		hull = hull,
 		offset = CFrame.new(0, (top + bottom) / 2, (g.front + g.back) / 2):Inverse(),

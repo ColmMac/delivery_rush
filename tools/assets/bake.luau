@@ -25,10 +25,35 @@ local PLANTS = { TreeOak = true, TreeBirch = true, TreeBlossom = true, TreePine 
 
 -- cars knock these flying (src/client/World/Breakables.luau), so they never stop anyone
 local BREAKS = {}
-for _, name in {
-	"StreetLamp", "Signal", "SignSpeed30", "SignParking", "SignStop", "SignPost", "ChevronSign", "Bench", "Bin", "PostBox", "Mailbox", "Bollard", "TrafficCone", "CafeTable",
-	"Planter", "Fence", "RailFence", "ParkingBarrier", "Dumpster", "MarketStall", "Pallet", "BusShelter", "TyreWall", "HayBale", "FlowerBed",
-} do
+for _, name in
+	{
+		"StreetLamp",
+		"Signal",
+		"SignSpeed30",
+		"SignParking",
+		"SignStop",
+		"SignPost",
+		"ChevronSign",
+		"Bench",
+		"Bin",
+		"PostBox",
+		"Mailbox",
+		"Bollard",
+		"TrafficCone",
+		"CafeTable",
+		"Planter",
+		"Fence",
+		"RailFence",
+		"ParkingBarrier",
+		"Dumpster",
+		"MarketStall",
+		"Pallet",
+		"BusShelter",
+		"TyreWall",
+		"HayBale",
+		"FlowerBed",
+	}
+do
 	BREAKS[name] = true
 end
 
@@ -152,6 +177,10 @@ for _, place in data.city.placements do
 	local model = newModel(place.asset, groups[category])
 	model:SetAttribute("Asset", place.asset)
 	model.WorldPivot = base
+	if BREAKS[place.asset] then
+		-- models stream in before their parts and forget their pivot, so what scripts look for says where it stands
+		model:SetAttribute("Base", base)
+	end
 	fill(model, if place.look then data.assets[place.look] else asset, base, place.sign, place.paint)
 	if BREAKS[place.asset] then
 		model:SetAttribute("Break", true)
