@@ -53,7 +53,6 @@ Full list: `git diff --stat 097d4ea`.
 - **Phone performance is the largest unknown.** The town is about 20,400 parts, 5% more than before, plus pedestrians and lights. The game now drops shadows and extras by itself when the frame rate stays below 32, but that rule is a guess until measured.
 - Until the wavs in `assets/audio` are uploaded, the engine, skid, rain, nitro, city and night sounds are silent. No asset IDs were invented.
 - Pedestrians and traffic are drawn by each player's own machine. Knocking a car aside is seen only by the driver who hit it.
-- Leaving and rejoining clears the seven-minute Rush Shift cooldown.
 - Players simulate their own cars, so a cheat could drive somewhat too fast within the server's tolerance.
 - The type checker still lists about 30 warnings. They were read and judged harmless.
 
@@ -63,11 +62,11 @@ Full list: `git diff --stat 097d4ea`.
 |---|---|
 | Rojo build, StyLua, Selene | Pass, no lint warnings |
 | `tests/world` (map, traffic, jobs, handling, pacing) | 55 of 55 |
-| `tests/integration` (real scripts in the imitation engine, including attacks on the remotes) | 143 of 143 |
+| `tests/integration` (real scripts in the imitation engine, including attacks on the remotes) | 144 of 144 |
 | Interface screenshots at 1280x720 and 844x390 | Looked at; approximate, drawn in a browser |
 | Blender renders of town and vehicles | Looked at; not Roblox lighting |
 
-The session began with 117 tests and ends with 198. **Not done:** Studio play, real multiplayer, real saving, purchases, frame rate, sound.
+The session began with 117 tests and ends with 199. **Not done:** Studio play, real multiplayer, real saving, purchases, frame rate, sound.
 
 ## 7. Needs testing in Studio
 

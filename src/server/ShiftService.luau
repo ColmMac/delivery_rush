@@ -18,7 +18,6 @@ type Shift = { endsAt: number, drops: number }
 
 local ShiftService = {}
 local active: { [Player]: Shift } = {}
-local readyAt: { [Player]: number } = {}
 
 local function now(): number
 	return workspace:GetServerTimeNow()
@@ -49,14 +48,15 @@ function ShiftService.push(player: Player)
 		active = shift ~= nil,
 		endsAt = if shift then shift.endsAt else 0,
 		drops = if shift then shift.drops else 0,
-		readyAt = readyAt[player] or 0,
+		readyAt = data.shiftReady,
 		best = data.shiftBest,
 		medals = medals,
 	})
 end
 
 function ShiftService.begin(player: Player): (boolean, string?)
-	if not DataService.get(player) then
+	local data = DataService.get(player)
+	if not data then
 		return false, "Your save is still loading"
 	end
 	if EconomyService.level(player) < Config.MinLevel then
@@ -65,9 +65,11 @@ function ShiftService.begin(player: Player): (boolean, string?)
 	if active[player] then
 		return false, "Your shift is already running"
 	end
-	if now() < (readyAt[player] or 0) then
+	if now() < data.shiftReady then
 		return false, "Take a breather first"
 	end
+	-- saved from the start, so leaving halfway does not skip the wait
+	data.shiftReady = now() + Config.Duration + Config.Cooldown
 	active[player] = { endsAt = now() + Config.Duration, drops = 0 }
 	ShiftService.push(player)
 	return true
@@ -75,11 +77,11 @@ end
 
 local function finish(player: Player, shift: Shift)
 	active[player] = nil
-	readyAt[player] = now() + Config.Cooldown
 	local data = DataService.get(player)
 	if not data then
 		return
 	end
+	data.shiftReady = now() + Config.Cooldown
 	local index = medalFor(shift.drops)
 	local medal = Config.Medals[index]
 	local record = shift.drops > data.shiftBest
@@ -121,7 +123,7 @@ function ShiftService.step()
 end
 
 function ShiftService.removePlayer(player: Player)
-	active[player], readyAt[player] = nil, nil
+	active[player] = nil
 end
 
 function ShiftService.start()

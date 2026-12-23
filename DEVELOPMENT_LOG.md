@@ -139,3 +139,4 @@ Pacing after the changes: second car at about 8 minutes, Strada 22, Kestrel 50, 
 - **Sights:** 12 landmarks to find by driving past. Each pays £150 (scaled by level) once and turns from **?** to its icon on the minimap. The server judges position and ignores teleports. New "Sightseer" milestone and the Postcard paint.
 - **Customers:** the receipt ends with a named customer, a star rating and a short comment that reflects how the drop went. It never changes the pay. An address always has the same name.
 - **Self-test for Studio:** `workspace:SetAttribute("Dev", "check")` checks models, pivots, wheel contact, sounds, saving and frame rate in the real engine and prints the result. It has only been run in the imitation engine so far.
+- **Closed gap:** the Rush Shift cooldown is now saved, so rejoining no longer clears it. Leaving partway through a shift also counts.
