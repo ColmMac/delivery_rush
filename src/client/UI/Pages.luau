@@ -14,6 +14,7 @@ local CosmeticConfig = require(Shared.CosmeticConfig)
 local MilestoneConfig = require(Shared.MilestoneConfig)
 local PaintConfig = require(Shared.PaintConfig)
 local RewardConfig = require(Shared.RewardConfig)
+local SprintConfig = require(Shared.SprintConfig)
 local RoadNetwork = require(Shared.RoadNetwork)
 local VehicleConfig = require(Shared.VehicleConfig)
 local VehicleStats = require(Shared.VehicleStats)
@@ -208,6 +209,41 @@ function Pages.Jobs(container: Frame, phone: any)
 				act("StartShift")
 			end)
 		end
+		local sprint, profile = Store.get("Sprint"), Store.get("Profile")
+		if sprint and profile.level >= SprintConfig.MinLevel then
+			local f = card(list, 96, 7)
+			local top = VehicleConfig.ById[profile.equipped].topSpeed
+			local goals = {}
+			for i, medal in SprintConfig.Medals do
+				goals[i] = `{medal.icon} {Format.time(SprintConfig.goal(sprint.week, i, top))}`
+					.. (if sprint.medal >= i then " ✓" else ` {Format.money(sprint.cash[i])}`)
+			end
+			text(f, "🏁 City Sprint", 12, 9, 150, 15)
+			text(
+				f,
+				if sprint.best > 0 then string.format("Best: %.2fs", sprint.best) else "Not raced yet",
+				WIDTH - 122,
+				11,
+				110,
+				12,
+				{ TextColor3 = C.muted, TextXAlignment = Enum.TextXAlignment.Right }
+			)
+			text(f, "New route every week. Medals pay once", 12, 29, WIDTH - 24, 12, { Font = Kit.Medium, TextColor3 = C.muted })
+			text(f, table.concat(goals, "  "), 12, 47, WIDTH - 24, 11)
+			Kit.button({
+				Parent = f,
+				Text = if sprint.active then "Stop racing" else "Race",
+				Position = UDim2.fromOffset(12, 66),
+				Size = UDim2.fromOffset(WIDTH - 24, 24),
+				TextSize = 13,
+				BackgroundColor3 = if sprint.active then C.raised else C.blue,
+			}, function()
+				local starting = not sprint.active
+				if act("Sprint") and starting then
+					phone.close()
+				end
+			end)
+		end
 		header(list, "Available now", 1)
 		for i, job in offers and offers.jobs or {} do
 			jobCard(list, job, i + 1, function()
@@ -224,7 +260,16 @@ function Pages.Jobs(container: Frame, phone: any)
 			end
 		)
 	end
-	live(container, { "Offers", "Delivery", "TownEvent", "Shift" }, render)
+	-- cards here depend on level and car, but not on every change of cash
+	local seen = ""
+	Store.on("Profile", function(profile)
+		local driver = `{profile.level} {profile.equipped}`
+		if driver ~= seen then
+			seen = driver
+			Store.set("Driver", driver)
+		end
+	end)
+	live(container, { "Offers", "Delivery", "TownEvent", "Shift", "Sprint", "Driver" }, render)
 	RunService.Heartbeat:Connect(function()
 		if refresh and container.Visible then
 			local wait = refreshAt - Workspace:GetServerTimeNow()

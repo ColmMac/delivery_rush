@@ -7,6 +7,7 @@ local Format = require(Shared.Format)
 local MonetizationConfig = require(Shared.MonetizationConfig)
 local RewardConfig = require(Shared.RewardConfig)
 local RoadNetwork = require(Shared.RoadNetwork)
+local SprintConfig = require(Shared.SprintConfig)
 local VehicleConfig = require(Shared.VehicleConfig)
 
 local Audio = require(script.Parent.Parent.Audio)
@@ -254,6 +255,23 @@ function Toasts.start()
 				Toasts.notice(`{t.icon} {t.name} unlocked`, t.blurb, "good")
 			end
 		end
+	end)
+	Store.on("SprintResult", function(result)
+		Audio.play(if result.medal > 0 then "Complete" else "Late")
+		local medal = SprintConfig.Medals[result.medal]
+		local body = string.format("%.2f seconds", result.seconds) .. (if result.best then ", your best this week" else "")
+		Toasts.notice(
+			if medal then `{medal.icon} City Sprint: {medal.name}!` else "🏁 City Sprint finished",
+			if result.cash > 0 then `{body}  ·  +{Format.money(result.cash)}` else body,
+			if medal then "good" else nil
+		)
+	end)
+	local passed = 1
+	Store.on("Sprint", function(sprint)
+		if sprint.active and sprint.next > passed then
+			Audio.play("NearMiss", 1, 1 + sprint.next * 0.04)
+		end
+		passed = sprint.next
 	end)
 	Store.on("ShiftResult", function(result)
 		Audio.play(if result.medal > 0 then "Complete" else "Late")

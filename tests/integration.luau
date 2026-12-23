@@ -626,6 +626,69 @@ Shift.drop(player)
 check("drops outside a shift do not count", data.shiftBest == 4)
 data.xp = xpBefore
 
+print("city sprint")
+local Race, RaceConfig = S("SprintService"), serverEnv.require(Shared.SprintConfig)
+xpBefore, data.xp = data.xp, 0
+check("sprint locked at level 1", not remote("Sprint"))
+data.xp = 5000
+data.sprint = { week = 0, best = 0, medal = 0 }
+if S("DeliveryService").isBusy(player) then
+	Engine.run(1.1)
+	check("no sprint during a delivery", not remote("Sprint"))
+	remote("CancelJob")
+end
+Engine.run(1.1)
+if not Vehicles.get(player).seat.Occupant then
+	Vehicles.seat(player)
+	Engine.run(1)
+end
+check("sprint starts", remote("Sprint") and Store.get("Sprint").active and Store.get("Sprint").startedAt == 0)
+local raceCar = Vehicles.get(player)
+local course = RaceConfig.course(RaceConfig.week())
+local garage = raceCar.model:GetPivot()
+local function visit(i, honest)
+	local p = course.points[i]
+	raceCar.model:PivotTo(Engine.roblox.CFrame.new(p.x, 3, p.z))
+	if honest then
+		raceCar.seenAt, raceCar.jumped = nil, -math.huge
+	end
+	Race.step()
+	Engine.run(0.05) -- lets the client hear about it
+end
+Engine.run(0.5)
+visit(1, true)
+check("the clock starts on the line", Store.get("Sprint").next == 2 and Store.get("Sprint").startedAt > 0)
+visit(3, true)
+check("checkpoints cannot be skipped", Store.get("Sprint").next == 2)
+visit(2, false)
+check("teleporting ends the run", not Store.get("Sprint").active)
+Engine.run(6)
+raceCar.seenAt, raceCar.jumped = nil, -math.huge
+c0 = data.cash
+check("sprint restarts", remote("Sprint"))
+for i = 1, #course.points do
+	visit(i, true)
+	if i == 1 then
+		Engine.skip(RaceConfig.goal(RaceConfig.week(), 2, raceCar.stats.topSpeed) - 1)
+	end
+end
+local result, prizes = Store.get("SprintResult"), Store.get("Sprint").cash
+check("a silver time pays bronze and silver", result.medal == 2 and data.cash - c0 == prizes[1] + prizes[2] and data.sprint.medal == 2, data.cash - c0)
+Engine.run(1.1)
+raceCar.seenAt, raceCar.jumped = nil, -math.huge
+c0 = data.cash
+remote("Sprint")
+for i = 1, #course.points do
+	visit(i, true)
+	if i == 1 then
+		Engine.skip(RaceConfig.goal(RaceConfig.week(), 1, raceCar.stats.topSpeed) - 1)
+	end
+end
+check("the same medals never pay twice", data.cash == c0 and not Store.get("SprintResult").best and data.sprint.medal == 2)
+raceCar.seenAt = nil
+raceCar.model:PivotTo(garage)
+data.xp = xpBefore
+
 print("heavy loads")
 local StoreModule = CL("Store")
 local real = StoreModule.get("Delivery")

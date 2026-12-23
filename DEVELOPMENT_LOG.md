@@ -140,3 +140,6 @@ Pacing after the changes: second car at about 8 minutes, Strada 22, Kestrel 50, 
 - **Customers:** the receipt ends with a named customer, a star rating and a short comment that reflects how the drop went. It never changes the pay. An address always has the same name.
 - **Self-test for Studio:** `workspace:SetAttribute("Dev", "check")` checks models, pivots, wheel contact, sounds, saving and frame rate in the real engine and prints the result. It has only been run in the imitation engine so far.
 - **Closed gap:** the Rush Shift cooldown is now saved, so rejoining no longer clears it. Leaving partway through a shift also counts.
+- **City Sprint:** a time trial from the Jobs page (level 3). One nine-point route a week, the same for everyone, timed by the server from the moment the car crosses the start line. Medal times follow the car's own top speed, so the starter car can win gold. Each medal pays once a week. The gold pace (60% of top speed on average) is modelled, not driven, and may need changing after a playtest.
+- **Bug fixed:** the Jobs page did not redraw when the player's level or car changed, so the Rush Shift card could stay hidden.
+- Looked at the town's part count (about 20,400) and left it alone: most of it is identical simple parts, which Roblox draws together. Measure with the self-test before cutting detail.

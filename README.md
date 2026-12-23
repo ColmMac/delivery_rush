@@ -40,7 +40,7 @@ rojo serve
 - **Town:** 106 delivery stops, traffic that obeys working lights, pedestrians, day and night, landmarks.
 - **Rush Shift:** an optional eight-minute challenge with medals.
 - **Events:** AI raiders who chase you for your parcel, rush hour, surge pricing, supply drops, rain, traffic with near-miss nitro.
-- **Reasons to return:** daily calendar, playtime rewards, daily and weekly quests, levels, streak rewards, lifetime milestones with earned paints and underglow.
+- **Reasons to return:** weekly City Sprint time trial, 12 landmarks to find, daily calendar, playtime rewards, daily and weekly quests, levels, streak rewards, lifetime milestones with earned paints and underglow.
 - **Depot:** from level 5, hire couriers who earn a small income. The long-term use for cash.
 - **Shop:** gamepasses and products, all hidden until you add their IDs.
 

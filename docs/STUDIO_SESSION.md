@@ -69,6 +69,7 @@ Other commands in place of `cash 100000`: `time 900` (jump to dusk), `fresh` (ne
 - [ ] A crash shakes the camera and makes a sound. Output shows no "failed to load sound" lines; if it does, change that `fallback` in `SoundConfig.luau`.
 - [ ] Start a Rush Shift from the Jobs tab. The timer runs and a medal is paid at the end.
 - [ ] Drive past a landmark (a **?** on the minimap). It pays once and the **?** becomes its icon.
+- [ ] Level 3 or above: Jobs, City Sprint, **Race**. Follow the purple route to the finish. Note your time against gold.
 - [ ] Holding **Shift** for nitro does not lock the mouse.
 - [ ] Claim a milestone in Rewards, then fit its underglow or paint in the Garage. A second player sees both.
 - [ ] On foot, **C** brings your car to a sensible spot.

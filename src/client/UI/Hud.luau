@@ -10,6 +10,8 @@ local DeliveryConfig = require(Shared.DeliveryConfig)
 local Format = require(Shared.Format)
 local GameConfig = require(Shared.GameConfig)
 local RewardConfig = require(Shared.RewardConfig)
+local SprintConfig = require(Shared.SprintConfig)
+local VehicleConfig = require(Shared.VehicleConfig)
 local RoadNetwork = require(Shared.RoadNetwork)
 
 local Audio = require(script.Parent.Parent.Audio)
@@ -359,6 +361,27 @@ function Hud.start()
 				.. (if goal then `{shift.drops} of {goal.drops} drops for {goal.icon}` else `{shift.drops} drops  🥇`)
 		end
 
+		-- a sprint borrows the same pill; it matters more while it runs
+		local sprint = Store.get("Sprint")
+		if sprint and sprint.active then
+			shiftPill.Visible = true
+			local car = DriveController.ride
+			local points = #SprintConfig.course(sprint.week).points
+			if sprint.startedAt == 0 then
+				shiftLabel.Text = "🏁 Cross the start line when ready"
+			else
+				local spent, goal = now() - sprint.startedAt, ""
+				for i = #SprintConfig.Medals, 1, -1 do
+					local allowed = if car then SprintConfig.goal(sprint.week, i, VehicleConfig.ById[car.id].topSpeed) else 0
+					if spent <= allowed then
+						goal = `{SprintConfig.Medals[i].icon} {Format.time(allowed)}`
+						break
+					end
+				end
+				shiftLabel.Text = `🏁 {sprint.next - 1} of {points - 1}   {Format.time(spent)}   {goal}`
+			end
+		end
+
 		local raid = Store.get("Raid")
 		raidPill.Visible = raid and not raid.over or false
 		if raidPill.Visible then
@@ -376,7 +399,13 @@ function Hud.start()
 		end
 
 		local known = Store.get("Profile")
-		nextCard.Visible = ride ~= nil and not d and nextJob ~= nil and known ~= nil and known.deliveries > 0 and not Phone.isOpen()
+		nextCard.Visible = ride ~= nil
+			and not d
+			and nextJob ~= nil
+			and not (sprint and sprint.active)
+			and known ~= nil
+			and known.deliveries > 0
+			and not Phone.isOpen()
 		if nextCard.Visible then
 			local device = Kit.device()
 			nextButton.Text = if device == "touch" then "Accept" elseif device == "pad" then "Accept  ▶" else "Accept   T"

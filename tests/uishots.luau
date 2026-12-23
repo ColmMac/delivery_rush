@@ -95,6 +95,7 @@ do -- a mid-game job list with every kind of badge
 	data.xp, data.deliveries = 1900, 31
 	S("EconomyService").pushProfile(player)
 	S("ShiftService").push(player)
+	S("SprintService").push(player)
 	local jobs = S("JobGenerator").offers(Engine.Random(3), P.player.x, P.player.z, 8, 3)
 	for i, id in { "Golden", "Heavy", "Hurry" } do
 		jobs[i].modifier, jobs[i].bonus = id, math.floor(jobs[i].payment * 0.6 / 5) * 5
@@ -113,6 +114,14 @@ S("EconomyService").pushProfile(player)
 UI("Phone").open("Jobs")
 Engine.run(0.8)
 shot("jobs")
+if not touch then
+	local phone = player.PlayerGui.Phone.Phone
+	local usual = phone.Size
+	phone.Size = Engine.roblox.UDim2.fromOffset(336, 900)
+	Engine.run(0.3)
+	shot("jobs_full", 1000)
+	phone.Size = usual
+end
 S("DeliveryService").pushAll(player)
 data.cash, data.xp, data.streak, data.deliveries, data.earned = 6480, 1900, 4, 31, 7200
 data.owned.DeliveryVan = true
@@ -191,4 +200,14 @@ shot("receipt")
 S("DeliveryService").cancel(player)
 Engine.run(6)
 shot("next")
+Engine.task.spawn(function()
+	S("SprintService").toggle(player)
+end)
+Engine.run(0.5)
+local line = sEnv.require(Shared.SprintConfig).course(sEnv.require(Shared.SprintConfig).week()).points[1]
+local racer = S("VehicleService").get(player)
+racer.model:PivotTo(Engine.roblox.CFrame.new(line.x, 3, line.z))
+racer.seenAt, racer.jumped = nil, -math.huge
+Engine.run(9)
+shot("sprint")
 assert(#Engine.errors == 0, "script errors")

@@ -204,6 +204,33 @@ for _, m in { "Golden", "Fast", "OnTime", "Late", "Damaged" } do
 end
 check("every address has a customer with something to say", next(named) ~= nil and moods == 5 and People.mood({ onTime = false, timeLeft = -3, timeLimit = 40 }) == 2)
 
+print("city sprint")
+local Sprint = R("SprintConfig")
+local shortest, longest, routes, clean = math.huge, 0, {}, true
+for week = 2900, 3100 do
+	local course = Sprint.course(week)
+	shortest, longest = math.min(shortest, course.length), math.max(longest, course.length)
+	local name = ""
+	for i, p in course.points do
+		name ..= `{p.x},{p.z};`
+		clean = clean and Net.snap(p.x, p.z).off < 1
+		local before = course.points[i - 1]
+		if before then
+			local gap = Net.distance(before.x, before.z, p.x, p.z)
+			clean = clean and gap >= Sprint.LegMin and gap <= Sprint.LegMax
+		end
+	end
+	clean = clean and #course.points == Sprint.Checkpoints
+	routes[name] = true
+end
+local distinct = 0
+for _ in routes do
+	distinct += 1
+end
+check("200 weeks of routes stay on the roads", clean, string.format("%d to %d studs", shortest, longest))
+check("and hardly ever repeat", distinct > 195, distinct)
+check("medal times get stricter", Sprint.goal(2900, 3, 100) < Sprint.goal(2900, 2, 100) and Sprint.medalFor(2900, Sprint.goal(2900, 3, 100), 100) == 3 and Sprint.medalFor(2900, 1e5, 100) == 0)
+
 print("sounds")
 local missing = {}
 for name, def in R("SoundConfig") do

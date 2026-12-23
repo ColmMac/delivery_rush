@@ -10,6 +10,7 @@ local CityData = require(Shared.CityData)
 local DeliveryConfig = require(Shared.DeliveryConfig)
 local Format = require(Shared.Format)
 local RoadNetwork = require(Shared.RoadNetwork)
+local SprintConfig = require(Shared.SprintConfig)
 
 local Store = require(script.Parent.Parent.Store)
 
@@ -88,6 +89,13 @@ function Navigator.toDealership()
 end
 
 local function chooseTarget(): Target?
+	local sprint = Store.get("Sprint")
+	if sprint and sprint.active then
+		local points = SprintConfig.course(sprint.week).points
+		local p = points[sprint.next]
+		local name = if sprint.next == 1 then "Start line" elseif sprint.next == #points then "Finish" else `Checkpoint {sprint.next - 1}`
+		return { x = p.x, z = p.z, name = name, color = Color3.fromRGB(190, 110, 255), radius = SprintConfig.Radius }
+	end
 	if override then
 		return override
 	end
@@ -109,7 +117,7 @@ end
 local function refreshRoute()
 	local target, p = chooseTarget(), Navigator.position()
 	if target and p then
-		if override and (Vector2.new(p.X, p.Z) - Vector2.new(target.x, target.z)).Magnitude < target.radius then
+		if override and target == override and (Vector2.new(p.X, p.Z) - Vector2.new(target.x, target.z)).Magnitude < target.radius then
 			override = nil
 			return refreshRoute()
 		end
@@ -157,6 +165,9 @@ end
 function Navigator.start()
 	build()
 	Store.on("Delivery", function()
+		refreshRoute()
+	end)
+	Store.on("Sprint", function()
 		refreshRoute()
 	end)
 	local routeTimer, drawTimer = 0, 0

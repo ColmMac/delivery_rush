@@ -12,8 +12,8 @@ All work is on the branch `claude/quirky-galileo-oshn3j`. Nothing was merged to 
 
 | Area | New | Main changes |
 |---|---|---|
-| Server | `MilestoneService`, `ShiftService`, `LeaderboardService`, `FriendService`, `SightService`, `SelfTest` | saving, deliveries, economy, vehicles, raids, purchases |
-| Shared | `MilestoneConfig`, `CosmeticConfig`, `TrafficSignals`, `DayCycle`, `WalkPaths`, `SightConfig`, `Customers` | delivery, vehicle, reward, sound and depot settings, traffic paths, route finding |
+| Server | `MilestoneService`, `ShiftService`, `LeaderboardService`, `FriendService`, `SightService`, `SprintService`, `SelfTest` | saving, deliveries, economy, vehicles, raids, purchases |
+| Shared | `MilestoneConfig`, `CosmeticConfig`, `TrafficSignals`, `DayCycle`, `WalkPaths`, `SightConfig`, `SprintConfig`, `Customers` | delivery, vehicle, reward, sound and depot settings, traffic paths, route finding |
 | Client | `UI/Onboarding`, `World/Ambience`, `CarFinder`, `CityModels`, `DayNight`, `Pedestrians`, `Quality`, `src/first/Loading` | HUD, phone, showroom, controls, camera, effects, audio, traffic |
 | Tools | `tools/assets/landmarks.py`, `tools/economy/report.luau`, `tools/traffic/search.luau` | city, vehicle and audio generators, test engine |
 | Assets | 7 sounds, landmark and vehicle models with previews | rebuilt `City.rbxm`, `Vehicles.rbxm`, `Props.rbxm`, `build/DeliveryRush.rbxl` |
@@ -29,6 +29,7 @@ Full list: `git diff --stat 097d4ea`.
 - **Interface:** readable phone screens, one-tap next job, loading screen, hints for the controls in use, mute button.
 - **Progression:** nine lifetime milestones, earned paints and underglow, streak rewards, vehicle level gates.
 - **Playing together:** weekly leaderboard board at the spawn, 10% friend bonus.
+- **City Sprint:** a weekly time trial with medals set for the car you drive.
 - **Discovery and character:** 12 landmarks to find, and named customers who rate each drop.
 - **Slow devices:** scenery extras step down automatically.
 - **Feel:** crash, nitro, horn, coin and night sounds, controller rumble.
@@ -61,12 +62,12 @@ Full list: `git diff --stat 097d4ea`.
 | Check | Result |
 |---|---|
 | Rojo build, StyLua, Selene | Pass, no lint warnings |
-| `tests/world` (map, traffic, jobs, handling, pacing) | 55 of 55 |
-| `tests/integration` (real scripts in the imitation engine, including attacks on the remotes) | 144 of 144 |
+| `tests/world` (map, traffic, jobs, handling, pacing) | 58 of 58 |
+| `tests/integration` (real scripts in the imitation engine, including attacks on the remotes) | 152 of 152 |
 | Interface screenshots at 1280x720 and 844x390 | Looked at; approximate, drawn in a browser |
 | Blender renders of town and vehicles | Looked at; not Roblox lighting |
 
-The session began with 117 tests and ends with 199. **Not done:** Studio play, real multiplayer, real saving, purchases, frame rate, sound.
+The session began with 117 tests and ends with 210. **Not done:** Studio play, real multiplayer, real saving, purchases, frame rate, sound.
 
 ## 7. Needs testing in Studio
 

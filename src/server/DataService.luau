@@ -18,6 +18,7 @@ local CosmeticConfig = require(Shared.CosmeticConfig)
 local MilestoneConfig = require(Shared.MilestoneConfig)
 local PaintConfig = require(Shared.PaintConfig)
 local SightConfig = require(Shared.SightConfig)
+local SprintConfig = require(Shared.SprintConfig)
 local VehicleConfig = require(Shared.VehicleConfig)
 local VehicleStats = require(Shared.VehicleStats)
 local Config = GameConfig.Data
@@ -42,6 +43,7 @@ export type SaveData = {
 	depot: { couriers: number, banked: number, seen: number },
 	weekly: { week: number, earned: number }, -- leaderboard score
 	shiftBest: number, -- most drops in one Rush Shift
+	sprint: { week: number, best: number, medal: number }, -- City Sprint this week; best is in hundredths of a second
 	shiftReady: number, -- server time when the next Rush Shift may start
 	stats: { [string]: number }, -- lifetime totals used by milestones
 	milestones: { [string]: number }, -- tiers claimed
@@ -89,6 +91,7 @@ local function default(): SaveData
 		weekly = { week = 0, earned = 0 },
 		shiftBest = 0,
 		shiftReady = 0,
+		sprint = { week = 0, best = 0, medal = 0 },
 		stats = {},
 		milestones = {},
 		glows = {},
@@ -182,6 +185,9 @@ function DataService.reconcile(raw: any): SaveData
 		if SightConfig.ById[id] and found == true then
 			data.sights[id] = true
 		end
+	end
+	if type(raw.sprint) == "table" then
+		data.sprint = { week = whole(raw.sprint.week, 1e6), best = whole(raw.sprint.best, 1e6), medal = whole(raw.sprint.medal, #SprintConfig.Medals) }
 	end
 	if type(raw.weekly) == "table" then
 		data.weekly = { week = whole(raw.weekly.week, 1e6), earned = whole(raw.weekly.earned, 1e12) }
