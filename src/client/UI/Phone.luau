@@ -1,55 +1,78 @@
 --!strict
--- The delivery app: a phone that slides in from the right.
+-- The menu: one big window with six tabs, and the row of icon buttons on the main screen that opens it.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
+local TutorialConfig = require(ReplicatedStorage:WaitForChild("Shared").TutorialConfig)
+
 local Audio = require(script.Parent.Parent.Audio)
+local Net = require(script.Parent.Parent.Net)
 local Store = require(script.Parent.Parent.Store)
+local Icons = require(script.Parent.Icons)
 local Kit = require(script.Parent.Kit)
 local Pages = require(script.Parent.Pages)
 local C = Kit.Color
 
 local Phone = {}
-local TABS = { { "Jobs", "📦" }, { "Garage", "🚗" }, { "Depot", "🏢" }, { "Rewards", "🎁" }, { "Shop", "🛒" } }
+type Tab = { name: string, icon: string, color: Color3, key: string? }
+local TABS: { Tab } = {
+	{ name = "Jobs", icon = "box", color = C.blue, key = "Q" },
+	{ name = "Garage", icon = "car", color = C.orange, key = "G" },
+	{ name = "Rewards", icon = "gift", color = C.pink },
+	{ name = "Progress", icon = "trophy", color = Color3.fromRGB(240, 164, 20) },
+	{ name = "Depot", icon = "depot", color = C.purple },
+	{ name = "Shop", icon = "cart", color = C.accent },
+}
 
-local frame: Frame
+local window: Kit.Window
 local open = false
+local reported = false -- told the server this player found the menu
 local pages: { [string]: Frame } = {}
-local buttons: { [string]: TextButton } = {}
-local title: TextLabel
+local tabs: { [string]: TextButton } = {}
 local current = "Jobs"
-local launcher: TextButton
 
-local SHOWN = UDim2.new(1, -16, 0.5, 14)
-local HIDDEN = UDim2.new(1, 420, 0.5, 14)
+-- New players only get the buttons they can already use; the rest pop up as they play
+local function unlocked(name: string): boolean
+	local profile = Store.get("Profile")
+	return profile ~= nil and profile.deliveries >= TutorialConfig.MenuAfter[name]
+end
 
-function Phone.show(tab: string)
-	current = tab
-	title.Text = tab
-	for name, page in pages do
-		page.Visible = name == tab
-		buttons[name].TextTransparency = if name == tab then 0 else 0.45
-		buttons[name].BackgroundTransparency = if name == tab then 0 else 1
+function Phone.show(name: string)
+	current = name
+	for _, tab in TABS do
+		local active = tab.name == name
+		pages[tab.name].Visible = active
+		tabs[tab.name].BackgroundColor3 = if active then C.amber else C.bg
+		if active then
+			window.title.Text = tab.name
+			Icons.set(window.icon, tab.icon)
+			window.header[1].BackgroundColor3 = tab.color
+			window.header[2].BackgroundColor3 = tab.color:Lerp(Color3.new(), 0.1)
+			Kit.pop(window.icon, 0.5, 1, 0.35)
+		end
 	end
 end
 
 function Phone.open(tab: string?)
 	open = true
-	launcher.Visible = false
-	frame.Visible = true
+	Kit.panel("Phone", true)
+	Store.set("PhoneOpen", true) -- the showroom closes itself
 	Phone.show(tab or current)
-	Kit.tween(frame, 0.35, { Position = SHOWN })
+	window.open()
+	if not reported then
+		reported = true
+		task.spawn(function()
+			reported = Net.call("Milestone", "Phone")
+		end)
+	end
 end
 
 function Phone.close()
 	open = false
-	launcher.Visible = true
-	Kit.tween(frame, 0.3, { Position = HIDDEN })
-	task.delay(0.3, function()
-		if not open then
-			frame.Visible = false
-			pages[current].Visible = false -- hidden pages stop re-rendering
-		end
-	end)
+	Kit.panel("Phone", false)
+	Store.set("PhoneOpen", false)
+	window.close()
+	pages[current].Visible = false -- hidden pages stop re-rendering
 end
 
 function Phone.toggle(tab: string?)
@@ -61,44 +84,138 @@ function Phone.toggle(tab: string?)
 	end
 end
 
+function Phone.page(): string
+	return current
+end
+
 function Phone.isOpen(): boolean
 	return open
 end
 
-function Phone.start()
-	local gui = Kit.screen("Phone", 20)
-	title = Kit.label({ Text = "Jobs", Position = UDim2.fromOffset(20, 16), Size = UDim2.fromOffset(200, 28), TextSize = 24, Font = Kit.Black })
-	frame = Kit.new("Frame", {
-		Name = "Phone", AnchorPoint = Vector2.new(1, 0.5), Position = HIDDEN, Size = UDim2.fromOffset(336, 590), BackgroundColor3 = C.bg, Visible = false, Active = true, Parent = gui,
-	}, { Kit.corner(30), Kit.stroke(Color3.fromRGB(70, 80, 100), 3), title, Kit.scale() })
-	Kit.button({ Parent = frame, Text = "✕", Position = UDim2.new(1, -52, 0, 14), Size = UDim2.fromOffset(34, 32), BackgroundColor3 = C.raised, TextSize = 15 }, Phone.close)
+-- Red dot with an exclamation mark
+local function alert(parent: Instance, size: number): Frame
+	return Kit.new("Frame", {
+		Name = "Badge",
+		Parent = parent,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(1, -4, 0, 4),
+		Size = UDim2.fromOffset(size, size),
+		BackgroundColor3 = C.red,
+		Visible = false,
+		ZIndex = 5,
+	}, {
+		Kit.corner(size),
+		Kit.stroke(C.ink, 2),
+		Kit.label({ Text = "!", Size = UDim2.fromScale(1, 1), TextSize = size - 5, TextXAlignment = Enum.TextXAlignment.Center }),
+	})
+end
 
-	local bar = Kit.new("Frame", { Name = "Tabs", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(300, 52), BackgroundColor3 = C.card, Parent = frame }, { Kit.corner(18) })
+function Phone.start()
+	window = Kit.window(Kit.screen("Phone", 20), "Phone", C.blue, "box", Phone.close)
+	local alerts: { Frame } = {}
+
+	-- the icons sit down the left on a computer; on a phone they use the empty right-hand end of the top bar
+	local columns = if Kit.touch then #TABS else 2
+	local rail = Kit.new("Frame", {
+		Name = "Menu",
+		Parent = Kit.screen("Menu", 11),
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(if Kit.touch then 1 else 0, 0),
+		Size = UDim2.fromOffset(columns * 76, math.ceil(#TABS / columns) * 76),
+	}, { Kit.scale() })
+	Kit.onLayout(function(inset, scale)
+		rail.Position = if Kit.touch then UDim2.new(1, -10, 0, math.max(5, (inset - 66 * scale) / 2)) else UDim2.fromOffset(16, 12 + inset + 202 * scale)
+	end)
+
 	for i, tab in TABS do
-		local name = tab[1]
-		local page = Kit.new("Frame", { Name = name, BackgroundTransparency = 1, Position = UDim2.fromOffset(18, 56), Size = UDim2.new(1, -30, 1, -132), Visible = false, Parent = frame })
+		local name = tab.name
+		local page = Kit.new("Frame", { Name = name, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = false, Parent = window.body })
 		pages[name] = page
-		buttons[name] = Kit.new("TextButton", {
-			Parent = bar, Text = `{tab[2]}\n{name}`, TextSize = 11, BackgroundColor3 = C.raised, Position = UDim2.fromOffset(5 + (i - 1) * 58, 5), Size = UDim2.fromOffset(57, 42),
-		}, { Kit.corner(13) })
-		buttons[name].Activated:Connect(function()
-			Audio.play("Click")
+		tabs[name] = Kit.button({
+			Name = name,
+			Parent = window.frame,
+			Radius = 12,
+			ZIndex = 5,
+			Position = UDim2.fromOffset(276 + (i - 1) * 53, 7),
+			Size = UDim2.fromOffset(48, 44),
+		}, function()
 			Phone.show(name)
-		end);
+		end)
+		Kit.icon(tabs[name], tab.icon, 5, 1, 38, { ZIndex = 3 })
+
+		local button = Kit.button({
+			Name = name,
+			Parent = rail,
+			Radius = 16,
+			BackgroundColor3 = tab.color,
+			Size = UDim2.fromOffset(68, 66),
+			Position = UDim2.fromOffset((i - 1) % columns * 76 + 4, (i - 1) // columns * 76),
+		}, function()
+			Phone.toggle(name)
+		end)
+		Kit.icon(button, tab.icon, 8, -5, 52, { ZIndex = 3 })
+		Kit.label({
+			Parent = button,
+			Name = "Title",
+			Text = name,
+			TextSize = 15,
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.new(0, 0, 1, -3),
+			Size = UDim2.new(1, 0, 0, 18),
+			TextXAlignment = Enum.TextXAlignment.Center,
+			ZIndex = 4,
+		})
+		if tab.key and not Kit.touch then
+			Kit.new(
+				"Frame",
+				{ Parent = button, Name = "Key", Position = UDim2.fromOffset(-6, -6), Size = UDim2.fromOffset(22, 22), BackgroundColor3 = C.text, ZIndex = 5 },
+				{
+					Kit.corner(7),
+					Kit.stroke(C.ink, 2),
+					Kit.label({
+						Text = tab.key,
+						Outline = false,
+						TextColor3 = C.ink,
+						TextSize = 14,
+						Size = UDim2.fromScale(1, 1),
+						TextXAlignment = Enum.TextXAlignment.Center,
+					}),
+				}
+			)
+		end
+		if name == "Rewards" then
+			alerts = { alert(button, 24), alert(tabs[name], 20) }
+		end
 		(Pages :: any)[name](page, Phone)
 	end
 
-	-- launcher
-	local badge = Kit.new("Frame", { Name = "Badge", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -5, 0, 5), Size = UDim2.fromOffset(14, 14), BackgroundColor3 = C.red, Visible = false }, { Kit.corner(7) })
-	launcher = Kit.button({
-		Parent = gui, Text = if Kit.touch then "📱\nJobs" else "📱\nQ", TextSize = 17, BackgroundColor3 = C.bg, Radius = 18, AnchorPoint = Vector2.new(1, 0.5), ZIndex = 0,
-		Position = UDim2.new(1, -14, 0.5, if Kit.touch then -96 else 0), Size = UDim2.fromOffset(62, 66),
-	}, function()
-		Phone.toggle()
+	-- keeps the visible buttons together, and makes a new one jump out
+	local seen: { [string]: boolean }? = nil
+	Store.on("Profile", function()
+		local shown: { [string]: boolean }, count = {}, 0
+		for _, tab in TABS do
+			if unlocked(tab.name) then
+				shown[tab.name] = true
+				count += 1
+			end
+		end
+		local n = 0
+		for _, tab in TABS do
+			local button = rail:FindFirstChild(tab.name) :: TextButton
+			button.Visible = shown[tab.name] == true
+			tabs[tab.name].Visible = button.Visible
+			if button.Visible then
+				local column = if Kit.touch then columns - count + n else n % columns
+				button.Position = UDim2.fromOffset(column * 76 + 4, if Kit.touch then 0 else n // columns * 76)
+				n += 1
+				if seen and not seen[tab.name] then
+					Kit.pop(button, 0, 1, 0.6)
+				end
+			end
+		end
+		seen = shown
 	end)
-	Kit.stroke(C.accent, 2, 0.2).Parent = launcher
-	Kit.scale().Parent = launcher
-	badge.Parent = launcher
+
 	Store.on("Rewards", function(r)
 		local waiting = r.dailyClaimable
 		for _, quest in r.quests do
@@ -107,16 +224,24 @@ function Phone.start()
 		for _, m in r.playtime do
 			waiting = waiting or (r.playSeconds >= m.minutes * 60 and not m.claimed)
 		end
-		badge.Visible = waiting
+		for _, dot in alerts do
+			if waiting and not dot.Visible then
+				dot.Visible = true
+				Kit.pop(dot, 0, 1, 0.4)
+			end
+			dot.Visible = waiting
+		end
 	end)
 
 	UserInputService.InputBegan:Connect(function(input, processed)
-		if processed then
+		if processed or Store.get("Cutscene") then
 			return
 		end
 		if input.KeyCode == Enum.KeyCode.Q or input.KeyCode == Enum.KeyCode.ButtonY then
-			Phone.toggle()
-		elseif input.KeyCode == Enum.KeyCode.G then
+			if open or unlocked("Jobs") then
+				Phone.toggle(if open then nil else "Jobs")
+			end
+		elseif input.KeyCode == Enum.KeyCode.G and unlocked("Garage") then
 			Phone.toggle("Garage")
 		end
 	end)

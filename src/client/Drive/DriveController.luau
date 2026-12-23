@@ -2,6 +2,9 @@
 --[[
 	Runs the local player's car: reads input, casts the four suspension rays and feeds
 	Shared.VehicleDynamics into the chassis' VectorForce and Torque every physics frame.
+
+	The wheels also look a little way ahead. Kerbs are taller than the ground clearance of the low cars,
+	so without that the bumper would hit them like a wall; instead the suspension starts to climb early.
 ]]
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,6 +14,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local EventConfig = require(Shared.EventConfig)
 local Dynamics = require(Shared.VehicleDynamics)
+local RoadNetwork = require(Shared.RoadNetwork)
 local VehicleGeometry = require(Shared.VehicleGeometry)
 local VehicleStats = require(Shared.VehicleStats)
 
@@ -19,6 +23,13 @@ local Store = require(script.Parent.Parent.Store)
 
 local NITRO_SPEED, NITRO_ACCEL = 1.2, 1.7
 local NITRO_DRAIN, NITRO_REGEN, NITRO_DRIFT = 0.34, 0.035, 0.22
+-- letting go of a drift fires a short free boost; the longer the slide, the longer the boost
+local MINI_SPEED, MINI_ACCEL = 1.1, 2
+local MINI_MIN, MINI_FULL = 0.5, 2.5 -- seconds of drifting for the smallest and the biggest reward
+
+local LOOKAHEAD = 0.085 -- seconds
+local STEP_MIN, STEP_MAX = 0.08, 1.05 -- rises the wheels climb by themselves; anything taller is a wall
+local HOLD_TIME = 4 -- longest wait for missing ground to stream in
 
 local player = Players.LocalPlayer
 
@@ -28,7 +39,7 @@ export type Ride = {
 	seat: Seat,
 	id: string,
 	stats: any,
-	nitroStats: any,
+	live: any, -- stats with the current boost applied
 	wheelbase: number,
 	mounts: { Vector3 }, -- chassis space
 	rest: number,
@@ -36,15 +47,33 @@ export type Ride = {
 	turn: Torque,
 	state: Dynamics.State,
 	params: RaycastParams,
+	height: number, -- of the chassis centre above the road at rest
+	clearance: number,
+	overhang: { number }, -- bumper beyond the front and rear axles
+	ground: { number }, -- eased road height under each wheel, NaN when it is off the ground
+	missing: { number }, -- seconds since each wheel's ray last hit
+	safeY: number, -- road height when the car was last standing on it
+	landed: boolean,
+	held: number,
+	rescue: boolean,
+	expected: Vector3?, -- velocity the last step should have led to
+	boost: number, -- eased nitro, 0 to 1
+	mini: number, -- eased drift boost
+	miniTime: number,
+	driftTime: number,
 }
 
 local DriveController = {}
 DriveController.ride = nil :: Ride?
-DriveController.telemetry = { forwardSpeed = 0, sideSpeed = 0, grounded = 0, steerAngle = 0, slip = 0 } :: Dynamics.Telemetry
+DriveController.telemetry = Dynamics.newTelemetry()
 DriveController.drops = { 0, 0, 0, 0 } -- wheel travel below ride height, for the animator
 DriveController.nitro = 1
 DriveController.nitroActive = false
 DriveController.throttle = 0
+DriveController.steer = 0 -- eased, -1 to 1
+DriveController.driftCharge = 0 -- 0 to 1 while a drift boost builds up
+DriveController.miniBoost = false -- the drift boost is firing
+DriveController.impact = 0 -- strength of the latest knock, 0 to 1; the camera uses it up
 
 local listeners: { (Ride?) -> () } = {}
 function DriveController.onChanged(callback: (Ride?) -> ())
@@ -80,14 +109,26 @@ function DriveController.addNitro(amount: number)
 	DriveController.nitro = math.clamp(DriveController.nitro + amount, 0, 1)
 end
 
-local function resolve(id: string): (any, any)
+local function resolve(id: string): any
 	local profile = Store.get("Profile")
 	local stats = VehicleStats.effective(id, profile and profile.upgrades and profile.upgrades[id])
 	stats.grip *= wet
-	local nitroStats = table.clone(stats)
-	nitroStats.topSpeed *= NITRO_SPEED
-	nitroStats.accel *= NITRO_ACCEL
-	return stats, nitroStats
+	return stats
+end
+
+local NONE = 0 / 0 -- no road height known
+local function settle(ride: Ride)
+	ride.state = Dynamics.newState()
+	ride.ground, ride.missing = { NONE, NONE, NONE, NONE }, { 1, 1, 1, 1 }
+	ride.landed, ride.held, ride.rescue, ride.expected = false, 0, false, nil
+	ride.boost, ride.mini, ride.miniTime, ride.driftTime = 0, 0, 0, 0
+	DriveController.nitroActive, DriveController.miniBoost = false, false
+	DriveController.driftCharge, DriveController.impact = 0, 0
+	DriveController.throttle, DriveController.steer = 0, 0
+	DriveController.telemetry = Dynamics.newTelemetry()
+	for i = 1, 4 do
+		DriveController.drops[i] = 0
+	end
 end
 
 local function begin(model: Model, seat: Seat): Ride?
@@ -95,7 +136,8 @@ local function begin(model: Model, seat: Seat): Ride?
 	local chassis = model:FindFirstChild("Chassis") :: BasePart?
 	local drive = chassis and chassis:FindFirstChild("Drive")
 	local turn = chassis and chassis:FindFirstChild("Turn")
-	if type(id) ~= "string" or not chassis or not drive or not turn then
+	local city = Workspace:FindFirstChild("City")
+	if type(id) ~= "string" or not chassis or not drive or not turn or not city then
 		return nil -- still streaming in; try again next frame
 	end
 	local g = VehicleGeometry[id]
@@ -108,14 +150,42 @@ local function begin(model: Model, seat: Seat): Ride?
 		end
 	end
 	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { Workspace:FindFirstChild("Vehicles") :: Instance, player.Character :: Instance }
-	local stats, nitroStats = resolve(id)
-	return {
-		model = model, chassis = chassis, seat = seat, id = id, stats = stats, nitroStats = nitroStats,
-		wheelbase = g.axles[2] - g.axles[1], mounts = mounts, rest = rest,
-		drive = drive :: VectorForce, turn = turn :: Torque, state = Dynamics.newState(), params = params,
+	-- only the town holds a car up: not people, crates or effects
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { city }
+	params.RespectCanCollide = true
+	local stats = resolve(id)
+	local ride: Ride = {
+		model = model,
+		chassis = chassis,
+		seat = seat,
+		id = id,
+		stats = stats,
+		live = table.clone(stats),
+		wheelbase = g.axles[2] - g.axles[1],
+		mounts = mounts,
+		rest = rest,
+		drive = drive :: VectorForce,
+		turn = turn :: Torque,
+		state = Dynamics.newState(),
+		params = params,
+		height = -toChassis.Y,
+		clearance = g.clearance,
+		overhang = { g.axles[1] - g.front, g.back - g.axles[2] },
+		ground = {},
+		missing = {},
+		safeY = model:GetPivot().Y,
+		landed = false,
+		held = 0,
+		rescue = false,
+		expected = nil,
+		boost = 0,
+		mini = 0,
+		miniTime = 0,
+		driftTime = 0,
 	}
+	settle(ride)
+	return ride
 end
 
 local function currentSeat(): (Model?, Seat?)
@@ -129,55 +199,200 @@ local function currentSeat(): (Model?, Seat?)
 	return nil, nil
 end
 
+local normals = { Vector3.yAxis, Vector3.yAxis, Vector3.yAxis, Vector3.yAxis }
+
+-- Road height the suspension should follow at one wheel, or nil when there is nothing to stand on.
+-- Steps are turned into short ramps, and a ray that slips through a seam is ignored.
+local function follow(ride: Ride, i: number, origin: Vector3, up: Vector3, travel: Vector3, dt: number): number?
+	local reach = ride.rest + Dynamics.RayTravel
+	local hit = Workspace:Raycast(origin, -up * reach, ride.params)
+	local last = ride.ground[i]
+	local known = last == last
+	ride.missing[i] = if hit then 0 else ride.missing[i] + dt
+	DriveController.drops[i] = math.clamp((if hit then hit.Distance else reach) - ride.rest, -0.7, Dynamics.RayTravel * 0.6)
+	local goal: number
+	if hit then
+		goal = hit.Position.Y
+		normals[i] = hit.Normal
+	elseif known and ride.missing[i] < 0.05 then
+		goal = last
+	else
+		ride.ground[i] = NONE
+		return nil
+	end
+	local speed = travel.Magnitude
+	if speed > 3 then
+		local way = travel / speed
+		local overhang = ride.overhang[if i <= 2 then 1 else 2]
+		if (way:Dot(ride.chassis.CFrame.LookVector) > 0) ~= (i <= 2) then
+			overhang = 0
+		end
+		local ahead = Workspace:Raycast(origin + way * (overhang + 0.6 + speed * LOOKAHEAD), Vector3.new(0, -reach, 0), ride.params)
+		local rise = if ahead then ahead.Position.Y - goal else 0
+		if rise > STEP_MIN and rise < STEP_MAX then
+			goal += rise + math.clamp(0.8 - ride.clearance, 0, 0.2)
+		end
+	end
+	if known then
+		local rate = (if goal > last then 11 else 9) + speed * 0.05
+		goal = last + math.clamp(goal - last, -rate * dt, rate * dt)
+	end
+	ride.ground[i] = goal
+	return goal
+end
+
+--[[
+	Safety net for ground that is missing or already above us. Never acts in normal driving: either the
+	centre of the car has to be inside the road, or there is no ground at all where there must be some.
+	Returns true when it has taken over this step.
+]]
+local function rescue(ride: Ride, com: Vector3, velocity: Vector3, mass: number, grounded: number, dt: number): boolean
+	local chassis = ride.chassis
+	if grounded == 0 or com.Y < ride.safeY + 0.6 then
+		-- start just above the last good road height, so bridges and canopies overhead are not mistaken for ground
+		local from = Vector3.new(com.X, math.max(com.Y, ride.safeY + 1.2), com.Z)
+		local below = Workspace:Raycast(from, Vector3.new(0, -60, 0), ride.params)
+		if below then
+			ride.held = 0
+			local target = below.Position.Y + ride.height
+			if com.Y < below.Position.Y + 0.15 then
+				ride.rescue = true
+			end
+			if ride.rescue and com.Y < target - 0.1 then
+				local lift = (target - com.Y) * (1 - math.exp(-9 * dt)) + 2 * dt
+				chassis.CFrame += Vector3.new(0, math.min(lift, target - com.Y), 0)
+				chassis.AssemblyLinearVelocity = Vector3.new(velocity.X, 0, velocity.Z)
+				ride.drive.Force, ride.turn.Torque = Vector3.new(0, mass * Workspace.Gravity, 0), Vector3.zero
+				ride.expected = nil
+				return true
+			end
+		elseif ride.held < HOLD_TIME and (not ride.landed or RoadNetwork.snap(com.X, com.Z).off < 24) then
+			-- the road has not streamed in yet: wait where we are instead of falling through the world
+			ride.held += dt
+			local pull = Vector3.new(0, (ride.safeY + ride.height - com.Y) * 30, 0) - velocity * 8
+			ride.drive.Force = (pull + Vector3.new(0, Workspace.Gravity, 0)) * mass
+			ride.turn.Torque = Vector3.zero
+			ride.expected = nil
+			return true
+		end
+	end
+	ride.rescue = false
+	return false
+end
+
+-- Nitro and drift boost, eased so neither starts nor stops with a jolt
+local function boost(ride: Ride, input: Input.Reading, dt: number)
+	local telemetry = DriveController.telemetry
+	local moving = telemetry.forwardSpeed
+	local size = ride.stats.nitroSize
+	local nitro = input.nitro and input.throttle > 0 and DriveController.nitro > 0.01 and moving > 5
+	local sliding = telemetry.slip > 0.35 and moving > 30
+	DriveController.nitro = math.clamp(
+		DriveController.nitro
+			+ dt / size * (if nitro then -NITRO_DRAIN elseif sliding then NITRO_DRIFT else NITRO_REGEN) * (if overdrive and not nitro then 2 else 1),
+		0,
+		1
+	)
+	DriveController.nitroActive = nitro
+
+	if telemetry.drifting then
+		if moving > 25 and math.abs(telemetry.slideAngle) > 0.15 then
+			ride.driftTime += dt
+		end
+	elseif ride.driftTime > 0 and telemetry.grounded > 0 then
+		local reward = math.clamp((ride.driftTime - MINI_MIN) / (MINI_FULL - MINI_MIN), 0, 1)
+		if ride.driftTime > MINI_MIN and input.throttle > 0 and moving > 25 then
+			ride.miniTime = 0.45 + 0.85 * reward
+			DriveController.addNitro(0.04 + 0.1 * reward)
+		end
+		ride.driftTime = 0
+	end
+	DriveController.driftCharge = math.clamp(ride.driftTime / MINI_FULL, 0, 1)
+	ride.miniTime = if input.throttle > 0 then math.max(0, ride.miniTime - dt) else 0
+	DriveController.miniBoost = ride.miniTime > 0
+
+	ride.boost += ((if nitro then 1 else 0) - ride.boost) * (1 - math.exp(-(if nitro then 14 else 5) * dt))
+	ride.mini += ((if ride.miniTime > 0 then 1 else 0) - ride.mini) * (1 - math.exp(-(if ride.miniTime > 0 then 14 else 5) * dt))
+	local live, stats = ride.live, ride.stats
+	live.steerTop = stats.topSpeed
+	live.topSpeed = stats.topSpeed * math.max(1 + (NITRO_SPEED - 1) * ride.boost, 1 + (MINI_SPEED - 1) * ride.mini)
+	live.accel = stats.accel * math.max(1 + (NITRO_ACCEL - 1) * ride.boost, 1 + (MINI_ACCEL - 1) * ride.mini)
+end
+
+local mounts: { Vector3 } = {}
 local function simulate(ride: Ride, dt: number)
 	local chassis = ride.chassis
 	if chassis.Anchored then
+		-- the server is moving us
 		ride.drive.Force, ride.turn.Torque = Vector3.zero, Vector3.zero
-		return -- the server is moving us
+		settle(ride)
+		ride.safeY = ride.model:GetPivot().Y
+		return
 	end
+	dt = math.clamp(dt, 1 / 240, 1 / 20)
 	local input = Input.read()
 	local cf = chassis.CFrame
 	local com = chassis.AssemblyCenterOfMass
+	local velocity = chassis.AssemblyLinearVelocity
 	local mass = chassis.AssemblyMass
 	local s = chassis.Size
 	local up = cf.UpVector
 
-	local mounts, contacts = {}, {}
+	-- anything the car's own forces did not cause is a knock: a wall, traffic, a heavy landing
+	local expected = ride.expected
+	if expected then
+		local jolt = (velocity - expected).Magnitude
+		if jolt > 9 then
+			DriveController.impact = math.max(DriveController.impact, math.clamp((jolt - 5) / 60, 0, 1))
+		end
+	end
+
+	local contacts, grounded, road = {}, 0, 0
 	local reach = ride.rest + Dynamics.RayTravel
+	local travel = Vector3.new(velocity.X, 0, velocity.Z)
 	for i, mount in ride.mounts do
 		local origin = cf * mount
 		mounts[i] = cf:VectorToObjectSpace(origin - com)
-		local hit = Workspace:Raycast(origin, -up * reach, ride.params)
-		if hit then
-			contacts[i] = { distance = hit.Distance, normal = hit.Normal }
+		local y = if up.Y > 0.3 then follow(ride, i, origin, up, travel, dt) else nil
+		if y then
+			local distance = (origin.Y - y) / up.Y
+			if distance < reach then
+				contacts[i] = { distance = math.max(distance, 0), normal = normals[i] }
+				grounded += 1
+				road += y
+			end
 		end
-		DriveController.drops[i] = math.clamp((if hit then hit.Distance else reach) - ride.rest, -0.7, Dynamics.RayTravel * 0.6)
+	end
+	if grounded >= 3 then
+		ride.safeY, ride.landed = road / grounded, true
+	end
+	if rescue(ride, com, velocity, mass, grounded, dt) then
+		DriveController.telemetry = Dynamics.newTelemetry()
+		return
 	end
 
-	local moving = DriveController.telemetry.forwardSpeed
-	local boosting = input.nitro and input.throttle > 0 and DriveController.nitro > 0.01 and moving > 5
-	local size = ride.stats.nitroSize
-	local drifting = DriveController.telemetry.slip > 0.35 and moving > 30
-	DriveController.nitro = math.clamp(DriveController.nitro
-		+ dt / size * (if boosting then -NITRO_DRAIN elseif drifting then NITRO_DRIFT else NITRO_REGEN) * (if overdrive and not boosting then 2 else 1), 0, 1)
-	DriveController.nitroActive = boosting
+	boost(ride, input, dt)
 	DriveController.throttle = input.throttle
+	local airTime = ride.state.airTime
+	if grounded > 0 and airTime > 0.2 and velocity.Y < -18 then
+		DriveController.impact = math.max(DriveController.impact, math.clamp(-velocity.Y / 110, 0, 0.6))
+	end
 
-	local force, torque, telemetry = Dynamics.step(
-		if boosting then ride.nitroStats else ride.stats, ride.wheelbase, mounts, ride.rest,
-		{
-			cframe = cf.Rotation + com,
-			velocity = chassis.AssemblyLinearVelocity,
-			angularVelocity = chassis.AssemblyAngularVelocity,
-			mass = mass,
-			inertia = Vector3.new(s.Y ^ 2 + s.Z ^ 2, s.X ^ 2 + s.Z ^ 2, s.X ^ 2 + s.Y ^ 2) * (mass / 12),
-		},
-		input, contacts, ride.state, math.clamp(dt, 1 / 240, 1 / 20)
-	)
+	local force, torque, telemetry = Dynamics.step(ride.live, ride.wheelbase, mounts, ride.rest, {
+		cframe = cf.Rotation + com,
+		velocity = velocity,
+		angularVelocity = chassis.AssemblyAngularVelocity,
+		mass = mass,
+		inertia = Vector3.new(s.Y ^ 2 + s.Z ^ 2, s.X ^ 2 + s.Z ^ 2, s.X ^ 2 + s.Y ^ 2) * (mass / 12),
+	}, input, contacts, ride.state, dt)
 	ride.drive.Force = force
 	ride.turn.Torque = torque
+	ride.expected = velocity + (force / mass - Vector3.new(0, Workspace.Gravity, 0)) * dt
+	DriveController.steer = ride.state.steer
 	DriveController.telemetry = telemetry
 end
+
+DriveController.setCharacterControls = setCharacterControls
 
 function DriveController.start()
 	RunService.PreSimulation:Connect(function(dt)
@@ -185,8 +400,7 @@ function DriveController.start()
 		local ride = DriveController.ride
 		if ride and ride.model ~= model then
 			DriveController.ride = nil
-			DriveController.nitroActive = false
-			DriveController.telemetry = { forwardSpeed = 0, sideSpeed = 0, grounded = 0, steerAngle = 0, slip = 0 }
+			settle(ride)
 			ride = nil
 			task.spawn(setCharacterControls, true)
 			for _, listener in listeners do
@@ -212,14 +426,16 @@ function DriveController.start()
 		overdrive = profile.passes ~= nil and profile.passes.Overdrive == true
 		local ride = DriveController.ride
 		if ride then
-			ride.stats, ride.nitroStats = resolve(ride.id)
+			ride.stats = resolve(ride.id)
+			ride.live = table.clone(ride.stats)
 		end
 	end)
 	Store.on("TownEvent", function(event)
 		wet = if event and event.kind == "Rain" then EventConfig.Town.Rain.grip else 1
 		local ride = DriveController.ride
 		if ride then
-			ride.stats, ride.nitroStats = resolve(ride.id)
+			ride.stats = resolve(ride.id)
+			ride.live = table.clone(ride.stats)
 		end
 	end)
 end

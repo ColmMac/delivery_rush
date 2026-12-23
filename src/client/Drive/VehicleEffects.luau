@@ -1,5 +1,11 @@
 --!strict
--- Cosmetics for every nearby car: spinning and steering wheels, brake lights, engine and tyre audio.
+--[[
+	Cosmetics for every nearby car: spinning and steering wheels, brake lights, tyre smoke, skid marks,
+	exhaust flames, drift sparks and audio, plus hiding drivers who sit behind opaque windows.
+
+	All instances are made once per car and then only switched on and off. Parked and distant cars cost
+	next to nothing.
+]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -14,32 +20,55 @@ local DriveController = require(script.Parent.DriveController)
 local VehicleEffects = {}
 local WHEELS = { "FL", "FR", "RL", "RR" } -- same order as DriveController's mounts
 local RANGE = 280
+local DETAIL = 170 -- smoke, marks and flames stop here
+local BRAKE_ON, BRAKE_OFF = Color3.fromRGB(255, 40, 30), Color3.fromRGB(150, 32, 30)
+local SPARKS = { ColorSequence.new(Color3.fromRGB(110, 200, 255)), ColorSequence.new(Color3.fromRGB(255, 170, 60)) } -- small and full drift boost
 
+type Switch = ParticleEmitter | Trail
 type Rig = {
 	model: Model,
 	chassis: BasePart,
+	seat: Seat?,
 	hubs: { Weld },
 	rest: { CFrame },
+	drops: { number },
 	brakes: { BasePart },
+	braking: boolean,
 	engine: Sound,
 	accelerate: Sound,
 	skid: Sound,
 	spin: number,
 	steer: number,
 	id: string,
-	flame: ParticleEmitter?,
-	smoke: { ParticleEmitter },
+	contacts: { { Attachment } }, -- per rear tyre, the points that sit on the road
+	contactY: number,
+	smoke: { Switch },
+	marks: { Switch },
+	sparks: { Switch },
+	flames: { Switch },
+	sparkTier: number,
+	smoking: boolean,
+	marking: boolean,
+	sparking: boolean,
+	burning: boolean,
+	parked: boolean,
 }
 local rigs: { [Instance]: Rig } = {}
+local pending: { [Instance]: boolean } = {} -- cars whose parts are still arriving
 
-local function emitter(parent: BasePart, props: { [string]: any }): ParticleEmitter
-	local e = Instance.new("ParticleEmitter")
+local function make(class: string, parent: Instance, props: { [string]: any }): any
+	local object = Instance.new(class)
 	for name, value in props do
-		(e :: any)[name] = value
+		(object :: any)[name] = value
 	end
-	e.Enabled = false
-	e.Parent = parent
-	return e
+	object.Parent = parent
+	return object
+end
+
+local function switch(list: { Switch }, on: boolean)
+	for _, object in list do
+		(object :: any).Enabled = on
+	end
 end
 
 local function build(model: Model): Rig?
@@ -50,7 +79,8 @@ local function build(model: Model): Rig?
 	if type(id) ~= "string" or not chassis or not wheels or not body then
 		return nil
 	end
-	local hubs, rest, smoke = {}, {}, {}
+	local g = VehicleGeometry[id]
+	local hubs, rest = {}, {}
 	for i, name in WHEELS do
 		local wheel = wheels:FindFirstChild(name)
 		local tyre = wheel and wheel:FindFirstChild("Tyre")
@@ -59,25 +89,96 @@ local function build(model: Model): Rig?
 			return nil
 		end
 		hubs[i], rest[i] = hub :: Weld, hub:GetAttribute("Rest") :: any
-		if i > 2 then
-			table.insert(smoke, emitter(tyre :: BasePart, {
-				Texture = "rbxasset://textures/particles/smoke_main.dds", Rate = 26, Lifetime = NumberRange.new(0.5, 0.9), Speed = NumberRange.new(1, 4), SpreadAngle = Vector2.new(40, 40),
-				Color = ColorSequence.new(Color3.fromRGB(225, 228, 232)), Transparency = NumberSequence.new(0.55, 1),
-				Size = NumberSequence.new(1.6, 5), Rotation = NumberRange.new(0, 360),
-			}))
-		end
 	end
+
+	local contacts, smoke, marks, sparks, flames = {}, {}, {}, {}, {}
+	for i = 3, 4 do
+		local at = rest[i].Position - Vector3.new(0, g.wheel / 2, 0)
+		local contact = make("Attachment", chassis, { Name = "TyreContact", Position = at })
+		table.insert(
+			smoke,
+			make("ParticleEmitter", contact, {
+				Texture = "rbxasset://textures/particles/smoke_main.dds",
+				Enabled = false,
+				Rate = 24,
+				Lifetime = NumberRange.new(0.5, 1),
+				Speed = NumberRange.new(2, 5),
+				SpreadAngle = Vector2.new(35, 35),
+				Color = ColorSequence.new(Color3.fromRGB(228, 230, 234)),
+				Transparency = NumberSequence.new(0.5, 1),
+				Drag = 2,
+				Acceleration = Vector3.new(0, 3, 0),
+				Size = NumberSequence.new(1.4 * g.tyre, 6),
+				Rotation = NumberRange.new(0, 360),
+				RotSpeed = NumberRange.new(-40, 40),
+			})
+		)
+		table.insert(
+			sparks,
+			make("ParticleEmitter", contact, {
+				Texture = "rbxasset://textures/particles/sparkles_main.dds",
+				Enabled = false,
+				Rate = 32,
+				Lifetime = NumberRange.new(0.2, 0.4),
+				Speed = NumberRange.new(9, 17),
+				SpreadAngle = Vector2.new(50, 50),
+				Color = SPARKS[1],
+				Transparency = NumberSequence.new(0, 1),
+				LightEmission = 1,
+				Acceleration = Vector3.new(0, -40, 0),
+				Size = NumberSequence.new(0.7, 0.1),
+			})
+		)
+		-- a trail stretched across the tyre lies flat on the road; the engine recycles its segments
+		local half = Vector3.new(g.tyre * 0.42, 0, 0)
+		local inner = make("Attachment", chassis, { Name = "MarkInner", Position = at - half })
+		local outer = make("Attachment", chassis, { Name = "MarkOuter", Position = at + half })
+		table.insert(contacts, { contact, inner, outer })
+		table.insert(
+			marks,
+			make("Trail", chassis, {
+				Attachment0 = inner,
+				Attachment1 = outer,
+				Enabled = false,
+				FaceCamera = false,
+				Lifetime = 4,
+				MinLength = 0.7,
+				LightInfluence = 1,
+				MaxLength = 160,
+				Color = ColorSequence.new(Color3.fromRGB(18, 18, 20)),
+				Transparency = NumberSequence.new(0.35, 1),
+			})
+		)
+	end
+	local pivot = chassis.CFrame:ToObjectSpace(model:GetPivot())
+	for _, side in { -1, 1 } do
+		local pipe = make("Attachment", chassis, { Name = "Exhaust", CFrame = pivot * CFrame.new(side * g.width * 0.25, g.clearance + 0.35, g.back + 0.1) })
+		table.insert(
+			flames,
+			make("ParticleEmitter", pipe, {
+				Texture = "rbxasset://textures/particles/fire_main.dds",
+				Enabled = false,
+				Rate = 60,
+				Lifetime = NumberRange.new(0.1, 0.2),
+				Speed = NumberRange.new(10, 18),
+				EmissionDirection = Enum.NormalId.Back,
+				SpreadAngle = Vector2.new(6, 6),
+				Color = ColorSequence.new(Color3.fromRGB(110, 200, 255), Color3.fromRGB(255, 140, 50)),
+				LightEmission = 1,
+				LockedToPart = true,
+				Size = NumberSequence.new(1.25, 0.15),
+				Transparency = NumberSequence.new(0.05, 1),
+				Rotation = NumberRange.new(0, 360),
+			})
+		)
+	end
+
 	local brakes = {}
 	for _, part in body:GetChildren() do
 		if part.Name == "BrakeLight" then
 			table.insert(brakes, part :: BasePart)
 		end
 	end
-	local flame = #brakes > 0 and emitter(brakes[1], {
-		Texture = "rbxasset://textures/particles/fire_main.dds", Rate = 70, Lifetime = NumberRange.new(0.12, 0.22), Speed = NumberRange.new(8, 14), EmissionDirection = Enum.NormalId.Back,
-		Color = ColorSequence.new(Color3.fromRGB(96, 190, 255), Color3.fromRGB(255, 150, 60)), LightEmission = 1,
-		Size = NumberSequence.new(1.3, 0.2), Transparency = NumberSequence.new(0.1, 1),
-	}) or nil
 	local function loop(name: string): Sound
 		local sound = Audio.create(name, chassis :: BasePart)
 		sound.RollOffMaxDistance = 220
@@ -89,36 +190,137 @@ local function build(model: Model): Rig?
 		return sound
 	end
 	return {
-		model = model, chassis = chassis, hubs = hubs, rest = rest, brakes = brakes, id = id, spin = 0, steer = 0,
-		engine = loop("Engine"), accelerate = loop("Accelerate"), skid = loop("Skid"), flame = flame, smoke = smoke,
+		model = model,
+		chassis = chassis,
+		seat = model:FindFirstChild("Seat") :: Seat?,
+		hubs = hubs,
+		rest = rest,
+		drops = { 0, 0, 0, 0 },
+		brakes = brakes,
+		braking = false,
+		id = id,
+		spin = 0,
+		steer = 0,
+		engine = loop("Engine"),
+		accelerate = loop("Accelerate"),
+		skid = loop("Skid"),
+		contacts = contacts,
+		contactY = rest[3].Position.Y - g.wheel / 2 + 0.1,
+		smoke = smoke,
+		marks = marks,
+		sparks = sparks,
+		flames = flames,
+		sparkTier = 1,
+		smoking = false,
+		marking = false,
+		sparking = false,
+		burning = false,
+		parked = false,
 	}
 end
 
-local function animate(rig: Rig, dt: number, cameraPosition: Vector3)
+local function quiet(rig: Rig)
+	if rig.smoking or rig.marking or rig.sparking or rig.burning then
+		rig.smoking, rig.marking, rig.sparking, rig.burning = false, false, false, false
+		switch(rig.smoke, false)
+		switch(rig.marks, false)
+		switch(rig.sparks, false)
+		switch(rig.flames, false)
+	end
+end
+
+local function effects(rig: Rig, mine: boolean, speed: number, sideways: number, grounded: boolean)
+	local telemetry = DriveController.telemetry
+	local drifting = mine and telemetry.drifting
+	local fast = math.abs(speed)
+	local skidding = grounded and (drifting or (sideways > 9 and fast > 10))
+	local hard, launching = skidding and (drifting or sideways > 13), false
+	if mine and grounded and not skidding then
+		-- strong cars light up their tyres off the line, and anything locks up under the handbrake
+		launching = DriveController.throttle > 0.9
+			and speed > 0.5
+			and speed < 24
+			and DriveController.ride ~= nil
+			and (DriveController.ride :: any).stats.accel > 58
+		hard = launching or (DriveController.ride ~= nil and (DriveController.ride :: any).state.loose > 0.6 and speed > 25)
+	end
+	local smoking = skidding or launching
+	if smoking ~= rig.smoking then
+		rig.smoking = smoking
+		switch(rig.smoke, smoking)
+	end
+	if hard ~= rig.marking then
+		rig.marking = hard
+		switch(rig.marks, hard)
+	end
+	if smoking or hard then
+		for i, points in rig.contacts do -- keep them on the road as the body leans
+			for _, point in points do
+				local at = point.Position
+				point.Position = Vector3.new(at.X, rig.contactY - rig.drops[i + 2], at.Z)
+			end
+		end
+	end
+	local charge = if mine then DriveController.driftCharge else 0
+	local sparking = charge > 0.2
+	if sparking ~= rig.sparking then
+		rig.sparking = sparking
+		switch(rig.sparks, sparking)
+	end
+	local tier = if charge >= 1 then 2 else 1
+	if sparking and tier ~= rig.sparkTier then
+		rig.sparkTier = tier
+		for _, spark in rig.sparks do
+			(spark :: any).Color = SPARKS[tier]
+		end
+	end
+	local burning = mine and (DriveController.nitroActive or DriveController.miniBoost)
+	if burning ~= rig.burning then
+		rig.burning = burning
+		switch(rig.flames, burning)
+	end
+	rig.skid.Volume = if skidding then math.clamp(math.max(sideways, if drifting then 18 else 0) / 60, 0.1, 0.4) else 0
+end
+
+-- Returns false when the car is too far away to bother with
+local function animate(rig: Rig, dt: number, cameraPosition: Vector3): boolean
 	local chassis = rig.chassis
 	local cf = chassis.CFrame
-	if (cf.Position - cameraPosition).Magnitude > RANGE then
-		return
+	local away = (cf.Position - cameraPosition).Magnitude
+	if away > RANGE then
+		quiet(rig)
+		return false
 	end
+	local anchored = chassis.Anchored
+	if anchored and rig.parked then
+		return true -- nothing on a parked car moves
+	end
+	rig.parked = anchored
 	local g = VehicleGeometry[rig.id]
 	local stats = VehicleConfig.ById[rig.id]
 	local ride = DriveController.ride
 	local mine = ride ~= nil and ride.model == rig.model
-	local velocity = if chassis.Anchored then Vector3.zero else chassis.AssemblyLinearVelocity
+	local velocity = if anchored then Vector3.zero else chassis.AssemblyLinearVelocity
 	local speed = velocity:Dot(cf.LookVector)
 	local sideways = math.abs(velocity:Dot(cf.RightVector))
 
 	local steer = 0
 	if mine then
 		steer = DriveController.telemetry.steerAngle
+		if DriveController.telemetry.drift > 0 then -- front wheels point down the road in a slide
+			steer = math.clamp(steer - DriveController.telemetry.slideAngle * DriveController.telemetry.drift, -0.7, 0.7)
+		end
 	elseif math.abs(speed) > 4 then
 		steer = math.clamp(math.atan(-chassis.AssemblyAngularVelocity.Y * (g.axles[2] - g.axles[1]) / speed), -0.6, 0.6)
 	end
-	rig.steer += (steer - rig.steer) * math.min(1, dt * 14)
+	rig.steer = if anchored then 0 else rig.steer + (steer - rig.steer) * (1 - math.exp(-16 * dt))
 	rig.spin = (rig.spin + speed / (g.wheel / 2) * dt) % (2 * math.pi)
+	local follow = 1 - math.exp(-30 * dt) -- a wheel rolls over a kerb, it does not teleport onto it
 	for i, hub in rig.hubs do
 		local rest = rig.rest[i]
-		local drop = if mine then DriveController.drops[i] else 0
+		local drop = if mine and not anchored then DriveController.drops[i] else 0
+		drop = if anchored then 0 else rig.drops[i] + (drop - rig.drops[i]) * follow
+		rig.drops[i] = drop
 		hub.C0 = CFrame.new(rest.Position - Vector3.new(0, drop, 0))
 			* CFrame.Angles(0, if i <= 2 then -rig.steer else 0, 0)
 			* CFrame.Angles(-rig.spin, 0, 0)
@@ -127,51 +329,106 @@ local function animate(rig: Rig, dt: number, cameraPosition: Vector3)
 
 	local throttle = if mine then DriveController.throttle else 0.5
 	local braking = mine and throttle < 0 and speed > 2
-	for _, light in rig.brakes do
-		light.Color = if braking then Color3.fromRGB(255, 40, 30) else Color3.fromRGB(150, 32, 30)
+	if braking ~= rig.braking then
+		rig.braking = braking
+		for _, light in rig.brakes do
+			light.Color = if braking then BRAKE_ON else BRAKE_OFF
+		end
 	end
-	local skidding = sideways > 9 and math.abs(speed) > 10
-	for _, smoke in rig.smoke do
-		smoke.Enabled = skidding
-	end
-	if rig.flame then
-		rig.flame.Enabled = mine and DriveController.nitroActive
+	if away < DETAIL and not anchored then
+		effects(rig, mine, speed, sideways, not mine or DriveController.telemetry.grounded >= 2)
+	else
+		quiet(rig)
+		rig.skid.Volume = 0
 	end
 
 	-- engine note climbs through fake gears
-	local occupied = not chassis.Anchored
 	local fraction = math.clamp(math.abs(speed) / stats.topSpeed, 0, 1)
 	local gear = fraction * stats.gears
 	local revs = if gear >= stats.gears - 0.01 then 1 else 0.35 + 0.65 * (gear % 1)
 	revs = math.max(revs * math.min(1, 0.3 + gear), 0.12)
 	local pitch = stats.enginePitch
 	local goal = pitch[1] + (pitch[2] - pitch[1]) * revs
-	rig.engine.PlaybackSpeed += (goal - rig.engine.PlaybackSpeed) * math.min(1, dt * 9)
-	rig.engine.Volume = if occupied then 0.18 + 0.2 * math.abs(throttle) else 0
+	rig.engine.PlaybackSpeed += (goal - rig.engine.PlaybackSpeed) * (1 - math.exp(-9 * dt))
+	rig.engine.Volume = if anchored then 0 else 0.18 + 0.2 * math.abs(throttle)
 	rig.accelerate.PlaybackSpeed = rig.engine.PlaybackSpeed
-	rig.accelerate.Volume = if occupied and throttle > 0 then 0.22 * throttle else 0
-	rig.skid.Volume = if skidding then math.clamp(sideways / 60, 0.1, 0.4) else 0
+	rig.accelerate.Volume = if not anchored and throttle > 0 then 0.22 * throttle else 0
+	return true
+end
+
+-- drivers behind opaque windows ---------------------------------------------------------------------
+type Hidden = { character: Instance, parts: { any }, at: number }
+local hidden: { [Instance]: Hidden } = {} -- by car
+
+local function reveal(model: Instance)
+	local entry = hidden[model]
+	if entry then
+		hidden[model] = nil
+		for _, part in entry.parts do
+			part.LocalTransparencyModifier = 0
+		end
+	end
+end
+
+local function hideDriver(rig: Rig, near: boolean)
+	local seat = rig.seat
+	local occupant = seat and seat.Occupant
+	local character = occupant and occupant.Parent
+	local entry = hidden[rig.model]
+	if entry and entry.character ~= character then
+		reveal(rig.model)
+		entry = nil
+	end
+	if not near or not character or VehicleGeometry[rig.id].open == true then
+		return
+	end
+	local now = os.clock()
+	if not entry or now - entry.at > 1 then
+		-- hats and clothes can load in later, so look again every second
+		local parts = {}
+		for _, object in character:GetDescendants() do
+			if object:IsA("BasePart") or object:IsA("Decal") then
+				table.insert(parts, object)
+			end
+		end
+		entry = { character = character, parts = parts, at = now }
+		hidden[rig.model] = entry
+	end
+	-- every frame, because Roblox's own camera script resets it for the local player
+	for _, part in (entry :: Hidden).parts do
+		part.LocalTransparencyModifier = 1
+	end
 end
 
 function VehicleEffects.start()
 	local folder = Workspace:WaitForChild("Vehicles")
-	folder.ChildRemoved:Connect(function(model)
-		rigs[model] = nil
+	folder.ChildAdded:Connect(function(model)
+		pending[model] = true
 	end)
-	RunService.PreRender:Connect(function(dt)
+	folder.ChildRemoved:Connect(function(model)
+		pending[model] = nil
+		rigs[model] = nil
+		reveal(model)
+	end)
+	for _, model in folder:GetChildren() do
+		pending[model] = true
+	end
+	-- after Roblox's camera (which resets the driver's transparency) and ours
+	RunService:BindToRenderStep("DeliveryRushVehicles", Enum.RenderPriority.Camera.Value + 2, function(dt: number)
 		local camera = Workspace.CurrentCamera
 		if not camera then
 			return
 		end
-		for _, model in folder:GetChildren() do
-			local rig = rigs[model]
-			if not rig then
-				rig = build(model :: Model) :: Rig
-				rigs[model] = rig
-			end
+		for model in pending do
+			local rig = build(model :: Model)
 			if rig then
-				animate(rig, dt, camera.CFrame.Position)
+				rigs[model] = rig
+				pending[model] = nil
 			end
+		end
+		local eye = camera.CFrame.Position
+		for _, rig in rigs do
+			hideDriver(rig, animate(rig, dt, eye))
 		end
 	end)
 end

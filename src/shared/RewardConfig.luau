@@ -4,19 +4,31 @@ export type Reward = { cash: number?, boost: number? } -- boost = minutes of 2x 
 export type Quest = { id: string, stat: string, text: string, goal: number, cash: number, xp: number, minLevel: number }
 
 return {
-	-- Miss a day or two and you keep your place; a longer break starts the week again.
+	-- However long someone stays away, they carry on from the next day of the calendar.
 	Daily = {
-		{ cash = 250 }, { cash = 400 }, { boost = 10 }, { cash = 750 }, { cash = 1000 }, { boost = 20 }, { cash = 3000 },
+		{ cash = 250 },
+		{ cash = 400 },
+		{ boost = 10 },
+		{ cash = 750 },
+		{ cash = 1000 },
+		{ boost = 20 },
+		{ cash = 3000 },
 	} :: { Reward },
-	DailyGraceDays = 2,
 
 	-- minutes played today -> reward; ends after an hour on purpose
 	Playtime = {
-		{ minutes = 3, cash = 100 }, { minutes = 8, cash = 200 }, { minutes = 15, boost = 5 },
-		{ minutes = 25, cash = 450 }, { minutes = 40, cash = 700 }, { minutes = 60, cash = 1200, boost = 10 },
+		{ minutes = 3, cash = 100 },
+		{ minutes = 8, cash = 200 },
+		{ minutes = 15, boost = 5 },
+		{ minutes = 25, cash = 450 },
+		{ minutes = 40, cash = 700 },
+		{ minutes = 60, cash = 1200, boost = 10 },
 	},
-	LevelScale = 0.08, -- free cash grows with level so it stays worth collecting
+	LevelScale = 0.08, -- free cash grows with level and with the best car bought, so it stays worth collecting
 	LevelUpCash = 120, -- x new level
+
+	-- Finish the three daily quests to stamp the shift card. Any five days fill a week. Rewards are 2x cash minutes.
+	Shift = { { stamps = 1, boost = 5 }, { stamps = 3, boost = 10 }, { stamps = 5, boost = 15 } },
 
 	DailyQuestCount = 3,
 	DailyQuests = {
@@ -31,8 +43,8 @@ return {
 		{ id = "d_crate", stat = "crates", text = "Collect 2 supply crates", goal = 2, cash = 500, xp = 60, minLevel = 2 },
 	} :: { Quest },
 	WeeklyQuests = {
-		{ id = "w_del", stat = "deliveries", text = "Complete 40 deliveries", goal = 40, cash = 4000, xp = 500, minLevel = 1 },
-		{ id = "w_cash", stat = "cash", text = "Earn £15,000 from deliveries", goal = 15000, cash = 4500, xp = 500, minLevel = 1 },
-		{ id = "w_time", stat = "onTime", text = "35 on-time deliveries", goal = 35, cash = 5000, xp = 600, minLevel = 1 },
+		{ id = "w_del", stat = "deliveries", text = "Complete 75 deliveries", goal = 75, cash = 6000, xp = 800, minLevel = 1 },
+		{ id = "w_cash", stat = "cash", text = "Earn £25,000 from deliveries", goal = 25000, cash = 6500, xp = 800, minLevel = 1 },
+		{ id = "w_time", stat = "onTime", text = "60 on-time deliveries", goal = 60, cash = 7000, xp = 900, minLevel = 1 },
 	} :: { Quest },
 }

@@ -1,12 +1,15 @@
 --!strict
 -- Client entry point.
 local Audio = require(script.Audio)
+local Intro = require(script.Intro)
 local Net = require(script.Net)
 local Purchases = require(script.Purchases)
 local Store = require(script.Store)
 
+local Coach = require(script.UI.Coach)
 local Controls = require(script.UI.Controls)
 local Dealership = require(script.UI.Dealership)
+local Icons = require(script.UI.Icons)
 local Hud = require(script.UI.Hud)
 local Kit = require(script.UI.Kit)
 local Minimap = require(script.UI.Minimap)
@@ -34,7 +37,9 @@ Store.on("Delivery", function(delivery)
 end)
 
 Audio.start()
+Icons.start()
 Purchases.start()
+Intro.prepare()
 Navigator.start()
 Crates.start()
 Raiders.start()
@@ -47,11 +52,13 @@ Phone.start()
 Dealership.start()
 Controls.start()
 Minimap.start()
+Coach.start()
 Kit.watchViewport()
 
 DriveController.start()
 FollowCamera.start()
 task.spawn(VehicleEffects.start)
+task.spawn(Intro.run)
 
 -- anything sent before we were listening
 while not Net.call("GetSnapshot") do

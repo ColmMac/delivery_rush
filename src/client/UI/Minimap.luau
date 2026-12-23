@@ -17,11 +17,21 @@ local EXTENT = 860
 function Minimap.start()
 	local gui = Kit.screen("Minimap", 9)
 	local window = Kit.new("Frame", {
-		Name = "Map", Size = UDim2.fromOffset(SIZE, SIZE), BackgroundColor3 = Color3.fromRGB(86, 132, 84), ClipsDescendants = true, Parent = gui,
+		Name = "Map",
+		Size = UDim2.fromOffset(SIZE, SIZE),
+		BackgroundColor3 = Color3.fromRGB(86, 132, 84),
+		ClipsDescendants = true,
+		Parent = gui,
 		AnchorPoint = if Kit.touch then Vector2.zero else Vector2.new(0, 1),
-		Position = if Kit.touch then UDim2.fromOffset(14, 66 + Kit.topInset()) else UDim2.new(0, 14, 1, -14),
-	}, { Kit.corner(16), Kit.stroke(Kit.Color.bg, 4), Kit.scale() })
-	local world = Kit.new("Frame", { Name = "World", BackgroundTransparency = 1, Size = UDim2.fromOffset(EXTENT * 2 * SCALE, EXTENT * 2 * SCALE), Parent = window })
+		Position = UDim2.new(0, 16, 1, -16),
+	}, { Kit.corner(20), Kit.stroke(Kit.Color.ink, 4), Kit.scale() })
+	if Kit.touch then
+		Kit.onLayout(function(inset, scale)
+			window.Position = UDim2.fromOffset(16, inset + 22 + (if Kit.goalBeside() then 72 else 150) * scale) -- under the wallet
+		end)
+	end
+	local world =
+		Kit.new("Frame", { Name = "World", BackgroundTransparency = 1, Size = UDim2.fromOffset(EXTENT * 2 * SCALE, EXTENT * 2 * SCALE), Parent = window })
 
 	local function place(x: number, z: number): UDim2
 		return UDim2.fromOffset((x + EXTENT) * SCALE, (z + EXTENT) * SCALE)
@@ -39,23 +49,42 @@ function Minimap.start()
 		local a, b = CityData.Nodes[edge[1]], CityData.Nodes[edge[2]]
 		segment(a.x, a.z, b.x, b.z, 8, Color3.fromRGB(232, 234, 238), 1)
 	end
-	local function dot(size: number, color: Color3, text: string?): TextLabel
-		return Kit.new("TextLabel", {
-			AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(size, size), BackgroundTransparency = if text then 1 else 0, BackgroundColor3 = color,
-			Text = text or "", TextSize = size - 2, ZIndex = 5, Visible = false, Parent = world,
+	local function dot(size: number, color: Color3, picture: string?): Frame
+		local spot = Kit.new("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Size = UDim2.fromOffset(size, size),
+			BackgroundTransparency = if picture then 1 else 0,
+			BackgroundColor3 = color,
+			ZIndex = 5,
+			Visible = false,
+			Parent = world,
 		}, { Kit.corner(size) })
+		if picture then
+			Kit.icon(spot, picture, 0, 0, size)
+		end
+		return spot
 	end
-	local dealer = dot(17, Kit.Color.amber, "🚗")
+	local dealer = dot(26, Kit.Color.amber, "car")
 	dealer.Position = place(CityData.Points.dealer.x, CityData.Points.dealer.z - 40)
 	dealer.Visible = true
 	local target = dot(13, Kit.Color.accent)
 	Kit.stroke(Color3.new(1, 1, 1), 2).Parent = target
 	local crates, raiders, lines = {}, {}, {}
 	for i = 1, 5 do
-		crates[i] = dot(15, Kit.Color.amber, "🎁")
+		crates[i] = dot(22, Kit.Color.amber, "gift")
 		raiders[i] = dot(10, Kit.Color.red)
 	end
-	local me = Kit.new("TextLabel", { Name = "Me", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(22, 22), Text = "▲", TextSize = 20, TextColor3 = Kit.Color.blue, ZIndex = 8, Parent = window }, {
+	local me = Kit.new("TextLabel", {
+		Name = "Me",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(22, 22),
+		Text = "▲",
+		TextSize = 20,
+		TextColor3 = Kit.Color.blue,
+		ZIndex = 8,
+		Parent = window,
+	}, {
 		Kit.new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 2 }),
 	})
 

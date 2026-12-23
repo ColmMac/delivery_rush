@@ -5,11 +5,15 @@
 	Four raycast springs hold the body up; drive, brake and grip act on the centre of mass, and yaw is
 	steered towards the rate a real car would have at that wheel angle. The caller applies the returned
 	force and torque with a VectorForce and a Torque.
+
+	Drifting is its own mode rather than a loss of grip: a tap of the handbrake while steering swings the
+	tail out to a chosen angle and a controller holds it there. Steering into the corner tightens the
+	slide, countersteering opens it up, and letting go of the wheel (or braking) straightens the car.
 ]]
 local Dynamics = {}
 
 export type Contact = { distance: number, normal: Vector3 }
-export type Input = { throttle: number, steer: number, handbrake: boolean }
+export type Input = { throttle: number, steer: number, handbrake: boolean, analog: boolean? }
 export type Body = {
 	cframe: CFrame, -- centre of mass
 	velocity: Vector3,
@@ -17,24 +21,92 @@ export type Body = {
 	mass: number,
 	inertia: Vector3, -- principal moments in body axes
 }
-export type State = { steer: number, airTime: number }
+export type State = {
+	steer: number, -- eased wheel position, -1 to 1
+	throttle: number, -- eased pedal
+	loose: number, -- how much grip the handbrake has taken away, 0 to 1
+	side: number, -- drift direction: 1 right, -1 left, 0 not drifting
+	drift: number, -- blend between gripping and drifting
+	angle: number, -- slide angle being held, radians
+	idle: number, -- seconds without steering into the drift
+	counter: number, -- seconds of full opposite lock with the handbrake held
+	airTime: number,
+	heave: number, -- eased acceleration, for squat and dive
+	lean: number, -- eased cornering force, for body roll
+}
 export type Telemetry = {
 	forwardSpeed: number,
 	sideSpeed: number,
 	grounded: number,
 	steerAngle: number,
 	slip: number,
+	drift: number,
+	drifting: boolean,
+	slideAngle: number, -- how far the nose points away from the direction of travel, radians
 }
 
 local GRAVITY = 196.2
-local SAG = 0.55 -- spring compression at rest, studs
-local DAMPING_RATIO = 0.65
 Dynamics.RayTravel = 1.1 -- how far a wheel can drop below its rest position
 
+local DRIFT_MIN_SPEED, DRIFT_END_SPEED = 24, 17
+local DRIFT_ANGLE = math.rad(33)
+local DRIFT_TURN = 1.9 -- fastest a drift can bend the car's path, radians per second
+
 function Dynamics.newState(): State
-	return { steer = 0, airTime = 0 }
+	return { steer = 0, throttle = 0, loose = 0, side = 0, drift = 0, angle = 0, idle = 0, counter = 0, airTime = 0, heave = 0, lean = 0 }
 end
 
+function Dynamics.newTelemetry(): Telemetry
+	return { forwardSpeed = 0, sideSpeed = 0, grounded = 0, steerAngle = 0, slip = 0, drift = 0, drifting = false, slideAngle = 0 }
+end
+
+-- How sharp a car feels, from a loaded van (0) to a hypercar (1)
+function Dynamics.agility(stats: any): number
+	return math.clamp((stats.grip - 110) / 115, 0, 1)
+end
+
+local function mix(a: number, b: number, t: number): number
+	return a + (b - a) * t
+end
+
+local function approach(from: number, to: number, step: number): number
+	return from + math.clamp(to - from, -step, step)
+end
+
+-- Decides whether the car is drifting, and eases it in and out. Returns true while the slide is held.
+local function updateDrift(state: State, input: Input, vf: number, planar: number, dt: number): boolean
+	if state.side == 0 and input.handbrake and vf > DRIFT_MIN_SPEED and math.abs(input.steer) > 0.2 and input.throttle > -0.1 then
+		state.side, state.idle, state.counter = math.sign(input.steer), 0, 0
+	end
+	if state.side == 0 then
+		return false
+	end
+	local lean = state.steer * state.side
+	local on = planar > DRIFT_END_SPEED and vf > 0 and input.throttle > -0.1
+	if on and input.handbrake then
+		state.idle = 0
+		state.counter = if lean < -0.5 then state.counter + dt else 0
+		if state.counter > 0.12 then -- swing straight into a drift the other way
+			state.side, state.counter = -state.side, 0
+		end
+	elseif on then
+		state.idle = if lean > 0.1 and input.throttle > 0.1 then 0 else state.idle + dt
+		on = state.idle < 0.2
+	end
+	if on then
+		state.drift = math.min(1, state.drift + 7 * dt)
+		local lock = math.clamp((state.steer * state.side + 1) / 2, 0, 1)
+		state.angle += (DRIFT_ANGLE * mix(0.4, 1, lock) * state.side - state.angle) * (1 - math.exp(-5.5 * dt))
+	else
+		state.idle = 1 -- once it lets go it stays gone until the handbrake is used again
+		state.angle *= math.exp(-8 * dt)
+		state.drift = math.max(0, state.drift - 3.2 * dt)
+		if state.drift == 0 then
+			state.side, state.angle = 0, 0
+		end
+	end
+	return on
+end
 
 local function forces(
 	stats: any,
@@ -50,31 +122,31 @@ local function forces(
 	local cf, vel, angVel, mass = body.cframe, body.velocity, body.angularVelocity, body.mass
 	local up = cf.UpVector
 	local force, torque = Vector3.zero, Vector3.zero
+	local agility = Dynamics.agility(stats)
 
-	-- suspension ---------------------------------------------------------------------------------
+	-- suspension: vans wallow on long soft springs, supercars sit on short stiff ones ---------------
 	local grounded, normal = 0, Vector3.zero
+	local sag = mix(0.62, 0.45, agility) -- spring compression at rest, studs
 	local static = mass * GRAVITY / 4
-	local k = static / SAG
-	local c = 2 * DAMPING_RATIO * math.sqrt(k * mass / 4)
+	local k = static / sag
+	local critical = 2 * math.sqrt(k * mass / 4)
 	for i, mount in mounts do
 		local hit = contacts[i]
 		if hit then
 			grounded += 1
 			normal += hit.normal
 			local r = cf:VectorToWorldSpace(mount)
-			local pointVel = vel + angVel:Cross(r)
-			local f = k * (rest + SAG - hit.distance) - c * pointVel:Dot(up)
-			local push = up * math.clamp(f, 0, static * 4)
+			local rise = (vel + angVel:Cross(r)):Dot(up)
+			-- soft on the way in, firm on the way out: bumps are swallowed and landings do not bounce
+			local f = k * (rest + sag - hit.distance) - critical * (if rise < 0 then 0.6 else 0.85) * rise
+			-- straight up from the road: along the leaning body it would push the car sideways out of corners
+			local push = (if up:Dot(hit.normal) > 0.7 then hit.normal else up) * math.clamp(f, 0, static * 4)
 			force += push
 			torque += r:Cross(push)
 		end
 	end
 
-	-- steering -----------------------------------------------------------------------------------
-	local steerRate = if math.abs(input.steer) > math.abs(state.steer) then 4.5 else 7
-	state.steer += math.clamp(input.steer - state.steer, -steerRate * dt, steerRate * dt)
-
-	local contact = grounded / 4
+	local contact = math.min(1, grounded / 3) -- one wheel in the air costs nothing
 	normal = if grounded > 0 then normal.Unit else Vector3.yAxis
 	local forward = cf.LookVector - normal * cf.LookVector:Dot(normal)
 	forward = if forward.Magnitude > 0.05 then forward.Unit else cf.LookVector
@@ -82,21 +154,39 @@ local function forces(
 	local vf, vr = vel:Dot(forward), vel:Dot(right)
 	local speed = math.abs(vf)
 	local top = stats.topSpeed
-	local blend = math.clamp(speed / top, 0, 1) ^ 0.7
-	local angle = math.rad(stats.steerLow + (stats.steerHigh - stats.steerLow) * blend) * state.steer
+
+	-- steering: keys are eased, more gently at speed; a stick already is what the player wants --------
+	local blend = math.clamp(speed / (stats.steerTop or top), 0, 1) ^ 0.7
+	local steerRate = mix(6, 4, blend) * mix(0.85, 1.2, agility)
+	if input.analog then
+		steerRate = 11
+	elseif math.abs(input.steer) < math.abs(state.steer) or input.steer * state.steer < 0 then
+		steerRate = 8.5
+	end
+	state.steer = approach(state.steer, input.steer, steerRate * dt)
+	local angle = math.rad(mix(stats.steerLow, stats.steerHigh, blend)) * state.steer
+	local throttle = math.clamp(input.throttle, -1, 1)
+	state.throttle = approach(state.throttle, throttle, (if throttle > state.throttle and throttle > 0 then 9 else 40) * dt)
+	throttle = state.throttle
 
 	local localAng = cf:VectorToObjectSpace(angVel)
 	local inertia = body.inertia
-	local slip = 0
+	local slip, slide, drifting = 0, 0, false
 	if contact > 0 then
+		local planar = math.sqrt(vf * vf + vr * vr)
+		drifting = updateDrift(state, input, vf, planar, dt)
+		local w = state.drift
+		state.loose += ((if input.handbrake then 1 else 0) - state.loose) * (1 - math.exp(-(if input.handbrake then 14 else 5) * dt))
+
 		-- longitudinal ---------------------------------------------------------------------------
 		local a = 0
-		local throttle = math.clamp(input.throttle, -1, 1)
 		if throttle > 0.02 then
 			if vf < -1.5 then
 				a = stats.brake * throttle
 			else
-				a = stats.accel * throttle * math.max(0, 1 - (math.max(vf, 0) / top) ^ 2.2)
+				-- an extra shove off the line that has gone by town speed
+				local launch = 1 + 0.35 * math.exp(-(vf / 24) ^ 2)
+				a = stats.accel * launch * throttle * math.max(0, 1 - (math.max(vf, 0) / top) ^ 2.2)
 			end
 		elseif throttle < -0.02 then
 			if vf > 1.5 then
@@ -107,49 +197,80 @@ local function forces(
 		else
 			a = -math.sign(vf) * math.min(9 + speed * 0.12, speed / dt * 0.5)
 		end
-		if input.handbrake then
-			a -= math.sign(vf) * math.min(stats.brake * 0.55, speed / dt * 0.5)
+		if input.handbrake and throttle > -0.5 then
+			local bite = stats.brake * 0.55 * (1 - w * (if throttle > 0.1 then 1 else 0.6))
+			a -= math.sign(vf) * math.min(bite, speed / dt * 0.5)
 		end
 		if speed > top then
-			a -= math.sign(vf) * (speed - top) * 1.5
+			a -= math.sign(vf) * (speed - top) * 0.8 -- ease back down after nitro
 		end
 
 		-- lateral grip ---------------------------------------------------------------------------
-		local grip = stats.grip * (if input.handbrake then 0.42 else 1)
+		local grip = stats.grip * (1 - 0.58 * state.loose)
 		local side = math.clamp(-vr * 11, -grip, grip)
 		slip = math.clamp((math.abs(vr) - 4) / 14, 0, 1)
-		force += (forward * a + right * side) * mass * contact
+		local push = forward * a + right * side
 
 		-- yaw ------------------------------------------------------------------------------------
-		local yaw = vf * math.tan(angle) / wheelbase
-		local limit = grip * 0.92 / math.max(speed, 6)
-		if input.handbrake then
-			limit = stats.grip * 1.05 / math.max(speed, 6)
-			yaw *= 1.35
-		end
+		local yaw = vf * math.tan(angle) / wheelbase * (1 + 0.35 * state.loose)
+		local limit = stats.grip * mix(0.92, 1.05, state.loose) / math.max(speed, 6)
 		yaw = math.clamp(yaw, -limit, limit)
-		local yawTorque = (-yaw - localAng.Y) * 9 * inertia.Y * contact
+
+		if planar > 1 then
+			slide = math.atan2(-vr, math.max(vf, 0.01))
+		end
+		if w > 0 and planar > 1 then
+			-- the path bends with the angle being held, and the nose is steered to that angle
+			local travel = (forward * vf + right * vr) / planar
+			local bend = math.clamp(stats.grip * 0.92 * state.angle / DRIFT_ANGLE, -DRIFT_TURN * planar, DRIFT_TURN * planar)
+			-- sliding costs some speed, so a drift settles at about four fifths of top speed
+			local scrub = stats.accel * 0.34 * math.min(1, math.abs(state.angle) / DRIFT_ANGLE) * math.min(1, planar / 40)
+			local along = (travel + forward).Unit
+			push = push:Lerp(along * (a * 0.9 - scrub) + travel:Cross(normal) * bend, w)
+			yaw = mix(yaw, bend / planar + (state.angle - slide) * 7, w)
+			side = mix(side, bend, w)
+		end
+		force += push * mass * contact
+		local yawTorque = (-yaw - localAng.Y) * mix(9, 13, agility) * inertia.Y * contact
 
 		-- body language: squat under power, dive on the brakes, lean out of corners
-		local pitch = math.clamp(a / 90, -1, 1) * 9 * inertia.X
-		local roll = math.clamp(-side / 150, -1, 1) * 11 * inertia.Z
+		local ease = 1 - math.exp(-9 * dt)
+		state.heave += (math.clamp(a / 90, -1, 1) - state.heave) * ease
+		state.lean += (math.clamp(side / 150, -1.2, 1.2) - state.lean) * ease
+		local pitch = state.heave * mix(25, 13, agility) * inertia.X
+		local roll = -state.lean * mix(72, 32, agility) * inertia.Z
 		torque += cf:VectorToWorldSpace(Vector3.new(pitch, yawTorque, -roll))
 		state.airTime = 0
 	else
-		-- airborne: self-right gently and stop tumbling
+		-- airborne: self-right gently, stop tumbling and allow a little steering
 		state.airTime += dt
 		local level = up:Cross(Vector3.yAxis)
-		local want = cf:VectorToObjectSpace(level) * 14 - localAng * 3
-		torque += cf:VectorToWorldSpace(Vector3.new(want.X * inertia.X, want.Y * inertia.Y, want.Z * inertia.Z))
+		if up.Y < -0.2 and level.Magnitude < 0.4 then
+			level = cf.LookVector * 0.6 -- flat on the roof there is no shortest way back, so roll
+		end
+		local strength = 14
+		if state.airTime > 0.8 and up.Y < 0.75 and vel.Magnitude < 18 then
+			-- lying on its side or roof: pick the car up and turn it over
+			strength = 40
+			force += Vector3.new(0, mass * (GRAVITY + (7 - vel.Y) * 8), 0)
+		end
+		local want = cf:VectorToObjectSpace(level) * strength - localAng * (if strength > 14 then 7 else 3)
+		local spin = want.Y - state.steer * 2.5
+		torque += cf:VectorToWorldSpace(Vector3.new(want.X * inertia.X, spin * inertia.Y, want.Z * inertia.Z))
 	end
 
-	return force, torque, {
-		forwardSpeed = vf,
-		sideSpeed = vr,
-		grounded = grounded,
-		steerAngle = angle,
-		slip = if contact > 0 then slip else 0,
-	}
+	return force,
+		torque,
+		{
+			forwardSpeed = vf,
+			sideSpeed = vr,
+			grounded = grounded,
+			steerAngle = angle,
+			slip = slip,
+			drift = state.drift,
+			drifting = drifting,
+			slideAngle = slide,
+		}
 end
 
 local STEP = 1 / 120
@@ -185,7 +306,11 @@ function Dynamics.step(
 	local current = contacts
 	for n = 1, count do
 		local f, t, info = forces(stats, wheelbase, mounts, rest, {
-			cframe = cf, velocity = vel, angularVelocity = ang, mass = body.mass, inertia = inertia,
+			cframe = cf,
+			velocity = vel,
+			angularVelocity = ang,
+			mass = body.mass,
+			inertia = inertia,
 		}, input, current, state, h)
 		telemetry = telemetry or info
 		force += f / count

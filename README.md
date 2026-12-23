@@ -31,9 +31,12 @@ rojo serve
 ## What is in it
 
 - **Jobs:** three offers at a time from seven kinds: standard, express, long haul, VIP, multi-drop, fragile and secure cargo. Pay depends on distance, type, level, car, time left and on-time streak.
-- **Cars:** Pip (free), Haulster (£2,500), Strada S (£8,000), Kestrel GT (£20,000), Zenith V12 (£60,000), plus two optional gamepass cars. Four upgrades and resprays for each.
-- **Events:** AI raiders who chase you for your parcel, rush hour, surge pricing, supply drops, rain, traffic with near-miss nitro.
-- **Reasons to return:** daily calendar, playtime rewards, daily and weekly quests, levels, streaks.
+- **Cars:** 29 to earn, from the free Pip to the £184,000 Eclipse LM, plus two optional gamepass cars. Four upgrades for each.
+- **Style:** any paint colour, four finishes, second colour, wheel designs and colours, window tint and underglow. Trying a look is free; you pay when you fit it.
+- **Drifting:** tap Space while steering and keep the gas on. A long drift gives a boost when you straighten up.
+- **Events:** AI raiders who chase you for your parcel, rush hour, surge pricing, supply drops, rain, traffic with near-miss nitro, and a big order the whole server fills together.
+- **Reasons to return:** a daily calendar that never resets, a five-stamp weekly shift card, quests that pay out even if you forget to collect them, playtime rewards and +10% pay while a friend is in town.
+- **Progress:** free 28-day seasons, ranks for every kind of delivery, a town book of 57 front doors with a daily regular who tips 50%, and titles worn over your head. Nothing in it costs Robux.
 - **Depot:** from level 5, hire couriers who earn a small income. The long-term use for cash.
 - **Shop:** gamepasses and products, all hidden until you add their IDs.
 
@@ -42,12 +45,12 @@ rojo serve
 | Path | Contents |
 |---|---|
 | `src/shared` | Configuration and shared rules. Balance lives in the `*Config.luau` files |
-| `src/server` | Money, jobs, vehicles, saving, raids, events, purchases |
-| `src/client` | Driving, camera, navigation, UI, traffic, sound |
-| `assets/roblox` | Models used by the game, built from native Roblox parts |
-| `assets/blender`, `assets/fbx` | Blender sources and FBX exports of the same models (optional upgrade) |
+| `src/server` | Money, jobs, vehicles, saving, raids, events, purchases, analytics funnels |
+| `src/client` | Opening cutscene, play-to-learn prompts, driving, camera, navigation, UI, traffic, sound |
+| `assets/roblox` | Models used by the game: the town in native Roblox parts, cars and plants as compressed meshes |
+| `assets/blender`, `assets/fbx` | Blender sources and FBX exports of the first, blocky version (no longer used for cars and plants) |
 | `assets/audio` | Original sound effects, ready to upload |
-| `tools` | Scripts that generate the town, cars, FBX and audio |
+| `tools` | Scripts that generate the town (`assets`), cars (`cars`), plants (`nature`), interface icons (`icons`) and audio |
 | `tests` | Automated checks |
 
 `CityData.luau`, `VehicleGeometry.luau` and everything in `assets/` are generated. Edit `tools/`, then rebuild:
@@ -56,11 +59,33 @@ rojo serve
 python3 tools/assets/build_data.py && lune run tools/assets/bake && rojo build -o build/DeliveryRush.rbxl
 ```
 
-FBX, `.blend` files and previews need the `bpy` Python package (Blender 5.x):
+Cars and plants are shaped in Blender 5.x (no window needed), then packed:
 
 ```bash
-cd tools/assets && python build_blender.py export previews city
+blender -b --factory-startup -P tools/cars/build.py -- --out build/cars && lune run tools/cars/bake
+blender -b --factory-startup -P tools/nature/build.py -- --out build/nature && lune run tools/nature/bake
 ```
+
+Add `--sheet picture.png` to either Blender command to see the result.
+
+The interface icons are modelled in Blender too, and rendered at 256 px:
+
+```bash
+blender -b --factory-startup -P tools/icons/render.py -- build/icons
+blender -b --factory-startup -P tools/icons/pack.py -- build/icons && lune run tools/icons/bake
+```
+
+To add one, write its model in `render.py`, list it in `ICONS`, and use its name in a config or with `Kit.icon`.
+
+### How the meshes and icons reach players
+
+The server builds the car and plant meshes from data in the place file when it starts, and players receive them from there. Nothing has to be uploaded to try the game in Studio. In a **published** game this needs "Allow Mesh / Image APIs" in Experience Settings > Security; without it the cars and trees fall back to plain blocks. Uploading the meshes and listing their ids in `src/server/MeshIds.luau` removes both that need and the wait of about 15 seconds after a server starts.
+
+The icons work the same way: one picture unpacked on each player's device. Without that setting the interface falls back to emoji, unless `assets/roblox/Icons.png` has been uploaded and its id put in `SHEET_ID` in `src/client/UI/Icons.luau`.
+
+To upload everything instead, run `lune run tools/link_uploads prepare`, open `build/UploadAssets.rbxl`, run `require(game.ServerStorage.UploadAssets:Clone())("upload")` in the command bar and save the file. `lune run tools/link_uploads` then puts the ids in the source.
+
+`tools/assets/build_blender.py` made the older FBX files and has not been updated for the new town.
 
 ## Checks
 

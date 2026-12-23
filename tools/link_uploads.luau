@@ -1,0 +1,53 @@
+--[[
+	lune run tools/link_uploads prepare   copies the game file to build/UploadAssets.rbxl with the uploader inside
+	lune run tools/link_uploads           copies the uploaded ids from that file into the source
+]]
+local fs = require("@lune/fs")
+local process = require("@lune/process")
+local roblox = require("@lune/roblox")
+
+local FILE = process.args[2] or "build/UploadAssets.rbxl"
+
+if process.args[1] == "prepare" then
+	assert(not fs.isFile(FILE), `{FILE} already exists and may hold upload records; link or move it first`)
+	local game = roblox.deserializePlace(fs.readFile("build/DeliveryRush.rbxl"))
+	local module = roblox.Instance.new("ModuleScript")
+	module.Name = "UploadAssets"
+	module.Source = fs.readFile("tools/upload_assets.luau")
+	module.Parent = game:GetService("ServerStorage")
+	fs.writeFile(FILE, roblox.serializePlace(game))
+	print(`made {FILE}`)
+	return
+end
+
+local game = roblox.deserializePlace(fs.readFile(FILE))
+local log = game:GetService("ServerStorage"):FindFirstChild("UploadLog")
+assert(log, "no uploads noted in this file; was it saved after uploading?")
+local lines, sheet, seen = {}, nil, {}
+for _, entry in log:GetChildren() do
+	local id = entry.Value:match("^rbxassetid://(%d+)")
+	assert(id, `bad entry {entry.Name}`)
+	if seen[entry.Name] then
+		continue -- an extra copy: the first one is used
+	end
+	seen[entry.Name] = true
+	if entry.Name == "Icons" then
+		sheet = id
+	else
+		table.insert(lines, `\t["{entry.Name}"] = {id},`)
+	end
+end
+table.sort(lines)
+fs.writeFile(
+	"src/server/MeshIds.luau",
+	`--!strict\n-- Uploaded meshes, "Car/Part" -> asset id. Anything missing here is built from the data in ServerStorage.\nreturn \{\n{table.concat(
+		lines,
+		"\n"
+	)}\n} :: \{ [string]: number }\n`
+)
+if sheet then
+	local source, count = fs.readFile("src/client/UI/Icons.luau"):gsub("local SHEET_ID = %d+", `local SHEET_ID = {sheet}`)
+	assert(count == 1, "SHEET_ID line not found")
+	fs.writeFile("src/client/UI/Icons.luau", source)
+end
+print(`linked {#lines} meshes, icon sheet {if sheet then "linked" else "missing"}`)

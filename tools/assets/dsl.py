@@ -16,10 +16,19 @@ PALETTE = {
     "leaf": "5FAE57", "leaflight": "85C765", "leafdark": "3F8F50", "grass": "7DBB5C", "blossom": "F4B4C6",
     "glass": "9FD4E8", "glassdark": "35506B", "warm": "FFE3A3", "neonwhite": "FFFFFF", "neonred": "FF4B3E",
     "neonamber": "FFB03A", "accent": "19C37D", "water": "3E9CCB", "rubber": "22242A", "silver": "C9CED4",
+    # town: warm neutrals for walls, muted roofs, a few clear accents
+    "plaster": "F3EBDC", "butter": "F1DDAE", "blush": "EBCBB9", "sage": "BFD0B0", "powder": "B4D0DC", "clay": "D9A583",
+    "stone": "D8D0C2", "stonedark": "A89F92", "brickwarm": "C27A5F", "bricksoft": "B8705A", "brickpale": "D3A78C",
+    "terracotta": "C5694B", "roofslate": "5A6675", "roofbrown": "7C5A4A", "roofteal": "4C7077", "roofred": "A5523F", "rooflight": "8A8F96",
+    "pane": "8AB3C6", "panedark": "456477", "paneoffice": "6FA9C6", "roofdeck": "9A9C9C", "flag": "CFC6B6", "flagdark": "B5AB9A",
+    "tarmac": "565A61", "tarmacpatch": "4D5158", "tarmacworn": "61656B", "grate": "2F3238", "marking": "F1EFE8", "soil": "6B4B38",
+    "lawn": "79B65A", "lawnlight": "8CC468", "sea": "459DC2", "shallow": "6CC6D6", "foam": "EAF6F5", "wetsand": "D6BC87", "hillnear": "78AE6A", "hillmid": "86B493", "hillfar": "A3C2C4",
+    "skyline": "B7CBD8", "petalpink": "EE8FA8", "petalyellow": "F6CB55", "petalwhite": "F8F4EC", "petalviolet": "9C82CF",
 }
 
 
 def rgb(c):
+    """Colour name or hex. (Slot colours, "@wall", are resolved by the asset that owns them.)"""
     h = PALETTE.get(c, c)
     return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
 
@@ -44,6 +53,7 @@ def rot(rx=0, ry=0, rz=0):
 class Asset:
     def __init__(self, name, category="Props"):
         self.name, self.category, self.prims, self.meta = name, category, [], {}
+        self.slots = {}      # default colour of each "@slot"; a placement may repaint them
 
     def _add(self, shape, size, pos, r, color, mat, **kw):
         p = dict(shape=shape, size=[round(s, 4) for s in size], pos=[round(v, 4) for v in pos],
@@ -66,6 +76,76 @@ class Asset:
 
     def ball(self, x, y, z, d, color, mat="SmoothPlastic", **kw):
         return self._add("ball", (d, d, d), (x, y, z), None, color, mat, **kw)
+
+    def ell(self, x, y, z, w, h, d, color, mat="SmoothPlastic", rx=0, ry=0, rz=0, **kw):
+        """Ellipsoid around its centre (a block with a sphere mesh). Never solid: its collision would be a box."""
+        kw["collide"] = False
+        return self._add("ell", (w, h, d), (x, y, z), rot(rx, ry, rz), color, mat, **kw)
+
+    def corner(self, x, y, z, w, h, d, color, mat="SmoothPlastic", ry=0, **kw):
+        """Corner of a hipped roof; the peak is over (+x, -z) before ry (as Roblox CornerWedgePart)."""
+        return self._add("corner", (w, h, d), (x, y + h / 2, z), rot(0, ry, 0), color, mat, **kw)
+
+    def tube(self, p, q, dia, color, mat="SmoothPlastic", **kw):
+        """Round bar between two points."""
+        v = [b - a for a, b in zip(p, q)]
+        ln = math.sqrt(sum(c * c for c in v))
+        x = [c / ln for c in v]
+        up = [0, 1, 0] if abs(x[1]) < 0.9 else [1, 0, 0]
+        z = [x[1] * up[2] - x[2] * up[1], x[2] * up[0] - x[0] * up[2], x[0] * up[1] - x[1] * up[0]]
+        zl = math.sqrt(sum(c * c for c in z))
+        z = [c / zl for c in z]
+        y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]]
+        return self._add("cyl", (ln, dia, dia), [(a + b) / 2 for a, b in zip(p, q)],
+                         [[round(m[i], 6) for m in (x, y, z)] for i in range(3)], color, mat, **kw)
+
+    def rbox(self, x, y, z, w, h, d, r, color, mat="SmoothPlastic", corners="all", **kw):
+        """Box with quarter-round vertical corners: 7 parts, or 4 with corners="front" (-Z side only)."""
+        n = (-1, 1) if corners == "all" else (-1,)
+        if corners == "all":
+            self.box(x, y, z, w, h, d - 2 * r, color, mat, **kw)
+        else:
+            self.box(x, y, z + r / 2, w, h, d - r, color, mat, **kw)
+        for s in n:
+            self.box(x, y, z + s * (d - r) / 2, w - 2 * r, h, r, color, mat, **kw)
+            for t in (-1, 1):
+                self.cyl(x + t * (w / 2 - r), y + 0.02, z + s * (d / 2 - r), 2 * r, h - 0.04, color, mat, **kw)
+
+    def pill(self, x, y, z, w, h, d, color, mat="SmoothPlastic", **kw):
+        """Upright board (facing -Z) with round ends; y is the bottom."""
+        self.box(x, y, z, w - h, h, d, color, mat, **kw)
+        for t in (-1, 1):
+            self.cyl(x + t * (w - h) / 2, y + h / 2, z, h, d - 0.04, color, mat, axis="z", **kw)
+
+    def roof(self, x, y, z, w, h, d, color, mat="RoofShingles", wall=None, wallmat="Plaster", over=2.0, side=1.4, t=0.7,
+             along="x", ridge=None, trim=None):
+        """Pitched roof of two overhanging slabs on a wall-coloured gable, with a ridge roll (and gutters)."""
+        s = Asset("roof")
+        a = math.atan2(h, d / 2)
+        ln = (d / 2 + over) / math.cos(a)
+        for k in (-1, 1):
+            zc, yc = k * (d / 2 + over) / 2, h - (d / 2 + over) / 2 * math.tan(a)
+            zc, yc = zc + k * math.sin(a) * t / 2, yc + math.cos(a) * t / 2
+            s._add("box", (w + 2 * side, t, ln), (0, yc, zc), rot(k * math.degrees(a), 0, 0), color, mat)
+            if wall:
+                s.wedge(0, 0, k * d / 4, w, h, d / 2, wall, wallmat, ry=0 if k < 0 else 180, collide=False)
+            if trim:
+                s.cyl(0, -over * math.tan(a) + 0.15, k * (d / 2 + over + 0.1), 0.7, w + 2 * side, trim, axis="x", collide=False)
+        if t > 0.5:
+            s.cyl(0, h + t * 0.75, 0, t * 1.7, w + 2 * side + 0.1, ridge or color, "SmoothPlastic", axis="x", collide=False)
+        return self.add(s, x, y, z, 0 if along == "x" else 90)
+
+    def hip(self, x, y, z, w, h, d, color, mat="RoofShingles", ridge=None, trim=None):
+        """Hipped roof (ridge along x) with a flat eaves board."""
+        q = d / 2
+        if trim:
+            self.box(x, y - 0.5, z, w + 0.2, 0.5, d + 0.2, trim)
+        if w - d > 0.1:
+            self.wedge(x, y, z - q / 2, w - d, h, q, color, mat)
+            self.wedge(x, y, z + q / 2, w - d, h, q, color, mat, ry=180)
+            self.cyl(x, y + h, z, 0.9, w - d + 0.6, ridge or color, axis="x", collide=False)
+        for sx, sz, ry in ((-1, -1, -90), (1, -1, 180), (1, 1, 90), (-1, 1, 0)):
+            self.corner(x + sx * (w - q) / 2, y, z + sz * q / 2, q, h, q, color, mat, ry=ry)
 
     def text(self, x, y, z, w, h, text, fg="white", bg=None, ry=0, key="sign", mat="SmoothPlastic", **kw):
         """Sign board; the text is on the -Z face (before ry)."""

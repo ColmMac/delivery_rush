@@ -3,8 +3,8 @@
 return {
 	Currency = "£",
 	StartingCash = 500,
-	ResprayCost = 250,
 	StarterVehicle = "Hatchback",
+	IntroEveryVisit = false, -- the opening cutscene normally plays on a player's first visit only
 
 	-- studs/s -> displayed mph
 	SpeedDisplayFactor = 0.85,

@@ -1,22 +1,25 @@
 --!strict
--- Town-wide events on a loose timer: rush hour, surge pricing and supply crates.
+-- Town-wide events on a loose timer: rush hour, surge pricing, rain, supply crates and big orders.
 local Players = game:GetService("Players")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local EventConfig = require(Shared.EventConfig)
+local Format = require(Shared.Format)
 local RoadNetwork = require(Shared.RoadNetwork)
 
+local Analytics = require(script.Parent.Analytics)
 local EconomyService = require(script.Parent.EconomyService)
 local Network = require(script.Parent.Network)
 local QuestService = require(script.Parent.QuestService)
 local VehicleService = require(script.Parent.VehicleService)
 
 type Crate = { id: number, x: number, z: number, cash: number }
-type TownEvent = { kind: string, title: string, icon: string, body: string, endsAt: number, surge: string?, crates: { Crate }? }
+type TownEvent = { kind: string, title: string, icon: string, body: string, endsAt: number, surge: string?, crates: { Crate }?, goal: number?, done: number? }
 
 local EventService = {}
 local current: TownEvent? = nil
 local rng = Random.new()
+local helpers: { [Player]: boolean } = {} -- who has delivered towards the big order
 
 function EventService.push(player: Player)
 	Network.send(player, "TownEvent", current or false)
@@ -45,7 +48,11 @@ end
 function EventService.begin(kind: string)
 	local def = (EventConfig.Town :: any)[kind]
 	local event: TownEvent = {
-		kind = kind, title = def.title, icon = def.icon, body = def.body, endsAt = workspace:GetServerTimeNow() + def.duration,
+		kind = kind,
+		title = def.title,
+		icon = def.icon,
+		body = def.body,
+		endsAt = workspace:GetServerTimeNow() + def.duration,
 	}
 	if kind == "Surge" then
 		event.surge = ({ "Restaurant", "Shop", "Warehouse" })[rng:NextInteger(1, 3)]
@@ -57,12 +64,49 @@ function EventService.begin(kind: string)
 			table.insert(event.crates :: { Crate }, { id = i, x = p.x, z = p.z, cash = rng:NextInteger(def.cash[1], def.cash[2]) })
 		end
 	end
+	helpers = {}
+	if kind == "BigOrder" then
+		event.goal = math.min(def.base + def.perPlayer * #Players:GetPlayers(), def.most)
+		event.done = 0
+	end
 	current = event
 	broadcast()
 end
 
+-- A finished delivery counts towards the big order
+function EventService.delivered(player: Player)
+	local event = current
+	if event and event.goal and event.done and event.done < event.goal and workspace:GetServerTimeNow() < event.endsAt then
+		event.done += 1
+		helpers[player] = true
+		broadcast()
+	end
+end
+
+function EventService.removePlayer(player: Player)
+	helpers[player] = nil
+end
+
 function EventService.finish()
-	current = nil
+	local event, paid = current, helpers
+	current, helpers = nil, {} -- before paying, so an order can never pay twice
+	if event and event.goal and event.done then
+		local def = EventConfig.Town.BigOrder
+		local filled = event.done >= event.goal
+		local count = 0
+		for player in paid do
+			count += 1
+			local cash = EconomyService.scale(player, if filled then def.cash else def.cash / 2)
+			Network.send(player, "Notice", {
+				title = if filled then "Big order filled!" else "Big order finished",
+				body = `Your share: +{Format.money(cash)}`,
+				tone = "good",
+				sound = "Purchase",
+			})
+			EconomyService.grant(player, cash, def.xp)
+			Analytics.custom(player, "BigOrder", count, if filled then "Filled" else "Not filled")
+		end
+	end
 	broadcast()
 end
 
@@ -71,7 +115,7 @@ function EventService.step()
 	if not event then
 		return
 	end
-	if workspace:GetServerTimeNow() >= event.endsAt or (event.crates and #event.crates == 0) then
+	if workspace:GetServerTimeNow() >= event.endsAt or (event.crates and #event.crates == 0) or (event.goal and event.done == event.goal) then
 		EventService.finish()
 		return
 	end

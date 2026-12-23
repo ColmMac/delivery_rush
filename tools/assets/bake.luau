@@ -1,7 +1,7 @@
 --[[ Step 3: lune run tools/assets/bake
 	Turns build/assets.json into native Roblox models:
 		assets/roblox/City.rbxm      (Workspace.City)
-		assets/roblox/Vehicles.rbxm  (ReplicatedStorage.Assets.Vehicles)
+	(cars have their own pipeline: tools/cars)
 		assets/roblox/Props.rbxm     (ReplicatedStorage.Assets.Props)
 ]]
 local fs = require("@lune/fs")
@@ -19,35 +19,44 @@ local function cframe(p, base)
 	return if base then base * cf else cf
 end
 
-local function partFrom(p, base, sign)
+local CLASS = { wedge = "WedgePart", corner = "CornerWedgePart" }
+-- the server grows these (see the Plants group below)
+local PLANTS = { TreeOak = true, TreeBirch = true, TreeBlossom = true, TreePine = true, Bush = true, Hedge = true }
+
+local function partFrom(p, base, sign, paint)
 	count += 1
-	local part = Instance.new(if p.shape == "wedge" then "WedgePart" else "Part")
+	local part = Instance.new(CLASS[p.shape] or "Part")
 	if p.shape == "cyl" then
 		part.Shape = Enum.PartType.Cylinder
 	elseif p.shape == "ball" then
 		part.Shape = Enum.PartType.Ball
+	elseif p.shape == "ell" then
+		local mesh = Instance.new("SpecialMesh") -- stretches a sphere to the size of the part
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = part
 	end
 	part.Name = p.name or (if p.glass then "Glass" elseif p.glow then "Glow" else "Part")
 	part.Anchored = true
 	part.TopSurface, part.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
 	part.Size = Vector3.new(math.max(0.05, p.size[1]), math.max(0.05, p.size[2]), math.max(0.05, p.size[3]))
 	part.CFrame = cframe(p, base)
-	part.Color = Color3.fromRGB(p.rgb[1], p.rgb[2], p.rgb[3])
+	local rgb = if paint and p.slot and paint[p.slot] then paint[p.slot] else p.rgb
+	part.Color = Color3.fromRGB(rgb[1], rgb[2], rgb[3])
 	part.Material = Enum.Material[if p.mat == "Rubber" then "SmoothPlastic" else p.mat]
 	if p.collide == false then
 		part.CanCollide = false
 		part.CanTouch = false
 		part.CanQuery = false
 	end
-	local transp = p.transp or (if p.glass then 0.15 else 0)
+	local transp = p.transp or 0
 	if transp > 0 then
 		part.Transparency = transp
 	end
 	if p.glass then
-		part.Reflectance = 0.08
+		part.Reflectance = if transp > 0 then 0.05 else 0.16 -- mostly opaque panes that pick up the sky
 	end
 	-- thin detail does not need to cast shadows; big saving on mobile
-	if math.min(p.size[1], p.size[2], p.size[3]) < 0.7 or p.glow then
+	if math.min(p.size[1], p.size[2], p.size[3]) < 0.7 or p.glow or p.shadow == false then
 		part.CastShadow = false
 	end
 	if p.text then
@@ -80,10 +89,10 @@ local function newModel(name, parent)
 	return m
 end
 
-local function fill(parent, asset, base, sign)
+local function fill(parent, asset, base, sign, paint)
 	for _, p in asset.prims do
 		if not p.wheel then
-			partFrom(p, base, sign).Parent = parent
+			partFrom(p, base, sign, paint).Parent = parent
 		end
 	end
 end
@@ -92,23 +101,49 @@ end
 local city = newModel("City", nil)
 local ground = newModel("Ground", city)
 fill(ground, data.ground, nil, nil)
+-- far away hills, clouds and boats: always loaded, whatever the streaming radius
+local backdrop = newModel("Backdrop", city)
+backdrop.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+fill(backdrop, data.backdrop, nil, nil)
 local groups = {}
 for _, place in data.city.placements do
 	local asset = data.assets[place.asset]
-	local category = if place.display then "Display" else asset.category
+	local base = CFrame.new(place.x, place.y, place.z) * CFrame.Angles(0, math.rad(place.ry), 0)
+	if place.display or asset.category == "ParkedCars" then
+		-- only a marker: the server stands the real car model here (CarMeshes)
+		local spot = Instance.new("Part")
+		spot.Name = "CarSpot"
+		spot.Anchored = true
+		spot.Transparency = 1
+		spot.CastShadow = false
+		spot.Size = Vector3.new(6.4, 4.6, 14)
+		spot.CFrame = base * CFrame.new(0, 2.5, 0)
+		spot:SetAttribute("Car", place.asset)
+		groups.Cars = groups.Cars or newModel("Cars", city)
+		spot.Parent = groups.Cars
+		continue
+	end
+	if PLANTS[place.asset] then
+		-- only a marker as well: the server puts the plant here, standing on the marker's CFrame
+		local spot = Instance.new("Part")
+		spot.Name = "Plant"
+		spot.Anchored = true
+		spot.Transparency = 1
+		spot.CanCollide, spot.CanTouch, spot.CanQuery, spot.CastShadow = false, false, false, false
+		spot.Size = Vector3.one
+		spot.CFrame = base
+		spot:SetAttribute("Plant", place.asset)
+		groups.Plants = groups.Plants or newModel("Plants", city)
+		spot.Parent = groups.Plants
+		count += 1
+		continue
+	end
+	local category = asset.category
 	groups[category] = groups[category] or newModel(category, city)
 	local model = newModel(place.asset, groups[category])
 	model:SetAttribute("Asset", place.asset)
-	local base = CFrame.new(place.x, place.y, place.z) * CFrame.Angles(0, math.rad(place.ry), 0)
 	model.WorldPivot = base
-	fill(model, asset, base, place.sign)
-	if place.display then
-		for _, p in asset.prims do
-			if p.wheel then
-				partFrom(p, base).Parent = model
-			end
-		end
-	end
+	fill(model, if place.look then data.assets[place.look] else asset, base, place.sign, place.paint)
 end
 local pad
 for _, p in data.city.spawns do
@@ -127,64 +162,16 @@ for _, p in data.city.spawns do
 end
 local cityParts = count
 
--- vehicles ------------------------------------------------------------------------------------
-local vehicles = Instance.new("Folder")
-vehicles.Name = "Vehicles"
+-- props ---------------------------------------------------------------------------------------
 local props = Instance.new("Folder")
 props.Name = "Props"
 for name, asset in data.assets do
-	if asset.category == "Vehicles" then
-		local g = asset.meta
-		local model = newModel(name, vehicles)
-		local bottom, top = g.clearance, math.min(g.bodyTop, g.clearance + 3)
-		local chassis = Instance.new("Part")
-		chassis.Name = "Chassis"
-		chassis.Anchored = true
-		chassis.Transparency = 1
-		chassis.CastShadow = false
-		chassis.Size = Vector3.new(g.width - 0.2, top - bottom, g.length - 0.4)
-		local centre = Vector3.new(0, (bottom + top) / 2, (g.front + g.back) / 2)
-		chassis.CFrame = CFrame.new(centre)
-		chassis.PivotOffset = CFrame.new(-centre) -- model pivot = ground level under the car
-		chassis.Parent = model
-		model.PrimaryPart = chassis
-		local seat = Instance.new("Seat")
-		seat.Name = "Seat"
-		seat.Anchored = true
-		seat.Transparency = 1
-		seat.CanCollide = false
-		seat.CanTouch = false
-		seat.Size = Vector3.new(2, 0.4, 2)
-		seat.CFrame = CFrame.new(g.seat[1], g.seat[2], g.seat[3]) * CFrame.Angles(math.rad(g.seat[4]), 0, 0)
-		seat.Parent = model
-		local body = newModel("Body", model)
-		local wheels = newModel("Wheels", model)
-		fill(body, asset, nil, nil)
-		for _, part in body:GetChildren() do
-			part.CanCollide, part.CanTouch, part.CanQuery, part.Massless = false, false, false, true
-		end
-		local index = 0
-		for _, p in asset.prims do
-			if not p.wheel then
-				index += 1
-				if p.paint then
-					body:GetChildren()[index]:SetAttribute("Paint", true)
-				end
-			else
-				local w = wheels:FindFirstChild(p.wheel) or newModel(p.wheel, wheels)
-				local part = partFrom(p)
-				part.CanCollide, part.CanTouch, part.CanQuery, part.Massless = false, false, false, true
-				part.Parent = w
-			end
-		end
-	elseif asset.category == "Props" or asset.category == "ParkedCars" then
-		local model = newModel(name, props)
-		fill(model, asset, nil, nil)
+	if asset.category == "Props" and not PLANTS[name] then
+		fill(newModel(name, props), asset, nil, nil)
 	end
 end
 
 fs.writeDir("assets/roblox")
 fs.writeFile("assets/roblox/City.rbxm", roblox.serializeModel({ city }))
-fs.writeFile("assets/roblox/Vehicles.rbxm", roblox.serializeModel({ vehicles }))
 fs.writeFile("assets/roblox/Props.rbxm", roblox.serializeModel({ props }))
 print(`baked city: {cityParts} parts, {#city:GetChildren()} groups; total {count}`)

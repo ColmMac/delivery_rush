@@ -18,4 +18,10 @@ function Progression.fromXP(xp: number): (number, number, number)
 	return level, left, Progression.needed(level)
 end
 
+-- All the XP it takes to reach the top level; what comes after counts towards courier stars
+Progression.TopXP = 0
+for level = 1, P.MaxLevel - 1 do
+	Progression.TopXP += Progression.needed(level)
+end
+
 return Progression

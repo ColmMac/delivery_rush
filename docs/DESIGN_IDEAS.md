@@ -8,7 +8,8 @@
 |---|---|---|---|
 | Delivery | 1 to 3 min | Clock, tip, streak | In |
 | Session | 20 to 40 min | Quests, playtime rewards, next car | In |
-| Week | Days | Daily calendar, weekly quests | In |
+| Week | Days | Daily calendar, shift card, weekly quest | In |
+| Season | 28 days | Free season track, ranks, town book | In |
 | Collection | Weeks | Five cars, upgrades, colours | In |
 | Depot | Weeks | Hire ten couriers for a steady income | In |
 
@@ -24,14 +25,19 @@ An average driver is modelled to buy the first car after about 10 minutes and th
 4. **Second district.** Hills, a tunnel or a harbour, opened at level 10.
 5. **Raider boss.** A server-wide armoured truck that players chase together for a shared payout.
 
+## Learning by playing
+
+There is no tutorial level. A new player starts behind the wheel and gets one short prompt at a time, chosen from what they are doing right now (`src/shared/TutorialConfig.luau`). A skill is ticked off the first time they do it, nothing blocks them from doing something else, and menu buttons only appear once they are useful. The first delivery gets twice the usual time. Keep every prompt to five words or fewer; a test checks this.
+
 ## Coming back
 
-**In:** seven-day calendar that forgives short breaks, playtime rewards that end after an hour, daily and weekly quests, level-up cash.
+**In:** seven-day calendar that keeps your place however long you are away, five-stamp shift card (any days of the week), playtime rewards that end after an hour, daily and weekly quests, free seasons, ranks for each delivery kind, a town book with a daily regular customer, titles, +10% pay beside a friend, and a big order the whole server fills together.
 
-1. **Customer regulars.** Repeat customers remember you, tip more and tell a short story.
-2. **Collection book.** Badges for each delivery kind, landmark and perfect run.
-3. **Seasonal parcels.** Two-week themes with earnable paint and roof items.
-4. **Friend bonus.** +10% cash while a friend is in the server.
+None of this has been measured with real players yet.
+
+1. **Regulars with stories.** The daily regular could say a line or two that changes with their hearts.
+2. **Badges, a global leaderboard and notifications.** All need the published game.
+3. **Season roof items.** Seasons only give finishes, window tints and titles so far.
 
 ## Robux
 

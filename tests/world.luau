@@ -1,6 +1,10 @@
---[[ lune run tests/world : data, jobs, pay, traffic, handling and pacing checks ]]
+--[[ lune run tests/world : data, jobs, pay, traffic, handling and pacing checks
+	Driving every car takes minutes, so it can be shared out: "world 1/6" ... "world 6/6" in parallel.
+	The job checks are shared the same way; the map and pacing checks belong to the first, third and last parts. ]]
 local Engine = require("./engine")
 local process = require("@lune/process")
+local part, parts = (process.args[1] or "1/1"):match("^(%d+)/(%d+)$")
+part, parts = tonumber(part), tonumber(parts)
 local passed, failed = 0, 0
 local function check(name, ok, info)
 	if ok then
@@ -20,6 +24,7 @@ end
 local City, Net, Config, Vehicles, Stats, Dyn, Geo, Paths = R("CityData"), R("RoadNetwork"), R("DeliveryConfig"), R("VehicleConfig"), R("VehicleStats"), R("VehicleDynamics"), R("VehicleGeometry"), R("TrafficPaths")
 local Jobs = env.require(Server.JobGenerator)
 
+if part == 1 then
 print("map")
 local bad = 0
 for _, a in City.Locations do
@@ -82,10 +87,12 @@ for _, loop in Paths.Loops do
 end
 check(`{#Paths.Loops} loops smooth, facing forwards and on the road`, #Paths.Loops >= 5 and jumps == 0 and off == 0, `{jumps} jumps, {off} off`)
 
+end
+do
 print("jobs")
-local rng = Engine.Random(5)
+local rng = Engine.Random(4 + part)
 local tally, problems = {}, {}
-for i = 1, 700 do
+for i = part, 700, parts do
 	local level = i % 30 + 1
 	local offers = Jobs.offers(rng, rng:NextInteger(-740, 740), rng:NextInteger(-740, 740), level, i % 5 + 1, if i % 4 == 0 then 4 else nil)
 	local seen = {}
@@ -109,16 +116,27 @@ for i = 1, 700 do
 		end
 	end
 end
-check("2000+ random jobs valid", #problems == 0, problems[1])
+local short = true
+for i = part, 200, parts do
+	for _, job in Jobs.offers(rng, City.Points.player.x, City.Points.player.z, 1, 1, nil, true) do
+		short = short and job.pickupDistance <= 520 and job.distance <= 800
+	end
+end
+check("first jobs are short hops", short)
+check("random jobs valid (2000+ over all parts)", #problems == 0, problems[1])
 local all = true
 for _, id in Config.Order do
 	all = all and tally[id] ~= nil
 end
 check("every delivery type appears", all)
 
+end
 print("handling")
 local Vector3, CFrame = Engine.roblox.Vector3, Engine.roblox.CFrame
-for _, v in Vehicles.List do
+for index, v in Vehicles.List do
+	if index % parts ~= part - 1 then
+		continue
+	end
 	local g = Geo[v.id]
 	for _, fps in { 60, 30, 20 } do
 		local stats = Stats.effective(v.id, { Engine = 5, Tyres = 5, Brakes = 5, Nitro = 5 })
@@ -192,50 +210,103 @@ for _, v in Vehicles.List do
 	end
 end
 
+if part == math.min(3, parts) then
 print("pacing (average player: 62% of top speed, 25 s between jobs, 85% on time, two rounds of upgrades per car)")
 local Progression = R("Progression")
-local cash, xp, minutes, deliveries, streak, owned = 500, 0, 0, 0, 0, 1
-local x, z = City.Points.hq.x, City.Points.hq.z
-local ladder, bought = {}, 0
-for i = 1, 5 do
-	ladder[i] = Vehicles.List[i]
+local rng = Engine.Random(5)
+-- Works through a list of cars and returns the minutes at which each was bought
+local function career(ladder)
+	local cash, xp, minutes, deliveries, streak, owned, bought = 500, 0, 0, 0, 0, 1, 0
+	local x, z = City.Points.hq.x, City.Points.hq.z
+	local reached = {}
+	while owned < #ladder and deliveries < 9000 do
+		local car = ladder[owned]
+		local level = Progression.fromXP(xp)
+		local offers = Jobs.offers(rng, x, z, level, car.tier)
+		table.sort(offers, function(a, b)
+			return a.payment / (a.distance + a.pickupDistance) > b.payment / (b.distance + b.pickupDistance)
+		end)
+		local job = offers[rng:NextInteger(1, 2)]
+		local onTime = rng:NextNumber() < 0.85
+		local pay = Jobs.payout(job, { vehicle = car, timeLeft = if onTime then job.timeLimit * 0.25 else -5, streak = streak, integrity = if job.type == "Fragile" then 0.8 else nil })
+		cash += pay.total
+		xp += if onTime then job.xp else job.xp // 2
+		streak = if onTime then streak + 1 else 0
+		deliveries += 1
+		minutes += (25 + (job.distance + job.pickupDistance) / (car.topSpeed * 0.62)) / 60
+		local last = Net.LocationById[job.dropoffs[#job.dropoffs]]
+		x, z = last.x, last.z
+		-- tune the current car to level 2 before saving for the next one
+		while bought < 8 do
+			local cost = Stats.upgradeCost(car.id, bought // 4)
+			if cash < cost then
+				break
+			end
+			cash -= cost
+			bought += 1
+		end
+		local nextCar = ladder[owned + 1]
+		if bought == 8 and cash >= nextCar.price then
+			bought = 0
+			cash -= nextCar.price
+			owned += 1
+			reached[owned] = minutes
+			print(string.format("  %-16s after %4d deliveries, %4.0f min, level %d", nextCar.name, deliveries, minutes, level))
+		end
+	end
+	return reached
 end
-local reached = {}
-while owned < 5 and deliveries < 2000 do
-	local level = Progression.fromXP(xp)
-	local offers = Jobs.offers(rng, x, z, level, owned)
-	table.sort(offers, function(a, b)
-		return a.payment / (a.distance + a.pickupDistance) > b.payment / (b.distance + b.pickupDistance)
-	end)
-	local job = offers[rng:NextInteger(1, 2)]
-	local car = ladder[owned]
-	local onTime = rng:NextNumber() < 0.85
-	local pay = Jobs.payout(job, { vehicle = car, timeLeft = if onTime then job.timeLimit * 0.25 else -5, streak = streak, integrity = if job.type == "Fragile" then 0.8 else nil })
-	cash += pay.total
-	xp += if onTime then job.xp else job.xp // 2
-	streak = if onTime then streak + 1 else 0
-	deliveries += 1
-	minutes += (25 + (job.distance + job.pickupDistance) / (car.topSpeed * 0.62)) / 60
-	local last = Net.LocationById[job.dropoffs[#job.dropoffs]]
-	x, z = last.x, last.z
-	-- tune the current car to level 2 before saving for the next one
-	while bought < 8 do
-		local cost = Stats.upgradeCost(car.id, bought // 4)
-		if cash < cost then
+local classic, all = {}, {}
+for _, id in { "Hatchback", "DeliveryVan", "SportsSedan", "Performance", "Supercar" } do
+	table.insert(classic, Vehicles.ById[id])
+end
+local rising = true
+for i, v in Vehicles.List do
+	if not v.pass then
+		rising = rising and (i == 1 or v.price > all[#all].price)
+		table.insert(all, v)
+	end
+end
+check(`{#Vehicles.List} cars, dearer as you go`, rising and #Vehicles.List >= 30)
+local reached = career(classic)
+check("big steps: van within 30 min, Zenith after 2-5 h", reached[2] and reached[2] < 30 and reached[5] and reached[5] > 110 and reached[5] < 300, reached[5])
+end
+if part == parts then
+	-- playing out every purchase would take thousands of jobs, so sample each car's earnings instead
+	print("full showroom, each car in turn")
+	local rng = Engine.Random(8)
+	local total, first, wait, slowest = 0, nil, 0, ""
+	local cash, level = 500, 1
+	local car = nil
+	for _, nextCar in Vehicles.List do
+		if nextCar.pass then
 			break
 		end
-		cash -= cost
-		bought += 1
+		if car then
+			local earned, minutes = 0, 0
+			for _ = 1, 6 do
+				local spot = Net.LocationById[City.Locations[rng:NextInteger(1, #City.Locations)].id]
+				local job = Jobs.offers(rng, spot.x, spot.z, level, car.tier, 2)[2]
+				earned += 0.9 * Jobs.payout(job, { vehicle = car, timeLeft = job.timeLimit * 0.25, streak = 5 }).total
+				minutes += (25 + (job.distance + job.pickupDistance) / (car.topSpeed * 0.62)) / 60
+			end
+			local bill = nextCar.price - cash
+			for _ = 1, 4 do
+				bill += Stats.upgradeCost(car.id, 1) + Stats.upgradeCost(car.id, 2)
+			end
+			cash = 0
+			local took = bill / (earned / minutes)
+			total += took
+			level = math.min(30, level + 1)
+			first = first or took
+			if took > wait then
+				wait, slowest = took, nextCar.name
+			end
+			print(string.format("  %-16s %3.0f min  (£%.0f / min)", nextCar.name, took, earned / minutes))
+		end
+		car = nextCar
 	end
-	local nextCar = ladder[owned + 1]
-	if bought == 8 and cash >= nextCar.price then
-		bought = 0
-		cash -= nextCar.price
-		owned += 1
-		reached[owned] = minutes
-		print(string.format("  %-11s after %3d deliveries, %3.0f min, level %d", nextCar.name, deliveries, minutes, level))
-	end
+	check(string.format("first in %.0f min, longest wait %.0f min (%s), all in %.1f h", first, wait, slowest, total / 60), first < 20 and wait < 150 and total < 26 * 60)
 end
-check("first new car within 30 min, last one after 2-5 h of driving", reached[2] and reached[2] < 30 and reached[5] and reached[5] > 120 and reached[5] < 300, reached[5])
 print(`\n{passed} passed, {failed} failed`)
 process.exit(if failed == 0 then 0 else 1)

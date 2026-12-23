@@ -10,13 +10,19 @@
 local RunService = game:GetService("RunService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local BookConfig = require(Shared.BookConfig)
+local CityData = require(Shared.CityData)
 local DeliveryConfig = require(Shared.DeliveryConfig)
+local EventConfig = require(Shared.EventConfig)
 local MonetizationConfig = require(Shared.MonetizationConfig)
 local RoadNetwork = require(Shared.RoadNetwork)
+local TutorialConfig = require(Shared.TutorialConfig)
 
+local Analytics = require(script.Parent.Analytics)
 local DataService = require(script.Parent.DataService)
 local EconomyService = require(script.Parent.EconomyService)
 local EventService = require(script.Parent.EventService)
+local FriendService = require(script.Parent.FriendService)
 local JobGenerator = require(script.Parent.JobGenerator)
 local Network = require(script.Parent.Network)
 local QuestService = require(script.Parent.QuestService)
@@ -51,7 +57,8 @@ local function position(player: Player): Vector3
 		return vehicle.chassis.Position
 	end
 	local root = player.Character and player.Character.PrimaryPart
-	return if root then root.Position else Vector3.zero
+	-- still spawning: they are about to appear here
+	return if root then root.Position else Vector3.new(CityData.Points.player.x, 0, CityData.Points.player.z)
 end
 
 local function targetId(active: Active): string
@@ -64,19 +71,63 @@ end
 
 local function pushActive(player: Player, session: Session)
 	local active = session.active
-	Network.send(player, "Delivery", if active
-		then {
-			job = active.job, stage = active.stage, deadline = active.deadline, loading = active.dwell > 0,
-			target = targetId(active), stop = active.stop, integrity = active.integrity, raid = active.raid,
-		}
-		else false)
+	Network.send(
+		player,
+		"Delivery",
+		if active
+			then {
+				job = active.job,
+				stage = active.stage,
+				deadline = active.deadline,
+				loading = active.dwell > 0,
+				target = targetId(active),
+				stop = active.stop,
+				integrity = active.integrity,
+				raid = active.raid,
+			}
+			else false
+	)
+end
+
+-- Told about every paid delivery, after it is paid. One faulty listener must not hold up the next job.
+export type Completed = { job: JobGenerator.Job, payout: JobGenerator.Payout, xp: number }
+local completedListeners: { (Player, Completed) -> () } = {}
+function DeliveryService.onCompleted(callback: (Player, Completed) -> ())
+	table.insert(completedListeners, callback)
+end
+
+-- What the town book adds to the offers: new doors more often, and today's regular until they are served
+local function bookExtras(data: DataService.SaveData, at: Vector3): JobGenerator.Extras
+	local fresh: { [string]: boolean } = {}
+	for _, door in BookConfig.Doors do
+		if not data.book.visits[door.id] then
+			fresh[door.id] = true
+		end
+	end
+	local extras: JobGenerator.Extras = { fresh = fresh, freshWeight = BookConfig.FreshWeight }
+	local today = QuestService.today()
+	local door = BookConfig.regular(today)
+	local near = (Vector2.new(door.x, door.z) - Vector2.new(at.X, at.Z)).Magnitude < DeliveryConfig.ZoneRadius * 3
+	if data.deliveries >= BookConfig.RegularFrom and data.book.regular < today and not near then
+		extras.regular, extras.regularDay = door.id, today
+	end
+	return extras
 end
 
 local function newOffers(player: Player, session: Session)
 	local p = position(player)
 	local tier = EconomyService.garageStats(player)
-	session.offers = JobGenerator.offers(rng, p.X, p.Z, EconomyService.level(player), tier,
-		DeliveryConfig.OfferCount + (if EconomyService.hasPass(player, "PriorityDispatch") then 1 else 0))
+	local data = DataService.get(player)
+	session.offers = JobGenerator.offers(
+		rng,
+		p.X,
+		p.Z,
+		EconomyService.level(player),
+		tier,
+		DeliveryConfig.OfferCount + (if EconomyService.hasPass(player, "PriorityDispatch") then 1 else 0),
+		data ~= nil and data.deliveries < DeliveryConfig.Newcomer.deliveries,
+		if data then bookExtras(data, p) else nil
+	)
 	session.refreshAt = now() + (if EconomyService.hasPass(player, "PriorityDispatch") then 1 else DeliveryConfig.RefreshCooldown)
 	pushOffers(player, session)
 end
@@ -110,12 +161,25 @@ function DeliveryService.accept(player: Player, id: unknown): (boolean, string?)
 	for _, job in session.offers do
 		if job.id == id then
 			session.active = {
-				job = job, stage = "ToPickup", legStart = now(), legFrom = position(player), deadline = nil, dwell = 0,
-				stop = 1, integrity = 1, lastSpeed = 0, raid = nil,
+				job = job,
+				stage = "ToPickup",
+				legStart = now(),
+				legFrom = position(player),
+				deadline = nil,
+				dwell = 0,
+				stop = 1,
+				integrity = 1,
+				lastSpeed = 0,
+				raid = nil,
 			}
+			local data = DataService.get(player)
+			if data and data.deliveries == 0 then
+				job.timeLimit *= TutorialConfig.FirstJobTime
+			end
 			session.offers = {} -- each offer can be used once
 			pushOffers(player, session)
 			pushActive(player, session)
+			Analytics.delivery(player, 1, job.type)
 			return true
 		end
 	end
@@ -131,6 +195,7 @@ function DeliveryService.cancel(player: Player): (boolean, string?)
 	RaidService.stop(player)
 	VehicleService.setCargo(player, false)
 	EconomyService.breakStreak(player)
+	Analytics.cancelled(player)
 	pushActive(player, session)
 	newOffers(player, session)
 	return true
@@ -166,13 +231,25 @@ local function complete(player: Player, session: Session, active: Active, vehicl
 	if data.boostLeft > 0 then
 		table.insert(multipliers, { label = "2x cash boost", factor = 2 })
 	end
+	if FriendService.any(player) then
+		table.insert(multipliers, { label = "Driving with friends", factor = EventConfig.FriendBonus })
+	end
+	if job.regularDay and job.regularDay > data.book.regular then
+		data.book.regular = job.regularDay -- before paying: one tip a day
+		table.insert(multipliers, { label = "Regular's tip", factor = BookConfig.RegularTip })
+	end
 	local fragile = DeliveryConfig.Types[job.type].fragile
 	local payout = JobGenerator.payout(job, {
-		vehicle = vehicle.stats, timeLeft = timeLeft, streak = data.streak, raid = active.raid, multipliers = multipliers,
+		vehicle = vehicle.stats,
+		timeLeft = timeLeft,
+		streak = data.streak,
+		raid = active.raid,
+		multipliers = multipliers,
 		integrity = if fragile then active.integrity else nil,
 	})
 	local xp = if payout.onTime then job.xp else job.xp // 2
 	EconomyService.rewardDelivery(player, payout.total, xp, payout.onTime)
+	Analytics.delivery(player, 3, job.type)
 	VehicleService.setCargo(player, false)
 	Network.send(player, "Completed", { job = job, payout = payout, xp = xp, streak = data.streak, timeLeft = timeLeft })
 
@@ -186,6 +263,12 @@ local function complete(player: Player, session: Session, active: Active, vehicl
 	for stat, amount in stats do
 		QuestService.progress(player, stat, amount)
 	end
+	for _, listener in completedListeners do
+		local ok, message = pcall(listener, player, { job = job, payout = payout, xp = xp })
+		if not ok then
+			warn("[Delivery] listener failed:", message)
+		end
+	end
 	pushActive(player, session)
 	newOffers(player, session)
 end
@@ -197,7 +280,12 @@ local function startRaid(player: Player, session: Session, active: Active)
 		end
 		active.raid = outcome
 		if outcome == "escaped" then
+			local data = DataService.get(player)
+			if data then
+				data.raidsEscaped += 1
+			end
 			QuestService.progress(player, "raidsEscaped", 1)
+			EconomyService.pushProfile(player)
 		end
 		pushActive(player, session)
 	end)
@@ -252,6 +340,7 @@ function DeliveryService.step(dt: number)
 					active.legStart, active.legFrom, active.dwell = now(), target, 0
 					active.deadline = now() + active.job.timeLimit
 					VehicleService.setCargo(player, true)
+					Analytics.delivery(player, 2, active.job.type)
 					pushActive(player, session)
 					startRaid(player, session, active)
 				elseif active.stop < #active.job.dropoffs then

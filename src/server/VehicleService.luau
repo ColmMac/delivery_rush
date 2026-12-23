@@ -5,17 +5,20 @@
 	The driver's client owns the physics while seated (responsive handling); whenever nobody is
 	driving, the chassis is anchored where it stands so parked cars never drift or get pushed.
 ]]
+local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared.GameConfig)
-local PaintConfig = require(Shared.PaintConfig)
 local RoadNetwork = require(Shared.RoadNetwork)
+local StyleConfig = require(Shared.StyleConfig)
 local VehicleConfig = require(Shared.VehicleConfig)
 local VehicleGeometry = require(Shared.VehicleGeometry)
+local VehicleTemplates = require(Shared.VehicleTemplates)
 
+local Analytics = require(script.Parent.Analytics)
 local DataService = require(script.Parent.DataService)
 local EconomyService = require(script.Parent.EconomyService)
 local Network = require(script.Parent.Network)
@@ -31,6 +34,7 @@ export type Vehicle = {
 }
 
 local VehicleService = {}
+local CAR_GROUP = "PlayerCars"
 local vehicles: { [Player]: Vehicle } = {}
 local lastSpawn: { [Player]: number } = {}
 local spawnListeners: { (Player) -> () } = {}
@@ -54,11 +58,12 @@ end
 
 -- Turns the static template into a drivable assembly around the invisible chassis box
 local function assemble(id: string): (Model, BasePart, Seat)
-	local model = Assets.Vehicles:FindFirstChild(id):Clone() :: Model
+	local model = VehicleTemplates.clone(id)
 	local chassis = model:FindFirstChild("Chassis") :: BasePart
 	local seat = model:FindFirstChild("Seat") :: Seat
 	chassis.CustomPhysicalProperties = PhysicalProperties.new(1.6, 0.05, 0.1, 100, 1)
 	chassis.RootPriority = 127
+	chassis.CollisionGroup = CAR_GROUP
 	chassis.Anchored = true
 
 	for _, part in model:GetDescendants() do
@@ -154,6 +159,13 @@ local function park(vehicle: Vehicle)
 	vehicle.prompt.Enabled = true
 end
 
+-- Seating and unanchoring must not reach the driver's client together: it would weld the car to where
+-- the character was standing instead of moving the character into the car.
+-- Slow connections need longer for the two to arrive apart.
+local function seatSettle(player: Player): number
+	return math.clamp(0.2 + player:GetNetworkPing() * 2, 0.25, 1)
+end
+
 local function release(vehicle: Vehicle)
 	vehicle.prompt.Enabled = false
 	vehicle.chassis.Anchored = false
@@ -171,7 +183,7 @@ function VehicleService.seat(player: Player): boolean
 	return true
 end
 
-function VehicleService.spawn(player: Player, id: string, sit: boolean): (boolean, string?)
+function VehicleService.spawn(player: Player, id: string, sit: boolean, standIn: boolean?): (boolean, string?)
 	local data = DataService.get(player)
 	local stats = VehicleConfig.ById[id]
 	local root = player.Character and player.Character.PrimaryPart
@@ -184,13 +196,18 @@ function VehicleService.spawn(player: Player, id: string, sit: boolean): (boolea
 	local origin = root.Position
 	VehicleService.remove(player)
 
-	local model, chassis, seat = assemble(id)
+	local model, chassis, seat = assemble(id) -- may wait for the car's meshes just after the server starts
+	VehicleService.remove(player)
+	if not player.Parent then
+		model:Destroy()
+		return false, "Respawn first"
+	end
 	model.Name = `{player.UserId}`
 	model:SetAttribute("Owner", player.UserId)
 	model:SetAttribute("VehicleId", id)
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 
-	VehicleService.applyPaint(model, data.paints[id])
+	StyleConfig.apply(model, id, data.styles[id])
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Drive"
@@ -220,13 +237,18 @@ function VehicleService.spawn(player: Player, id: string, sit: boolean): (boolea
 		if not occupant then
 			park(vehicle)
 		elseif occupant.Parent == player.Character then
-			release(vehicle)
+			vehicle.prompt.Enabled = false
+			task.wait(seatSettle(player))
+			if vehicles[player] == vehicle and seat.Occupant == occupant then
+				release(vehicle)
+				Analytics.drove(player)
+			end
 		else
 			occupant.Sit = false
 		end
 	end)
 
-	if data.equipped ~= id then
+	if data.equipped ~= id and not standIn then
 		data.equipped = id
 		EconomyService.pushProfile(player)
 	end
@@ -237,17 +259,6 @@ function VehicleService.spawn(player: Player, id: string, sit: boolean): (boolea
 		VehicleService.seat(player)
 	end
 	return true
-end
-
-function VehicleService.applyPaint(model: Model, index: number?)
-	local paint = PaintConfig[index or 0]
-	if paint then
-		for _, part in (model:FindFirstChild("Body") :: Instance):GetChildren() do
-			if part:GetAttribute("Paint") then
-				(part :: BasePart).Color = paint.color
-			end
-		end
-	end
 end
 
 function VehicleService.remove(player: Player)
@@ -279,11 +290,7 @@ function VehicleService.exit(player: Player): (boolean, string?)
 		seatWeld:Destroy()
 	end
 	task.wait() -- let the seat clear so park() has run
-	if vehicle.model.Parent and character and character.Parent then
-		local geometry = VehicleGeometry[vehicle.stats.id]
-		character:PivotTo(vehicle.model:GetPivot() * CFrame.new(geometry.width / 2 + 3, 3.5, 0))
-	end
-	return true
+	return true -- the client owns its character, so UI/Controls steps it out beside the car
 end
 
 -- Back on its wheels at the nearest stretch of road
@@ -341,6 +348,10 @@ function VehicleService.start()
 	folder.Name = "Vehicles"
 	folder.Parent = Workspace
 
+	-- cars pass through each other, so nobody can block a road or box someone in
+	PhysicsService:RegisterCollisionGroup(CAR_GROUP)
+	PhysicsService:CollisionGroupSetCollidable(CAR_GROUP, CAR_GROUP, false)
+
 	Network.handle("SpawnVehicle", 0.5, function(player, id)
 		if type(id) ~= "string" then
 			return false, "Unknown vehicle"
@@ -356,11 +367,11 @@ function VehicleService.start()
 		lastSpawn[player] = t
 		return VehicleService.spawn(player, id, true)
 	end)
-	Network.handle("Respray", 0.2, function(player, id, index)
-		local ok, message = EconomyService.paint(player, id, index)
-		local vehicle = vehicles[player]
-		if ok and vehicle and vehicle.stats.id == id then
-			VehicleService.applyPaint(vehicle.model, index)
+	Network.handle("Restyle", 0.2, function(player, id, changes)
+		local ok, message = EconomyService.restyle(player, id, changes)
+		local vehicle, data = vehicles[player], DataService.get(player)
+		if ok and data and vehicle and vehicle.stats.id == id then
+			StyleConfig.apply(vehicle.model, id, data.styles[id])
 		end
 		return ok, message
 	end)

@@ -12,7 +12,7 @@ Everything here needs Roblox Studio or your Roblox account. Steps 1 to 3 get you
 
 1. Open `build/DeliveryRush.rbxl`.
 2. Open the Output window, then press Play (F5).
-3. Expect: you spawn beside a coral hatchback, with £500 and a phone button on the right.
+3. Expect: after the opening chase you are sitting in a coral hatchback with £500, and one prompt says **Drive!**
 
 Saving is off in an unpublished place, so a warning about data is normal here.
 
@@ -20,12 +20,17 @@ Saving is off in an unpublished place, so a warning about data is normal here.
 
 Do these in order. Note anything odd, and copy any red text from Output.
 
-- [ ] Press **E** by the car. You sit down and the camera moves behind it.
+A new player first sees the opening chase (any key or **Skip** ends it). It plays on the first visit only; in Studio, where nothing is saved, it plays every time. Set `IntroEveryVisit` in `GameConfig.luau` to change that.
+
+- [ ] Follow the prompts at the bottom: drive, turn, get a job, stop in the ring, deliver it. Each one is a few words with the key to press (or an arrow on the button on a phone), and a cheer when you have done it.
+- [ ] Menu buttons pop up as you play: Jobs and Garage after the first delivery, Rewards after two, the rest after three.
+- [ ] After the first delivery an arrow leads you to your first upgrade, and after the second to the daily gift.
+- [ ] Get out with **F**. Arrows lead back to the car; press **E** to get in and the camera moves behind it.
 - [ ] The car sits level. Wheels touch the road, spin and steer.
 - [ ] It accelerates, brakes, reverses, drifts (Space) and boosts (Shift).
 - [ ] Drive hard into a building and over kerbs. It should not flip or fly.
 - [ ] **F** gets you out next to the car. **R** puts a stuck car back on the road.
-- [ ] Press **Q**, accept a job, follow the blue line, stop in the ring. The parcel loads after about a second.
+- [ ] Press **N** for the closest job, or **Q** to choose one. Accept a job, follow the blue line, stop in the ring. The parcel loads after about a second.
 - [ ] Deliver it. The receipt adds up and your cash rises.
 - [ ] Cancel a job. Then let one run late: it should pay half.
 - [ ] Go to Rush Motors and open the showroom. Buying with too little cash is refused.
@@ -38,25 +43,50 @@ To reach later content quickly, use the built-in test commands. They only exist 
 workspace:SetAttribute("Dev", "cash 100000")
 ```
 
-Other commands in place of `cash 100000`: `xp 5000`, `raid 1`, `event CrateDrop`, `event RushHour`, `event Surge`, `event Rain`, `car VoltEV`, `car BigStomper`.
+Other commands in place of `cash 100000`: `xp 5000`, `raid 1`, `event CrateDrop`, `event RushHour`, `event Surge`, `event Rain`, `event BigOrder`, `car VoltEV`, `car BigStomper`.
 
 - [ ] A raid can be escaped by driving hard, and lost by sitting still.
 - [ ] Rain looks like rain, and the road feels slippery but fair.
 - [ ] At level 5, hire a courier in the phone's Depot tab. The safe fills and Collect pays you.
-- [ ] Buy each car and drive it.
+- [ ] Buy some cars and drive them. Each has its own weight and grip.
+- [ ] In the phone's Garage, choose Tune, then Style. Try colours, wheels and underglow, then fit them. The car on the street changes too.
+- [ ] Open Progress. The season, ranks, town book and titles all show, and a delivery moves them.
+- [ ] Jobs shows a different picture for each kind of delivery.
+- [ ] Tap Space while steering at speed, keep W held, then straighten up. You get a slide, then a short boost.
 
 ## 3. Phone and multiplayer
 
 - [ ] Test > Device: choose a phone in landscape. Buttons do not overlap each other or Roblox's own.
 - [ ] Test > start a local server with 2 players. Each sees the other's car move smoothly, with spinning wheels.
+- [ ] Two Roblox friends in one server both see +10% beside their cash. This has only been checked with imitation players.
 - [ ] A player who leaves takes their car with them.
-- [ ] On a real mid-range phone after publishing: at least 30 fps. The town is about 19,000 parts, so this is the main performance risk.
+- [ ] A new player sees a goal card near their cash. Finishing a goal pays out and shows the next one.
+- [ ] With 3 parcels delivered, the next one is chased by a single raider.
+- [ ] On a real mid-range phone after publishing: at least 30 fps. The town is about 21,000 parts, so this is the main performance risk.
 
 ## 4. Publish and turn on saving
 
 1. File > Publish to Roblox. Keep it **private** for now.
+   Then turn on **Allow Mesh / Image APIs** in Experience Settings > Security, or the cars and trees will be plain blocks and the icons plain emoji.
 2. Game Settings > Security > enable **Studio Access to API Services**.
 3. Play, earn some cash, stop, play again. Cash, cars and level should return.
+
+### See where players leave
+
+Funnels fill in only from the published game, about a day after the first events. On the Creator Hub, open the game > Analytics.
+
+| Chart | Shows |
+|---|---|
+| Funnels > Onboarding | Joined, intro, car, phone, first job, collected, deliveries 1 to 3, first new car |
+| Funnels > Delivery | Every job: accepted, collected, delivered. Filter by job type |
+| Funnels > Starter goals | The six opening goals, in order: first parcel, upgrade, free cash, 3 parcels, first chase, next car |
+| Funnels > Showroom | Every visit: opened, could afford a car, bought |
+| Custom events > Learned | The first time each player drives, steers, uses nitro or drifts, and how many deliveries they had made |
+| Custom events > Returned | Players coming back, and after how many days |
+| Custom events > RankUp, Star, SeasonTier, BookMilestone, RegularServed, BigOrder | Which long-term goals people reach |
+| Custom events > LeftGame | Minutes played, how far they got and what they were doing when they left |
+
+The biggest drop between two steps is the first thing to fix. To watch the steps in Studio, set the `FunnelLog` attribute on Workspace to true and read Output.
 
 ## 5. Sounds
 
@@ -77,14 +107,14 @@ Items with `id = 0` stay hidden, so this can wait until the game is fun.
 
 ## 7. Blender meshes (optional)
 
-The game already has native-part models. The FBX versions have softer edges and far fewer objects, so they may also run faster.
+Cars and plants already use Blender meshes and are not affected by this. For buildings, the FBX files are the older designs, so this only makes sense with FBX files you make yourself.
 
 1. In ServerStorage, create a Folder named `MeshAssets`.
-2. Home > Import 3D > choose, for example, `assets/fbx/Vehicles/Hatchback.fbx`. The palette texture is `assets/fbx/DeliveryRushPalette.png`.
-3. Keep the imported Model named exactly `Hatchback` and move it into `MeshAssets`.
+2. Home > Import 3D > choose, for example, your own `HouseTownBrick.fbx`. The older files' palette texture is `assets/fbx/DeliveryRushPalette.png`.
+3. Keep the imported Model named exactly `HouseTownBrick` and move it into `MeshAssets`.
 4. Press Play. Output reports how many models were swapped.
 
-Try one car and one house first. Check size, direction and colour before importing the rest. This swap has never run on a real import, so expect to adjust it.
+Try one house first. Check size, direction and colour before importing the rest. This swap has never run on a real import, so expect to adjust it.
 
 ## Keeping Studio edits
 

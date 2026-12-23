@@ -9,26 +9,33 @@
 	offers never interrupt driving.
 ]]
 export type Item = {
-	key: string, id: number, robux: number, name: string, icon: string, text: string,
-	vehicle: string?, cash: number?, boostMinutes: number?,
+	key: string,
+	id: number,
+	robux: number,
+	name: string,
+	icon: string,
+	text: string,
+	vehicle: string?,
+	cash: number?,
+	boostMinutes: number?,
 }
 
 local Passes: { Item } = {
-	{ key = "CourierPlus", id = 0, robux = 299, name = "Courier+", icon = "⭐", text = "+25% cash from every delivery, forever" },
-	{ key = "PriorityDispatch", id = 0, robux = 149, name = "Priority Dispatch", icon = "📡", text = "A 4th job offer and instant refreshes" },
-	{ key = "Overdrive", id = 0, robux = 199, name = "Overdrive", icon = "🔥", text = "Nitro recharges twice as fast" },
-	{ key = "ArmouredCargo", id = 0, robux = 149, name = "Armoured Cargo", icon = "🛡️", text = "Raiders take twice as long to grab your parcel" },
-	{ key = "VoltEV", id = 0, robux = 449, name = "Volt EV", icon = "🚙", text = "Exclusive electric coupe with savage acceleration", vehicle = "VoltEV" },
-	{ key = "BigRig", id = 0, robux = 599, name = "Big Stomper", icon = "🛻", text = "Exclusive monster truck. Huge pay bonus", vehicle = "BigStomper" },
+	{ key = "CourierPlus", id = 0, robux = 299, name = "Courier+", icon = "star", text = "+25% cash from every delivery, forever" },
+	{ key = "PriorityDispatch", id = 0, robux = 149, name = "Priority Dispatch", icon = "phone", text = "A 4th job offer and instant refreshes" },
+	{ key = "Overdrive", id = 0, robux = 199, name = "Overdrive", icon = "nitro", text = "Nitro recharges twice as fast" },
+	{ key = "ArmouredCargo", id = 0, robux = 149, name = "Armoured Cargo", icon = "shield", text = "Raiders take twice as long to grab your parcel" },
+	{ key = "VoltEV", id = 0, robux = 449, name = "Volt EV", icon = "ev", text = "Exclusive electric coupe with savage acceleration", vehicle = "VoltEV" },
+	{ key = "BigRig", id = 0, robux = 599, name = "Big Stomper", icon = "monster", text = "Exclusive monster truck. Huge pay bonus", vehicle = "BigStomper" },
 }
 
 local Products: { Item } = {
-	{ key = "CashSmall", id = 0, robux = 49, name = "Glovebox Cash", icon = "💷", text = "£2,500", cash = 2500 },
-	{ key = "CashMedium", id = 0, robux = 149, name = "Briefcase", icon = "💼", text = "£9,000", cash = 9000 },
-	{ key = "CashLarge", id = 0, robux = 399, name = "Safe", icon = "🔐", text = "£28,000", cash = 28000 },
-	{ key = "CashMega", id = 0, robux = 799, name = "Vault", icon = "🏦", text = "£65,000", cash = 65000 },
-	{ key = "Boost30", id = 0, robux = 59, name = "2x Cash", icon = "🚀", text = "Double delivery cash for 30 minutes of play", boostMinutes = 30 },
-	{ key = "StreakSaver", id = 0, robux = 25, name = "Streak Saver", icon = "🧯", text = "Restore the on-time streak you just lost" },
+	{ key = "CashSmall", id = 0, robux = 49, name = "Glovebox Cash", icon = "cash", text = "£2,500", cash = 2500 },
+	{ key = "CashMedium", id = 0, robux = 149, name = "Briefcase", icon = "briefcase", text = "£9,000", cash = 9000 },
+	{ key = "CashLarge", id = 0, robux = 399, name = "Safe", icon = "safe", text = "£28,000", cash = 28000 },
+	{ key = "CashMega", id = 0, robux = 799, name = "Vault", icon = "gold", text = "£65,000", cash = 65000 },
+	{ key = "Boost30", id = 0, robux = 59, name = "2x Cash", icon = "rocket", text = "Double delivery cash for 30 minutes of play", boostMinutes = 30 },
+	{ key = "StreakSaver", id = 0, robux = 25, name = "Streak Saver", icon = "saver", text = "Restore the on-time streak you just lost" },
 }
 
 local byKey, passById, productById = {}, {}, {}
@@ -56,6 +63,11 @@ local function packFor(shortfall: number): Item?
 end
 
 return {
-	Passes = Passes, Products = Products, ByKey = byKey, PassById = passById, ProductById = productById, packFor = packFor,
+	Passes = Passes,
+	Products = Products,
+	ByKey = byKey,
+	PassById = passById,
+	ProductById = productById,
+	packFor = packFor,
 	CourierPlusBonus = 0.25,
 }

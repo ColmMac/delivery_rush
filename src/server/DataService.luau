@@ -12,9 +12,14 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local BookConfig = require(Shared.BookConfig)
+local DeliveryConfig = require(Shared.DeliveryConfig)
 local DepotConfig = require(Shared.DepotConfig)
 local GameConfig = require(Shared.GameConfig)
-local PaintConfig = require(Shared.PaintConfig)
+local RankConfig = require(Shared.RankConfig)
+local StyleConfig = require(Shared.StyleConfig)
+local TutorialConfig = require(Shared.TutorialConfig)
+local UnlockConfig = require(Shared.UnlockConfig)
 local VehicleConfig = require(Shared.VehicleConfig)
 local VehicleStats = require(Shared.VehicleStats)
 local Config = GameConfig.Data
@@ -31,12 +36,27 @@ export type SaveData = {
 	owned: { [string]: boolean },
 	equipped: string,
 	upgrades: { [string]: { [string]: number } },
-	paints: { [string]: number },
+	styles: { [string]: { [string]: string | number } }, -- per car, see StyleConfig
 	boostLeft: number, -- seconds of 2x cash, only spent while playing
 	daily: { day: number, index: number }, -- UTC day last claimed, calendar slot last claimed
 	playtime: { day: number, seconds: number, claimed: { boolean } },
-	quests: { day: number, week: number, list: { { id: string, progress: number, claimed: boolean } } },
+	quests: { day: number, week: number, list: { { id: string, progress: number, claimed: boolean, goal: number? } } }, -- goal: fixed when given, if it scales
 	depot: { couriers: number, banked: number, seen: number },
+	funnel: number, -- onboarding steps reported so far (Analytics)
+	funnelSeen: number, -- bit per onboarding step the player has done, in any order
+	goalsDone: number, -- starter goals paid out (GoalConfig)
+	learned: { [string]: boolean }, -- driving skills done at least once (TutorialConfig)
+	raidsEscaped: number,
+	shift: { week: number, stamps: number, day: number }, -- weekly card, UTC day of the last stamp
+	unlocks: { [string]: boolean }, -- UnlockConfig ids
+	title: string, -- unlock id shown over the player's head, or ""
+	jobs: { [string]: number }, -- deliveries by type
+	ranks: { [string]: number }, -- rank already paid, per RankConfig track
+	stars: number, -- courier stars already paid
+	book: { visits: { [string]: number }, paid: { [string]: boolean }, regular: number }, -- regular: UTC day last served
+	season: { id: number, points: number, tier: number, day: number, today: number }, -- today: deliveries counted that day
+	lastDay: number, -- UTC day last seen, and how many different days they have played
+	daysPlayed: number,
 	receipts: { string }, -- recent PurchaseIds, so a purchase is granted exactly once
 }
 export type Profile = { data: SaveData, persistent: boolean }
@@ -70,12 +90,27 @@ local function default(): SaveData
 		owned = { [GameConfig.StarterVehicle] = true },
 		equipped = GameConfig.StarterVehicle,
 		upgrades = {},
-		paints = {},
+		styles = {},
 		boostLeft = 0,
 		daily = { day = 0, index = 0 },
 		playtime = { day = 0, seconds = 0, claimed = {} },
 		quests = { day = 0, week = 0, list = {} },
 		depot = { couriers = 0, banked = 0, seen = 0 },
+		funnel = 0,
+		funnelSeen = 0,
+		goalsDone = 0,
+		learned = {},
+		raidsEscaped = 0,
+		shift = { week = 0, stamps = 0, day = 0 },
+		unlocks = {},
+		title = "",
+		jobs = {},
+		ranks = {},
+		stars = 0,
+		book = { visits = {}, paid = {}, regular = 0 },
+		season = { id = 0, points = 0, tier = 0, day = 0, today = 0 },
+		lastDay = 0,
+		daysPlayed = 0,
 		receipts = {},
 	}
 end
@@ -103,7 +138,8 @@ function DataService.reconcile(raw: any): SaveData
 			end
 		end
 	end
-	if type(raw.equipped) == "string" and data.owned[raw.equipped] then
+	local equipped = if type(raw.equipped) == "string" then VehicleConfig.ById[raw.equipped] else nil
+	if equipped and (data.owned[raw.equipped] or equipped.pass) then -- a pass is checked again before the car is used
 		data.equipped = raw.equipped
 	end
 	for id, levels in if type(raw.upgrades) == "table" then raw.upgrades else {} do
@@ -114,9 +150,16 @@ function DataService.reconcile(raw: any): SaveData
 			end
 		end
 	end
+	-- saves from before customisation only hold a paint number per car
 	for id, index in if type(raw.paints) == "table" then raw.paints else {} do
+		local paint = StyleConfig.fromPaintIndex(index)
+		if VehicleConfig.ById[id] and paint then
+			data.styles[id] = { paint = paint }
+		end
+	end
+	for id, style in if type(raw.styles) == "table" then raw.styles else {} do
 		if VehicleConfig.ById[id] then
-			data.paints[id] = whole(index, #PaintConfig)
+			data.styles[id] = StyleConfig.cleanAll(style)
 		end
 	end
 	if type(raw.daily) == "table" then
@@ -134,14 +177,63 @@ function DataService.reconcile(raw: any): SaveData
 		data.quests.day, data.quests.week = whole(raw.quests.day, 1e6), whole(raw.quests.week, 1e6)
 		for _, quest in raw.quests.list do
 			if type(quest) == "table" and type(quest.id) == "string" then
-				table.insert(data.quests.list, { id = quest.id, progress = whole(quest.progress, 1e9), claimed = quest.claimed == true })
+				table.insert(data.quests.list, {
+					id = quest.id,
+					progress = whole(quest.progress, 1e9),
+					claimed = quest.claimed == true,
+					goal = if quest.goal then math.max(1, whole(quest.goal, 1e9)) else nil,
+				})
 			end
 		end
 	end
 	if type(raw.depot) == "table" then
 		data.depot = {
-			couriers = whole(raw.depot.couriers, DepotConfig.MaxCouriers), banked = whole(raw.depot.banked, 1e6), seen = whole(raw.depot.seen, 1e11),
+			couriers = whole(raw.depot.couriers, DepotConfig.MaxCouriers),
+			banked = whole(raw.depot.banked, 1e6),
+			seen = whole(raw.depot.seen, 1e11),
 		}
+	end
+	local function group(value: any): any
+		return if type(value) == "table" then value else {}
+	end
+	local shift, book, season = group(raw.shift), group(raw.book), group(raw.season)
+	data.shift = { week = whole(shift.week, 1e6), stamps = whole(shift.stamps, 7), day = whole(shift.day, 1e6) }
+	data.season = {
+		id = whole(season.id, 1e5),
+		points = whole(season.points, 1e6),
+		tier = whole(season.tier, 100),
+		day = whole(season.day, 1e6),
+		today = whole(season.today, 1e6),
+	}
+	data.book.regular = whole(book.regular, 1e6)
+	for id, visits in group(book.visits) do
+		if BookConfig.IsDoor[id] then
+			data.book.visits[id] = whole(visits, 9999)
+		end
+	end
+	for _, milestone in BookConfig.Milestones do
+		if group(book.paid)[milestone.id] == true then
+			data.book.paid[milestone.id] = true
+		end
+	end
+	for _, unlock in UnlockConfig.List do
+		if group(raw.unlocks)[unlock.id] == true then
+			data.unlocks[unlock.id] = true
+		end
+	end
+	for _, skill in TutorialConfig.Skills do
+		if group(raw.learned)[skill] == true then
+			data.learned[skill] = true
+		end
+	end
+	if type(raw.title) == "string" and data.unlocks[raw.title] then
+		data.title = raw.title
+	end
+	for _, id in DeliveryConfig.Order do
+		data.jobs[id] = whole(group(raw.jobs)[id], 1e9)
+	end
+	for _, track in RankConfig.Tracks do
+		data.ranks[track.id] = whole(group(raw.ranks)[track.id], #track.goals)
 	end
 	for _, receipt in if type(raw.receipts) == "table" then raw.receipts else {} do
 		if type(receipt) == "string" then
@@ -154,6 +246,38 @@ end
 local function key(player: Player): string
 	return `Player_{player.UserId}`
 end
+
+-- Loads and saves of one player run strictly in the order they were asked for, retries included. Otherwise a
+-- slow autosave could land after the final save, or a quick rejoin could read a save that is still on its way.
+local queues: { [number]: { thread } } = {}
+local working = 0
+
+local function inTurn<T...>(player: Player, job: () -> T...): T...
+	local id = player.UserId
+	local queue = queues[id]
+	if queue then
+		table.insert(queue, coroutine.running())
+		coroutine.yield()
+	else
+		queues[id] = {}
+	end
+	working += 1
+	local result = table.pack(pcall(job))
+	working -= 1
+	local waiting = queues[id]
+	if #waiting > 0 then
+		task.defer(table.remove(waiting, 1) :: thread)
+	else
+		queues[id] = nil
+	end
+	if not result[1] then
+		error(result[2], 0)
+	end
+	return table.unpack(result, 2, result.n)
+end
+
+-- Called when another server has taken over a save, so nothing more can be stored here
+DataService.onLost = nil :: ((player: Player) -> ())?
 
 local function tryLoad(player: Player): (string, SaveData?)
 	assert(store, "DataStore unavailable")
@@ -182,7 +306,9 @@ function DataService.load(player: Player): Profile?
 	local data: SaveData? = nil
 	if store then
 		for attempt = 1, Config.LockRetries do
-			local status, result = tryLoad(player)
+			local status, result = inTurn(player, function()
+				return tryLoad(player)
+			end)
 			if status == "ok" then
 				data = result
 				break
@@ -210,26 +336,44 @@ function DataService.load(player: Player): Profile?
 	return profile
 end
 
-function DataService.write(player: Player, data: SaveData, release: boolean): boolean
-	if not store then
-		return false
-	end
+local function writeNow(player: Player, data: SaveData, release: boolean): boolean
 	for attempt = 1, 3 do
+		local written = false
 		local ok, err = pcall(function()
 			(store :: any):UpdateAsync(key(player), function(old)
 				if type(old) == "table" and old.lock and old.lock.id ~= SESSION then
+					written = false
 					return nil -- another server owns this save now
 				end
+				written = true
 				return { data = data, lock = if release then nil else { id = SESSION, time = os.time() } }
 			end)
 		end)
 		if ok then
-			return true
+			local profile = profiles[player]
+			if not written and profile and profile.data == data and profile.persistent then
+				profile.persistent = false
+				warn(`[Data] another server owns the save of {player.Name}`)
+				if DataService.onLost then
+					DataService.onLost(player)
+				end
+			end
+			return written
 		end
 		warn(`[Data] save attempt {attempt} failed for {player.Name}: {err}`)
 		task.wait(attempt)
 	end
 	return false
+end
+
+-- True only once the data is really stored
+function DataService.write(player: Player, data: SaveData, release: boolean): boolean
+	if not store then
+		return false
+	end
+	return inTurn(player, function()
+		return writeNow(player, data, release)
+	end)
 end
 
 function DataService.get(player: Player): SaveData?
@@ -268,7 +412,8 @@ function DataService.releaseAll()
 		end)
 	end
 	local deadline = os.clock() + 25
-	while pending > 0 and os.clock() < deadline do
+	-- players who left just before shutdown are no longer in `profiles`, but their saves may still be under way
+	while (pending > 0 or working > 0 or next(queues) ~= nil) and os.clock() < deadline do
 		task.wait(0.1)
 	end
 end

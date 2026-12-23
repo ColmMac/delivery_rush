@@ -181,9 +181,10 @@ local RUNTIME = {
 	Players = { "LocalPlayer" }, Player = { "Character", "UserId", "DisplayName" }, Humanoid = { "SeatPart", "Sit", "Health", "MoveDirection" },
 	Seat = { "Occupant" }, Workspace = { "CurrentCamera" }, DataModel = { "JobId", "PlaceId", "GameId" }, Camera = { "ViewportSize" },
 	BasePart = { "AssemblyMass", "AssemblyCenterOfMass", "AssemblyLinearVelocity", "AssemblyAngularVelocity", "Position", "Orientation", "Mass" },
-	UserInputService = { "TouchEnabled", "MouseEnabled", "GamepadEnabled", "KeyboardEnabled", "MouseBehavior" },
+	UserInputService = { "TouchEnabled", "MouseEnabled", "GamepadEnabled", "KeyboardEnabled", "MouseBehavior", "PreferredInput" },
 	TextLabel = { "Font" }, TextButton = { "Font" }, RemoteFunction = { "OnServerInvoke", "OnClientInvoke" }, MarketplaceService = { "ProcessReceipt" },
 	GuiObject = { "AbsoluteSize", "AbsolutePosition" }, ScrollingFrame = { "AbsoluteCanvasSize" }, ViewportFrame = { "CurrentCamera" }, Part = { "Shape" },
+	GuiService = { "TopbarInset" }, PVInstance = { "WorldPivot" }, Attachment = { "WorldPosition" },
 }
 local function lookup(tbl, class, name)
 	for _, c in chain(class) do
@@ -320,6 +321,12 @@ meta.__index = function(self, key)
 	local class = st.class
 	if key == "Position" and isA(class, "BasePart") then
 		return self.CFrame.Position
+	elseif key == "AbsolutePosition" and (isA(class, "GuiObject") or isA(class, "ScreenGui")) then
+		return roblox.Vector2.new(0, 0)
+	elseif key == "AbsoluteSize" and isA(class, "GuiObject") then -- no layout here: the offsets are near enough
+		return roblox.Vector2.new(self.Size.X.Offset, self.Size.Y.Offset)
+	elseif key == "TextBounds" then
+		return roblox.Vector2.new(#self.Text * self.TextSize * 0.55, self.TextSize)
 	elseif key == "AssemblyCenterOfMass" then
 		return Engine.assemblyRoot(self).CFrame.Position
 	elseif key == "AssemblyMass" then
@@ -481,6 +488,9 @@ method("Instance", "GetFullName", function(self)
 end)
 method("Instance", "GetAttribute", function(self, name)
 	return raw[self].attributes[name]
+end)
+method("Instance", "GetAttributes", function(self)
+	return table.clone(raw[self].attributes or {})
 end)
 method("Instance", "SetAttribute", function(self, name, value)
 	local st = raw[self]
@@ -716,6 +726,77 @@ end)
 method("GuiService", "GetGuiInset", function()
 	return roblox.Vector2.new(0, 36), roblox.Vector2.zero
 end)
+raw[Engine.service("GuiService")].props.TopbarInset = { Min = roblox.Vector2.zero, Max = roblox.Vector2.new(1280, 36) }
+local coreGui = {}
+Engine.coreGui = coreGui
+method("StarterGui", "SetCoreGuiEnabled", function(_, kind, enabled)
+	assert(type(enabled) == "boolean", "SetCoreGuiEnabled needs a boolean")
+	coreGui[tostring(kind):match("[^.]+$")] = enabled
+end)
+method("StarterGui", "GetCoreGuiEnabled", function(_, kind)
+	return coreGui[tostring(kind):match("[^.]+$")] ~= false
+end)
+method("DataModel", "IsLoaded", function()
+	return true
+end)
+method("Player", "RequestStreamAroundAsync", function(_, position)
+	assert(typeof(position) == "Vector3", "RequestStreamAroundAsync needs a Vector3")
+	task.wait(0.1)
+end)
+Engine.friends = {} -- ["1:2"] = true, lower id first; Engine.friendsDown makes the request fail
+method("Player", "IsFriendsWithAsync", function(self, userId)
+	task.wait(0.1)
+	assert(not Engine.friendsDown, "friends request failed (injected)")
+	local mine = self.UserId
+	return Engine.friends[`{math.min(mine, userId)}:{math.max(mine, userId)}`] == true
+end)
+method("SocialService", "CanSendGameInviteAsync", function()
+	task.wait(0.1)
+	return true
+end)
+method("SocialService", "PromptGameInvite", function()
+	Engine.invites = (Engine.invites or 0) + 1
+end)
+method("Player", "GetNetworkPing", function()
+	return 0.05
+end)
+local guids = 0
+method("HttpService", "GenerateGUID", function()
+	guids += 1
+	return `guid-{guids}`
+end)
+Engine.analytics = {}
+local function analytic(name, types)
+	method("AnalyticsService", name, function(_, player, ...)
+		assert(raw[player] and raw[player].class == "Player", `{name} needs a Player`)
+		local args = { ... }
+		for i, expected in types do
+			assert(type(args[i]) == expected, `{name} argument {i + 1} should be a {expected}`)
+		end
+		table.insert(Engine.analytics, { name = name, player = player, args = args })
+	end)
+end
+analytic("LogOnboardingFunnelStepEvent", { "number", "string" })
+analytic("LogFunnelStepEvent", { "string", "string", "number", "string", "table" })
+analytic("LogCustomEvent", { "string", "number", "table" })
+local collisionGroups = { Default = true }
+method("PhysicsService", "RegisterCollisionGroup", function(_, name)
+	collisionGroups[name] = true
+end)
+method("PhysicsService", "CollisionGroupSetCollidable", function(_, a, b, collides)
+	assert(collisionGroups[a] and collisionGroups[b], "both collision groups must be registered")
+	assert(type(collides) == "boolean", "CollisionGroupSetCollidable needs a boolean")
+end)
+method("Model", "GetExtentsSize", function(self)
+	local pivot, half = pivotOf(self), Vector3.zero
+	for _, part in self:GetDescendants() do
+		if part:IsA("BasePart") then
+			local p, s = pivot:PointToObjectSpace(part.Position), part.Size / 2
+			half = Vector3.new(math.max(half.X, math.abs(p.X) + s.X), math.max(half.Y, math.abs(p.Y) + s.Y), math.max(half.Z, math.abs(p.Z) + s.Z))
+		end
+	end
+	return half * 2
+end)
 method("RunService", "BindToRenderStep", function(_, _name, priority, f)
 	assert(type(priority) == "number")
 	Engine.service("RunService").RenderStepped:Connect(f)
@@ -899,7 +980,7 @@ function Engine.environment(cache)
 			table.insert(Engine.warnings, table.concat(parts, " "))
 		end,
 	}
-	for _, k in { "Vector3", "Vector2", "CFrame", "Color3", "UDim", "UDim2", "Font", "NumberRange", "NumberSequence", "ColorSequence", "PhysicalProperties", "Rect", "BrickColor" } do
+	for _, k in { "Vector3", "Vector2", "CFrame", "Color3", "UDim", "UDim2", "Font", "NumberRange", "NumberSequence", "ColorSequence", "ColorSequenceKeypoint", "NumberSequenceKeypoint", "PhysicalProperties", "Rect", "BrickColor", "Content" } do
 		env[k] = (roblox :: any)[k]
 	end
 	return env
@@ -954,7 +1035,7 @@ function Engine.loadPlace(path, fullCity)
 	for _, service in place:GetChildren() do
 		if service.ClassName == "Workspace" and not fullCity then
 			for _, group in service:FindFirstChild("City"):GetChildren() do
-				if group.Name ~= "Ground" and group.ClassName ~= "SpawnLocation" then
+				if group.Name ~= "Ground" and group.Name ~= "Plants" and group.ClassName ~= "SpawnLocation" then
 					group:Destroy() -- scenery is irrelevant to the simulation and slow to import
 				end
 			end

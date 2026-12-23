@@ -18,7 +18,10 @@ export type Job = {
 	payment: number, -- before vehicle, tip and streak bonuses
 	difficulty: number,
 	xp: number,
+	regularDay: number?, -- set on the job for today's regular customer
 }
+-- fresh: doors never visited, which come up more often. regular: the door of today's regular, if still to be served.
+export type Extras = { fresh: { [string]: boolean }?, freshWeight: number?, regular: string?, regularDay: number? }
 
 local JobGenerator = {}
 local serial = 0
@@ -62,13 +65,24 @@ local function pick(rng: Random, list: { any }): any
 end
 
 -- Random entry whose distance is inside [lo, hi], else the closest miss
-local function pickInBand(rng: Random, list: { any }, distanceTo: (any) -> number, lo: number, hi: number, used: { [string]: boolean }): (any, number)
+local function pickInBand(
+	rng: Random,
+	list: { any },
+	distanceTo: (any) -> number,
+	lo: number,
+	hi: number,
+	used: { [string]: boolean },
+	fresh: { [string]: boolean }?,
+	weight: number?
+): (any, number)
 	local good, best, bestMiss, bestDist = {}, nil, math.huge, 0
 	for _, location in list do
 		if not used[location.id] then
 			local d = distanceTo(location)
 			if d >= lo and d <= hi then
-				table.insert(good, { location, d })
+				for _ = 1, if fresh and fresh[location.id] then weight or 1 else 1 do
+					table.insert(good, { location, d })
+				end
 			else
 				local miss = if d < lo then lo - d else d - hi
 				if miss < bestMiss then
@@ -84,19 +98,33 @@ local function pickInBand(rng: Random, list: { any }, distanceTo: (any) -> numbe
 	return best, bestDist
 end
 
-function JobGenerator.create(rng: Random, x: number, z: number, level: number, tier: number, forced: string?, taken: { [string]: number }, used: { [string]: boolean }): Job
+function JobGenerator.create(
+	rng: Random,
+	x: number,
+	z: number,
+	level: number,
+	tier: number,
+	forced: string?,
+	taken: { [string]: number },
+	used: { [string]: boolean },
+	newcomer: boolean?,
+	extras: Extras?,
+	dropId: string?
+): Job
 	local C = DeliveryConfig
 	local t = if forced then C.Types[forced] else chooseType(rng, level, tier, taken)
 
+	local pickupBand = if newcomer then C.Newcomer.pickup else C.PickupDistance
+	local dropBand = if newcomer then C.Newcomer.distance else t.distance
 	local pickup, pickupDistance = pickInBand(rng, candidates(t.pickups), function(l)
 		return RoadNetwork.distance(x, z, l.x, l.z)
-	end, C.PickupDistance[1], C.PickupDistance[2], used)
+	end, pickupBand[1], pickupBand[2], used)
 	used[pickup.id] = true
 	local dropoffs, distance, last = {}, 0, pickup
 	for _ = 1, if t.stops then rng:NextInteger(t.stops[1], t.stops[2]) else 1 do
-		local stop, leg = pickInBand(rng, candidates(t.dropoffs), function(l)
+		local stop, leg = pickInBand(rng, if dropId then { RoadNetwork.LocationById[dropId] } else candidates(t.dropoffs), function(l)
 			return RoadNetwork.distance(last.x, last.z, l.x, l.z)
-		end, t.distance[1], t.distance[2], used)
+		end, dropBand[1], dropBand[2], used, extras and extras.fresh, extras and extras.freshWeight)
 		used[stop.id] = true
 		table.insert(dropoffs, stop.id)
 		distance += leg
@@ -126,10 +154,18 @@ function JobGenerator.create(rng: Random, x: number, z: number, level: number, t
 end
 
 -- Three distinct offers; the first is always a Standard job so there is an easy option.
-function JobGenerator.offers(rng: Random, x: number, z: number, level: number, tier: number, count: number?): { Job }
+function JobGenerator.offers(rng: Random, x: number, z: number, level: number, tier: number, count: number?, newcomer: boolean?, extras: Extras?): { Job }
 	local jobs, taken, used = {}, {}, {}
-	for i = 1, count or DeliveryConfig.OfferCount do
-		local job = JobGenerator.create(rng, x, z, level, tier, if i == 1 then "Standard" else nil, taken, used)
+	local total = count or DeliveryConfig.OfferCount
+	for i = 1, total do
+		local regular = if extras and i == total then extras.regular else nil
+		if regular and used[regular] then
+			regular = nil -- one of the other jobs already goes there
+		end
+		local job = JobGenerator.create(rng, x, z, level, tier, if i == 1 or regular then "Standard" else nil, taken, used, newcomer, extras, regular)
+		if regular and extras then
+			job.regularDay = extras.regularDay
+		end
 		taken[job.type] = (taken[job.type] or 0) + 1
 		table.insert(jobs, job)
 	end

@@ -3,10 +3,9 @@
 	Optional upgrade path from native parts to the Blender meshes.
 
 	Import assets/fbx/**/<Name>.fbx with Studio's 3D Importer and drop the resulting Model, still
-	called <Name>, into ServerStorage/MeshAssets. Every <Name> in the city, and the vehicle or prop
-	template of that name, then uses the mesh. Signs and collisions keep their original parts.
+	called <Name>, into ServerStorage/MeshAssets. Every <Name> in the city then uses the mesh. Signs and
+	collisions keep their original parts. (Cars have their own route: see CarMeshes.)
 ]]
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -83,26 +82,6 @@ function MeshOverrides.apply()
 				end
 				count += 1
 			end
-		end
-	end
-	-- vehicle bodies (wheels keep their parts so they can still spin)
-	for _, template in ReplicatedStorage:WaitForChild("Assets"):WaitForChild("Vehicles"):GetChildren() do
-		local source = library:FindFirstChild(template.Name)
-		local body = template:FindFirstChild("Body")
-		if source and source:IsA("Model") and body then
-			local old = body:GetChildren()
-			swap(template :: Model, source, body)
-			for _, part in body:GetChildren() do
-				if part:IsA("MeshPart") and part.Name:find("Wheel_") then
-					part:Destroy()
-				end
-			end
-			for _, part in old do
-				if visible(part) then
-					part:Destroy()
-				end
-			end
-			count += 1
 		end
 	end
 	print(`[MeshOverrides] {count} models now use Blender meshes`)

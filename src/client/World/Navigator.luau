@@ -19,6 +19,7 @@ local Navigator = {}
 Navigator.target = nil :: Target?
 Navigator.route = {} :: { RoadNetwork.Point }
 Navigator.distance = 0
+Navigator.walk = nil :: Target? -- where to go on foot, in a straight line; set by UI/Coach
 
 local CHEVRONS, SPACING = 22, 15
 local override: Target? = nil
@@ -66,8 +67,8 @@ local function build()
 	label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.GothamBold
-	label.TextSize = 17
+	label.Font = Enum.Font.FredokaOne
+	label.TextSize = 20
 	label.TextColor3 = Color3.new(1, 1, 1)
 	label.TextStrokeTransparency = 0.4
 	label.Text = ""
@@ -87,9 +88,16 @@ function Navigator.toDealership()
 	override = { x = d.x, z = d.z, name = "Rush Motors", color = Color3.fromRGB(247, 201, 72), radius = 20 }
 end
 
+-- Following the arrows somewhere other than a delivery
+function Navigator.guiding(): boolean
+	return override ~= nil
+end
+
 local function chooseTarget(): Target?
 	if override then
 		return override
+	elseif Navigator.walk then
+		return Navigator.walk
 	end
 	local delivery = Store.get("Delivery")
 	if not delivery then
@@ -98,7 +106,10 @@ local function chooseTarget(): Target?
 	local collecting = delivery.stage == "ToPickup"
 	local location = RoadNetwork.LocationById[delivery.target]
 	return {
-		x = location.x, z = location.z, name = location.name, radius = DeliveryConfig.ZoneRadius,
+		x = location.x,
+		z = location.z,
+		name = location.name,
+		radius = DeliveryConfig.ZoneRadius,
 		color = if collecting then Color3.fromRGB(63, 156, 235) else Color3.fromRGB(25, 195, 125),
 	}
 end
@@ -110,7 +121,12 @@ local function refreshRoute()
 			override = nil
 			return refreshRoute()
 		end
-		Navigator.route, Navigator.distance = RoadNetwork.route(p.X, p.Z, target.x, target.z)
+		if target == Navigator.walk then
+			Navigator.route = { { x = p.X, z = p.Z }, { x = target.x, z = target.z } }
+			Navigator.distance = (Vector2.new(p.X, p.Z) - Vector2.new(target.x, target.z)).Magnitude
+		else
+			Navigator.route, Navigator.distance = RoadNetwork.route(p.X, p.Z, target.x, target.z)
+		end
 	else
 		Navigator.route, Navigator.distance = {}, 0
 	end

@@ -1,8 +1,10 @@
 --!strict
 -- Quests, daily calendar and playtime milestones. All clocks are UTC days from os.time().
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Format = require(Shared.Format)
 local RewardConfig = require(Shared.RewardConfig)
 
+local Analytics = require(script.Parent.Analytics)
 local DataService = require(script.Parent.DataService)
 local EconomyService = require(script.Parent.EconomyService)
 local Network = require(script.Parent.Network)
@@ -24,34 +26,69 @@ function QuestService.today(): number
 	return os.time() // 86400
 end
 
--- Rolls over daily and weekly state when the date changes
+type Entry = { id: string, progress: number, claimed: boolean, goal: number? }
+
+-- Weeks start on Monday
+local function weekOf(day: number): number
+	return (day + 3) // 7
+end
+
+local function goalOf(entry: Entry): number
+	return entry.goal or definitions[entry.id].goal
+end
+
+local function describe(entry: Entry): string
+	local def = definitions[entry.id]
+	return if def.stat == "cash" then `Earn {Format.money(goalOf(entry))} from deliveries` else def.text
+end
+
+local function newEntry(player: Player, def: RewardConfig.Quest): Entry
+	-- cash targets grow with income, and are fixed on the day they are given
+	local goal = if def.stat == "cash" then math.floor(EconomyService.scale(player, def.goal) / 50) * 50 else nil
+	return { id = def.id, progress = 0, claimed = false, goal = goal }
+end
+
+-- Rolls over daily and weekly state when the date changes. Anything finished but not collected is paid, never lost.
 local function roll(player: Player, data: DataService.SaveData)
 	local today = QuestService.today()
+	local cash, xp, boost = 0, 0, 0
 	if data.playtime.day ~= today then
+		for i, reward in RewardConfig.Playtime do
+			if data.playtime.day > 0 and data.playtime.seconds >= reward.minutes * 60 and not data.playtime.claimed[i] then
+				cash += EconomyService.scale(player, reward.cash)
+				boost += reward.boost or 0
+			end
+		end
 		data.playtime = { day = today, seconds = 0, claimed = {} }
 		for i in RewardConfig.Playtime do
 			data.playtime.claimed[i] = false
 		end
 	end
 	local quests = data.quests
-	local week = today // 7
-	if quests.week ~= week then
-		quests.week = week
+	local function clearOut(isWeekly: boolean)
 		for i = #quests.list, 1, -1 do
-			if weekly[quests.list[i].id] then
+			local entry = quests.list[i]
+			local def = definitions[entry.id]
+			if not def then
+				table.remove(quests.list, i)
+			elseif (weekly[entry.id] == true) == isWeekly then
+				if entry.progress >= goalOf(entry) and not entry.claimed then
+					cash += EconomyService.scale(player, def.cash)
+					xp += def.xp
+				end
 				table.remove(quests.list, i)
 			end
 		end
-		local pick = RewardConfig.WeeklyQuests[rng:NextInteger(1, #RewardConfig.WeeklyQuests)]
-		table.insert(quests.list, { id = pick.id, progress = 0, claimed = false })
+	end
+	local week = weekOf(today)
+	if quests.week ~= week then
+		quests.week = week
+		clearOut(true)
+		table.insert(quests.list, newEntry(player, RewardConfig.WeeklyQuests[rng:NextInteger(1, #RewardConfig.WeeklyQuests)]))
 	end
 	if quests.day ~= today then
 		quests.day = today
-		for i = #quests.list, 1, -1 do
-			if not weekly[quests.list[i].id] then
-				table.remove(quests.list, i)
-			end
-		end
+		clearOut(false)
 		local level = EconomyService.level(player)
 		local pool = {}
 		for _, quest in RewardConfig.DailyQuests do
@@ -60,24 +97,35 @@ local function roll(player: Player, data: DataService.SaveData)
 			end
 		end
 		for i = 1, math.min(RewardConfig.DailyQuestCount, #pool) do
-			local quest = table.remove(pool, rng:NextInteger(1, #pool)) :: RewardConfig.Quest
-			table.insert(quests.list, i, { id = quest.id, progress = 0, claimed = false })
+			table.insert(quests.list, i, newEntry(player, table.remove(pool, rng:NextInteger(1, #pool)) :: RewardConfig.Quest))
 		end
+	end
+	if data.shift.week ~= week then
+		data.shift.week, data.shift.stamps = week, 0
+	end
+	-- last, with the new lists in place: paying tells other services, which may come straight back here
+	if cash > 0 or xp > 0 or boost > 0 then
+		data.boostLeft += boost * 60
+		Network.send(player, "Notice", { title = "Yesterday's rewards collected", body = `You earned them: +{Format.money(cash)}`, tone = "good" })
+		EconomyService.grant(player, cash, xp)
 	end
 end
 
-local function scale(player: Player, cash: number?): number
-	local factor = 1 + RewardConfig.LevelScale * (EconomyService.level(player) - 1)
-	return math.floor((cash or 0) * factor / 5 + 0.5) * 5
+-- Told about every finished quest ("quest" or "weekly") and shift stamp ("shift")
+local doneListeners: { (Player, string) -> () } = {}
+function QuestService.onDone(callback: (Player, string) -> ())
+	table.insert(doneListeners, callback)
+end
+
+local function announce(player: Player, kind: string)
+	for _, listener in doneListeners do
+		listener(player, kind)
+	end
 end
 
 -- Next calendar slot (1-7) and whether it can be claimed now
 local function dailyState(data: DataService.SaveData): (number, boolean)
-	local missed = QuestService.today() - data.daily.day
-	if data.daily.index == 0 or missed > RewardConfig.DailyGraceDays + 1 then
-		return 1, missed ~= 0
-	end
-	return data.daily.index % #RewardConfig.Daily + 1, missed > 0
+	return data.daily.index % #RewardConfig.Daily + 1, QuestService.today() > data.daily.day
 end
 
 function QuestService.push(player: Player)
@@ -89,24 +137,47 @@ function QuestService.push(player: Player)
 	local slot, claimable = dailyState(data)
 	local daily, playtime, quests = {}, {}, {}
 	for i, reward in RewardConfig.Daily do
-		daily[i] = { cash = scale(player, reward.cash), boost = reward.boost or 0, claimed = i < slot }
+		daily[i] = { cash = EconomyService.scale(player, reward.cash), boost = reward.boost or 0, claimed = i < slot }
 	end
 	for i, reward in RewardConfig.Playtime do
-		playtime[i] = { minutes = reward.minutes, cash = scale(player, reward.cash), boost = reward.boost or 0, claimed = data.playtime.claimed[i] == true }
+		playtime[i] = {
+			minutes = reward.minutes,
+			cash = EconomyService.scale(player, reward.cash),
+			boost = reward.boost or 0,
+			claimed = data.playtime.claimed[i] == true,
+		}
 	end
 	for i, quest in data.quests.list do
 		local def = definitions[quest.id]
 		if def then
 			table.insert(quests, {
-				index = i, text = def.text, goal = def.goal, progress = math.min(quest.progress, def.goal),
-				cash = scale(player, def.cash), xp = def.xp, claimed = quest.claimed, weekly = weekly[quest.id] == true,
+				index = i,
+				text = describe(quest),
+				goal = goalOf(quest),
+				progress = math.min(quest.progress, goalOf(quest)),
+				cash = EconomyService.scale(player, def.cash),
+				xp = def.xp,
+				claimed = quest.claimed,
+				weekly = weekly[quest.id] == true,
 			})
 		end
 	end
+	local milestones = {}
+	for i, m in RewardConfig.Shift do
+		milestones[i] = { stamps = m.stamps, boost = m.boost }
+	end
+	local after = RewardConfig.Daily[if claimable then slot % #RewardConfig.Daily + 1 else slot]
 	Network.send(player, "Rewards", {
-		daily = daily, dailySlot = slot, dailyClaimable = claimable,
-		playtime = playtime, playSeconds = data.playtime.seconds, playStamp = workspace:GetServerTimeNow(),
-		quests = quests, boostLeft = data.boostLeft,
+		shift = { stamps = data.shift.stamps, today = data.shift.day == QuestService.today(), milestones = milestones },
+		tomorrow = { cash = EconomyService.scale(player, after.cash), boost = after.boost or 0 },
+		daily = daily,
+		dailySlot = slot,
+		dailyClaimable = claimable,
+		playtime = playtime,
+		playSeconds = data.playtime.seconds,
+		playStamp = workspace:GetServerTimeNow(),
+		quests = quests,
+		boostLeft = data.boostLeft,
 	})
 end
 
@@ -117,17 +188,52 @@ function QuestService.progress(player: Player, stat: string, amount: number)
 	end
 	roll(player, data)
 	local changed = false
+	local finished: { string } = {}
 	for _, quest in data.quests.list do
 		local def = definitions[quest.id]
-		if def and def.stat == stat and quest.progress < def.goal then
+		if def and def.stat == stat and quest.progress < goalOf(quest) then
 			quest.progress += amount
 			changed = true
-			if quest.progress >= def.goal then
-				Network.send(player, "Notice", { title = "Quest complete!", body = def.text, tone = "good" })
+			if quest.progress >= goalOf(quest) then
+				Network.send(player, "Notice", { title = "Quest complete!", body = describe(quest), tone = "good" })
+				table.insert(finished, if weekly[quest.id] then "weekly" else "quest")
 			end
 		end
 	end
+	if table.find(finished, "quest") and data.shift.day ~= QuestService.today() then
+		local all = true
+		for _, quest in data.quests.list do
+			all = all and (weekly[quest.id] == true or not definitions[quest.id] or quest.progress >= goalOf(quest))
+		end
+		if all then
+			local shift = data.shift
+			shift.day = QuestService.today()
+			shift.stamps += 1
+			table.insert(finished, "shift")
+			local body = `{shift.stamps} this week`
+			for _, m in RewardConfig.Shift do
+				if m.stamps == shift.stamps then
+					data.boostLeft += m.boost * 60
+					body = `{m.boost} minutes of 2x cash`
+				end
+			end
+			Network.send(player, "Notice", { title = "Shift complete! Card stamped", body = body, tone = "good", sound = "Purchase" })
+			Analytics.custom(player, "ShiftDone", shift.stamps)
+		end
+	end
 	if changed then
+		QuestService.push(player)
+	end
+	for _, kind in finished do
+		announce(player, kind)
+	end
+end
+
+-- Extra minutes of 2x cash, for the services that hand out prizes
+function QuestService.boost(player: Player, minutes: number)
+	local data = DataService.get(player)
+	if data and minutes > 0 then
+		data.boostLeft += minutes * 60
 		QuestService.push(player)
 	end
 end
@@ -149,7 +255,7 @@ function QuestService.claimDaily(player: Player): (boolean, string?)
 	end
 	data.daily = { day = QuestService.today(), index = slot }
 	local reward = RewardConfig.Daily[slot]
-	grant(player, data, scale(player, reward.cash), reward.boost or 0, 0)
+	grant(player, data, EconomyService.scale(player, reward.cash), reward.boost or 0, 0)
 	return true
 end
 
@@ -166,7 +272,7 @@ function QuestService.claimPlaytime(player: Player, index: unknown): (boolean, s
 		return false, "Keep driving a little longer"
 	end
 	data.playtime.claimed[index :: number] = true
-	grant(player, data, scale(player, reward.cash), reward.boost or 0, 0)
+	grant(player, data, EconomyService.scale(player, reward.cash), reward.boost or 0, 0)
 	return true
 end
 
@@ -179,11 +285,11 @@ function QuestService.claimQuest(player: Player, index: unknown): (boolean, stri
 	end
 	if quest.claimed then
 		return false, "Already claimed"
-	elseif quest.progress < def.goal then
+	elseif quest.progress < goalOf(quest) then
 		return false, "Not finished yet"
 	end
 	quest.claimed = true
-	grant(player, data, scale(player, def.cash), 0, def.xp)
+	grant(player, data, EconomyService.scale(player, def.cash), 0, def.xp)
 	return true
 end
 

@@ -5,6 +5,8 @@ local RunService = game:GetService("RunService")
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
+local VehicleTemplates = require(ReplicatedStorage:WaitForChild("Shared").VehicleTemplates)
+local Icons = require(script.Parent.Parent.UI.Icons)
 local DriveController = require(script.Parent.Parent.Drive.DriveController)
 
 local Raiders = {}
@@ -14,8 +16,7 @@ local cars: { [string]: Car } = {}
 local folder: Folder
 
 local function build(): Model
-	local template = ReplicatedStorage:WaitForChild("Assets").Vehicles.SportsSedan
-	local model = template:Clone() :: Model
+	local model = VehicleTemplates.clone("SportsSedan")
 	model.Name = "Raider"
 	for _, item in model:GetDescendants() do
 		if item:IsA("BasePart") then
@@ -28,15 +29,12 @@ local function build(): Model
 		end
 	end
 	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(40, 40)
+	gui.Size = UDim2.fromOffset(52, 52)
 	gui.StudsOffset = Vector3.new(0, 6, 0)
 	gui.AlwaysOnTop = true
 	gui.Adornee = model.PrimaryPart
-	local face = Instance.new("TextLabel")
+	local face = Icons.new("raider")
 	face.Size = UDim2.fromScale(1, 1)
-	face.BackgroundTransparency = 1
-	face.TextScaled = true
-	face.Text = "😈"
 	face.Parent = gui
 	gui.Parent = model
 	model.Parent = folder

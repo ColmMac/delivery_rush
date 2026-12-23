@@ -3,12 +3,15 @@
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local CityData = require(Shared.CityData)
 local GameConfig = require(Shared.GameConfig)
-local PaintConfig = require(Shared.PaintConfig)
 local Progression = require(Shared.Progression)
+local RankConfig = require(Shared.RankConfig)
 local RewardConfig = require(Shared.RewardConfig)
+local StyleConfig = require(Shared.StyleConfig)
+local UnlockConfig = require(Shared.UnlockConfig)
 local VehicleConfig = require(Shared.VehicleConfig)
 local VehicleStats = require(Shared.VehicleStats)
 
+local Analytics = require(script.Parent.Analytics)
 local DataService = require(script.Parent.DataService)
 local Network = require(script.Parent.Network)
 
@@ -67,6 +70,12 @@ function EconomyService.createLeaderstats(player: Player)
 	folder.Parent = player
 end
 
+-- Called with every profile that is sent, after it has been sent
+local profileListeners: { (Player, any) -> () } = {}
+function EconomyService.onProfile(callback: (Player, any) -> ())
+	table.insert(profileListeners, callback)
+end
+
 function EconomyService.pushProfile(player: Player)
 	local data = DataService.get(player)
 	if not data then
@@ -78,7 +87,14 @@ function EconomyService.pushProfile(player: Player)
 		(stats:FindFirstChild("Deliveries") :: IntValue).Value = data.deliveries
 	end
 	local level, into, needed = Progression.fromXP(data.xp)
-	Network.send(player, "Profile", {
+	if level >= GameConfig.Progression.MaxLevel then
+		into, needed = into % RankConfig.StarXP, RankConfig.StarXP -- the bar now fills towards a star
+	end
+	local boughtCars = 0
+	for _ in data.owned do
+		boughtCars += 1
+	end
+	local profile = {
 		cash = data.cash,
 		level = level,
 		xpInto = into,
@@ -91,10 +107,25 @@ function EconomyService.pushProfile(player: Player)
 		owned = ownedSet(player),
 		equipped = data.equipped,
 		upgrades = data.upgrades,
-		paints = data.paints,
+		styles = data.styles,
 		passes = session(player).passes,
 		lostStreak = session(player).lostStreak,
-	})
+		introSeen = Analytics.hasReached(player, "Finished intro"),
+		goalsDone = data.goalsDone,
+		raidsEscaped = data.raidsEscaped,
+		dailyClaimed = data.daily.day > 0,
+		unlocks = data.unlocks,
+		title = data.title,
+		jobs = data.jobs,
+		ranks = data.ranks,
+		stars = data.stars,
+		boughtCars = boughtCars,
+		learned = data.learned,
+	}
+	Network.send(player, "Profile", profile)
+	for _, listener in profileListeners do
+		listener(player, profile)
+	end
 end
 
 function EconomyService.level(player: Player): number
@@ -126,6 +157,31 @@ local function checkLevel(player: Player, data: DataService.SaveData, before: nu
 	end
 end
 
+-- How well the best car bought pays. Gamepass cars are left out, so buying one never raises free rewards.
+function EconomyService.bestPay(player: Player): number
+	local data, best = DataService.get(player), 1
+	for id in if data then data.owned else {} do
+		best = math.max(best, VehicleConfig.ById[id].payBonus)
+	end
+	return best
+end
+
+-- Free cash that keeps its worth as the player's income grows
+function EconomyService.scale(player: Player, cash: number?): number
+	local factor = (1 + RewardConfig.LevelScale * (EconomyService.level(player) - 1)) * EconomyService.bestPay(player)
+	return math.floor((cash or 0) * factor / 5 + 0.5) * 5
+end
+
+-- False if it was already theirs
+function EconomyService.unlock(player: Player, id: string): boolean
+	local data = DataService.get(player)
+	if not data or data.unlocks[id] or not UnlockConfig.ById[id] then
+		return false
+	end
+	data.unlocks[id] = true
+	return true
+end
+
 -- Quest, calendar and crate rewards
 function EconomyService.grant(player: Player, cash: number, xp: number)
 	local data = DataService.get(player)
@@ -138,13 +194,16 @@ function EconomyService.grant(player: Player, cash: number, xp: number)
 	end
 end
 
-function EconomyService.restoreStreak(player: Player)
+-- False if there was nothing to bring back
+function EconomyService.restoreStreak(player: Player): boolean
 	local data = DataService.get(player)
 	local s = session(player)
 	if data and s.lostStreak > 0 then
 		data.streak = math.max(data.streak, s.lostStreak)
 		s.lostStreak = 0
+		return true
 	end
+	return false
 end
 
 -- Called by DeliveryService once per validated completion.
@@ -164,7 +223,7 @@ function EconomyService.rewardDelivery(player: Player, cash: number, xp: number,
 		data.streak += 1
 		session(player).lostStreak = 0
 		data.bestStreak = math.max(data.bestStreak, data.streak)
-	else
+	elseif data.streak > 0 then
 		session(player).lostStreak = data.streak
 		data.streak = 0
 	end
@@ -214,6 +273,7 @@ function EconomyService.buy(player: Player, id: unknown): (boolean, string?)
 	data.cash -= stats.price
 	data.owned[stats.id] = true
 	data.equipped = stats.id
+	Analytics.bought(player, stats.id)
 	EconomyService.pushProfile(player)
 	task.spawn(DataService.save, player)
 	return true, stats.name
@@ -240,19 +300,36 @@ function EconomyService.upgrade(player: Player, id: unknown, part: unknown): (bo
 	return true
 end
 
-function EconomyService.paint(player: Player, id: unknown, index: unknown): (boolean, string?)
+-- `changes` maps slot keys to new values ("" takes the slot back to factory). All or nothing, one price.
+function EconomyService.restyle(player: Player, id: unknown, changes: unknown): (boolean, string?)
 	local data = DataService.get(player)
-	if not data or type(id) ~= "string" or type(index) ~= "number" or not PaintConfig[index] or not EconomyService.owns(player, id) then
+	if not data or type(id) ~= "string" or type(changes) ~= "table" or not EconomyService.owns(player, id) then
 		return false, "You don't own that vehicle"
 	end
-	if data.paints[id] == index then
-		return false, "Already that colour"
+	local current = data.styles[id] or {}
+	local wanted = table.clone(current)
+	local count = 0
+	for key, value in changes :: any do
+		count += 1
+		local good = StyleConfig.clean(key, value)
+		if not good or count > #StyleConfig.Slots or not StyleConfig.has(id, key) then
+			return false, "That can't be fitted"
+		end
+		local lock = UnlockConfig.needed(key, good)
+		if lock and not data.unlocks[lock.id] and current[key] ~= good then
+			return false, "You haven't earned that one yet"
+		end
+		wanted[key] = if good == "" then nil else good
 	end
-	if data.cash < GameConfig.ResprayCost then
+	local cost, changed = StyleConfig.price(current, wanted)
+	if #changed == 0 then
+		return false, "Nothing to change"
+	end
+	if data.cash < cost then
 		return false, "Not enough cash yet"
 	end
-	data.cash -= GameConfig.ResprayCost
-	data.paints[id] = index
+	data.cash -= cost
+	data.styles[id] = wanted
 	EconomyService.pushProfile(player)
 	return true
 end

@@ -30,7 +30,7 @@ Engine.fire(service("Players"), "PlayerAdded", player)
 local P = sEnv.require(Shared.CityData).Points
 Engine.spawnCharacter(player, P.player.x, P.player.z)
 Engine.task.spawn(Engine.load(Client, cEnv))
-Engine.run(2)
+Engine.run(17) -- past the opening cutscene
 local S = function(name)
 	return sEnv.require(Server[name])
 end
@@ -58,7 +58,7 @@ local function value(v)
 end
 local KEYS = { "Name", "Position", "Size", "AnchorPoint", "BackgroundColor3", "BackgroundTransparency", "Visible", "Text", "TextSize", "TextColor3", "TextTransparency", "TextXAlignment", "TextYAlignment",
 	"TextWrapped", "TextTruncate", "Font", "RichText", "Rotation", "ZIndex", "LayoutOrder", "ClipsDescendants", "CornerRadius", "Color", "Thickness", "Transparency", "Padding", "FillDirection", "HorizontalAlignment", "Scale", "PaddingLeft",
-	"PaddingRight", "PaddingTop", "PaddingBottom", "DisplayOrder", "Enabled", "ApplyStrokeMode" }
+	"PaddingRight", "PaddingTop", "PaddingBottom", "DisplayOrder", "MaxTextSize", "Enabled", "ApplyStrokeMode" }
 local function dump(i)
 	local out = { class = i.ClassName, props = {}, children = {} }
 	for _, k in KEYS do
@@ -68,6 +68,9 @@ local function dump(i)
 		if ok and v ~= nil and not raw[v] then
 			out.props[k] = value(v)
 		end
+	end
+	if i.ClassName == "ImageLabel" then
+		out.props.Text = i:GetAttribute("Icon")
 	end
 	if i.ClassName == "ViewportFrame" then
 		for _, m in i:GetChildren() do
@@ -93,7 +96,7 @@ Engine.run(0.8)
 shot("jobs")
 data.cash, data.xp, data.streak, data.deliveries, data.earned = 6480, 1900, 4, 31, 7200
 data.owned.DeliveryVan = true
-data.paints.Hatchback = 7
+data.styles.Hatchback = { paint = "60b8ec" }
 S("EconomyService").pushProfile(player)
 S("QuestService").progress(player, "deliveries", 4)
 S("QuestService").push(player)
@@ -108,6 +111,9 @@ shot("depot")
 UI("Phone").open("Rewards")
 Engine.run(0.5)
 shot("rewards")
+UI("Phone").open("Progress")
+Engine.run(0.5)
+shot("progress")
 UI("Phone").open("Shop")
 Engine.run(0.5)
 shot("shop")

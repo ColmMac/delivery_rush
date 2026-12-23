@@ -79,6 +79,80 @@ local function remote(name, ...)
 	return table.unpack(result, 1, result.n)
 end
 
+print("opening cutscene")
+check("plays on a first visit", Store.get("Cutscene") == true and service("Workspace"):FindFirstChild("Intro") ~= nil)
+Engine.run(15)
+check("ends and hands the game back", Store.get("Cutscene") == false and service("Workspace"):FindFirstChild("Intro") == nil and service("ProximityPromptService").Enabled)
+check("no script errors in the cutscene", #Engine.errors == 0)
+check("funnel: joined, intro and in the car counted", Data.get(player).funnel == 3, Data.get(player).funnel)
+
+print("learning by playing")
+local Coach, Tutorial = CL("UI", "Coach"), serverEnv.require(Shared.TutorialConfig)
+local lessons = {} -- every prompt shown, in order
+local function lesson()
+	local id = Coach.step and Coach.step.id or "none"
+	if lessons[#lessons] ~= id then
+		table.insert(lessons, id)
+	end
+	return id
+end
+check("a new player starts in the car", CL("Drive", "DriveController").ride ~= nil)
+check("first prompt is to drive", lesson() == "drive", lesson())
+local menu = player.PlayerGui.Menu.Menu
+check("no menu buttons yet", not menu.Jobs.Visible and not menu.Shop.Visible)
+Engine.keys.W = true
+Engine.run(1.8)
+check("driving off is noticed", Data.get(player).learned.drive == true)
+Engine.run(0.8)
+check("then turning", lesson() == "steer", lesson())
+Engine.keys.D = true
+Engine.run(0.9)
+Engine.keys.W, Engine.keys.D = false, false
+Engine.keys.S = true
+Engine.run(1.2)
+Engine.keys.S = false
+check("turning is noticed", Data.get(player).learned.steer == true)
+Engine.run(1)
+check("then a job", lesson() == "job", lesson())
+check("junk milestones refused", not remote("Milestone", "Third delivery") and Data.get(player).learned["Third delivery"] == nil)
+do
+	-- every prompt a child could see is short, has a picture, and names a real control
+	local base = { driving = true, nearCar = false, shopping = false, deliveries = 0, loading = false, distance = 500, speed = 60, straight = 400, stuck = false, chased = false, hasOffer = true, canUpgrade = false, canClaim = false, canBuyCar = false, guiding = false, learned = { drive = true, steer = true } }
+	local known = {}
+	for _, name in clientEnv.require(Client.UI.Icons).names() do
+		known[name] = true
+	end
+	local function at(changes)
+		local s = table.clone(base)
+		for k, v in changes do
+			s[k] = v
+		end
+		return Tutorial.pick(s)
+	end
+	local all = { drive = true, steer = true, nitro = true, drift = true }
+	local cases = {
+		{ "walk", { driving = false } }, { "enter", { driving = false, nearCar = true } }, { "drive", { learned = {} } },
+		{ "steer", { learned = { drive = true } } }, { "job", {} }, { "follow", { stage = "ToPickup" } }, { "stop", { stage = "ToPickup", distance = 50 } },
+		{ "ring", { stage = "ToPickup", distance = 50, speed = 2 } }, { "wait", { stage = "ToPickup", distance = 5, loading = true } }, { "deliver", { stage = "ToDropoff" } }, { "stuck", { stage = "ToDropoff", stuck = true } },
+		{ "garage", { deliveries = 1, canUpgrade = true } }, { "upgrade", { deliveries = 1, canUpgrade = true, page = "Garage" } },
+		{ "nitro", { deliveries = 1, stage = "ToDropoff" } }, { "gift", { deliveries = 2, canClaim = true } }, { "claim", { deliveries = 2, canClaim = true, page = "Rewards" } },
+		{ "drift", { deliveries = 2, stage = "ToDropoff", straight = 60, learned = { drive = true, steer = true, nitro = true } } },
+		{ "raid", { deliveries = 3, stage = "ToDropoff", chased = true } }, { "newcar", { deliveries = 9, canBuyCar = true } }, { "showroom", { deliveries = 9, canBuyCar = true, guiding = true } },
+		{ "pick", { deliveries = 9, driving = false, shopping = true, canBuyCar = true } },
+	}
+	local wrong = {}
+	for _, case in cases do
+		local step = at(case[2])
+		local words = step and select(2, step.text:gsub("%S+", "")) or 99
+		if not step or step.id ~= case[1] or words > 5 or not known[step.icon] or (step.action and not Tutorial.Keys[step.action]) then
+			table.insert(wrong, `{case[1]} -> {step and step.id}`)
+		end
+	end
+	check("right prompt for each moment, five words at most", #wrong == 0, table.concat(wrong, ", "))
+	check("quiet once everything is learned", at({ deliveries = 8, learned = all }) == nil and at({ deliveries = 8, learned = all, stage = "ToDropoff" }) == nil and at({ deliveries = 8, learned = all, driving = false }) == nil)
+	check("quiet in other menu pages", at({ deliveries = 1, canUpgrade = true, page = "Jobs" }) == nil)
+end
+
 print("driving")
 Engine.fire(vehicle.prompt, "Triggered", player)
 Engine.run(0.5)
@@ -158,6 +232,7 @@ local function drive(timeout, untilFn)
 			print(string.format("   t%.0f p(%.0f,%.0f) v%.0f head(%.1f,%.1f) tgt(%.0f,%.0f) route%d keys%s%s%s%s %s", Engine.now(), p.X, p.Z, speed, look.X, look.Z, target and target.x or 0, target and target.z or 0, #Navigator.route, keys.W and "W" or "", keys.S and "S" or "", keys.A and "A" or "", keys.D and "D" or "", r or ""))
 		end
 		stats.top = math.max(stats.top, speed)
+		lesson()
 		stats.samples += 1
 		stats.maxRoll = math.max(stats.maxRoll, 1 - v.chassis.CFrame.UpVector.Y)
 		if serverEnv.require(Shared.RoadNetwork).snap(p.X, p.Z).off > 30 then
@@ -206,6 +281,8 @@ for i = 1, count do
 	end
 	Engine.run(1)
 end
+check("prompts led through the first deliveries", table.find(lessons, "follow") and table.find(lessons, "stop") and table.find(lessons, "deliver") and table.find(lessons, "nitro"), table.concat(lessons, " "))
+check("menu buttons appeared along the way", menu.Jobs.Visible and menu.Garage.Visible and menu.Rewards.Visible and menu.Shop.Visible)
 check("money earned", Data.get(player).cash > cash0)
 check("most deliveries on time", onTime >= count * 0.7, onTime)
 check(string.format("stays upright (max tilt %.3f) and on roads (%.1f%% off), top %.0f studs/s", stats.maxRoll, stats.off / stats.samples * 100, stats.top), stats.maxRoll < 0.1 and stats.off / stats.samples < 0.05)
@@ -274,10 +351,31 @@ data.cash = 5000
 check("upgrade", remote("BuyUpgrade", "DeliveryVan", "Engine") and data.upgrades.DeliveryVan.Engine == 1 and data.cash < 5000)
 Engine.run(0.5)
 check("upgrade reaches the physics", Drive.ride.stats.topSpeed > 88)
-check("bad upgrade refused", not remote("BuyUpgrade", "DeliveryVan", "Wings"))
-check("respray", remote("Respray", "DeliveryVan", 3) and data.paints.DeliveryVan == 3)
+local gripBefore = Drive.ride.live.grip
+check("tyre upgrade reaches the physics at once", remote("BuyUpgrade", "DeliveryVan", "Tyres") and (Engine.run(0.5) or true) and Drive.ride.live.grip > gripBefore)
 Engine.run(0.5)
-check("bad paint refused", not remote("Respray", "DeliveryVan", 99))
+check("bad upgrade refused", not remote("BuyUpgrade", "DeliveryVan", "Wings"))
+local before = data.cash
+check("restyle", remote("Restyle", "DeliveryVan", { paint = "D63430", wheels = 7, glow = "3ce1ff" }) and data.styles.DeliveryVan.paint == "d63430")
+check("restyle charged once for the lot", before - data.cash == 250 + 600 + 1500, before - data.cash)
+local painted = vehicle.model.Body.Paint
+check("new paint is on the car", painted.Color:ToHex() == "d63430" and vehicle.model:FindFirstChild("Underglow") ~= nil)
+Engine.run(0.5)
+check("same look refused", not remote("Restyle", "DeliveryVan", { paint = "d63430" }))
+Engine.run(0.5)
+for _, bad in { { paint = "zzzzzz" }, { wheels = 99 }, { wheels = 1.5 }, { cash = 5 }, { tint = 0 / 0 }, { paint = {} }, "red" } do
+	if remote("Restyle", "DeliveryVan", bad) then
+		check("bad style refused", false)
+	end
+	Engine.run(0.3)
+end
+check("someone else's car refused", not remote("Restyle", "Supercar", { paint = "d63430" }))
+Engine.run(0.5)
+before = data.cash
+check("back to factory is free", remote("Restyle", "DeliveryVan", { paint = "", glow = "" }) and data.cash == before and data.styles.DeliveryVan.paint == nil)
+check("underglow comes off", vehicle.model:FindFirstChild("Underglow") == nil and vehicle.model.Body.Paint.Color:ToHex() ~= "d63430")
+data.styles.DeliveryVan.paint = "22aa55"
+Engine.run(0.5)
 check("exit", remote("ExitVehicle"))
 Engine.run(0.5)
 check("car parks and controls return", vehicle.chassis.Anchored and Drive.ride == nil)
@@ -286,6 +384,74 @@ Engine.run(0.5)
 check("reset", remote("ResetVehicle"))
 Engine.run(1)
 check("still driving after reset", Drive.ride ~= nil and not vehicle.chassis.Anchored)
+
+print("first new car")
+do
+	local d = Data.get(player)
+	local owned, cash, goals = d.owned, d.cash, d.goalsDone
+	d.owned, d.cash, d.goalsDone = { Hatchback = true }, 6000, 3
+	Economy.pushProfile(player)
+	Engine.run(0.2)
+	local card = player.PlayerGui.Hud.Goal
+	local shown = false
+	for _, item in card:GetDescendants() do
+		shown = shown or (item.ClassName == "TextLabel" and item.Text == "YOU CAN AFFORD IT")
+	end
+	check("the goal card offers it over any goal", shown)
+	d.owned, d.cash, d.goalsDone = owned, cash, goals
+	Economy.pushProfile(player)
+	Engine.run(0.2)
+end
+
+print("starter goals")
+do
+	local d = Data.get(player)
+	check("first delivery goal paid", d.goalsDone >= 1, d.goalsDone)
+	local goals = serverEnv.require(Shared.GoalConfig).List
+	d.goalsDone, d.raidsEscaped = 0, 0
+	local before, owed = d.cash, 0
+	Economy.pushProfile(player)
+	Engine.run(0.2)
+	for i = 1, d.goalsDone do
+		owed += goals[i].cash
+	end
+	check("finished goals pay once each, in order", d.goalsDone > 0 and d.cash - before == owed, d.cash - before)
+	before = d.cash
+	Economy.pushProfile(player)
+	check("and never again", d.cash == before)
+	check("HUD shows the goal", Store.get("Profile").goalsDone == d.goalsDone)
+	Engine.skip(160) -- past the cooldown
+	Raids.maybeStart(player, "Standard", function() end)
+	check("first chase is guaranteed", Raids.isActive(player))
+	Raids.stop(player)
+	d.raidsEscaped = 1
+end
+
+print("notices")
+do
+	local Toasts = CL("UI", "Toasts")
+	local texts, most = {}, 0
+	Engine.run(8) -- let earlier ones clear
+	for i = 1, 5 do
+		Toasts.notice(`Queued {i}`, "body", "good")
+	end
+	for _ = 1, 40 do
+		Engine.run(0.25)
+		local now = 0
+		for _, d in player.PlayerGui.Toasts:GetDescendants() do
+			if d.ClassName == "TextLabel" and d.Text:find("^Queued") then
+				texts[d.Text] = true
+				now += 1
+			end
+		end
+		most = math.max(most, now)
+	end
+	local seen = 0
+	for _ in texts do
+		seen += 1
+	end
+	check("a burst of notices is all shown, three at a time", seen == 5 and most == 3, `{seen} seen, {most} at once`)
+end
 
 print("raids")
 data.deliveries, data.xp = 10, 5000
@@ -401,13 +567,146 @@ Engine.run(1)
 check("next day advances the calendar", remote("ClaimDaily") and data.daily.index == 2)
 Engine.dayOffset = 9
 Engine.run(1)
-check("long break restarts at day 1", remote("ClaimDaily") and data.daily.index == 1)
+check("a long break keeps your place", remote("ClaimDaily") and data.daily.index == 3)
 check("quests roll over", #data.quests.list == 4)
 check("playtime locked early", not remote("ClaimPlaytime", 6))
 Engine.skip(200)
 check("playtime reward after 3 minutes", remote("ClaimPlaytime", 1))
 Engine.run(1)
 check("playtime reward once", not remote("ClaimPlaytime", 1))
+print("staying for more")
+do
+	local R, B, U = serverEnv.require(Shared.RankConfig), serverEnv.require(Shared.BookConfig), serverEnv.require(Shared.UnlockConfig)
+	local Season, SeasonDates = S("SeasonService"), serverEnv.require(Shared.SeasonConfig)
+	local dailies = {}
+	local function finishDailies()
+		dailies = {}
+		for _, q in table.clone(data.quests.list) do
+			if q.id:sub(1, 2) == "d_" then
+				table.insert(dailies, q)
+				q.progress = 0
+				Quests.progress(player, ({ d_del = "deliveries", d_time = "onTime", d_cash = "cash", d_dist = "distance", d_exp = "Express", d_long = "LongDistance", d_raid = "raidsEscaped", d_frag = "perfectFragile", d_crate = "crates" })[q.id], 1e6)
+			end
+		end
+	end
+	data.shift = { week = 0, stamps = 0, day = 0 }
+	Quests.push(player)
+	local boost, points = data.boostLeft, data.season.points
+	finishDailies()
+	check("three finished quests stamp the shift card", data.shift.stamps == 1 and data.boostLeft >= boost + 5 * 60, data.shift.stamps)
+	check("quests and shifts earn season points", data.season.points > points)
+	finishDailies()
+	check("one stamp a day", data.shift.stamps == 1)
+	for _, q in data.quests.list do
+		q.claimed = false
+		q.progress = if q == dailies[1] then 1e9 else 0
+	end
+	data.playtime.seconds = 0
+	local before = data.cash
+	Engine.dayOffset += 1
+	Engine.run(1.5)
+	check("a finished quest left uncollected pays overnight", data.cash > before)
+	before = data.cash
+	Engine.run(1.5)
+	check("and pays only once", data.cash == before)
+	Engine.dayOffset += 7
+	Engine.run(1.5)
+	check("a new week starts an empty card", data.shift.stamps == 0)
+
+	Economy.pushProfile(player)
+	data.jobs.Express, data.ranks.Express = 9, 0
+	Economy.pushProfile(player)
+	check("no rank one delivery early", data.ranks.Express == 0)
+	data.jobs.Express = 40
+	Economy.pushProfile(player)
+	boost = data.boostLeft
+	Economy.pushProfile(player)
+	check("ranks pay what is due, once", data.ranks.Express == 2 and data.boostLeft == boost)
+	local xp = data.xp
+	data.xp = serverEnv.require(Shared.Progression).TopXP + R.StarXP - 1
+	Economy.pushProfile(player)
+	local none = data.stars
+	data.xp += 1
+	Economy.pushProfile(player)
+	check("a courier star right on time", none == 0 and data.stars == 1)
+	data.xp, data.stars = xp, 0
+
+	check("season steps all pay after a big haul", (function()
+		data.season.points, data.season.tier = 0, 0
+		Season.add(player, 5000)
+		return data.season.tier == 10
+	end)())
+	local theme = SeasonDates.theme(data.season.id)
+	check("season prizes unlocked", data.unlocks[theme.title] and data.unlocks[theme.finish] and data.unlocks[theme.tint])
+	if not player.Character:FindFirstChild("Head") then
+		local head = Engine.raw and serverEnv.Instance.new("Part")
+		head.Name = "Head"
+		head.Parent = player.Character
+	end
+	check("wear an earned title", remote("SetTitle", theme.title) and data.title == theme.title and player.Character.Head:FindFirstChild("Title") ~= nil)
+	Engine.run(0.6)
+	check("unearned and junk titles refused", not remote("SetTitle", "t_town") and (Engine.run(0.6) or true) and not remote("SetTitle", { 1 }))
+	local other = nil
+	for _, unlock in U.List do
+		if unlock.slot == "finish" and not data.unlocks[unlock.id] then
+			other = unlock
+		end
+	end
+	data.cash += 5000
+	check("an unearned finish cannot be fitted", not Economy.restyle(player, "Hatchback", { finish = other.choice }) and Economy.restyle(player, "Hatchback", { finish = U.ById[theme.finish].choice }))
+	local id = data.season.id
+	Engine.dayOffset += 28
+	Quests.push(player)
+	Season.push(player)
+	check("the next season starts fresh and keeps prizes", data.season.id == id + 1 and data.season.tier == 0 and data.unlocks[theme.title])
+
+	local seen, repeats = {}, 0
+	for day = 1, #B.Doors do
+		local door = B.regular(day).id
+		repeats += if seen[door] then 1 else 0
+		seen[door] = true
+	end
+	check("every door gets a turn as the regular", repeats == 0 and #B.Doors == 57, #B.Doors)
+	local G = S("JobGenerator")
+	local offers = G.offers(serverEnv.Random.new(4), 0, 0, 5, 2, 3, false, { regular = B.Doors[9].id, regularDay = 12 })
+	check("the regular is offered once", offers[3].regularDay == 12 and offers[3].dropoffs[1] == B.Doors[9].id and offers[1].regularDay == nil)
+
+	local a, b = Engine.addPlayer("Ann", 21), Engine.addPlayer("Bob", 22)
+	local Friends = S("FriendService")
+	Engine.friends["21:22"] = true
+	Engine.fire(service("Players"), "PlayerAdded", a)
+	Engine.fire(service("Players"), "PlayerAdded", b)
+	Engine.run(2)
+	check("friends in town find each other", Friends.any(a) and Friends.any(b) and not Friends.any(player))
+	Events.begin("BigOrder")
+	Events.delivered(a)
+	local annCash, bobCash = Data.get(a).cash, Data.get(b).cash
+	Engine.fire(service("Players"), "PlayerRemoving", b)
+	b.Parent = nil
+	check("the bonus ends when the friend leaves", not Friends.any(a))
+	Events.finish()
+	Events.finish()
+	check("a big order pays its helpers, once", Data.get(a).cash == annCash + Economy.scale(a, 250) and bobCash == 500, Data.get(a).cash)
+	Engine.friendsDown = true
+	local cat = Engine.addPlayer("Cat", 23)
+	Engine.fire(service("Players"), "PlayerAdded", cat)
+	Engine.run(2)
+	check("a failed friends request does no harm", not Friends.any(cat) and Data.get(cat) ~= nil)
+	Engine.friendsDown = false
+	for _, p in { a, cat } do
+		Engine.fire(service("Players"), "PlayerRemoving", p)
+		p.Parent = nil
+	end
+
+	local saved = Data.reconcile({
+		title = "t_town", unlocks = { t_neon = true, junk = true }, jobs = { Express = 12, Nope = 3 }, ranks = { Raids = 99 }, book = { visits = { Nope = 4, [B.Doors[1].id] = 3 }, regular = 5 },
+		season = { id = 2, points = 70, tier = 1 }, shift = "x", quests = { list = { { id = "d_cash", progress = 5, goal = 2600 } } },
+	})
+	check("new saved fields survive and are repaired", saved.title == "" and saved.unlocks.t_neon and not saved.unlocks.junk and saved.jobs.Express == 12 and saved.jobs.Nope == nil and saved.ranks.Raids == 5
+		and saved.book.visits[B.Doors[1].id] == 3 and saved.book.visits.Nope == nil and saved.season.points == 70 and saved.shift.stamps == 0 and saved.quests.list[1].goal == 2600)
+	check("doors, ranks and seasons count real deliveries", next(data.book.visits) ~= nil and data.jobs.Standard > 0)
+end
+
 check("junk quest index refused", not remote("ClaimQuest", 77))
 Quests.progress(player, S("QuestService") and "deliveries", 0)
 local quest = data.quests.list[1]
@@ -451,20 +750,87 @@ Engine.run(1)
 local saved = Engine.stores.DeliveryRush_Player_v1.Player_1001
 check("saved on leave", saved and saved.data.cash == expected and saved.data.owned.DeliveryVan)
 check("lock released", saved and saved.lock == nil)
+do
+	local step, inOrder, seen = 0, true, {}
+	for _, event in Engine.analytics do
+		if event.player ~= player then
+			continue -- the friends who dropped in
+		elseif event.name == "LogOnboardingFunnelStepEvent" then
+			step += 1
+			inOrder = inOrder and event.args[1] == step
+		else
+			seen[event.args[1]] = true
+		end
+	end
+	check("onboarding funnel sent once, in order", inOrder and step >= 7 and step == saved.data.funnel, step)
+	check("delivery funnel and leaving event sent", seen.Delivery and seen.LeftGame)
+end
 check("car removed", #service("Workspace").Vehicles:GetChildren() == 0)
 local again = Engine.addPlayer("Tester", 1001, false)
 Engine.fire(service("Players"), "PlayerAdded", again)
 Engine.run(1)
-check("reload restores progress", Data.get(again) and Data.get(again).cash == expected and Data.get(again).upgrades.DeliveryVan.Engine == 1)
+check("reload restores progress", Data.get(again) and Data.get(again).cash == expected and Data.get(again).upgrades.DeliveryVan.Engine == 1 and Data.get(again).styles.DeliveryVan.paint == "22aa55")
 -- a different server holds the lock
 Engine.stores.DeliveryRush_Player_v1.Player_7 = { data = { cash = 999 }, lock = { id = "other", time = 1.8e9 + 1e9 } }
 local locked = Engine.addPlayer("Locked", 7, false)
 Engine.fire(service("Players"), "PlayerAdded", locked)
 Engine.skip(40)
 check("locked save is never overwritten", Engine.stores.DeliveryRush_Player_v1.Player_7.data.cash == 999 and Data.waitForProfile(locked, 1).persistent == false)
+do -- saves of one player never overtake each other, even when some of them fail and are retried
+	local stored = Engine.stores.DeliveryRush_Player_v1
+	local function join(name, id)
+		local p = Engine.addPlayer(name, id, false)
+		Engine.fire(service("Players"), "PlayerAdded", p)
+		return p
+	end
+	local function leave(p)
+		Engine.fire(service("Players"), "PlayerRemoving", p)
+		p.Parent = nil
+	end
+	local first = join("Quick", 8)
+	Engine.run(1)
+	Data.get(first).cash = 1234
+	Engine.storeFailures = 2
+	Engine.task.spawn(Data.save, first)
+	leave(first)
+	local second = join("Quick", 8)
+	Engine.run(9)
+	check("quick rejoin after failed saves keeps the newest progress", Data.get(second) and Data.get(second).cash == 1234 and stored.Player_8.data.cash == 1234)
+	leave(second)
+	Engine.run(1)
+	check("a slow autosave never locks a save again", stored.Player_8.lock == nil)
+
+	local third = join("Taken", 9)
+	Engine.run(1)
+	stored.Player_9.lock = { id = "other", time = os.time() }
+	local answer
+	Engine.task.spawn(function()
+		answer = Data.save(third)
+	end)
+	Engine.run(1)
+	check("a refused save is not called saved", answer == false and Data.waitForProfile(third, 1).persistent == false)
+	stored.Player_9.lock = nil
+
+	local fourth = join("Last", 10)
+	Engine.run(1)
+	Data.get(fourth).cash = 4321
+	Engine.storeFailures = 1
+	leave(fourth)
+	local closed = false
+	Engine.task.spawn(function()
+		Data.releaseAll()
+		closed = true
+	end)
+	Engine.run(0.3)
+	local early = closed
+	Engine.run(4)
+	check("shutdown waits for a save already under way", not early and closed and stored.Player_10.data.cash == 4321)
+	again = join("Tester", 1001)
+	Engine.run(1)
+end
 check("corrupt save repaired", (function()
-	local d = Data.reconcile({ cash = 0 / 0, owned = { Nope = true, Supercar = true }, equipped = "Nope", paints = { Supercar = "x" } })
-	return d.cash == 500 and not d.owned.Nope and d.owned.Supercar and d.equipped == "Hatchback"
+	local d = Data.reconcile({ cash = 0 / 0, owned = { Nope = true, Supercar = true }, equipped = "Nope", paints = { Supercar = "x", Hatchback = 2 }, styles = { Supercar = { paint = "123456", glow = 7, junk = true } } })
+	return d.styles.Hatchback.paint == "d63430" and d.styles.Supercar.paint == "123456" and d.styles.Supercar.glow == nil and d.styles.Supercar.junk == nil and d.cash == 500 and not d.owned.Nope and d.owned.Supercar and d.equipped == "Hatchback" and Data.reconcile({ equipped = "VoltEV" }).equipped == "VoltEV"
 end)())
 for _, f in Engine.closeCallbacks do
 	Engine.task.spawn(f)

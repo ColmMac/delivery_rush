@@ -17,7 +17,7 @@ local Network = require(script.Parent.Network)
 local RaiderBrain = require(script.Parent.RaiderBrain)
 local VehicleService = require(script.Parent.VehicleService)
 
-type Raid = { raiders: { RaiderBrain.Raider }, startsAt: number, endsAt: number, meter: number, finish: (string) -> () }
+type Raid = { raiders: { RaiderBrain.Raider }, startsAt: number, endsAt: number, meter: number, gentle: boolean, finish: (string) -> () }
 
 local RaidService = {}
 local raids: { [Player]: Raid } = {}
@@ -36,9 +36,7 @@ end
 
 local function push(player: Player, outcome: string?)
 	local raid = raids[player]
-	Network.send(player, "Raid", if raid
-		then { startsAt = raid.startsAt, endsAt = raid.endsAt, meter = raid.meter }
-		else { over = outcome or "cleared" })
+	Network.send(player, "Raid", if raid then { startsAt = raid.startsAt, endsAt = raid.endsAt, meter = raid.meter } else { over = outcome or "cleared" })
 end
 
 -- Rolls the dice when a parcel is picked up. `finish` receives "escaped" or "stolen".
@@ -49,21 +47,34 @@ function RaidService.maybeStart(player: Player, jobType: string, finish: (string
 	end
 	local now = workspace:GetServerTimeNow()
 	local certain = Config.Chance[jobType] == 1
-	if not certain then
-		if EconomyService.level(player) < Config.MinLevel or data.deliveries < Config.MinDeliveries
+	-- a player's first chase is guaranteed, with one slow-handed raider, and comes back until they escape one
+	local first = data.raidsEscaped == 0
+		and data.deliveries >= Config.FirstAfter
+		and (Config.Chance[jobType] or 0) > 0
+		and now - (lastRaid[player] or 0) >= Config.Cooldown
+	if not certain and not first then
+		if
+			EconomyService.level(player) < Config.MinLevel
+			or data.deliveries < Config.MinDeliveries
 			or now - (lastRaid[player] or 0) < Config.Cooldown
-			or rng:NextNumber() > (Config.Chance[jobType] or 0) then
+			or rng:NextNumber() > (Config.Chance[jobType] or 0)
+		then
 			return
 		end
 	end
-	RaidService.begin(player, if certain then 2 else 1, finish)
+	RaidService.begin(player, if first then 1 elseif certain then 2 else 1, finish, first)
 end
 
-function RaidService.begin(player: Player, count: number, finish: (string) -> ())
+function RaidService.begin(player: Player, count: number, finish: (string) -> (), gentle: boolean?)
 	local now = workspace:GetServerTimeNow()
 	lastRaid[player] = now
 	raids[player] = {
-		raiders = {}, startsAt = now + Config.Warning, endsAt = now + Config.Warning + Config.Duration, meter = 0, finish = finish,
+		raiders = {},
+		startsAt = now + Config.Warning,
+		endsAt = now + Config.Warning + Config.Duration,
+		meter = 0,
+		gentle = gentle == true,
+		finish = finish,
 	}
 	for i = 1, count do
 		table.insert(raids[player].raiders, RaiderBrain.new(0, 0, 0, if i % 2 == 0 then 1 else -1))
@@ -120,7 +131,7 @@ function RaidService.step(dt: number)
 		end
 		Positions:FireAllClients(player.UserId, packed)
 
-		local grab = Config.GrabTime * (if EconomyService.hasPass(player, "ArmouredCargo") then 2 else 1)
+		local grab = Config.GrabTime * (if EconomyService.hasPass(player, "ArmouredCargo") then 2 else 1) * (if raid.gentle then Config.FirstGrabFactor else 1)
 		local before = raid.meter
 		raid.meter = math.clamp(raid.meter + (if closest <= Config.GrabRadius then dt / grab else -dt / Config.CoolTime), 0, 1)
 		if raid.meter >= 1 then

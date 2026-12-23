@@ -4,11 +4,33 @@ return {
 	FirstEventAfter = 90,
 	Gap = { 150, 260 }, -- seconds between events
 	Town = {
-		RushHour = { weight = 3, duration = 150, title = "Rush hour!", icon = "🔥", body = "Every delivery pays 50% more", payMultiplier = 1.5 },
-		Surge = { weight = 3, duration = 180, title = "Surge pricing", icon = "📈", body = "%s pickups pay double", payMultiplier = 2 },
-		Rain = { weight = 3, duration = 150, title = "Downpour", icon = "🌧️", body = "Slippery roads, 30% better pay", payMultiplier = 1.3, grip = 0.7 },
-		CrateDrop = { weight = 4, duration = 120, title = "Supply drop!", icon = "🎁", body = "Crates have landed around town. Grab one!", crates = 5, cash = { 150, 320 } },
+		RushHour = { weight = 3, duration = 150, title = "Rush hour!", icon = "flame", body = "Every delivery pays 50% more", payMultiplier = 1.5 },
+		Surge = { weight = 3, duration = 180, title = "Surge pricing", icon = "chart", body = "%s pickups pay double", payMultiplier = 2 },
+		Rain = { weight = 3, duration = 150, title = "Downpour", icon = "rain", body = "Slippery roads, 30% better pay", payMultiplier = 1.3, grip = 0.7 },
+		CrateDrop = {
+			weight = 4,
+			duration = 120,
+			title = "Supply drop!",
+			icon = "gift",
+			body = "Find the crates in town!",
+			crates = 5,
+			cash = { 150, 320 },
+		},
+		-- everyone's parcels fill one bar; everybody who helped is paid, in full if it was filled in time and half if not
+		BigOrder = {
+			weight = 2,
+			duration = 240,
+			title = "Big order!",
+			icon = "friends",
+			body = "Deliver together, fill the bar!",
+			base = 2,
+			perPlayer = 2,
+			most = 20,
+			cash = 500,
+			xp = 40,
+		},
 	},
+	FriendBonus = 1.1, -- pay while a Roblox friend is in the same server, however many there are
 
 	Raid = {
 		MinLevel = 3,
@@ -20,6 +42,8 @@ return {
 		SpawnDistance = 170,
 		GrabRadius = 13,
 		GrabTime = 4.5, -- seconds alongside you to snatch the parcel
+		FirstAfter = 3, -- deliveries before a player's first, guaranteed chase
+		FirstGrabFactor = 1.7, -- a player's first chase is this much slower to snatch
 		CoolTime = 5, -- seconds for a full meter to drain
 		StealPenalty = 0.4, -- share of the pay lost
 		EscapeBonus = 0.25, -- share of the pay gained

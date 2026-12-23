@@ -7,10 +7,10 @@ local VehicleStats = {}
 VehicleStats.UpgradeOrder = { "Engine", "Tyres", "Brakes", "Nitro" }
 VehicleStats.MaxUpgrade = 5
 VehicleStats.Upgrades = {
-	Engine = { name = "Engine", icon = "🔧", text = "+3% top speed, +5% acceleration" },
-	Tyres = { name = "Tyres", icon = "🛞", text = "+5% cornering grip" },
-	Brakes = { name = "Brakes", icon = "🛑", text = "+8% braking" },
-	Nitro = { name = "Nitro", icon = "🔥", text = "+15% nitro capacity" },
+	Engine = { name = "Engine", icon = "wrench", text = "+3% speed, +5% launch" },
+	Tyres = { name = "Tyres", icon = "tyre", text = "+5% cornering grip" },
+	Brakes = { name = "Brakes", icon = "brake", text = "+8% braking" },
+	Nitro = { name = "Nitro", icon = "nitro", text = "+15% nitro capacity" },
 }
 
 -- Upgrades cost a slice of the car's value so they stay relevant for every tier

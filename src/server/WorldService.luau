@@ -4,6 +4,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local CityData = require(Shared.CityData)
+local Analytics = require(script.Parent.Analytics)
 local Network = require(script.Parent.Network)
 
 local WorldService = {}
@@ -29,6 +30,7 @@ function WorldService.start()
 		prompt.Parent = anchor
 		prompt.Triggered:Connect(function(player)
 			Network.send(player, "OpenDealership", true)
+			Analytics.showroomOpened(player)
 		end)
 		anchor.Parent = Workspace
 	end

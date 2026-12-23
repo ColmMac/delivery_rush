@@ -3,7 +3,7 @@
 -- client shows the same traffic without any networking.
 local CityData = require(script.Parent.CityData)
 
-export type Loop = { x0: number, x1: number, z0: number, z1: number, length: number }
+export type Loop = { x0: number, x1: number, z0: number, z1: number, length: number, sides: { { number } } }
 
 local TrafficPaths = {}
 local R = 14 -- corner radius
@@ -39,22 +39,29 @@ for _, b in { { 1, 7, 1, 7 }, { 2, 6, 2, 6 }, { 3, 5, 2, 5 }, { 2, 4, 3, 6 }, { 
 	if clear(b[1], b[2], b[3], b[4]) then
 		local x0, x1 = L[b[1]] - lane(b[1]), L[b[2]] + lane(b[2])
 		local z0, z1 = L[b[3]] - lane(b[3]), L[b[4]] + lane(b[4])
-		table.insert(TrafficPaths.Loops, { x0 = x0, x1 = x1, z0 = z0, z1 = z1, length = 2 * (x1 - x0 + z1 - z0) - 8 * R + 2 * math.pi * R })
+		local w, h = x1 - x0 - 2 * R, z1 - z0 - 2 * R
+		table.insert(TrafficPaths.Loops, {
+			x0 = x0,
+			x1 = x1,
+			z0 = z0,
+			z1 = z1,
+			length = 2 * (w + h) + 2 * math.pi * R,
+			-- four sides: direction, start of the straight, its length, centre of the corner that follows
+			sides = {
+				{ 1, 0, x0 + R, z0, w, x1 - R, z0 + R },
+				{ 0, 1, x1, z0 + R, h, x1 - R, z1 - R },
+				{ -1, 0, x1 - R, z1, w, x0 + R, z1 - R },
+				{ 0, -1, x0, z1 - R, h, x0 + R, z0 + R },
+			},
+		})
 	end
 end
 
 -- Position and heading (Roblox yaw) after `s` studs along the loop
 function TrafficPaths.at(loop: Loop, s: number): (number, number, number)
 	s %= loop.length
-	local w, h, arc = loop.x1 - loop.x0 - 2 * R, loop.z1 - loop.z0 - 2 * R, math.pi * R / 2
-	-- four sides: direction, start of the straight, centre of the corner that follows
-	local sides = {
-		{ 1, 0, loop.x0 + R, loop.z0, w, loop.x1 - R, loop.z0 + R },
-		{ 0, 1, loop.x1, loop.z0 + R, h, loop.x1 - R, loop.z1 - R },
-		{ -1, 0, loop.x1 - R, loop.z1, w, loop.x0 + R, loop.z1 - R },
-		{ 0, -1, loop.x0, loop.z1 - R, h, loop.x0 + R, loop.z0 + R },
-	}
-	for _, d in sides do
+	local arc = math.pi * R / 2
+	for _, d in loop.sides do
 		local dx, dz = d[1], d[2]
 		if s <= d[5] then
 			return d[3] + dx * s, d[4] + dz * s, math.atan2(-dx, -dz)

@@ -34,6 +34,8 @@ function MonetizationService.addPlayer(player: Player)
 	end
 end
 
+local STREAK_FALLBACK = 2500
+
 local function apply(player: Player, item: Config.Item): boolean
 	local data = DataService.get(player)
 	if not data then
@@ -44,7 +46,9 @@ local function apply(player: Player, item: Config.Item): boolean
 	elseif item.boostMinutes then
 		data.boostLeft += item.boostMinutes * 60
 	elseif item.key == "StreakSaver" then
-		EconomyService.restoreStreak(player)
+		if not EconomyService.restoreStreak(player) then
+			data.cash += STREAK_FALLBACK -- the streak was gone (say, after changing server): never take money for nothing
+		end
 	else
 		return false
 	end
