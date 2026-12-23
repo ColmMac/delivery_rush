@@ -17,6 +17,18 @@ function DayCycle.hour(t: number): number
 	return 8.5
 end
 
+-- clock hour -> seconds into the cycle, the other way round
+function DayCycle.secondsAt(hour: number): number
+	local h = if hour < KEYS[1][2] then hour + 24 else hour
+	for i = 1, #KEYS - 1 do
+		local a, b = KEYS[i], KEYS[i + 1]
+		if h <= b[2] then
+			return a[1] + (b[1] - a[1]) * (h - a[2]) / (b[2] - a[2])
+		end
+	end
+	return 0
+end
+
 -- 0 in full daylight, 1 at night, easing through dusk and dawn
 function DayCycle.darkness(hour: number): number
 	if hour > 12 then

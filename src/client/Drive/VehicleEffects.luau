@@ -124,7 +124,7 @@ local function build(model: Model): Rig?
 			table.insert(brakes, part :: BasePart)
 		elseif part.Name == "Headlight" then
 			local beam = Instance.new("SpotLight")
-			beam.Face, beam.Angle, beam.Range, beam.Brightness = Enum.NormalId.Front, 62, 60, 3
+			beam.Face, beam.Angle, beam.Range, beam.Brightness = Enum.NormalId.Front, 70, 60, 4
 			beam.Color, beam.Shadows, beam.Enabled = Color3.fromRGB(255, 244, 220), false, false
 			beam.Parent = part
 			table.insert(headlights, beam)

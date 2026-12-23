@@ -7,7 +7,9 @@ local DayNight = require(script.Parent.DayNight)
 local Windows = {}
 local GROUPS = { "Houses", "Shops", "Restaurants", "Offices", "Warehouses", "Landmarks" }
 local SHARE = 0.6 -- of windows that are ever lit
-local PANE = { Color3.fromRGB(255, 206, 130), Color3.fromRGB(255, 190, 104), Color3.fromRGB(236, 214, 176) }
+-- Neon burns out to white in Studio well before these reach full brightness, so they are kept low
+local PANE = { Color3.fromRGB(172, 122, 62), Color3.fromRGB(158, 104, 46), Color3.fromRGB(150, 130, 98) }
+local SHOPFRONT = 0.72 -- big panes glare more, so they are dimmed further
 local BAND = Color3.fromRGB(158, 132, 88) -- whole office floors glow more softly than a single window
 local litCount = 0 -- found during the last sweep
 
@@ -24,7 +26,9 @@ function Windows.apply(part: BasePart, dark: number)
 	if lit and not before then
 		part:SetAttribute("DayColor", part.Color)
 		part.Material = Enum.Material.Neon
-		part.Color = if math.max(part.Size.X, part.Size.Z) > 14 then BAND else PANE[math.floor(roll * 1000) % #PANE + 1]
+		local width = math.max(part.Size.X, part.Size.Z)
+		local pane = PANE[math.floor(roll * 1000) % #PANE + 1]
+		part.Color = if width > 14 then BAND elseif width * part.Size.Y > 36 then Color3.new():Lerp(pane, SHOPFRONT) else pane
 	elseif before and not lit then
 		part.Color, part.Material = before :: Color3, Enum.Material.Glass
 		part:SetAttribute("DayColor", nil)

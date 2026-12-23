@@ -19,7 +19,8 @@ local MODELS = { "ParkedCoral", "ParkedNavy", "ParkedCream", "ParkedVan" }
 local DRAW, HIT_LONG, HIT_WIDE, MISS_WIDE = 520, 14, 6.6, 11
 local RESPAWN = 7
 
-type Car = { model: Model, loop: TrafficPaths.Loop, index: number, visible: boolean, hitAt: number, from: CFrame, fling: Vector3, near: boolean, missAt: number }
+type Car =
+	{ model: Model, loop: TrafficPaths.Loop, index: number, visible: boolean, hitAt: number, from: CFrame, fling: Vector3, near: boolean, missAt: number }
 local cars: { Car } = {}
 local combo, comboAt = 0, 0
 
