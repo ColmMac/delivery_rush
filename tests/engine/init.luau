@@ -304,7 +304,8 @@ local function getDefault(class, name)
 	return nil
 end
 
-local FALLBACK = { AssemblyLinearVelocity = Vector3.zero, AssemblyAngularVelocity = Vector3.zero, ViewportSize = nil, Health = 100, Sit = false }
+local FALLBACK = { AssemblyLinearVelocity = Vector3.zero, AssemblyAngularVelocity = Vector3.zero, ViewportSize = nil, Health = 100, Sit = false, AbsolutePosition = roblox.Vector2.zero, AbsoluteSize = roblox.Vector2.zero, KeyboardEnabled = true, MouseEnabled = true }
+Engine.fallback = FALLBACK
 
 meta.__index = function(self, key)
 	local st = raw[self]
@@ -797,6 +798,30 @@ method("MarketplaceService", "GetProductInfo", function()
 end)
 method("MarketplaceService", "PromptProductPurchase", function() end)
 method("MarketplaceService", "PromptGamePassPurchase", function() end)
+-- Analytics calls are kept in Engine.logged and their argument types checked like Roblox would
+Engine.logged = {}
+local function analytics(name, ...)
+	local kinds = { ... }
+	method("AnalyticsService", name, function(_, player, ...)
+		assert(raw[player] and raw[player].class == "Player", `{name}: first argument must be a Player`)
+		local args = table.pack(...)
+		for i, kind in kinds do
+			local optional = kind:sub(-1) == "?"
+			local got = typeof(args[i])
+			assert((optional and got == "nil") or got == kind:gsub("%?", ""), `{name}: argument {i + 1} should be {kind}, got {got}`)
+		end
+		local custom = args[#kinds]
+		for k, v in custom or {} do
+			assert(k:match("^CustomField0[123]$") and type(v) == "string", `{name}: bad custom field {k}`)
+		end
+		table.insert(Engine.logged, { call = name, player = player, args = args })
+	end)
+end
+analytics("LogOnboardingFunnelStepEvent", "number", "string?", "table?")
+analytics("LogFunnelStepEvent", "string", "string?", "number?", "string?", "table?")
+analytics("LogEconomyEvent", "EnumItem", "string", "number", "number", "string", "string?", "table?")
+analytics("LogCustomEvent", "string", "number?", "table?")
+analytics("LogProgressionCompleteEvent", "string", "number", "string?", "table?")
 method("TweenService", "Create", function(_, object, info, goal)
 	assert(info and info.Time, "Create needs a TweenInfo")
 	for k, v in goal do

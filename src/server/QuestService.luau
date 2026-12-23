@@ -5,6 +5,7 @@ local RewardConfig = require(Shared.RewardConfig)
 
 local DataService = require(script.Parent.DataService)
 local EconomyService = require(script.Parent.EconomyService)
+local Moments = require(script.Parent.Moments)
 local Network = require(script.Parent.Network)
 
 local QuestService = {}
@@ -132,10 +133,11 @@ function QuestService.progress(player: Player, stat: string, amount: number)
 	end
 end
 
-local function grant(player: Player, data: DataService.SaveData, cash: number, boostMinutes: number, xp: number)
+local function grant(player: Player, data: DataService.SaveData, kind: string, cash: number, boostMinutes: number, xp: number)
 	data.boostLeft += boostMinutes * 60
-	EconomyService.grant(player, cash, xp)
+	EconomyService.grant(player, cash, xp, kind)
 	QuestService.push(player)
+	Moments.fire("Claimed", player, { kind = kind })
 end
 
 function QuestService.claimDaily(player: Player): (boolean, string?)
@@ -149,7 +151,7 @@ function QuestService.claimDaily(player: Player): (boolean, string?)
 	end
 	data.daily = { day = QuestService.today(), index = slot }
 	local reward = RewardConfig.Daily[slot]
-	grant(player, data, scale(player, reward.cash), reward.boost or 0, 0)
+	grant(player, data, "Daily", scale(player, reward.cash), reward.boost or 0, 0)
 	return true
 end
 
@@ -166,7 +168,7 @@ function QuestService.claimPlaytime(player: Player, index: unknown): (boolean, s
 		return false, "Keep driving a little longer"
 	end
 	data.playtime.claimed[index :: number] = true
-	grant(player, data, scale(player, reward.cash), reward.boost or 0, 0)
+	grant(player, data, "Playtime", scale(player, reward.cash), reward.boost or 0, 0)
 	return true
 end
 
@@ -183,7 +185,7 @@ function QuestService.claimQuest(player: Player, index: unknown): (boolean, stri
 		return false, "Not finished yet"
 	end
 	quest.claimed = true
-	grant(player, data, scale(player, def.cash), 0, def.xp)
+	grant(player, data, "Quest", scale(player, def.cash), 0, def.xp)
 	return true
 end
 

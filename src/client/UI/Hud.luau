@@ -9,6 +9,7 @@ local DeliveryConfig = require(Shared.DeliveryConfig)
 local Format = require(Shared.Format)
 local GameConfig = require(Shared.GameConfig)
 local RoadNetwork = require(Shared.RoadNetwork)
+local TutorialConfig = require(Shared.TutorialConfig)
 
 local Audio = require(script.Parent.Parent.Audio)
 local DriveController = require(script.Parent.Parent.Drive.DriveController)
@@ -181,7 +182,10 @@ function Hud.start()
 		local text = ""
 		local profile = Store.get("Profile")
 		local novice = profile and profile.deliveries < 3
-		if not ride then
+		local learning = Store.get("Tutorial")
+		if learning and learning.step < TutorialConfig.Done then
+			text = "" -- Dot is already talking
+		elseif not ride then
 			text = if Kit.touch then "Tap your car to drive" else "Walk to your car and press <b>E</b> to drive"
 		elseif d and d.stage == "ToPickup" and novice then
 			text = "Follow the arrows and stop inside the ring to load up"

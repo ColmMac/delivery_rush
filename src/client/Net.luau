@@ -16,6 +16,11 @@ function Net.call(name: string, ...: any): (boolean, any?)
 	return ok, message
 end
 
+-- Tells the server which screen was opened (analytics and tutorial). Fire and forget.
+function Net.report(what: string, detail: string?)
+	task.spawn(Net.call, "Report", what, detail)
+end
+
 function Net.listen(callback: (string, any) -> ())
 	(Remotes:WaitForChild("State") :: RemoteEvent).OnClientEvent:Connect(callback)
 end

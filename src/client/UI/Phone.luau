@@ -3,6 +3,7 @@
 local UserInputService = game:GetService("UserInputService")
 
 local Audio = require(script.Parent.Parent.Audio)
+local Net = require(script.Parent.Parent.Net)
 local Store = require(script.Parent.Parent.Store)
 local Kit = require(script.Parent.Kit)
 local Pages = require(script.Parent.Pages)
@@ -25,6 +26,7 @@ local HIDDEN = UDim2.new(1, 420, 0.5, 14)
 function Phone.show(tab: string)
 	current = tab
 	title.Text = tab
+	Net.report("Phone", tab)
 	for name, page in pages do
 		page.Visible = name == tab
 		buttons[name].TextTransparency = if name == tab then 0 else 0.45
@@ -61,6 +63,10 @@ function Phone.toggle(tab: string?)
 	end
 end
 
+function Phone.tab(): string
+	return current
+end
+
 function Phone.isOpen(): boolean
 	return open
 end
@@ -79,7 +85,7 @@ function Phone.start()
 		local page = Kit.new("Frame", { Name = name, BackgroundTransparency = 1, Position = UDim2.fromOffset(18, 56), Size = UDim2.new(1, -30, 1, -132), Visible = false, Parent = frame })
 		pages[name] = page
 		buttons[name] = Kit.new("TextButton", {
-			Parent = bar, Text = `{tab[2]}\n{name}`, TextSize = 11, BackgroundColor3 = C.raised, Position = UDim2.fromOffset(5 + (i - 1) * 58, 5), Size = UDim2.fromOffset(57, 42),
+			Name = `Tab{name}`, Parent = bar, Text = `{tab[2]}\n{name}`, TextSize = 11, BackgroundColor3 = C.raised, Position = UDim2.fromOffset(5 + (i - 1) * 58, 5), Size = UDim2.fromOffset(57, 42),
 		}, { Kit.corner(13) })
 		buttons[name].Activated:Connect(function()
 			Audio.play("Click")
@@ -91,7 +97,7 @@ function Phone.start()
 	-- launcher
 	local badge = Kit.new("Frame", { Name = "Badge", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -5, 0, 5), Size = UDim2.fromOffset(14, 14), BackgroundColor3 = C.red, Visible = false }, { Kit.corner(7) })
 	launcher = Kit.button({
-		Parent = gui, Text = if Kit.touch then "📱\nJobs" else "📱\nQ", TextSize = 17, BackgroundColor3 = C.bg, Radius = 18, AnchorPoint = Vector2.new(1, 0.5), ZIndex = 0,
+		Name = "Launcher", Parent = gui, Text = if Kit.touch then "📱\nJobs" else "📱\nQ", TextSize = 17, BackgroundColor3 = C.bg, Radius = 18, AnchorPoint = Vector2.new(1, 0.5), ZIndex = 0,
 		Position = UDim2.new(1, -14, 0.5, if Kit.touch then -96 else 0), Size = UDim2.fromOffset(62, 66),
 	}, function()
 		Phone.toggle()

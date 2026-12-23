@@ -10,6 +10,7 @@
 local RunService = game:GetService("RunService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local CityData = require(Shared.CityData)
 local DeliveryConfig = require(Shared.DeliveryConfig)
 local MonetizationConfig = require(Shared.MonetizationConfig)
 local RoadNetwork = require(Shared.RoadNetwork)
@@ -18,9 +19,11 @@ local DataService = require(script.Parent.DataService)
 local EconomyService = require(script.Parent.EconomyService)
 local EventService = require(script.Parent.EventService)
 local JobGenerator = require(script.Parent.JobGenerator)
+local Moments = require(script.Parent.Moments)
 local Network = require(script.Parent.Network)
 local QuestService = require(script.Parent.QuestService)
 local RaidService = require(script.Parent.RaidService)
+local TutorialService = require(script.Parent.TutorialService)
 local VehicleService = require(script.Parent.VehicleService)
 
 type Active = {
@@ -51,7 +54,7 @@ local function position(player: Player): Vector3
 		return vehicle.chassis.Position
 	end
 	local root = player.Character and player.Character.PrimaryPart
-	return if root then root.Position else Vector3.zero
+	return if root then root.Position else Vector3.new(CityData.Points.player.x, 0, CityData.Points.player.z) -- about to spawn
 end
 
 local function targetId(active: Active): string
@@ -74,6 +77,11 @@ end
 
 local function newOffers(player: Player, session: Session)
 	local p = position(player)
+	if TutorialService.practising(player) then
+		session.offers = { JobGenerator.practice(rng, p.X, p.Z) }
+		pushOffers(player, session)
+		return
+	end
 	local tier = EconomyService.garageStats(player)
 	session.offers = JobGenerator.offers(rng, p.X, p.Z, EconomyService.level(player), tier,
 		DeliveryConfig.OfferCount + (if EconomyService.hasPass(player, "PriorityDispatch") then 1 else 0))
@@ -116,6 +124,7 @@ function DeliveryService.accept(player: Player, id: unknown): (boolean, string?)
 			session.offers = {} -- each offer can be used once
 			pushOffers(player, session)
 			pushActive(player, session)
+			Moments.fire("Accepted", player, { job = job })
 			return true
 		end
 	end
@@ -127,6 +136,7 @@ function DeliveryService.cancel(player: Player): (boolean, string?)
 	if not session or not session.active then
 		return false, "No active delivery"
 	end
+	Moments.fire("Cancelled", player, { job = session.active.job })
 	session.active = nil
 	RaidService.stop(player)
 	VehicleService.setCargo(player, false)
@@ -187,6 +197,8 @@ local function complete(player: Player, session: Session, active: Active, vehicl
 		QuestService.progress(player, stat, amount)
 	end
 	pushActive(player, session)
+	-- before the new offers: finishing the practice job is what opens the full board
+	Moments.fire("Delivered", player, { job = job, payout = payout, integrity = active.integrity, raid = active.raid, vehicle = vehicle.stats.id })
 	newOffers(player, session)
 end
 
@@ -253,6 +265,7 @@ function DeliveryService.step(dt: number)
 					active.deadline = now() + active.job.timeLimit
 					VehicleService.setCargo(player, true)
 					pushActive(player, session)
+					Moments.fire("Collected", player, { job = active.job })
 					startRaid(player, session, active)
 				elseif active.stop < #active.job.dropoffs then
 					active.stop += 1
@@ -277,6 +290,12 @@ function DeliveryService.start()
 	Network.handle("AcceptJob", 0.3, DeliveryService.accept)
 	Network.handle("CancelJob", 1, DeliveryService.cancel)
 	Network.handle("RefreshJobs", 1, DeliveryService.refresh)
+	Moments.on("SkippedTutorial", function(player)
+		local session = sessions[player]
+		if session and not session.active then
+			newOffers(player, session)
+		end
+	end)
 	VehicleService.onSpawned(function(player)
 		if DeliveryService.hasCargo(player) then
 			VehicleService.setCargo(player, true)

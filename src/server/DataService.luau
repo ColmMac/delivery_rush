@@ -15,6 +15,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local DepotConfig = require(Shared.DepotConfig)
 local GameConfig = require(Shared.GameConfig)
 local PaintConfig = require(Shared.PaintConfig)
+local TutorialConfig = require(Shared.TutorialConfig)
 local VehicleConfig = require(Shared.VehicleConfig)
 local VehicleStats = require(Shared.VehicleStats)
 local Config = GameConfig.Data
@@ -37,6 +38,8 @@ export type SaveData = {
 	playtime: { day: number, seconds: number, claimed: { boolean } },
 	quests: { day: number, week: number, list: { { id: string, progress: number, claimed: boolean } } },
 	depot: { couriers: number, banked: number, seen: number },
+	tutorial: number, -- current step in TutorialConfig; Done when finished or skipped
+	onboarding: number, -- furthest onboarding step already sent to analytics
 	receipts: { string }, -- recent PurchaseIds, so a purchase is granted exactly once
 }
 export type Profile = { data: SaveData, persistent: boolean }
@@ -76,6 +79,8 @@ local function default(): SaveData
 		playtime = { day = 0, seconds = 0, claimed = {} },
 		quests = { day = 0, week = 0, list = {} },
 		depot = { couriers = 0, banked = 0, seen = 0 },
+		tutorial = 1,
+		onboarding = 0,
 		receipts = {},
 	}
 end
@@ -96,6 +101,10 @@ function DataService.reconcile(raw: any): SaveData
 			(data :: any)[key] = math.max(0, math.floor(value))
 		end
 	end
+	if raw.tutorial == nil and data.deliveries > 0 then
+		data.tutorial = TutorialConfig.Done -- played before the tutorial existed
+	end
+	data.tutorial = math.clamp(data.tutorial, 1, TutorialConfig.Done)
 	if type(raw.owned) == "table" then
 		for id, has in raw.owned do
 			if has and VehicleConfig.ById[id] then

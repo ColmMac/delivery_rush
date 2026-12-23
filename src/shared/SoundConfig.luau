@@ -19,6 +19,8 @@ local Sounds: { [string]: SoundDef } = {
 	Purchase = { id = 0, fallback = "rbxasset://sounds/electronicpingshort.wav", volume = 0.6, speed = 0.8 }, -- purchase.wav
 	Click = { id = 0, fallback = "rbxasset://sounds/clickfast.wav", volume = 0.4 }, -- click.wav
 	Notify = { id = 0, fallback = "rbxasset://sounds/electronicpingshort.wav", volume = 0.35, speed = 1.5 }, -- notify.wav
+	StepDone = { id = 0, fallback = "rbxasset://sounds/electronicpingshort.wav", volume = 0.5, speed = 1.35 }, -- step_done.wav
+	Fanfare = { id = 0, fallback = "rbxasset://sounds/victory.wav", volume = 0.6 }, -- fanfare.wav
 	Tick = { id = 0, fallback = "rbxasset://sounds/clickfast.wav", volume = 0.35, speed = 1.4 }, -- tick.wav
 }
 return Sounds

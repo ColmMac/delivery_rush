@@ -12,6 +12,8 @@
       "Remotes": {
         "$className": "Folder",
         "State": { "$className": "RemoteEvent" },
+        "SkipTutorial": { "$className": "RemoteFunction" },
+        "Report": { "$className": "RemoteFunction" },
         "GetSnapshot": { "$className": "RemoteFunction" },
         "AcceptJob": { "$className": "RemoteFunction" },
         "CancelJob": { "$className": "RemoteFunction" },

@@ -18,6 +18,7 @@ local VehicleGeometry = require(Shared.VehicleGeometry)
 
 local DataService = require(script.Parent.DataService)
 local EconomyService = require(script.Parent.EconomyService)
+local Moments = require(script.Parent.Moments)
 local Network = require(script.Parent.Network)
 
 export type Vehicle = {
@@ -28,6 +29,7 @@ export type Vehicle = {
 	stats: any,
 	owner: Player,
 	cargo: Instance?,
+	seen: Vector3?, -- where it was a second ago while driving
 }
 
 local VehicleService = {}
@@ -221,6 +223,8 @@ function VehicleService.spawn(player: Player, id: string, sit: boolean): (boolea
 			park(vehicle)
 		elseif occupant.Parent == player.Character then
 			release(vehicle)
+			vehicle.seen = chassis.Position
+			Moments.fire("EnteredCar", player, { id = id })
 		else
 			occupant.Sit = false
 		end
@@ -379,6 +383,13 @@ function VehicleService.start()
 				vehicles[player] = nil -- destroyed by the void or an admin tool
 			elseif vehicle.chassis.Position.Y < GameConfig.Vehicle.VoidY then
 				task.spawn(VehicleService.reset, player)
+			elseif vehicle.seat.Occupant then
+				local p = vehicle.chassis.Position
+				local studs = (p - (vehicle.seen or p)).Magnitude
+				vehicle.seen = p
+				if studs > 1 and studs < 400 then -- longer is a reset, not driving
+					Moments.fire("Drove", player, { studs = studs })
+				end
 			end
 		end
 	end)

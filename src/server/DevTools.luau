@@ -5,12 +5,14 @@
 		workspace:SetAttribute("Dev", "cash 100000")
 
 	cash N | xp N | raid N | event RushHour|Surge|Rain|CrateDrop | car <VehicleId>
+	funnel  prints the analytics recorded so far
 	(An attribute works where require() does not: the command bar gets its own copy of every module.)
 ]]
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local Analytics = require(script.Parent.Analytics)
 local DataService = require(script.Parent.DataService)
 local EconomyService = require(script.Parent.EconomyService)
 local EventConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").EventConfig)
@@ -25,9 +27,9 @@ local function run(player: Player, command: string, argument: string): boolean
 	if not data then
 		return false
 	elseif command == "cash" and n then
-		EconomyService.grant(player, n, 0)
+		EconomyService.grant(player, n, 0, "Dev")
 	elseif command == "xp" and n then
-		EconomyService.grant(player, 0, n)
+		EconomyService.grant(player, 0, n, "Dev")
 	elseif command == "raid" then
 		RaidService.begin(player, math.clamp(n or 1, 1, 3), function(outcome)
 			print("[Dev] raid:", outcome)
@@ -38,6 +40,8 @@ local function run(player: Player, command: string, argument: string): boolean
 	elseif command == "car" and VehicleConfig.ById[argument] then
 		data.owned[argument] = true
 		EconomyService.pushProfile(player)
+	elseif command == "funnel" then
+		print("[Dev] analytics this session (only sent from a published game):\n" .. table.concat(Analytics.recent, "\n"))
 	else
 		return false
 	end

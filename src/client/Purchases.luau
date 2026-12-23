@@ -5,6 +5,8 @@ local Players = game:GetService("Players")
 
 local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").MonetizationConfig)
 
+local Net = require(script.Parent.Net)
+
 local Purchases = {}
 local prices: { [number]: number } = {}
 
@@ -20,6 +22,7 @@ function Purchases.buy(item: Config.Item)
 	if item.id <= 0 then
 		return
 	end
+	Net.report("Prompt", item.key)
 	if isPass(item) then
 		MarketplaceService:PromptGamePassPurchase(Players.LocalPlayer, item.id)
 	else

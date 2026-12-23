@@ -46,6 +46,7 @@ local function render()
 			row.Activated:Connect(function()
 				Audio.play("Click")
 				selected = stats.id
+				Net.report("Dealer", stats.id)
 				render()
 			end)
 		end
@@ -112,6 +113,7 @@ end
 
 function Dealership.open()
 	Phone.close()
+	Net.report("Dealer")
 	panel.Visible = true
 	render()
 end

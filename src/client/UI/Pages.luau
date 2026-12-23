@@ -104,7 +104,7 @@ local function jobCard(parent: Instance, job: any, order: number, onAccept: (() 
 	if onAccept then
 		text(f, `{Format.distance(job.distance)}  ·  {Format.time(job.timeLimit)}`, 12, 99, 140, 12, {})
 		text(f, stars(job.difficulty), 12, 118, 140, 13, { TextColor3 = C.amber })
-		Kit.button({ Parent = f, Text = "Accept", Position = UDim2.fromOffset(WIDTH - 126, 102), Size = UDim2.fromOffset(114, 36), TextSize = 15 }, onAccept)
+		Kit.button({ Name = "Accept", Parent = f, Text = "Accept", Position = UDim2.fromOffset(WIDTH - 126, 102), Size = UDim2.fromOffset(114, 36), TextSize = 15 }, onAccept)
 	end
 	return f
 end
@@ -189,7 +189,7 @@ function Pages.Garage(container: Frame, phone: any)
 			local maxed = level >= VehicleStats.MaxUpgrade
 			local cost = if maxed then 0 else VehicleStats.upgradeCost(id, level + 1)
 			Kit.button({
-				Parent = u, Text = if maxed then "Max" else Format.money(cost), Position = UDim2.fromOffset(WIDTH - 98, 14), Size = UDim2.fromOffset(86, 34), TextSize = 14,
+				Name = `Buy{part}`, Parent = u, Text = if maxed then "Max" else Format.money(cost), Position = UDim2.fromOffset(WIDTH - 98, 14), Size = UDim2.fromOffset(86, 34), TextSize = 14,
 				BackgroundColor3 = if not maxed and p.cash >= cost then C.accent else C.raised,
 			}, function()
 				if not maxed then
@@ -233,8 +233,9 @@ function Pages.Garage(container: Frame, phone: any)
 						phone.close()
 					end
 				end)
-				Kit.button({ Parent = f, Text = "Tune", Position = UDim2.fromOffset(208, 50), Size = UDim2.fromOffset(74, 32), TextSize = 14, BackgroundColor3 = C.raised }, function()
+				Kit.button({ Name = "Tune", Parent = f, Text = "Tune", Position = UDim2.fromOffset(208, 50), Size = UDim2.fromOffset(74, 32), TextSize = 14, BackgroundColor3 = C.raised }, function()
 					selected = stats.id
+					Net.report("Tune", stats.id)
 					render()
 				end)
 			end

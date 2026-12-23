@@ -13,6 +13,7 @@ local Config = EventConfig.Raid
 
 local DataService = require(script.Parent.DataService)
 local EconomyService = require(script.Parent.EconomyService)
+local Moments = require(script.Parent.Moments)
 local Network = require(script.Parent.Network)
 local RaiderBrain = require(script.Parent.RaiderBrain)
 local VehicleService = require(script.Parent.VehicleService)
@@ -69,6 +70,7 @@ function RaidService.begin(player: Player, count: number, finish: (string) -> ()
 		table.insert(raids[player].raiders, RaiderBrain.new(0, 0, 0, if i % 2 == 0 then 1 else -1))
 	end
 	push(player)
+	Moments.fire("RaidStarted", player)
 end
 
 function RaidService.stop(player: Player, outcome: string?)
@@ -79,6 +81,7 @@ function RaidService.stop(player: Player, outcome: string?)
 		push(player, outcome)
 		if outcome then
 			raid.finish(outcome)
+			Moments.fire("RaidOver", player, { outcome = outcome })
 		end
 	end
 end

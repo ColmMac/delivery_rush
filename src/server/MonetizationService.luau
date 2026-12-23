@@ -8,6 +8,7 @@ local Config = require(Shared.MonetizationConfig)
 
 local DataService = require(script.Parent.DataService)
 local EconomyService = require(script.Parent.EconomyService)
+local Moments = require(script.Parent.Moments)
 local Network = require(script.Parent.Network)
 local QuestService = require(script.Parent.QuestService)
 
@@ -40,7 +41,7 @@ local function apply(player: Player, item: Config.Item): boolean
 		return false
 	end
 	if item.cash then
-		data.cash += item.cash
+		EconomyService.move(player, data, item.cash, "Robux", item.key)
 	elseif item.boostMinutes then
 		data.boostLeft += item.boostMinutes * 60
 	elseif item.key == "StreakSaver" then
@@ -73,6 +74,7 @@ function MonetizationService.processReceipt(info: { PlayerId: number, ProductId:
 		end
 		EconomyService.pushProfile(player)
 		QuestService.push(player)
+		Moments.fire("RobuxBought", player, { key = item.key })
 		Network.send(player, "Purchased", { name = item.name, text = item.text })
 	end
 	-- if this save fails Roblox calls again, and the receipt list stops a double grant
@@ -85,6 +87,7 @@ function MonetizationService.start()
 		local item = Config.PassById[passId]
 		if purchased and item then
 			grantPass(player, item)
+			Moments.fire("RobuxBought", player, { key = item.key })
 			Network.send(player, "Purchased", { name = item.name, text = item.text })
 		end
 	end)

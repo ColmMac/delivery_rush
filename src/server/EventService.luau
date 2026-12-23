@@ -7,6 +7,7 @@ local EventConfig = require(Shared.EventConfig)
 local RoadNetwork = require(Shared.RoadNetwork)
 
 local EconomyService = require(script.Parent.EconomyService)
+local Moments = require(script.Parent.Moments)
 local Network = require(script.Parent.Network)
 local QuestService = require(script.Parent.QuestService)
 local VehicleService = require(script.Parent.VehicleService)
@@ -59,6 +60,9 @@ function EventService.begin(kind: string)
 	end
 	current = event
 	broadcast()
+	for _, player in Players:GetPlayers() do
+		Moments.fire("EventBegan", player, { kind = kind })
+	end
 end
 
 function EventService.finish()
@@ -88,7 +92,8 @@ function EventService.step()
 				if (Vector2.new(p.X, p.Z) - Vector2.new(crate.x, crate.z)).Magnitude < 16 then
 					table.remove(crates, i)
 					local cash = math.floor(crate.cash * (1 + 0.1 * (EconomyService.level(player) - 1)))
-					EconomyService.grant(player, cash, 15)
+					EconomyService.grant(player, cash, 15, "Crate")
+					Moments.fire("EventJoined", player, { kind = event.kind })
 					QuestService.progress(player, "crates", 1)
 					Network.send(player, "Notice", { title = "Crate collected!", body = `+£{cash}`, tone = "good", sound = "Pickup" })
 					broadcast()

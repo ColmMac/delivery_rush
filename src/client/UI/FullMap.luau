@@ -7,6 +7,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Format = require(ReplicatedStorage:WaitForChild("Shared").Format)
 local Audio = require(script.Parent.Parent.Audio)
+local Net = require(script.Parent.Parent.Net)
 local Navigator = require(script.Parent.Parent.World.Navigator)
 local Store = require(script.Parent.Parent.Store)
 local Kit = require(script.Parent.Kit)
@@ -70,6 +71,7 @@ function FullMap.open()
 		Phone.close()
 	end
 	open = true
+	Net.report("Map")
 	zoom, cx, cz = 1, 0, 0
 	place()
 	backdrop.Visible, panel.Visible = true, true

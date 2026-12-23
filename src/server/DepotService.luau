@@ -63,7 +63,7 @@ function DepotService.hire(player: Player): (boolean, string?)
 	if data.cash < cost then
 		return false, "Not enough cash yet"
 	end
-	data.cash -= cost
+	EconomyService.move(player, data, -cost, "Courier")
 	depot.couriers += 1
 	depot.seen = os.time()
 	EconomyService.pushProfile(player)
@@ -78,7 +78,7 @@ function DepotService.collect(player: Player): (boolean, string?)
 		return false, "Nothing to collect yet"
 	end
 	data.depot.banked -= cash
-	EconomyService.grant(player, cash, 0)
+	EconomyService.grant(player, cash, 0, "Depot")
 	DepotService.push(player)
 	return true
 end

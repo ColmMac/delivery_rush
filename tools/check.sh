@@ -3,13 +3,17 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 status=0
+rm -f build/test-*.log
 rojo build -o build/DeliveryRush.rbxl || exit 1
 stylua --check src || status=1
 selene src || status=1
-lune run tests/world > build/world.log 2>&1 & a=$!
-lune run tests/integration > build/integration.log 2>&1 & b=$!
-wait $a || status=1
-wait $b || status=1
-grep -hE "FAIL|SCRIPT ERROR|passed" build/world.log build/integration.log
+# independent parts, so they run side by side; each writes build/<part>.log
+pids=""
+for t in "world map" "world handling" "world jobs" integration journey driving raids; do
+	lune run tests/$t > "build/test-${t/ /-}.log" 2>&1 &
+	pids="$pids $!"
+done
+for p in $pids; do wait "$p" || status=1; done
+grep -E "FAIL|SCRIPT ERROR|passed|Stack Begin" build/test-*.log
 [ $status = 0 ] && echo "ALL CHECKS PASSED" || echo "CHECKS FAILED"
 exit $status

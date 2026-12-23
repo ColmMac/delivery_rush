@@ -5,6 +5,7 @@ local CityData = require(Shared.CityData)
 local DeliveryConfig = require(Shared.DeliveryConfig)
 local EventConfig = require(Shared.EventConfig)
 local RoadNetwork = require(Shared.RoadNetwork)
+local TutorialConfig = require(Shared.TutorialConfig)
 
 export type Job = {
 	id: string,
@@ -84,19 +85,19 @@ local function pickInBand(rng: Random, list: { any }, distanceTo: (any) -> numbe
 	return best, bestDist
 end
 
-function JobGenerator.create(rng: Random, x: number, z: number, level: number, tier: number, forced: string?, taken: { [string]: number }, used: { [string]: boolean }): Job
+function JobGenerator.create(rng: Random, x: number, z: number, level: number, tier: number, forced: string?, taken: { [string]: number }, used: { [string]: boolean }, near: { number }?, far: { number }?): Job
 	local C = DeliveryConfig
 	local t = if forced then C.Types[forced] else chooseType(rng, level, tier, taken)
 
 	local pickup, pickupDistance = pickInBand(rng, candidates(t.pickups), function(l)
 		return RoadNetwork.distance(x, z, l.x, l.z)
-	end, C.PickupDistance[1], C.PickupDistance[2], used)
+	end, (near or C.PickupDistance)[1], (near or C.PickupDistance)[2], used)
 	used[pickup.id] = true
 	local dropoffs, distance, last = {}, 0, pickup
 	for _ = 1, if t.stops then rng:NextInteger(t.stops[1], t.stops[2]) else 1 do
 		local stop, leg = pickInBand(rng, candidates(t.dropoffs), function(l)
 			return RoadNetwork.distance(last.x, last.z, l.x, l.z)
-		end, t.distance[1], t.distance[2], used)
+		end, (far or t.distance)[1], (far or t.distance)[2], used)
 		used[stop.id] = true
 		table.insert(dropoffs, stop.id)
 		distance += leg
@@ -123,6 +124,14 @@ function JobGenerator.create(rng: Random, x: number, z: number, level: number, t
 		difficulty = math.clamp(difficulty, 1, 5),
 		xp = t.xp + math.floor(distance / 100),
 	}
+end
+
+-- The tutorial's job: a short standard run with time to spare
+function JobGenerator.practice(rng: Random, x: number, z: number): Job
+	local P = TutorialConfig.Job
+	local job = JobGenerator.create(rng, x, z, 1, 1, "Standard", {}, {}, P.pickup, P.distance)
+	job.timeLimit = math.ceil(job.timeLimit * P.timeFactor)
+	return job
 end
 
 -- Three distinct offers; the first is always a Standard job so there is an easy option.

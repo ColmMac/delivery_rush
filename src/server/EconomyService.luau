@@ -10,9 +10,17 @@ local VehicleConfig = require(Shared.VehicleConfig)
 local VehicleStats = require(Shared.VehicleStats)
 
 local DataService = require(script.Parent.DataService)
+local Moments = require(script.Parent.Moments)
 local Network = require(script.Parent.Network)
 
 local EconomyService = {}
+
+-- Every change to cash goes through here so nothing is missing from the books
+local function move(player: Player, data: DataService.SaveData, amount: number, kind: string, sku: string?)
+	data.cash += amount
+	Moments.fire("Cash", player, { amount = amount, balance = data.cash, kind = kind, sku = sku })
+end
+EconomyService.move = move
 
 -- Session-only state: gamepasses are re-checked with Roblox every join, never saved
 type Session = { passes: { [string]: boolean }, passVehicles: { [string]: boolean }, lostStreak: number }
@@ -121,17 +129,18 @@ local function checkLevel(player: Player, data: DataService.SaveData, before: nu
 		for level = before + 1, after do
 			bonus += RewardConfig.LevelUpCash * level
 		end
-		data.cash += bonus
+		move(player, data, bonus, "Level up")
+		Moments.fire("LevelUp", player, { level = after })
 		Network.send(player, "LevelUp", { level = after, cash = bonus })
 	end
 end
 
--- Quest, calendar and crate rewards
-function EconomyService.grant(player: Player, cash: number, xp: number)
+-- Quest, calendar and crate rewards. `kind` names the source in analytics.
+function EconomyService.grant(player: Player, cash: number, xp: number, kind: string)
 	local data = DataService.get(player)
 	if data then
 		local before = Progression.fromXP(data.xp)
-		data.cash += math.max(0, math.floor(cash))
+		move(player, data, math.max(0, math.floor(cash)), kind)
 		data.xp += math.max(0, math.floor(xp))
 		checkLevel(player, data, before)
 		EconomyService.pushProfile(player)
@@ -155,7 +164,7 @@ function EconomyService.rewardDelivery(player: Player, cash: number, xp: number,
 	end
 	assert(cash >= 0 and cash < 1e7 and cash == cash, "bad reward")
 	local before = Progression.fromXP(data.xp)
-	data.cash += math.floor(cash)
+	move(player, data, math.floor(cash), "Delivery")
 	data.earned += math.floor(cash)
 	data.xp += math.floor(xp)
 	data.deliveries += 1
@@ -211,10 +220,15 @@ function EconomyService.buy(player: Player, id: unknown): (boolean, string?)
 		return false, "Not enough cash yet"
 	end
 	-- no yields between the check above and these writes, so double-clicks cannot double-spend
-	data.cash -= stats.price
+	move(player, data, -stats.price, "Car", stats.id)
 	data.owned[stats.id] = true
 	data.equipped = stats.id
 	EconomyService.pushProfile(player)
+	local count = -1 -- the starter car was free
+	for _ in data.owned do
+		count += 1
+	end
+	Moments.fire("BoughtCar", player, { id = stats.id, count = count })
 	task.spawn(DataService.save, player)
 	return true, stats.name
 end
@@ -233,10 +247,11 @@ function EconomyService.upgrade(player: Player, id: unknown, part: unknown): (bo
 	if data.cash < cost then
 		return false, "Not enough cash yet"
 	end
-	data.cash -= cost
+	move(player, data, -cost, "Upgrade", part)
 	levels[part] = level + 1
 	data.upgrades[id] = levels
 	EconomyService.pushProfile(player)
+	Moments.fire("BoughtUpgrade", player, { id = id, part = part, level = level + 1 })
 	return true
 end
 
@@ -251,9 +266,10 @@ function EconomyService.paint(player: Player, id: unknown, index: unknown): (boo
 	if data.cash < GameConfig.ResprayCost then
 		return false, "Not enough cash yet"
 	end
-	data.cash -= GameConfig.ResprayCost
+	move(player, data, -GameConfig.ResprayCost, "Respray")
 	data.paints[id] = index
 	EconomyService.pushProfile(player)
+	Moments.fire("Painted", player, { id = id })
 	return true
 end
 

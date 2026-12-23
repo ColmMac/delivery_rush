@@ -3,6 +3,7 @@
 local Players = game:GetService("Players")
 
 local GameConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").GameConfig)
+local Analytics = require(script.Analytics)
 local DataService = require(script.DataService)
 local DeliveryService = require(script.DeliveryService)
 local DepotService = require(script.DepotService)
@@ -11,13 +12,19 @@ local EconomyService = require(script.EconomyService)
 local EventService = require(script.EventService)
 local MeshOverrides = require(script.MeshOverrides)
 local MonetizationService = require(script.MonetizationService)
+local Moments = require(script.Moments)
 local Network = require(script.Network)
 local QuestService = require(script.QuestService)
 local RaidService = require(script.RaidService)
+local Reports = require(script.Reports)
+local TutorialService = require(script.TutorialService)
 local VehicleService = require(script.VehicleService)
 local WorldService = require(script.WorldService)
 
 MeshOverrides.apply()
+Analytics.start()
+Reports.start()
+TutorialService.start()
 VehicleService.start()
 WorldService.start()
 QuestService.start()
@@ -37,6 +44,7 @@ Network.handle("GetSnapshot", 0.5, function(player)
 	QuestService.push(player)
 	EventService.push(player)
 	DepotService.push(player)
+	TutorialService.push(player)
 	return true
 end)
 
@@ -46,6 +54,7 @@ local function onPlayer(player: Player)
 	if not profile then
 		return
 	end
+	Moments.fire("Joined", player)
 	EconomyService.pushProfile(player)
 	if not profile.persistent then
 		Network.send(player, "Notice", {

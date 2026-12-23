@@ -88,6 +88,28 @@ local function shot(name)
 	print("dumped", name .. suffix)
 end
 
+Engine.run(1)
+shot("tutorial1")
+data.tutorial = 3
+S("TutorialService").push(player)
+Engine.run(2)
+shot("tutorial3")
+data.tutorial = 4
+S("TutorialService").push(player)
+UI("Phone").open("Jobs")
+Engine.run(2)
+shot("tutorial4")
+UI("Phone").close()
+data.tutorial = 5
+S("TutorialService").push(player)
+Engine.run(2)
+shot("tutorial5")
+data.tutorial = 8
+service("ReplicatedStorage").Remotes.State:FireClient(player, "Tutorial", { step = 8, finished = true, cash = 300 })
+Engine.run(0.6)
+shot("tutorial8")
+Engine.fire(player.PlayerGui.Tutorial.Farewell.Go, "Activated")
+S("DeliveryService").refresh(player)
 UI("Phone").open("Jobs")
 Engine.run(0.8)
 shot("jobs")
@@ -130,6 +152,12 @@ UI("FullMap").open()
 Engine.run(0.5)
 shot("map")
 UI("FullMap").close()
+data.tutorial = 6
+S("TutorialService").push(player)
+Engine.run(2)
+shot("tutorial6")
+data.tutorial = 8
+S("TutorialService").push(player)
 Engine.run(3)
 Engine.keys.W = true
 Engine.run(2)
