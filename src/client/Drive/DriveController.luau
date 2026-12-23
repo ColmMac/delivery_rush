@@ -64,6 +64,7 @@ local controls: any = nil
 local lastVelocity: Vector3? = nil
 local lastImpact = 0
 DriveController.stuckFor = 0 -- seconds of throttle without moving
+DriveController.upendedFor = 0 -- seconds spent lying on the roof or a side
 local function setCharacterControls(enabled: boolean)
 	-- the default PlayerModule would jump out of the seat on Space and draw its own thumbstick
 	if not controls then
@@ -178,6 +179,7 @@ local function simulate(ride: Ride, dt: number)
 	lastVelocity = velocity
 	DriveController.stuckFor = if math.abs(input.throttle) > 0.5 and velocity.Magnitude < 3 then DriveController.stuckFor + dt else 0
 	local cf = chassis.CFrame
+	DriveController.upendedFor = if cf.UpVector.Y < 0.35 and velocity.Magnitude < 8 then DriveController.upendedFor + dt else 0
 	local com = chassis.AssemblyCenterOfMass
 	local mass = chassis.AssemblyMass
 	local s = chassis.Size
@@ -229,7 +231,7 @@ function DriveController.start()
 			DriveController.nitroActive = false
 			DriveController.telemetry = { forwardSpeed = 0, sideSpeed = 0, grounded = 0, steerAngle = 0, slip = 0 }
 			ride, lastVelocity = nil, nil
-			DriveController.stuckFor = 0
+			DriveController.stuckFor, DriveController.upendedFor = 0, 0
 			task.spawn(setCharacterControls, true)
 			for _, listener in listeners do
 				task.spawn(listener, nil)

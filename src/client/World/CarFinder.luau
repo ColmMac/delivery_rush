@@ -8,7 +8,19 @@ local Format = require(ReplicatedStorage:WaitForChild("Shared").Format)
 local DriveController = require(script.Parent.Parent.Drive.DriveController)
 local Navigator = require(script.Parent.Navigator)
 
+local FACE_RANGE = 130 -- a car further away is not the one that was just parked for you
+
 local CarFinder = {}
+
+-- Turns the camera towards a car that has just been parked nearby, so a new player sees it straight away
+local function face(car: Vector3, from: Vector3)
+	local camera = Workspace.CurrentCamera
+	local offset = Vector3.new(car.X - from.X, 0, car.Z - from.Z)
+	if camera and offset.Magnitude > 4 and offset.Magnitude < FACE_RANGE then
+		local head = from + Vector3.new(0, 2, 0)
+		camera.CFrame = CFrame.lookAt(head - offset.Unit * 12 + Vector3.new(0, 5, 0), head)
+	end
+end
 
 function CarFinder.start()
 	local player = Players.LocalPlayer
@@ -30,6 +42,7 @@ function CarFinder.start()
 	label.Parent = tag
 	tag.Parent = player:WaitForChild("PlayerGui")
 
+	local faced: Model? = nil -- the character already turned towards the car
 	task.spawn(function()
 		local folder = Workspace:WaitForChild("Vehicles")
 		while true do
@@ -45,6 +58,10 @@ function CarFinder.start()
 			tag.Enabled = chassis ~= nil and from ~= nil
 			if chassis and from then
 				tag.Adornee = chassis
+				if faced ~= player.Character then
+					faced = player.Character
+					face(chassis.Position, from)
+				end
 				label.Text = `🚗 Your car\n{Format.distance((chassis.Position - from).Magnitude)}`
 			end
 			task.wait(0.25)

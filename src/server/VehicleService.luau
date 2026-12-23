@@ -34,6 +34,11 @@ export type Vehicle = {
 	jumped: number, -- when it last moved impossibly far
 }
 
+-- Taking a seat welds the driver to the car. If the car is freed in the same instant, the driver's client can
+-- join them the wrong way round and throw the car to where the driver stood, so it is held still for a moment.
+local SEAT_SETTLE = 0.2
+local ENTER_RANGE = 17 -- the client asks from 13; the rest covers lag
+
 local VehicleService = {}
 local vehicles: { [Player]: Vehicle } = {}
 local lastSpawn: { [Player]: number } = {}
@@ -198,6 +203,16 @@ function VehicleService.seat(player: Player): boolean
 	return true
 end
 
+-- For getting in without the prompt, which Roblox hides while the car is off screen
+function VehicleService.enter(player: Player): (boolean, string?)
+	local vehicle = vehicles[player]
+	local root = player.Character and player.Character.PrimaryPart
+	if not vehicle or not root or (vehicle.chassis.Position - root.Position).Magnitude > ENTER_RANGE then
+		return false
+	end
+	return VehicleService.seat(player)
+end
+
 function VehicleService.spawn(player: Player, id: string, sit: boolean): (boolean, string?)
 	local data = DataService.get(player)
 	local stats = VehicleConfig.ById[id]
@@ -260,7 +275,12 @@ function VehicleService.spawn(player: Player, id: string, sit: boolean): (boolea
 		if not occupant then
 			park(vehicle)
 		elseif occupant.Parent == player.Character then
-			release(vehicle)
+			vehicle.prompt.Enabled = false
+			task.delay(SEAT_SETTLE, function()
+				if vehicles[player] == vehicle and seat.Occupant == occupant then
+					release(vehicle)
+				end
+			end)
 		else
 			occupant.Sit = false
 		end
@@ -424,6 +444,7 @@ function VehicleService.start()
 		vehicle.model:SetAttribute("Honk", ((vehicle.model:GetAttribute("Honk") or 0) + 1) % 1000)
 		return true
 	end)
+	Network.handle("EnterVehicle", 0.4, VehicleService.enter)
 	Network.handle("ExitVehicle", 0.4, VehicleService.exit)
 	Network.handle("ResetVehicle", GameConfig.Vehicle.ResetCooldown, VehicleService.reset)
 

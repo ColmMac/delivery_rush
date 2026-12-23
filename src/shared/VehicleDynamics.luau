@@ -63,7 +63,10 @@ local function forces(
 			local r = cf:VectorToWorldSpace(mount)
 			local pointVel = vel + angVel:Cross(r)
 			local f = k * (rest + SAG - hit.distance) - c * pointVel:Dot(up)
-			local push = up * math.clamp(f, 0, static * 4)
+			-- the road pushes back along its own normal. Pushing along the car's axis would let a parked car
+			-- creep, because the driver's weight always tilts it slightly.
+			local along = if hit.normal:Dot(up) > 0.7 then hit.normal else up
+			local push = along * math.clamp(f, 0, static * 4)
 			force += push
 			torque += r:Cross(push)
 		end
