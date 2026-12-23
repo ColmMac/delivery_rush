@@ -371,6 +371,7 @@ for _, building in service("Workspace").City.Landmarks:GetChildren() do
 	end
 end
 check("some windows light up at night and all go dark by day", lit > all * 0.3 and lit < all * 0.9 and left == 0, `{lit} of {all}, {left} left`)
+check("cash sits below Roblox's own buttons", player.PlayerGui.Hud.Wallet.Position.Y.Offset >= 58, player.PlayerGui.Hud.Wallet.Position.Y.Offset)
 local mapFrame = player.PlayerGui.Minimap.Map
 local small = mapFrame.Size.X.Offset
 local function press(key)
@@ -398,6 +399,18 @@ end
 local first = shownToasts()
 Engine.run(4)
 check("messages queue instead of replacing each other", first == 3 and shownToasts() == 2, `{first} then {shownToasts()}`)
+Engine.run(5)
+Toast.notice("Level 9!")
+do
+	local job = { type = "Standard", item = "Test", dropoffs = { serverEnv.require(Shared.CityData).Locations[1].id }, timeLimit = 40 }
+	Store.set("Completed", { job = job, payout = { lines = {}, total = 0, onTime = true }, xp = 0, streak = 0, timeLeft = 5 })
+	Toast.notice("Welcome bonus")
+	Engine.run(1)
+	local during = shownToasts()
+	Engine.run(5.2)
+	check("messages wait for the receipt to close", during == 0 and shownToasts() == 2, `{during} then {shownToasts()}`)
+	Engine.run(4)
+end
 
 print("sightseeing")
 local Sights = S("SightService")
@@ -507,6 +520,7 @@ check("cannot buy when £1 short", not remote("BuyVehicle", "DeliveryVan"))
 data.cash = 2600
 Engine.run(1)
 check("buy van", remote("BuyVehicle", "DeliveryVan"))
+check("a new car waits to be driven, so the button offers it", Data.get(player).equipped ~= "DeliveryVan")
 check("charged exactly once", data.cash == 100 and data.owned.DeliveryVan)
 Engine.run(1)
 check("cannot buy twice", not remote("BuyVehicle", "DeliveryVan"))
@@ -537,6 +551,20 @@ check("respray", remote("Respray", "DeliveryVan", 3) and data.paints.DeliveryVan
 Engine.run(0.5)
 check("bad paint refused", not remote("Respray", "DeliveryVan", 99))
 check("exit", remote("ExitVehicle"))
+check("get in without the prompt, only when close", (function()
+	Engine.run(0.5)
+	local character, car = player.Character, Vehicles.get(player)
+	local beside = character:GetPivot()
+	character:PivotTo(beside * Engine.roblox.CFrame.new(60, 0, 0))
+	local far = remote("EnterVehicle")
+	character:PivotTo(beside)
+	Engine.run(0.5)
+	local near = remote("EnterVehicle")
+	Engine.run(0.5)
+	local driving = car.seat.Occupant ~= nil and not car.chassis.Anchored
+	remote("ExitVehicle")
+	return not far and near and driving
+end)())
 Engine.run(0.5)
 check("car parks and controls return", vehicle.chassis.Anchored and Drive.ride == nil)
 Engine.fire(vehicle.prompt, "Triggered", player)
@@ -619,6 +647,13 @@ local devCash = data.cash
 service("Workspace"):SetAttribute("Dev", "cash 500")
 Engine.run(0.2)
 check("cash command", data.cash == devCash + 500, data.cash - devCash)
+service("Workspace"):SetAttribute("Dev", "time 22")
+do
+	local offset = service("Workspace"):GetAttribute("ClockOffset") or 0
+	local hour = serverEnv.require(Shared.DayCycle).hour(service("Workspace"):GetServerTimeNow() + offset)
+	check("time 22 means ten at night", math.abs(hour - 22) < 0.1, hour)
+	service("Workspace"):SetAttribute("ClockOffset", nil)
+end
 service("Workspace"):SetAttribute("Dev", "time 900")
 check("dev clock jump", service("Workspace"):GetAttribute("ClockOffset") == 900)
 service("Workspace"):SetAttribute("ClockOffset", nil)

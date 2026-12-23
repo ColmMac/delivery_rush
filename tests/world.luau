@@ -326,6 +326,22 @@ if half ~= "town" then
 local rng = Engine.Random(5)
 print("handling")
 local Vector3, CFrame = Engine.roblox.Vector3, Engine.roblox.CFrame
+do
+	-- a driver's weight tilts a parked car by a fraction of a degree; that must not push it along the road
+	local v, g = Vehicles.ById.Hatchback, Geo.Hatchback
+	local rest, mounts, contacts = g.wheel + 0.6, {}, {}
+	for _, z in g.axles do
+		for _, side in { -1, 1 } do
+			table.insert(mounts, Vector3.new(side * g.track / 2, rest - 2.5, z))
+			table.insert(contacts, { distance = rest, normal = Vector3.new(0, 1, 0) })
+		end
+	end
+	local tilted = CFrame.new(0, 2.5, 0) * CFrame.Angles(math.rad(0.3), 0, math.rad(0.5))
+	local still = Vector3.new(0, 0, 0)
+	local force = Dyn.step(v, g.axles[2] - g.axles[1], mounts, rest, { cframe = tilted, velocity = still, angularVelocity = still, mass = 450, inertia = Vector3.new(7000, 8000, 2000) }, { throttle = 0, steer = 0, handbrake = false }, contacts, Dyn.newState(), 1 / 120)
+	local sideways = math.sqrt(force.X ^ 2 + force.Z ^ 2) / 450
+	check("a parked car does not creep", sideways < 0.05, string.format("%.3f studs/s2", sideways))
+end
 for _, v in Vehicles.List do
 	local g = Geo[v.id]
 	for _, fps in { 60, 30, 20 } do

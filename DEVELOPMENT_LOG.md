@@ -162,3 +162,39 @@ Pacing after the changes: second car at about 8 minutes, Strada 22, Kestrel 50, 
 - Confetti for on-time drops, levels and medals. Long drifts are called out.
 - Notices when Rush Shift, City Sprint and the depot unlock.
 - `tests/world` takes `town` or `cars` so its halves run side by side in `check.sh`.
+
+## Fourth session – First run in Roblox Studio
+
+Everything under "Tested in Studio" ran in the real engine on a Windows PC, driven by scripts and simulated keys. Nobody has judged the feel of the driving, no real phone was used, and nothing was heard.
+
+**Fixed: found in Studio, retested there**
+
+| Problem | Fix |
+|---|---|
+| Roblox's menu buttons covered the cash card. The game read the height of Roblox's top bar at start-up, when it is still 0 | Layout follows the bar's real size and updates when it changes |
+| On phones "Get out" sat on DRIFT, the job card covered the Jobs button and the checklist, and the hint covered DRIFT | New touch layout. No overlaps on six emulated phones and tablets; an iPhone 7 had a 5-pixel one, since narrowed but not measured again |
+| Getting in threw the car about 4.5 studs and could spin it right round | The car is held for 0.2 s while the driver is attached: 0.06 studs at most over five tries |
+| You spawned with your back to the car, and E did nothing while it was off screen | The camera turns to the car, and E asks the server (`EnterVehicle`), which checks the distance |
+| A car on its roof stayed there | It is put back on its wheels after 1.5 s |
+| A car bought at Rush Motors said "In use" and could not be driven | The button now says "Drive it" and works |
+| The showroom stayed open after driving away, when the server would no longer sell | It closes by itself |
+| Notices after a delivery appeared behind the receipt | They wait for it to close |
+| Parked cars crept downhill, about 0.05 studs a second | Suspension pushes along the ground's own slope; no movement in 10 s |
+| At night windows glared white and headlights were weak | Warmer, dimmer windows; wider, brighter headlights |
+| `Dev "time 22"` moved the clock 22 seconds instead of to 22:00 | 0 to 24 now means the hour |
+| The close button was an empty box | A character the font has |
+
+**Tested in Studio**
+
+- Start-up: no red errors. Self-test in the car: 29 of 29. Sounds without files are notes, not failures.
+- Starter car: 0 to 83 studs a second in about 6 s; brakes, reverse, drift and nitro respond. Crashes at up to 180 studs a second, drops and kerbs never flipped it.
+- Three deliveries by the autopilot. The receipt paid a little more than the meter showed each time (£110 for £98, £84 for £70, and a bonus of 12% of the fee where 4% was shown). In the last, the meter never moved more than 0.2 points of share between frames. Perfect stops worked.
+- City Sprint finished in the starter car: 149.5 s, bronze.
+- Frame rate: 59 to 60 on this PC; 60 with a Galaxy A16 emulated. The emulator changes the screen, not the speed of the processor, so this says nothing about a real phone.
+- Two players: both drive, each sees the other move as smoothly as their own car (0 frozen frames of 586), and a leaver's car goes too. In the first few seconds after joining other players jump about. Roblox's own walking characters did the same, so it is not the car code.
+
+**Not tested**: how it feels; sound; a real phone; a published server with saving; raids, rain, the depot, Rush Shift and other cars at speed in Studio; the floating "Your car" and destination tags, which the screenshot tool cannot show.
+
+**Worth asking a player**: a full handbrake turn drops the starter car from 97 to 16 studs a second, and the body hardly leans in corners.
+
+New tools: `tests/studio/Autopilot.client.luau` and `tests/studio/TwoPlayers.server.luau`. Automated checks: 228.

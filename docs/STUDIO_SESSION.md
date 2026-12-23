@@ -51,20 +51,20 @@ To reach later content quickly, use the built-in test commands. They only exist 
 workspace:SetAttribute("Dev", "cash 100000")
 ```
 
-Other commands in place of `cash 100000`: `time 900` (jump to dusk), `fresh` (new-player checklist again), `xp 5000`, `raid 1`, `event CrateDrop`, `event RushHour`, `event Surge`, `event Rain`, `car VoltEV`, `car BigStomper`.
+Other commands in place of `cash 100000`: `time 22` (night; 0 to 24 is the hour), `fresh` (new-player checklist again), `xp 5000`, `raid 1`, `event CrateDrop`, `event RushHour`, `event Surge`, `event Rain`, `car VoltEV`, `car BigStomper`.
 
 - [ ] A raid can be escaped by driving hard, and lost by sitting still.
 - [ ] Rain looks like rain, and the road feels slippery but fair.
 - [ ] At level 5, hire a courier in the phone's Depot tab. The safe fills and Collect pays you.
 - [ ] Buy each car and drive it.
 
-**Added overnight, never seen in Studio**
+**Newer features.** Getting in, deliveries, the pace meter, the full map, City Sprint, night and the showroom were run in Studio in the fourth session. The rest has only been tested outside it.
 
 - [ ] The loading screen appears, then lifts by itself.
 - [ ] The first-shift checklist ticks along, pays £500 once and is replaced by "Next: Haulster".
 - [ ] Traffic cars stand on the road, stop at red and queue without overlapping. Lights change.
 - [ ] Pedestrians walk the pavement at the right height and hop aside when you drive at them or press **H**.
-- [ ] `time 900`: dusk falls. Lamps light the pavement from the lamp heads, headlights come on, and you can still read the road.
+- [ ] `time 19`: dusk falls. Lamps light the pavement from the lamp heads, headlights come on, and you can still read the road.
 - [ ] The big wheel turns with level cabins, and the lighthouse sweeps at night.
 - [ ] A crash shakes the camera and makes a sound. Output shows no "failed to load sound" lines; if it does, change that `fallback` in `SoundConfig.luau`.
 - [ ] Start a Rush Shift from the Jobs tab. The timer runs and a medal is paid at the end.
@@ -81,9 +81,13 @@ Other commands in place of `cash 100000`: `time 900` (jump to dusk), `fresh` (ne
 ## 4. Phone and multiplayer
 
 - [ ] Test > Device: choose a phone in landscape. Buttons do not overlap each other or Roblox's own.
-- [ ] Test > start a local server with 2 players. Each sees the other's car move smoothly, with spinning wheels.
+- [ ] Test > start a local server with 2 players (`tests/studio/TwoPlayers.server.luau` does this by script). Allow a few seconds after joining, then each sees the other's car move smoothly, with spinning wheels.
 - [ ] A player who leaves takes their car with them.
 - [ ] On a real mid-range phone after publishing: at least 30 fps. The town is about 20,400 parts, so this is the main performance risk.
+
+### Letting a script play
+
+`tests/studio/Autopilot.client.luau` drives the car, delivers and runs the City Sprint. It is not part of the game. Copy it into StarterPlayerScripts of a **copy** of the place and press Play. In the **Client** view run `workspace:SetAttribute("Auto", "deliver 2")` or `"sprint"`. Results go to the `AutoLog` value under your player.
 
 ## 5. Publish and turn on saving
 

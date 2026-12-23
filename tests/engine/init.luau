@@ -764,7 +764,7 @@ method("HapticService", "SetMotor", function(_, _, _, strength)
 	Engine.rumble = strength
 end)
 method("GuiService", "GetGuiInset", function()
-	return roblox.Vector2.new(0, 36), roblox.Vector2.zero
+	return roblox.Vector2.new(0, 58), roblox.Vector2.zero
 end)
 method("RunService", "BindToRenderStep", function(_, _name, priority, f)
 	assert(type(priority) == "number")
@@ -1054,6 +1054,7 @@ function Engine.loadPlace(path, fullCity)
 	raw[camera].props.CFrame = CFrame.new()
 	camera.Parent = Engine.service("Workspace")
 	Engine.service("Workspace").CurrentCamera = camera
+	raw[Engine.service("GuiService")].props.TopbarInset = { Min = roblox.Vector2.new(164, 0), Max = roblox.Vector2.new(1280, 58), Width = 1116, Height = 58 }
 end
 
 -- players -----------------------------------------------------------------------------------------

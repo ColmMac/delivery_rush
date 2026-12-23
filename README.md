@@ -4,7 +4,7 @@ A Roblox delivery-driving game: open the courier app, pick a job, collect, race 
 
 ![The high street](assets/previews/city_highstreet.jpg)
 
-**Status:** playable build, checked by scripts only. It has **not yet been playtested in Roblox Studio**.
+**Status:** playable build. It has been run and tested in Roblox Studio by script (see the end of [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md)), but **no person has judged how it plays yet**, and it has not run on a real phone.
 Start with [docs/STUDIO_SESSION.md](docs/STUDIO_SESSION.md).
 
 ## Play it
