@@ -1,16 +1,20 @@
 --[[ Step 3: lune run tools/assets/bake
-	Turns build/assets.json into native Roblox models:
+	Turns build/assets.json and build/terrain.bin into native Roblox models:
 		assets/roblox/City.rbxm      (Workspace.City)
 	(cars have their own pipeline: tools/cars)
 		assets/roblox/Props.rbxm     (ReplicatedStorage.Assets.Props)
+		assets/roblox/Terrain.rbxm   (Workspace.Terrain)
 ]]
 local fs = require("@lune/fs")
+local process = require("@lune/process")
 local roblox = require("@lune/roblox")
 local serde = require("@lune/serde")
 local Instance, CFrame, Vector3, Vector2, Color3, UDim2, Enum =
 	roblox.Instance, roblox.CFrame, roblox.Vector3, roblox.Vector2, roblox.Color3, roblox.UDim2, roblox.Enum
 
-local data = serde.decode("json", fs.readFile("build/assets.json"))
+-- optional: another input file and output folder, to look at models on their own (tools/assets/gallery.py)
+local input, output = process.args[1] or "build/assets.json", process.args[2] or "assets/roblox"
+local data = serde.decode("json", fs.readFile(input))
 local count = 0
 
 local function cframe(p, base)
@@ -21,7 +25,7 @@ end
 
 local CLASS = { wedge = "WedgePart", corner = "CornerWedgePart" }
 -- the server grows these (see the Plants group below)
-local PLANTS = { TreeOak = true, TreeBirch = true, TreeBlossom = true, TreePine = true, Bush = true, Hedge = true }
+local PLANTS = { TreeOak = true, TreeMaple = true, TreeBirch = true, TreePine = true, TreeSpruce = true, Bush = true, Hedge = true }
 
 -- cars knock these flying (src/client/World/Breakables.luau), so they never stop anyone
 local BREAKS = {}
@@ -46,7 +50,12 @@ for _, name in
 		"RailFence",
 		"ParkingBarrier",
 		"Dumpster",
-		"MarketStall",
+		"PicnicTable",
+		"PicketFence",
+		"GuardRail",
+		"HydrantRed",
+		"TownLamp",
+		"WoodPile",
 		"Pallet",
 		"BusShelter",
 		"TyreWall",
@@ -106,9 +115,10 @@ local function partFrom(p, base, sign, paint)
 		label.BackgroundTransparency = 1
 		label.Size = UDim2.fromScale(0.94, 0.86)
 		label.Position = UDim2.fromScale(0.03, 0.07)
-		label.FontFace = roblox.Font.fromEnum(Enum.Font.GothamBlack)
+		label.FontFace = roblox.Font.fromEnum(Enum.Font[p.font or "GothamBlack"])
 		label.TextScaled = true
-		label.TextColor3 = Color3.fromRGB(p.fgrgb[1], p.fgrgb[2], p.fgrgb[3])
+		local ink = if paint and p.fgslot and paint[p.fgslot] then paint[p.fgslot] else p.fgrgb
+		label.TextColor3 = Color3.fromRGB(ink[1], ink[2], ink[3])
 		label.Text = if sign and p.key == "sign" then sign else p.text
 		label.Parent = gui
 		gui.Parent = part
@@ -140,8 +150,14 @@ local backdrop = newModel("Backdrop", city)
 backdrop.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 fill(backdrop, data.backdrop, nil, nil)
 local groups = {}
+local heights = if #process.args == 0 then serde.decode("json", fs.readFile("build/heights.json")) else {}
+local standing = 0
 for _, place in data.city.placements do
 	local asset = data.assets[place.asset]
+	if not place.y then -- stands on the terrain
+		standing += 1
+		place.y = heights[standing] or 0
+	end
 	local base = CFrame.new(place.x, place.y, place.z) * CFrame.Angles(0, math.rad(place.ry), 0)
 	if place.display or asset.category == "ParkedCars" then
 		-- only a marker: the server stands the real car model here (CarMeshes)
@@ -167,6 +183,9 @@ for _, place in data.city.placements do
 		spot.Size = Vector3.one
 		spot.CFrame = base
 		spot:SetAttribute("Plant", place.asset)
+		if place.scale then
+			spot:SetAttribute("Scale", place.scale)
+		end
 		groups.Plants = groups.Plants or newModel("Plants", city)
 		spot.Parent = groups.Plants
 		count += 1
@@ -215,7 +234,27 @@ for name, asset in data.assets do
 	end
 end
 
-fs.writeDir("assets/roblox")
-fs.writeFile("assets/roblox/City.rbxm", roblox.serializeModel({ city }))
-fs.writeFile("assets/roblox/Props.rbxm", roblox.serializeModel({ props }))
+fs.writeDir(output)
+fs.writeFile(output .. "/City.rbxm", roblox.serializeModel({ city }))
+fs.writeFile(output .. "/Props.rbxm", roblox.serializeModel({ props }))
+if #process.args == 0 then
+	local terrain = Instance.new("Terrain")
+	terrain.SmoothGrid = fs.readFile("build/terrain.bin")
+	terrain.Decoration, terrain.GrassLength = true, 0.38
+	for name, rgb in
+		{
+			Grass = { 124, 128, 82 },
+			LeafyGrass = { 116, 124, 78 },
+			Ground = { 128, 94, 74 },
+			Mud = { 88, 66, 52 },
+			Sand = { 168, 152, 122 },
+			Rock = { 104, 102, 98 },
+		}
+	do
+		terrain:SetMaterialColor(Enum.Material[name], Color3.fromRGB(rgb[1], rgb[2], rgb[3]))
+	end
+	terrain.WaterColor, terrain.WaterTransparency = Color3.fromRGB(58, 84, 92), 0.35
+	terrain.WaterReflectance, terrain.WaterWaveSize, terrain.WaterWaveSpeed = 0.6, 0.12, 8
+	fs.writeFile(output .. "/Terrain.rbxm", roblox.serializeModel({ terrain }))
+end
 print(`baked city: {cityParts} parts, {#city:GetChildren()} groups; total {count}`)

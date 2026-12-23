@@ -27,15 +27,46 @@ for _, l in CityData.Locations do
 end
 RoadNetwork.LocationById = LocationById
 
+-- Squared distance from a point to a stretch of road, and how far along it (0-1) the nearest spot is
+local function offRoad(e: { number }, x: number, z: number): (number, number)
+	local a, b = Nodes[e[1]], Nodes[e[2]]
+	local dx, dz = b.x - a.x, b.z - a.z
+	local t = math.clamp(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz), 0, 1)
+	local ox, oz = x - a.x - dx * t, z - a.z - dz * t
+	return ox * ox + oz * oz, t
+end
+
+-- The few roads that can be the nearest one to somewhere in a square of the map, worked out when first asked for
+local CELL = 64
+local nearby: { [number]: { number } } = {}
+local function candidates(x: number, z: number): { number }
+	local cx, cz = x // CELL, z // CELL
+	local key = cx * 65536 + cz
+	local known = nearby[key]
+	if known then
+		return known
+	end
+	local mx, mz = (cx + 0.5) * CELL, (cz + 0.5) * CELL
+	local away, closest = {}, math.huge
+	for i, e in Edges do
+		away[i] = math.sqrt((offRoad(e, mx, mz)))
+		closest = math.min(closest, away[i])
+	end
+	local list = {}
+	for i, d in away do
+		if d <= closest + CELL * 1.42 then -- the square's diagonal: anything further loses everywhere in it
+			table.insert(list, i)
+		end
+	end
+	nearby[key] = list
+	return list
+end
+
 -- Closest point on any road centreline
 function RoadNetwork.snap(x: number, z: number): Snap
 	local best, bestEdge, bestT = math.huge, 1, 0
-	for i, e in Edges do
-		local a, b = Nodes[e[1]], Nodes[e[2]]
-		local dx, dz = b.x - a.x, b.z - a.z
-		local t = math.clamp(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz), 0, 1)
-		local ox, oz = x - a.x - dx * t, z - a.z - dz * t
-		local d = ox * ox + oz * oz
+	for _, i in candidates(x, z) do
+		local d, t = offRoad(Edges[i], x, z)
 		if d < best then
 			best, bestEdge, bestT = d, i, t
 		end

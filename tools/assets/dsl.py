@@ -10,7 +10,7 @@ PALETTE = {
     "midgrey": "7E868E", "darkgrey": "4A5058", "charcoal": "2B2F36", "black": "1B1D22",
     "asphalt": "4B4F57", "pavement": "BDB9B0", "kerb": "DAD7CF", "paving": "CFC3AE",
     "red": "E2504A", "brick": "B9614A", "brickdark": "8F4A3C", "coral": "F28066", "orange": "F39C3D",
-    "yellow": "F7C948", "green": "4FB06D", "mint": "8FD3B6", "teal": "2FA39A", "sky": "7CC4EA",
+    "yellow": "E3B23C", "green": "4FB06D", "mint": "8FD3B6", "teal": "2FA39A", "sky": "7CC4EA",
     "blue": "3F7FD1", "navy": "2C4470", "purple": "7D62C4", "pink": "F2A3B8",
     "wood": "A9774A", "wooddark": "7A5233", "woodlight": "D2A46F",
     "leaf": "5FAE57", "leaflight": "85C765", "leafdark": "3F8F50", "grass": "7DBB5C", "blossom": "F4B4C6",
@@ -21,9 +21,16 @@ PALETTE = {
     "stone": "D8D0C2", "stonedark": "A89F92", "brickwarm": "C27A5F", "bricksoft": "B8705A", "brickpale": "D3A78C",
     "terracotta": "C5694B", "roofslate": "5A6675", "roofbrown": "7C5A4A", "roofteal": "4C7077", "roofred": "A5523F", "rooflight": "8A8F96",
     "pane": "8AB3C6", "panedark": "456477", "paneoffice": "6FA9C6", "roofdeck": "9A9C9C", "flag": "CFC6B6", "flagdark": "B5AB9A",
-    "tarmac": "565A61", "tarmacpatch": "4D5158", "tarmacworn": "61656B", "grate": "2F3238", "marking": "F1EFE8", "soil": "6B4B38",
+    "tarmac": "3F4247", "tarmacpatch": "36393E", "tarmacworn": "4A4D52", "grate": "2F3238", "marking": "DEDCD4", "roadyellow": "D9A93A", "soil": "6B4B38",
     "lawn": "79B65A", "lawnlight": "8CC468", "sea": "459DC2", "shallow": "6CC6D6", "foam": "EAF6F5", "wetsand": "D6BC87", "hillnear": "78AE6A", "hillmid": "86B493", "hillfar": "A3C2C4",
     "skyline": "B7CBD8", "petalpink": "EE8FA8", "petalyellow": "F6CB55", "petalwhite": "F8F4EC", "petalviolet": "9C82CF",
+    # country town: dull natural walls, dark roofs, one clear accent at a time
+    "trim": "E9E7E0", "bone": "DAD5C4", "oat": "CFC6AE", "ash": "B9BDB8", "fog": "C9D0D2", "moss": "97A28B", "dusk": "8393A0", "barnred": "8A3B31",
+    "oldbrick": "7D4A3C", "redbrick": "8C4B3B", "tanbrick": "A88468", "palebrick": "C4B5A1", "timber": "8A5A38", "timberdark": "5E4030", "timberpale": "B08A62",
+    "shingle": "3E4246", "shinglebrown": "4F443C", "shinglegreen": "3F4F4A", "metalroof": "5F6B70", "edge": "24272A", "garage": "4A5654", "garagepale": "C7C8C2",
+    "navyblue": "2E4160", "forest": "2F4B3F", "wine": "6E2A2E", "mustard": "C9973A", "enamel": "B3262B", "enamelgreen": "1F6B58", "ink": "1D2A2C", "bluesteel": "37536B",
+    "panelow": "4C6068", "concrete": "9C9C97", "slabgrey": "A9A8A2", "gravel": "8E8A82", "earth": "6A4636", "snow": "E8EEF4", "foliage": "4F6A44",
+    "townlawn": "5F7A48", "farland": "5C6B4C", "farsea": "4C7285", "ridgenear": "5D7066", "ridgemid": "75878A", "ridgefar": "8E9FA8", "ridgeair": "A6B4BF",
 }
 
 
@@ -117,6 +124,63 @@ class Asset:
         for t in (-1, 1):
             self.cyl(x + t * (w - h) / 2, y + h / 2, z, h, d - 0.04, color, mat, axis="z", **kw)
 
+    def pitched(self, x, y, z, w, h, d, color="@roof", wall="@wall", wallmat="SmoothPlastic", over=1.8, side=1.5, t=0.45, along="x", trim="trim",
+                mat="RoofShingles", snow=True, open_=False):
+        """Pitched roof: two shingled slabs with a thin dark edge, white boards under the eaves and up the gables, snow on top."""
+        s = Asset("roof")
+        a = math.atan2(h, d / 2)
+        ln = (d / 2 + over) / math.cos(a)
+        ca, sa = math.cos(a), math.sin(a)
+        for k in (-1, 1):
+            def slab(width, thick, length, up, col, m, x0=0.0, **kw):        # lies on the slope, `up` studs above it
+                zc, yc = k * (d / 2 + over) / 2, h - (d / 2 + over) / 2 * math.tan(a)
+                s._add("box", (width, thick, length), (x0, yc + ca * (up + thick / 2), zc + k * sa * (up + thick / 2)), rot(k * math.degrees(a), 0, 0), col, m, **kw)
+            slab(w + 2 * side, t, ln + 0.2, 0, color, mat)
+            slab(w + 2 * side + 0.14, 0.2, ln + 0.34, 0.02, "edge", "SmoothPlastic", collide=False, shadow=False)
+            if snow:
+                slab(w + 2 * side - 0.9, 0.28, ln - 0.35, t, "snow", "Snow", collide=False, shadow=False, name="Winter")
+            if wall and not open_:
+                s.wedge(0, 0, k * d / 4, w, h, d / 2, wall, wallmat, ry=0 if k < 0 else 180, collide=False)
+            if trim:
+                s.box(0, -over * math.tan(a) - 0.55, k * (d / 2 + over - 0.1), w + 2 * side - 0.1, 0.8, 0.3, trim, collide=False, shadow=False)
+                for e in (-1, 1):
+                    slab(0.35, 0.95, ln, -0.95, trim, "SmoothPlastic", e * (w / 2 + side - 0.25), collide=False, shadow=False)
+        return self.add(s, x, y, z, 0 if along == "x" else 90)
+
+    def hipped(self, x, y, z, w, h, d, color="@roof", mat="RoofShingles", trim="trim", snow=True):
+        """Hipped roof, ridge along x: white eaves board, dark edge, snow on the slopes so the hips stay dark."""
+        q, first = d / 2, len(self.prims)
+        if w - d > 0.1:
+            self.wedge(x, y, z - q / 2, w - d, h, q, color, mat)
+            self.wedge(x, y, z + q / 2, w - d, h, q, color, mat, ry=180)
+        for sx, sz, ry in ((-1, -1, -90), (1, -1, 180), (1, 1, 90), (-1, 1, 0)):
+            self.corner(x + sx * (w - q) / 2, y, z + sz * q / 2, q, h, q, color, mat, ry=ry)
+        if snow:
+            for p in self.prims[first:]:
+                c = dict(p)
+                c["size"] = [v * 0.975 for v in p["size"]]
+                c["pos"] = [p["pos"][0], p["pos"][1] + 0.3, p["pos"][2]]
+                c.update(color="snow", mat="Snow", collide=False, shadow=False, name="Winter")
+                self.prims.append(c)
+        self.box(x, y - 0.28, z, w + 0.24, 0.3, d + 0.24, "edge", collide=False)
+        if trim:
+            self.box(x, y - 1.1, z, w - 0.1, 0.84, d - 0.1, trim, collide=False)
+
+    def mirrored(self, name):
+        """The same model with left and right swapped (no text)."""
+        out = Asset(name, self.category)
+        out.slots = dict(self.slots)
+        for p in self.prims:
+            q = dict(p)
+            q["pos"] = [-p["pos"][0], p["pos"][1], p["pos"][2]]
+            r = p["rot"]
+            q["rot"] = [[r[i][j] * (-1 if (i == 0) != (j == 0) else 1) for j in range(3)] for i in range(3)]
+            if p["shape"] == "corner":                    # its own mirror image is itself, turned a quarter
+                q["rot"], s = mat_mul(q["rot"], rot(0, 90, 0)), p["size"]
+                q["size"] = [s[2], s[1], s[0]]
+            out.prims.append(q)
+        return out
+
     def roof(self, x, y, z, w, h, d, color, mat="RoofShingles", wall=None, wallmat="Plaster", over=2.0, side=1.4, t=0.7,
              along="x", ridge=None, trim=None):
         """Pitched roof of two overhanging slabs on a wall-coloured gable, with a ridge roll (and gutters)."""
@@ -192,3 +256,20 @@ class Asset:
                 q["text"] = sign
             self.prims.append(q)
         return self
+
+
+def dump(a):
+    """An asset as plain data for the bake."""
+    prims = []
+    for p in a.prims:
+        q = dict(p)
+        if p["color"].startswith("@"):          # repaintable: see "paint" on the placements
+            q["slot"] = p["color"][1:]
+            q["color"] = a.slots[q["slot"]]
+        q["rgb"] = rgb(q["color"])
+        if "fg" in q:
+            if q["fg"].startswith("@"):
+                q["fgslot"], q["fg"] = q["fg"][1:], a.slots[q["fg"][1:]]
+            q["fgrgb"] = rgb(q["fg"])
+        prims.append(q)
+    return dict(name=a.name, category=a.category, prims=prims, meta=a.meta)

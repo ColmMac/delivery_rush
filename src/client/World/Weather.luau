@@ -1,5 +1,6 @@
 --!strict
 -- Rain: falling streaks around the camera, a greyer sky and a soft hiss. Grip changes in DriveController.
+-- In winter a little snow falls whenever it is not raining.
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -7,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 
 local Audio = require(script.Parent.Parent.Audio)
 local Store = require(script.Parent.Parent.Store)
+local Kit = require(script.Parent.Parent.UI.Kit)
 
 local Weather = {}
 
@@ -30,6 +32,23 @@ function Weather.start()
 	rain.Color = ColorSequence.new(Color3.fromRGB(200, 220, 240))
 	rain.Enabled = false
 	rain.Parent = cloud
+	local snow = Instance.new("ParticleEmitter")
+	snow.Name = "Snow"
+	snow.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	snow.EmissionDirection = Enum.NormalId.Bottom
+	snow.Rate = if Kit.touch then 45 else 90
+	snow.Speed = NumberRange.new(5, 8)
+	snow.SpreadAngle = Vector2.new(25, 25)
+	snow.Lifetime = NumberRange.new(5, 7)
+	snow.Size = NumberSequence.new(0.28, 0.2)
+	snow.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.1, 0.15), NumberSequenceKeypoint.new(1, 0.4) })
+	snow.Color = ColorSequence.new(Color3.fromRGB(240, 246, 252))
+	snow.LightInfluence = 0.7
+	snow.Enabled = Workspace:GetAttribute("Winter") == true
+	snow.Parent = cloud
+	Workspace:GetAttributeChangedSignal("Winter"):Connect(function()
+		snow.Enabled = Workspace:GetAttribute("Winter") == true and not rain.Enabled
+	end)
 	cloud.Parent = Workspace
 
 	local hiss = Audio.create("Rain", cloud)
@@ -48,6 +67,7 @@ function Weather.start()
 		end
 		raining = now
 		rain.Enabled = now
+		snow.Enabled = Workspace:GetAttribute("Winter") == true and not now
 		TweenService:Create(atmosphere, info, if now then { Density = 0.4, Color = Color3.fromRGB(150, 164, 180), Haze = 2.4 } else clear):Play()
 		TweenService:Create(grade, info, if now then { Saturation = -0.12, Brightness = -0.05 } else clearGrade):Play()
 		if now and hiss.SoundId ~= "" then
@@ -59,7 +79,7 @@ function Weather.start()
 	end)
 	RunService.PreRender:Connect(function()
 		local camera = Workspace.CurrentCamera
-		if raining and camera then
+		if (raining or snow.Enabled) and camera then
 			local look = camera.CFrame.LookVector
 			cloud.Position = camera.CFrame.Position + Vector3.new(look.X * 40, 32, look.Z * 40)
 		end

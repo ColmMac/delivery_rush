@@ -67,6 +67,9 @@ function DayNight.start()
 	CityModels.each("StreetLamp", function(model)
 		table.insert(heads, (model:GetAttribute("Base") :: CFrame) * LAMP_HEAD)
 	end, true)
+	CityModels.each("TownLamp", function(model)
+		table.insert(heads, (model:GetAttribute("Base") :: CFrame) * CFrame.new(0, 11.4, 0))
+	end, true)
 
 	task.spawn(function()
 		while true do

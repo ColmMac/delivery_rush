@@ -21,7 +21,8 @@ A Roblox driving game. Open the courier app, pick a job, collect, race the clock
 
 ## The world
 
-- [[Map]]: the town, the motorway and what lies outside it
+- [[Map]]: the town, the ring road and what lies outside it
+- [[Map look]]: the reference pictures the world is built from
 - [[Speedway]]: the race track and its time trial
 - [[Traffic and street life]], [[Day and night]], [[Sound and music]]
 

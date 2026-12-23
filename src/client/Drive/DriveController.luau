@@ -156,9 +156,10 @@ local function begin(model: Model, seat: Seat): Ride?
 		end
 	end
 	local params = RaycastParams.new()
-	-- only the town holds a car up: not people, crates or effects
+	-- only the town and the land hold a car up: not water, people, crates or effects
 	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = { city }
+	params.FilterDescendantsInstances = { city, Workspace.Terrain }
+	params.IgnoreWater = true
 	params.RespectCanCollide = true
 	local stats = resolve(id)
 	local ride: Ride = {

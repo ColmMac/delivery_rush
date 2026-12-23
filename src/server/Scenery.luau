@@ -3,7 +3,7 @@
 	Plants the town's trees, bushes and hedges when the server starts.
 
 	The city file only holds markers: small invisible parts named "Plant" in Workspace.City.Plants whose "Plant"
-	attribute names a kind ("TreeOak", "Hedge", ...). Each one is swapped for a copy of a template from
+	attribute names a kind ("TreeOak", "Hedge", ...) and "Scale", if there, its size. Each one is swapped for a copy of a template from
 	ReplicatedStorage.Assets.Nature (made by tools/nature), chosen by position, so the town looks the same every time.
 	Copies share a handful of meshes, which keeps hundreds of trees cheap to draw. The area around the spawn is
 	planted first. If the meshes cannot be built, simple native parts are planted instead.
@@ -28,7 +28,8 @@ local PETALS = {
 	Color3.fromRGB(255, 142, 160),
 	Color3.fromRGB(190, 158, 255),
 }
-local SUN, SHADE = Color3.fromRGB(255, 236, 130), Color3.fromRGB(60, 120, 110)
+local FROST = Color3.fromRGB(188, 204, 204)
+local SUN, SHADE = Color3.fromRGB(196, 178, 110), Color3.fromRGB(70, 100, 96)
 
 type Piece = { source: BasePart, size: Vector3, offset: CFrame }
 type Kit = { name: string, pieces: { Piece } }
@@ -66,7 +67,7 @@ local function plain(template: Model, kind: string): { BasePart }
 	end
 	local low = leaves.Position.Y - leaves.Size.Y / 2
 	local parts = { native(Enum.PartType.Cylinder, Vector3.new(low + 2, 1.3, 1.3), CFrame.new(0, low / 2 + 1, 0) * UPRIGHT, trunk.Color, true) }
-	if kind == "TreePine" then
+	if kind == "TreePine" or kind == "TreeSpruce" then
 		for i = 0, 3 do
 			local tier = (top - low) / 4
 			table.insert(
@@ -135,7 +136,10 @@ local function plant(kind: string, ground: CFrame, scale: number, random: Random
 		model.Name = kit.name
 		holder = model
 	end
-	local toward, amount = if random:NextNumber() < 0.5 then SUN else SHADE, random:NextNumber() * 0.12
+	local toward, amount = if random:NextNumber() < 0.5 then SUN else SHADE, random:NextNumber() * 0.14
+	if Workspace:GetAttribute("Winter") and kind:sub(1, 4) == "Tree" then
+		toward, amount = FROST, random:NextNumber(0.12, 0.42)
+	end
 	for _, piece in kit.pieces do
 		local part = piece.source:Clone()
 		part:SetAttribute("Mesh", nil)
@@ -143,7 +147,7 @@ local function plant(kind: string, ground: CFrame, scale: number, random: Random
 		part.CFrame = ground * CFrame.new(piece.offset.Position * scale) * piece.offset.Rotation
 		if part.Name == "Petals" then
 			part.Color = PETALS[random:NextInteger(1, #PETALS)]
-		elseif part.Name == "Leaves" and kind ~= "TreeBlossom" and kind ~= "Hedge" then -- no two trees quite the same green
+		elseif part.Name == "Leaves" and kind ~= "Hedge" then -- no two trees quite the same green
 			part.Color = part.Color:Lerp(toward, amount)
 		end
 		if holder == parent then
@@ -167,7 +171,7 @@ local function decorate(tree: CFrame, random: Random, params: RaycastParams, par
 		local hit = Workspace:Raycast(from, Vector3.new(0, -34, 0), params)
 		if hit and SOFT_GROUND[hit.Material] and hit.Normal.Y > 0.95 and math.abs(hit.Position.Y - tree.Position.Y) < 1 then
 			local roll = random:NextNumber()
-			local kind = if roll < 0.55 then "Grass" elseif roll < 0.83 then "Flowers" else "Rock"
+			local kind = if roll < 0.62 then "Grass" elseif roll < 0.72 then "Flowers" else "Rock"
 			plant(kind, CFrame.new(hit.Position) * CFrame.Angles(0, random:NextNumber(0, math.pi * 2), 0), random:NextNumber(0.8, 1.25), random, parent)
 			planted += 1
 		end
@@ -210,13 +214,14 @@ local function run()
 		local part = marker.part
 		local kind = part:GetAttribute("Plant") :: string
 		local at = part.CFrame
+		local size = part:GetAttribute("Scale") :: number? -- given for street trees and shrubs that have to fit
 		local random = Random.new(math.floor(at.X * 10) * 7919 + math.floor(at.Z * 10) * 104729)
 		if kind == "Hedge" then
 			plant(kind, at, 1, random, plants)
 		else
-			plant(kind, at * CFrame.Angles(0, random:NextNumber(0, math.pi * 2), 0), random:NextNumber(MIN_SCALE, MAX_SCALE), random, plants)
+			plant(kind, at * CFrame.Angles(0, random:NextNumber(0, math.pi * 2), 0), size or random:NextNumber(MIN_SCALE, MAX_SCALE), random, plants)
 			local inTown = math.max(math.abs(at.X), math.abs(at.Z)) < EXTRAS_WITHIN
-			if inTown and extras < EXTRAS_MAX and kits.Grass and kind:sub(1, 4) == "Tree" and random:NextNumber() < EXTRAS_CHANCE then
+			if inTown and extras < EXTRAS_MAX and kits.Grass and not size and kind:sub(1, 4) == "Tree" and random:NextNumber() < EXTRAS_CHANCE then
 				extras += decorate(at, random, params, plants)
 			end
 		end

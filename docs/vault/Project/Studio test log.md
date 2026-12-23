@@ -61,3 +61,16 @@ Played by script in Roblox Studio, in a copy of the game file.
 
 **Not tested yet**
 - A real phone, the race clock, and a shop with things for sale in the new look
+
+## 23 December 2026, the new map
+
+**Checked in Studio**
+- Main Street, neighbourhoods, church, diner, fuel station, farmland, docks, factory, speedway, by day; Main Street and the fuel station at night
+- The opening scene on the new streets, ending at 18 Third Street
+- Driving across fields at full speed, and through the river and out again
+- The map screen, with the river and the new districts
+- The town without snow
+- 60 frames a second standing in town, on this computer
+
+**Not tested yet**
+- A phone, and a published game. The new trees need uploading first

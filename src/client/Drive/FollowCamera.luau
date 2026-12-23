@@ -53,7 +53,8 @@ local function clearance(focus: Vector3, offset: Vector3): number
 	if not params and city then
 		local new = RaycastParams.new()
 		new.FilterType = Enum.RaycastFilterType.Include
-		new.FilterDescendantsInstances = { city }
+		new.FilterDescendantsInstances = { city, Workspace.Terrain }
+		new.IgnoreWater = true
 		params = new
 	end
 	local hit = params and Workspace:Raycast(focus, offset * 1.06, params)

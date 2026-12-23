@@ -4,6 +4,7 @@ return {
 	Currency = "£",
 	StartingCash = 300,
 	StarterVehicle = "Hatchback",
+	Winter = "Auto", -- snow and lights in town: "Auto" is December to February, or "On" / "Off"
 	IntroEveryVisit = false, -- the opening cutscene normally plays on a player's first visit only
 
 	-- studs/s -> displayed mph

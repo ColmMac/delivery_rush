@@ -39,8 +39,8 @@ local LEAN_OUT, LEAN_IN = 3.7, 7.6 -- when the gunman shows himself, and gives u
 local SHOTS = { { 4.7, 5.6, 9 }, { 5.15, -5.4, 11 }, { 5.6, 6.2, 3 }, { 6.2, 5.8, 7 }, { 6.6, -5.6, 5 }, { 7, 6.4, -6 } }
 local CORNER = 26 -- radius the cars cut corners by
 local START = 230 -- the courier begins this far along, so the raiders have road behind it
-local HOUSE = Vector3.new(182.3, 0, 251) -- kerb outside 24 Clover Street, next to the spawn
--- left-hand lanes: east along the main street, north up Quarry Road, then home
+local HOUSE = Vector3.new(182.3, 0, 251) -- kerb outside 18 Third Street, across from the spawn (tools/assets/city.py puts a house there)
+-- left-hand lanes: east along the main street, south down Elm Avenue, then home
 local ROUTE = { Vector3.new(-475, 0, -11), Vector3.new(251, 0, -11), Vector3.new(251, 0, 251), HOUSE }
 local MISSED = { ROUTE[1], ROUTE[2], Vector3.new(251, 0, 470) } -- the raiders overshoot
 
@@ -194,7 +194,7 @@ local function play(isSkipped: () -> boolean)
 	local cargo = VehicleGeometry[COURIER].cargo
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = { Workspace:WaitForChild("City") }
+	params.FilterDescendantsInstances = { Workspace:WaitForChild("City"), Workspace.Terrain }
 	local step = HOUSE + Vector3.new(13, 0, 15)
 	local ground = Workspace:Raycast(step + Vector3.new(0, 12, 0), Vector3.new(0, -20, 0), params)
 	local doorstep = Vector3.new(step.X, if ground then ground.Position.Y else 0.5, step.Z)

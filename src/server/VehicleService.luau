@@ -113,7 +113,8 @@ end
 local function groundHeight(x: number, z: number): number
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = { Workspace:FindFirstChild("City") :: Instance }
+	params.FilterDescendantsInstances = { Workspace:FindFirstChild("City") :: Instance, Workspace.Terrain }
+	params.IgnoreWater = true
 	local hit = Workspace:Raycast(Vector3.new(x, 6, z), Vector3.new(0, -20, 0), params)
 	return if hit then hit.Position.Y else 0
 end

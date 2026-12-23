@@ -8,3 +8,6 @@ sourcemap.json
 
 # Obsidian keeps its window layout here
 docs/vault/.obsidian/workspace*.json
+
+# Reference pictures from other games: kept on this computer, never shared
+docs/vault/Images/References/

@@ -1,26 +1,12 @@
-"""Step 1: evaluate the DSL and write build/assets.json (consumed by Lune and Blender)."""
+"""Step 1: evaluate the DSL and write build/assets.json (for bake.luau) and build/world.json (for terrain.py)."""
 import json, os
 import library, vehicles, city
-from dsl import PALETTE, rgb
+from dsl import PALETTE, rgb, dump
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
 lib, veh = library.build(), vehicles.build()
 town = city.build(lib, veh)
 os.makedirs(ROOT + "/build", exist_ok=True)
-
-
-def dump(a):
-    prims = []
-    for p in a.prims:
-        q = dict(p)
-        if p["color"].startswith("@"):          # repaintable: see "paint" on the placements
-            q["slot"] = p["color"][1:]
-            q["color"] = a.slots[q["slot"]]
-        q["rgb"] = rgb(q["color"])
-        if "fg" in q:
-            q["fgrgb"] = rgb(q["fg"])
-        prims.append(q)
-    return dict(name=a.name, category=a.category, prims=prims, meta=a.meta)
 
 
 for place in town["placements"]:
@@ -29,6 +15,8 @@ for place in town["placements"]:
 backdrop = town.pop("backdrop")
 out = dict(palette={k: rgb(k) for k in PALETTE}, assets={k: dump(v) for k, v in {**lib, **veh}.items()},
            ground=dump(town.pop("ground")), backdrop=dump(backdrop), city=town)
+town["world"]["standing"] = [(p["x"], p["z"]) for p in town["placements"] if p["y"] is None]
+json.dump(town.pop("world"), open(ROOT + "/build/world.json", "w"))      # for terrain.py
 json.dump(out, open(ROOT + "/build/assets.json", "w"))
 
 # generated Luau data module shared by the server (jobs) and the client (GPS, minimap)
@@ -47,6 +35,7 @@ L += ["\t},", "\tTrack = {", "\t\thalf = %g," % m["track_half"], "\t\tstart = { 
 L += ["\t\t\t{ x = %g, z = %g }," % p for p in m["track"]]
 L += ["\t\t},", "\t},", "\tAreas = { -- shapes for the map screen, back to front"]
 L += ['\t\t{ kind = "%s", x = %g, z = %g, w = %g, d = %g },' % a for a in m["areas"]]
+L += ["\t},", "\tRiver = {", "\t\thalf = %g," % m["river_half"], "\t\tpoints = {"] + ["\t\t\t{ x = %g, z = %g }," % p for p in m["river"]] + ["\t\t},"]
 L += ["\t},", "\tDistricts = {"] + ['\t\t{ name = "%s", x = %g, z = %g },' % d for d in m["districts"]]
 L += ["\t},", "\tBounds = { x0 = %g, x1 = %g, z0 = %g, z1 = %g }," % m["bounds"], "}", ""]
 open(ROOT + "/src/shared/CityData.luau", "w", newline="\n").write("\n".join(L))

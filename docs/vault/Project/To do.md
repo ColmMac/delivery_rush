@@ -9,7 +9,8 @@ tags: [project]
 - [ ] Play it on a real mid-range phone, and check it stays smooth
 - [ ] Play with a second person and check each sees the other's car
 - [ ] Upload the sounds and music ([[Sound and music]])
-- [ ] Upload the new part and body kit models ([[Publishing]])
+- [ ] Upload the new part and body kit models, and the new trees ([[Publishing]])
+- [ ] Check the new town on a phone: it has 15% more parts than the old one, plus terrain and tall grass ([[Map]])
 - [ ] Publish privately and check that saving works
 
 ## Feel
@@ -20,4 +21,4 @@ tags: [project]
 ## Ideas set aside
 
 - [ ] Walking people, landmarks to discover, an online leaderboard and a second-parcel "Rush Shift" were in the cloud version. See [[Cloud session merge]]
-- [ ] The town book's "every door" prizes ask for 57 doors, and there are now 119. Raise them, or leave them easy
+- [ ] The town book's "every door" prizes ask for 57 doors, and there are now 112. Raise them, or leave them easy
