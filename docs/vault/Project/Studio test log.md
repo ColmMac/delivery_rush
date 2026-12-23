@@ -61,3 +61,34 @@ Played by script in Roblox Studio, in a copy of the game file.
 
 **Not tested yet**
 - A real phone, the race clock, and a shop with things for sale in the new look
+
+## 23 December 2026, the new map
+
+**Checked in Studio**
+- Main Street, neighbourhoods, church, diner, fuel station, farmland, docks, factory, speedway, by day; Main Street and the fuel station at night
+- The opening scene on the new streets, ending at 18 Third Street
+- Driving across fields at full speed, and through the river and out again
+- The map screen, with the river and the new districts
+- The town without snow
+- 60 frames a second standing in town, on this computer
+
+**Not tested yet**
+- A phone, and a published game. The new trees need uploading first
+
+## 23 December 2026, the new cars
+
+**Checked in Studio**
+- All 32 cars ready in about 19 seconds, no plain blocks, no script errors
+- Garage cards and turntable at 1920 by 1080: sharp, and every car fits its card
+- Driving the Zenith V12 for 4 seconds: 58 frames a second on average, slowest frame 31 ms
+- The driver shows in the Pip City, the Trekka and the low Zenith V12
+- Traffic has dark windows
+
+**Found and fixed**
+- Drivers were hidden in low cars. In narrow ones an arm came through the door
+
+**Seen once, not explained**
+- Studio crashed when the screen-size simulator was switched on just after the cars had loaded. The same step worked three times before, and later runs without it were fine
+
+**Not tested yet**
+- A phone, two players, and a published game. The cars need uploading first

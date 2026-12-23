@@ -19,7 +19,6 @@ local SEA, LAND = Color3.fromRGB(26, 42, 58), Color3.fromRGB(44, 52, 50)
 MapDraw.Water = SEA
 local AREAS: { [string]: Color3 } = {
 	sea = SEA,
-	river = SEA,
 	lake = Color3.fromRGB(32, 52, 72),
 	yard = Color3.fromRGB(58, 62, 70),
 	town = Color3.fromRGB(60, 66, 70),
@@ -66,6 +65,11 @@ function MapDraw.draw(world: Frame, bold: number, outline: boolean)
 		if area.kind == "lake" or area.kind == "field" or area.kind == "town" then
 			Kit.new("UICorner", { CornerRadius = UDim.new(if area.kind == "lake" then 0.5 else 0.06, 0), Parent = frame })
 		end
+	end
+	local river = CityData.River
+	for i = 2, #river.points do
+		local p, q = river.points[i - 1], river.points[i]
+		MapDraw.segment(world, p.x, p.z, q.x, q.z, river.half * 2, SEA, 1)
 	end
 	for _, edge in CityData.Edges do
 		local a, b, half = CityData.Nodes[edge[1]], CityData.Nodes[edge[2]], edge[3]

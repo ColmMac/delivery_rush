@@ -4,31 +4,41 @@ tags: [world]
 
 # Map
 
-A central town, a motorway ring around it, then country roads out to the places that make long jobs worth driving.
+Pinebrook, a small country town in early winter, with a ring road round it, then country roads out to the places that make long jobs worth driving. Real hills, a river you can wade through, lakes, fields and woods. The look comes from [[Map look]].
 
 ```mermaid
 graph TD
     Speedway --- Ring[Motorway ring]
     Ridge[North Ridge] --- Ring
     Farmland --- Ring
-    Ring --- Town[Town Centre]
+    Ring --- Town[Pinebrook]
     Ring --- Docks
     Docks --- Works[Motor Works]
     Forest[Forest Way] --- Ring
-    Southside --- Ring
+    Lakeside --- Ring
 ```
 
 | Place | What is there |
 |---|---|
-| Town Centre | Wide avenues, shops, offices, glass towers, the Dispatch HQ |
+| Main Street | Brick shopfronts, town hall and square with the big tree, bank, fire station, the Dispatch HQ |
+| Maple Ridge, Church Hill, Willow Creek, Quarry Side | Neighbourhoods: six kinds of house, gardens, church, school, clinic |
+| Highway 27 | Through the middle: diner, pizza, fuel station, grocery, hardware |
 | Motorway | A fast ring road with ramps |
 | Docks | Cranes, containers and warehouses by the water |
 | Motor Works | The factory |
 | [[Speedway]] | The race track, north of town |
-| Farmland, Forest Way, North Ridge, Southside | Homes, farms and scenic roads |
+| Farmland, Forest Way, North Ridge, Lakeside | Homes, farms and scenic roads |
 
 ![[docks.jpg|420]] ![[factory.jpg|420]]
 ![[motorway.jpg|420]] ![[highstreet.jpg|420]]
+![[diner.jpg|420]] ![[church.jpg|420]]
+![[farm.jpg|420]] ![[farmland.jpg|420]]
+
+## Winter
+
+Snow on the roofs, falling snow, wreaths and strings of lights show from December to February and are taken away for the rest of the year. To force it, set `Winter` in `src/shared/GameConfig.luau` to `"On"` or `"Off"`.
+
+![[farmhouse.jpg|420]] ![[farmhouse-no-snow.jpg|420]]
 
 ## The map screen
 
@@ -40,4 +50,4 @@ Exact positions are in [[Place list]].
 
 ## Changing the map
 
-The town is written as a program, then baked. Edit `tools/assets/city.py` (town) or `tools/assets/outskirts.py` (everything outside), then rebuild: [[Making models#The town]].
+The town is written as a program, then baked. Edit `tools/assets/city.py` (town), `outskirts.py` (everything outside) or `terrain.py` (hills, water, ground), then rebuild: [[Making models#The town]].

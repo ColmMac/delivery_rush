@@ -1,8 +1,9 @@
-"""Smooth car geometry. Game coordinates in studs: +X right, +Y up, front of the car = -Z.
+"""Car geometry. Game coordinates in studs: +X right, +Y up, front of the car = -Z.
 
-A car is a lofted body shell with real wheel arches cut out of it, a lofted cabin, and "patches": windows,
-lights, grilles and seams whose outline is drawn in 2D and projected onto the shell, so they follow its curves.
-Everything ends up in one mesh per material, which keeps a car to a handful of draw calls.
+Helpers for folded-panel bodywork (see body.py): flat panels that meet at crisp edges, solids, and "patches":
+lights, grilles, lettering and seams drawn in 2D and projected onto the panels, so they follow every fold.
+Everything ends up in one mesh per material, which keeps a car to a handful of draw calls. A material written
+"Detail#c23a34" goes into the Detail mesh with that colour painted on its corners.
 """
 import math
 import bpy
@@ -82,6 +83,25 @@ def vertex_normals(V, F):
     return N / np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
 
 
+def crisp(V, F, angle=32):
+    """Corners split wherever two panels meet at more than `angle`: flat panels, sharp folds, smooth curves."""
+    V, F = np.asarray(V, float), np.asarray(F, int)
+    n = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
+    area = np.linalg.norm(n, axis=1, keepdims=True)
+    u, limit = n / np.maximum(area, 1e-12), math.cos(math.radians(angle))
+    around = [[] for _ in range(len(V))]
+    for f, tri in enumerate(F.tolist()):
+        for v in tri:
+            around[v].append(f)
+    N = np.empty((len(F), 3, 3))
+    for f, tri in enumerate(F.tolist()):
+        for k, v in enumerate(tri):
+            near = around[v]
+            N[f, k] = n[near][(u[near] @ u[f]) >= limit].sum(0) if area[f] > 1e-9 else u[f]
+    N /= np.maximum(np.linalg.norm(N, axis=2, keepdims=True), 1e-12)
+    return V[F].reshape(-1, 3), N.reshape(-1, 3), np.arange(len(F) * 3).reshape(-1, 3)
+
+
 def tidy(V, F):
     """Weld equal points and drop collapsed triangles."""
     key = np.round(V, 4) + 0.0
@@ -101,7 +121,7 @@ def grid_faces(rows, cols, wrap):
 
 
 class Surface:
-    """A triangle mesh with smooth normals that patches can be projected onto."""
+    """A triangle mesh of flat panels that patches can be projected onto."""
 
     def __init__(self, V, F):
         self.V, self.F, self.N = V, F, vertex_normals(V, F)
@@ -111,16 +131,7 @@ class Surface:
         self.tree = BVHTree.FromPolygons([Vector(v) for v in V], [tuple(int(i) for i in f) for f in F])
 
     def normal(self, p, face):
-        a, b, c = self.F[face]
-        A, B, C = self.V[a], self.V[b], self.V[c]
-        v0, v1, v2 = B - A, C - A, np.array(p) - A
-        d00, d01, d11, d20, d21 = v0 @ v0, v0 @ v1, v1 @ v1, v2 @ v0, v2 @ v1
-        den = d00 * d11 - d01 * d01
-        if abs(den) < 1e-12:
-            return self.N[a]
-        v, w = np.clip((d11 * d20 - d01 * d21) / den, 0, 1), np.clip((d00 * d21 - d01 * d20) / den, 0, 1)
-        n = self.N[a] * max(0, 1 - v - w) + self.N[b] * v + self.N[c] * w
-        return n / max(np.linalg.norm(n), 1e-9)
+        return self.FN[face]
 
     def cast(self, origin, direction):
         hit, _, face, _ = self.tree.ray_cast(Vector(origin), Vector(direction))
@@ -147,24 +158,40 @@ class Car:
         keep = np.linalg.norm(fn, axis=1) > 1e-7
         self.parts.setdefault(material, []).append((V, N, F[keep]))
 
+    def folded(self, material, V, F, mirror=False, angle=32):
+        """Adds bare panels, working out their shading."""
+        F = np.array(F, int).reshape(-1, 3)
+        if len(F):
+            (self.mirrored if mirror else self.add)(material, *crisp(*tidy(np.array(V, float), F), angle))
+
     def mirrored(self, material, V, N, F):
         self.add(material, V, N, F)
         m = np.array([-1, 1, 1])
         self.add(material, np.array(V) * m, np.array(N) * m, F)
 
     def merged(self):
-        out = {}
+        """Mesh name -> (V, N, F), plus (colour table, index per vertex) for meshes with painted corners."""
+        groups = {}
         for name, chunks in self.parts.items():
-            V, N, F, base = [], [], [], 0
-            for v, n, f in chunks:
-                V.append(v); N.append(n); F.append(f + base)
+            mesh, _, colour = name.partition("#")
+            groups.setdefault(mesh, []).extend((c, colour) for c in chunks)
+        out = {}
+        for name, chunks in groups.items():
+            V, N, F, C, base = [], [], [], [], 0
+            table = sorted({c for _, c in chunks})
+            for (v, n, f), colour in chunks:
+                V.append(v); N.append(n); F.append(f + base); C.append(np.full(len(v), table.index(colour)))
                 base += len(v)
-            V, N, F = np.concatenate(V), np.concatenate(N), np.concatenate(F)
-            key = np.round(np.concatenate([V * 500, N * 40], 1)).astype(int)
+            V, N, F, C = np.concatenate(V), np.concatenate(N), np.concatenate(F), np.concatenate(C)
+            key = np.round(np.concatenate([V * 500, N * 40, C[:, None]], 1)).astype(int)
             _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
             F = inv.reshape(-1)[F]
             F = F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])]
-            out[name] = (V[first], N[first], F)
+            mesh = (V[first], N[first], F)
+            if table != [""]:
+                rgb = [tuple(int((c or "ffffff")[i:i + 2], 16) for i in (0, 2, 4)) for c in table]
+                mesh += ((rgb, C[first]),)
+            out[name] = mesh
         return out
 
     # simple solids ------------------------------------------------------------------------------------
@@ -278,6 +305,9 @@ class Car:
         flat, look = surface.V[:, ax], np.array(look, float)
         T = flat[surface.F]
         near = ((T.max(1) >= lo) & (T.min(1) <= hi)).all(1) & ((surface.FN @ look) < (-0.05 if view == "side" else -0.2))
+        if view in ("front", "back") and near.any():  # not the sides of the car, seen edge-on further along
+            depth = surface.V[surface.F].mean(1) @ look
+            near &= depth < depth[near].min() + (2.4 if view == "front" else 1.0)
         pts, index, edges = [Vector(p) for p in O], {}, [(i, (i + 1) % len(O)) for i in range(len(O))]
         for f in np.nonzero(near)[0]:
             c = surface.V[surface.F[f]].mean(0)
@@ -305,36 +335,99 @@ class Car:
             return
         used, F = np.unique(np.array(F), return_inverse=True)
         V, N = self.project(surface, view, P[used], lift)
-        (self.mirrored if mirror else self.add)(material, V, N, F.reshape(-1, 3))
+        F = F.reshape(-1, 3)
+        self.folded(material, V, facing(V, F, N), mirror)
 
     def line(self, material, surface, view, points, width=0.06, lift=0.02, mirror=False, step=0.3, closed=False):
-        """Thin strip along a 2D polyline: door gaps, chrome strips, light bars."""
+        """Thin strip along a 2D polyline: door gaps, chrome strips, light bars. It bends with every fold it crosses."""
+        del step
         P = [np.array(p, float) for p in points]
         if closed:
             P.append(P[0])
-        D = [P[0]]
-        for a, b in zip(P, P[1:]):
-            n = max(1, int(np.linalg.norm(b - a) / step))
-            D += [a + (b - a) * k / n for k in range(1, n + 1)]
-        D = np.array(D)
-        T = np.gradient(D, axis=0)
-        if closed:
-            T[0] = T[-1] = D[1] - D[-2]
-        T /= np.maximum(np.linalg.norm(T, axis=1, keepdims=True), 1e-9)
-        off = np.stack([-T[:, 1], T[:, 0]], 1) * width / 2
-        V, N = self.project(surface, view, np.concatenate([D + off, D - off]), lift)
-        n = len(D)
-        F = [t for i in range(n - 1) for t in ((i, i + 1, n + i + 1), (i, n + i + 1, n + i))]
-        (self.mirrored if mirror else self.add)(material, V, N, F)
+        n = len(P)
+        T = [(b - a) / max(np.linalg.norm(b - a), 1e-9) for a, b in zip(P, P[1:])]
+        off = []
+        for i in range(n):  # mitred corners
+            before, after = (T[i - 1] if i else (T[-1] if closed else T[0])), (T[i] if i < n - 1 else (T[0] if closed else T[-1]))
+            m = before + after
+            m = m / max(np.linalg.norm(m), 1e-9)
+            off.append(np.array([-m[1], m[0]]) * width / 2 / max(m @ after, 0.4))
+        for i in range(n - 1):
+            self.patch(material, surface, view, [P[i] + off[i], P[i + 1] + off[i + 1], P[i + 1] - off[i + 1], P[i] - off[i]], lift, mirror=mirror)
+
+    def write(self, material, surface, view, words, centre, height, lift=0.03, both=True):
+        """Lettering on a panel. On the sides it reads the right way round on both."""
+        P, F = lettering(words)
+        P = P * height
+        u = {"front": -1, "back": 1, "side": -1}[view]
+        for side in ((1, -1) if view == "side" and both else (1,)):
+            at = np.stack([centre[0] + P[:, 0] * u * side, centre[1] + P[:, 1]], 1)
+            V, N = self.project(surface, view, at, lift)
+            f = facing(V, F, N)
+            if side < 0:
+                V, f = V * (-1, 1, 1), f[:, ::-1]
+            self.folded(material, V, f)
 
     @staticmethod
     def project(surface, view, pts, lift):
         V, N = [], []
         for a, b in pts:
             o, d = {"front": ((a, b, -30), (0, 0, 1)), "back": ((a, b, 30), (0, 0, -1)), "side": ((30, b, a), (-1, 0, 0)), "top": ((a, 30, b), (0, -1, 0))}[view]
-            p, n, _ = surface.cast(o, d)
+            p, n, hit = surface.cast(o, d)
+            for k in range(1, 9):  # just off the edge: step back onto the car
+                if hit or view == "side":
+                    break
+                p, n, hit = surface.cast((o[0] * (1 - 0.012 * k), o[1], o[2]), d)
             V.append(p + n * lift); N.append(n)
         return np.array(V), np.array(N)
+
+
+def facing(V, F, N):
+    """Triangles turned to face the way their corners' normals point."""
+    F = np.array(F, int).reshape(-1, 3)
+    fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
+    flip = (fn * N[F].sum(1)).sum(1) < 0
+    F[flip] = F[flip][:, ::-1]
+    return F
+
+
+def fill(outer, holes=()):
+    """Triangulates a 2D outline with holes. Returns points and triangles."""
+    pts, edges = [], []
+    for loop in (outer, *holes):
+        b, n = len(pts), len(loop)
+        pts += [Vector((float(p[0]), float(p[1]))) for p in loop]
+        edges += [(b + i, b + (i + 1) % n) for i in range(n)]
+    P, _, faces, *_ = geometry.delaunay_2d_cdt(pts, edges, [], 0, 1e-5)
+    P = np.array([p[:] for p in P])
+    F = [(f[0], f[i], f[i + 1]) for f in faces for i in range(1, len(f) - 1)]
+    F = [t for t in F if inside(np.asarray(outer), P[list(t)].mean(0)) and not any(inside(np.asarray(h), P[list(t)].mean(0)) for h in holes)]
+    return P, np.array(F, int).reshape(-1, 3)
+
+
+WORDS = {}
+
+
+def lettering(words):
+    """A word as flat triangles, one unit high and centred."""
+    if words not in WORDS:
+        text = bpy.data.curves.new("words", "FONT")
+        text.body, text.align_x, text.align_y = words, "CENTER", "CENTER"
+        text.resolution_u, text.offset, text.space_character = 2, 0.022, 1.08
+        ob = bpy.data.objects.new("words", text)
+        bpy.context.scene.collection.objects.link(ob)
+        dg = bpy.context.evaluated_depsgraph_get()
+        dg.update()
+        ev = ob.evaluated_get(dg)
+        mesh = ev.to_mesh()
+        mesh.calc_loop_triangles()
+        P = np.array([v.co[:2] for v in mesh.vertices], float)
+        F = np.array([t.vertices[:] for t in mesh.loop_triangles], int)
+        ev.to_mesh_clear()
+        bpy.data.objects.remove(ob)
+        lo, hi = P.min(0), P.max(0)
+        WORDS[words] = ((P - (lo + hi) / 2) / (hi[1] - lo[1]), F)
+    return WORDS[words]
 
 
 def rotation(deg):
@@ -396,7 +489,7 @@ def to_object(name, V, F, materials):
     mesh = bpy.data.meshes.new(name)
     mesh.from_pydata([tuple(v) for v in V], [], [tuple(int(i) for i in f) for f in F])
     ob = bpy.data.objects.new(name, mesh)
-    for k in range(3):
+    for k in range(4):
         mesh.materials.append(bpy.data.materials.get(f"slot{k}") or bpy.data.materials.new(f"slot{k}"))
     mesh.polygons.foreach_set("material_index", np.array(materials, np.int32))
     bpy.context.scene.collection.objects.link(ob)
@@ -404,11 +497,11 @@ def to_object(name, V, F, materials):
 
 
 def cut(V, F, slots, cutters):
-    """Subtract closed (V, F) cutters. Returns triangles plus the slot of each; cut walls are slot 2."""
+    """Subtract closed (V, F, slot) cutters. Returns triangles plus the slot of each; cut walls take the cutter's slot."""
     body = to_object("shell", V, F, slots)
     made = [body]
-    for i, (cv, cf) in enumerate(cutters):
-        ob = to_object(f"cut{i}", cv, cf, np.full(len(cf), 2))
+    for i, (cv, cf, slot) in enumerate(cutters):
+        ob = to_object(f"cut{i}", cv, cf, np.full(len(cf), slot))
         made.append(ob)
         m = body.modifiers.new(f"cut{i}", "BOOLEAN")
         m.operation, m.object, m.solver, m.material_mode = "DIFFERENCE", ob, "EXACT", "INDEX"

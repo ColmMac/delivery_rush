@@ -222,118 +222,159 @@ def trunk(height, r0, r1, limbs, rnd, shade, lean=0.5, sides=7):
 
 
 # trees -----------------------------------------------------------------------------------------------
+# Crowns are made of small sprays of leaves on real branches, with sky between them. Each spray is three bent leaves
+# seen from one side only, and sprays face every way, so a crown looks full from the road and from the air.
 GREEN = ((0.36, 0.52, 0.55), (1, 1, 1))
-PINK = ((0.66, 0.42, 0.56), (1, 1, 1))
-BARK = (0.5, 0.45, 0.47)
+LEAFY = ((0.34, 0.4, 0.42), (1, 1, 1))
+BARK = (0.5, 0.45, 0.42)
+
+
+def foliage(clumps, count, size, seed, flat=0.55, outward=0.62, long=1.0):
+    """clumps: (centre, radii). Sprays are shared out by surface; shading is dark inside and below, light on top."""
+    rnd = random.Random(seed)
+    C = [np.array(c, float) for c, _ in clumps]
+    R = [np.array(r, float) for _, r in clumps]
+    weight = [r[0] * r[2] + r[0] * r[1] for r in R]
+    middle = sum(c * w for c, w in zip(C, weight)) / sum(weight)
+    low, high = min(c[1] - r[1] for c, r in zip(C, R)), max(c[1] + r[1] for c, r in zip(C, R))
+    V, N, F, K = [], [], [], []
+    for i in range(count):
+        k = rnd.choices(range(len(C)), weights=weight)[0]
+        d = unit(np.array([rnd.gauss(0, 1), rnd.gauss(0.12, 0.8), rnd.gauss(0, 1)]))
+        p = C[k] + d * R[k] * rnd.uniform(0.62, 1.04)
+        face = unit(d * (1, 0.8, 1) + np.array([0, flat, 0]) + np.array([rnd.gauss(0, 0.35) for _ in range(3)]))
+        if rnd.random() > outward:
+            face = -face
+        u = unit(np.cross(face, [rnd.gauss(0, 1), rnd.gauss(0, 0.3), rnd.gauss(0, 1)])); w = np.cross(face, u)
+        s, turn = size * rnd.uniform(0.75, 1.3), rnd.uniform(0, 6.28)
+        soft = unit(unit(p - middle) * 0.75 + d * 0.45 + np.array([0, 0.35, 0]))
+        inner = np.clip(np.linalg.norm((p - C[k]) / R[k]), 0, 1)
+        shade = np.clip(0.18 + 0.34 * (d[1] * 0.5 + 0.5) + 0.36 * (p[1] - low) / (high - low) + 0.2 * (inner - 0.62) / 0.4 + rnd.uniform(-0.1, 0.12), 0, 1)
+        base = len(V)
+        V.append(p); N.append(soft); K.append(shade * 0.7)
+        for j in range(3):
+            a = turn + j * 2.094 + rnd.uniform(-0.3, 0.3)
+            e = u * math.cos(a) + w * math.sin(a); side = -u * math.sin(a) + w * math.cos(a)
+            reach = s * rnd.uniform(0.85, 1.15) * long
+            mid, tip = p + e * reach * 0.5, p + e * reach + np.array([0, -0.22 * s, 0])
+            o = len(V)
+            V += [mid + side * s * 0.4, tip, mid - side * s * 0.4]
+            N += [unit(soft + side * 0.3), soft, unit(soft - side * 0.3)]
+            K += [shade * 0.9, min(1, shade + 0.14), shade * 0.9]
+            for t in ((base, o, o + 1), (base, o + 1, o + 2)):
+                q = [V[x] for x in t]
+                F.append(t if np.dot(np.cross(q[1] - q[0], q[2] - q[0]), face) > 0 else (t[0], t[2], t[1]))
+    return np.array(V), np.array(N), np.array(F), mix(*LEAFY, np.array(K))
+
+
+def timber(height, r0, r1, limbs, rnd, shade, lean=0.5, sides=7, bend=None):
+    end = np.array([rnd.uniform(-1, 1) * lean, height, rnd.uniform(-1, 1) * lean])
+    mid = np.array([rnd.uniform(-1, 1), 0, rnd.uniform(-1, 1)]) * lean * 0.6
+    at = lambda t: end * t + mid * math.sin(math.pi * t)
+    levels = [0, 0.05, 0.3, 0.6, 0.85, 1]
+    colour = lambda p: mix(shade, (1, 1, 1), 0.2 + 0.7 * np.clip(p[1] / height, 0, 1))
+    parts = [tube([at(t) for t in levels], [r0 * 1.45, r0, r0 * 0.86, (r0 + r1) * 0.45, r1 * 1.3, r1 * 0.6], sides, colour, 0.1, 0.12)]
+    for h, tip, r in limbs:
+        a = at(h / height)
+        parts.append(tube(path(a, tip, 3, -0.04 * np.linalg.norm(np.array(tip) - a), rnd, 0.25), [r, r * 0.7, r * 0.25], 4, lambda p: mix(shade, (1, 1, 1), 0.4)))
+    return join(*parts), at
 
 
 def oak(seed):
+    """Broad and open: heavy limbs that fork low and carry separate clouds of leaves."""
     rnd = random.Random(seed)
-    turn = rnd.uniform(0, 6.28)
-    lobes, limbs = [((0, 12.0, 0), (4.6, 4.3, 4.6))], []
-    n = 5
-    for i in range(n):  # a broad skirt of masses around the middle
-        a, r = turn + i * 2 * math.pi / n + rnd.uniform(-0.25, 0.25), rnd.uniform(3.5, 4.3)
-        y, s = rnd.uniform(9.2, 10.8), rnd.uniform(2.7, 3.4)
-        lobes.append(((math.cos(a) * r, y, math.sin(a) * r), (s, s * 0.86, s)))
-        if i % 2 == 0 or i == 3:
-            limbs.append((5.4 + rnd.uniform(-0.5, 0.6), (math.cos(a) * r * 0.75, y - 1.4, math.sin(a) * r * 0.75), 0.36))
-    for i in range(3):  # and a crown on top
-        a, r = turn + 0.6 + i * 2.1 + rnd.uniform(-0.3, 0.3), rnd.uniform(1.6, 2.5)
-        s = rnd.uniform(2.5, 3.1)
-        lobes.append(((math.cos(a) * r, rnd.uniform(14.0, 15.2), math.sin(a) * r), (s, s * 0.9, s)))
-    leaves = canopy(puffs(lobes, 16, 1.5, rnd), 420, 104, 1.2, GREEN, seed, rough=0.22)
-    return dict(Leaves=leaves, Trunk=trunk(9.4, 0.72, 0.4, limbs, rnd, BARK)[0])
+    turn, clumps, limbs = rnd.uniform(0, 6.28), [((0, 19.5, 0), (5.2, 3.2, 5.2))], []
+    for i in range(6):
+        a, r = turn + i * 1.047 + rnd.uniform(-0.3, 0.3), rnd.uniform(6.6, 9.4)
+        y, s = rnd.uniform(12.2, 16.4), rnd.uniform(3.6, 4.8)
+        c = (math.cos(a) * r, y, math.sin(a) * r)
+        clumps.append((c, (s, s * 0.52, s)))
+        limbs.append((rnd.uniform(5.4, 7.6), (c[0] * 0.86, y - 0.4, c[2] * 0.86), 0.55))
+    for i in range(3):
+        a, r = turn + 0.5 + i * 2.1, rnd.uniform(3.4, 5)
+        c = (math.cos(a) * r, rnd.uniform(18, 20.4), math.sin(a) * r)
+        clumps.append((c, (3.9, 2.3, 3.9))); limbs.append((10.4, (c[0] * 0.8, c[1] - 0.6, c[2] * 0.8), 0.4))
+    wood, _ = timber(19, 1.0, 0.45, limbs, rnd, BARK, lean=1.4)
+    return dict(Leaves=foliage(clumps, 460, 1.28, seed), Trunk=wood)
+
+
+def pine(seed):
+    """Tall southern pine: a long bare trunk, then ragged shelves of needles."""
+    rnd = random.Random(seed)
+    top = rnd.uniform(35, 41)
+    clumps, limbs, a = [((0, top, 0), (2.2, 2.4, 2.2))], [], rnd.uniform(0, 6.28)
+    for i in range(10):
+        t = i / 9
+        y = top * (0.47 + 0.48 * t) + rnd.uniform(-0.6, 0.6)
+        a += 2.4 + rnd.uniform(-0.4, 0.4)
+        r = (6.6 * math.sin(math.pi * min(1, 0.32 + t * 0.62)) + 0.8) * rnd.uniform(0.75, 1.15)
+        c = (math.cos(a) * r, y + 1, math.sin(a) * r)
+        s = 4.6 - t * 1.6
+        clumps.append(((c[0] * 0.8, c[1], c[2] * 0.8), (s, s * 0.55, s))); limbs.append((y - 0.6, (c[0] * 0.95, y + 0.8, c[2] * 0.95), 0.26))
+    wood, _ = timber(top, 0.68, 0.28, limbs, rnd, BARK, lean=1.1, sides=6)
+    return dict(Leaves=foliage(clumps, 330, 1.7, seed, flat=0.8, outward=0.6, long=1.2), Trunk=wood)
 
 
 def birch(seed):
     rnd = random.Random(seed)
-    turn = rnd.uniform(0, 6.28)
-    lobes, limbs = [((0, 13.4, 0), (2.5, 5.2, 2.5))], []
-    for i in range(7):  # airy masses climbing in a spiral
-        a, t = turn + i * 2.4, i / 6
-        r, s = 2.1 * (1 - t * 0.75), 2.15 - t * 0.75 + rnd.uniform(-0.15, 0.2)
-        y = 9.0 + t * 8.8
-        lobes.append(((math.cos(a) * r, y, math.sin(a) * r), (s, s * 1.0, s)))
-        if i < 3:
-            limbs.append((y - 2.6, (math.cos(a) * r, y - 0.6, math.sin(a) * r), 0.2))
-    leaves = canopy(puffs(lobes, 12, 1.1, rnd), 380, 95, 0.95, GREEN, seed, voxel=0.24, rough=0.2, freq=0.75)
-    wood, at = trunk(12, 0.52, 0.28, limbs, rnd, (0.72, 0.72, 0.78), lean=0.7)
-    marks = []
-    for k in range(9):  # dark bark marks, hugging the trunk
-        y, a = 0.9 + k * 0.75 + rnd.uniform(-0.2, 0.2), rnd.uniform(0, 6.28)
-        r = 0.52 * (0.93 - 0.026 * y) + 0.035
-        w, h = rnd.uniform(0.45, 0.62), rnd.uniform(0.12, 0.2)
-        q = [np.array([math.cos(a + da) * r, y + dy, math.sin(a + da) * r]) + at(y / 12) * (1, 0, 1) for da, dy in ((-w, 0), (0, h), (w, 0), (0, -h))]
-        nn = np.array([[math.cos(a + da), 0, math.sin(a + da)] for da in (-w, 0, w, 0)])
-        marks.append((np.array(q), nn, np.array([(0, 1, 3), (1, 2, 3)]), np.full((4, 3), 0.27)))
-    return dict(Leaves=leaves, Trunk=join(wood, *marks))
+    clumps, limbs, a = [((0, 20.4, 0), (2.4, 2.6, 2.4))], [], rnd.uniform(0, 6.28)
+    for i in range(7):
+        t = i / 6
+        a += 2.4
+        r, y = 4.0 * (1 - t * 0.6), 9.4 + t * 9.4
+        c = (math.cos(a) * r, y, math.sin(a) * r)
+        s = 2.9 - t * 0.7
+        clumps.append((c, (s, s * 0.8, s))); limbs.append((y - 2.8, (c[0] * 0.85, y, c[2] * 0.85), 0.22))
+    wood, _ = timber(20, 0.55, 0.22, limbs, rnd, (0.62, 0.62, 0.64), lean=1.0, sides=6)
+    return dict(Leaves=foliage(clumps, 230, 1.2, seed, flat=0.3), Trunk=wood)
 
 
-def blossom(seed):
+def maple(seed):
+    """Round street tree."""
     rnd = random.Random(seed)
-    turn = rnd.uniform(0, 6.28)
-    lobes, limbs = [((0, 10.2, 0), (3.4, 2.7, 3.4))], []
-    for i in range(6):  # wide, low clouds
-        a, r = turn + i * math.pi / 3 + rnd.uniform(-0.25, 0.25), rnd.uniform(3.0, 4.2)
-        y, s = rnd.uniform(8.1, 10.2), rnd.uniform(1.9, 2.6)
-        lobes.append(((math.cos(a) * r, y, math.sin(a) * r), (s, s * 0.78, s)))
-        if i % 3 != 2:
-            limbs.append((3.6 + rnd.uniform(-0.3, 0.6), (math.cos(a) * r * 0.85, y - 0.9, math.sin(a) * r * 0.85), 0.34))
-    for i in range(2):
-        a = turn + i * 3
-        lobes.append(((math.cos(a) * 1.5, 12.1, math.sin(a) * 1.5), (2.3, 1.8, 2.3)))
-    leaves = canopy(puffs(lobes, 15, 1.25, rnd), 420, 104, 0.95, PINK, seed, voxel=0.26, rough=0.2)
-    return dict(Leaves=leaves, Trunk=trunk(8.2, 0.66, 0.34, limbs, rnd, BARK, lean=1.0)[0])
+    turn, clumps, limbs = rnd.uniform(0, 6.28), [((0, 15.6, 0), (4.0, 3.6, 4.0))], []
+    for i in range(6):
+        a, r = turn + i * 1.047 + rnd.uniform(-0.2, 0.2), rnd.uniform(3.6, 4.6)
+        y = 10.4 + (i % 2) * 2.4 + rnd.uniform(-0.4, 0.4)
+        c = (math.cos(a) * r, y, math.sin(a) * r)
+        clumps.append((c, (3.1, 2.5, 3.1))); limbs.append((6 + (i % 2) * 1.4, (c[0] * 0.8, y - 0.3, c[2] * 0.8), 0.3))
+    wood, _ = timber(14.5, 0.6, 0.3, limbs, rnd, BARK, lean=0.6, sides=6)
+    return dict(Leaves=foliage(clumps, 460, 0.92, seed, flat=0.35), Trunk=wood)
 
 
-def pine(seed):
+def spruce(seed):
+    """Dense cone of drooping boughs."""
     rnd = random.Random(seed)
-    tiers = 5
-    parts = []
-    lean = np.array([rnd.uniform(-0.3, 0.3), 0, rnd.uniform(-0.3, 0.3)])
-    for k in range(tiers):
-        t = k / (tiers - 1)
-        tips = 10 - k
-        radius = 5.4 * (1 - t) ** 0.85 + 1.55 * t
-        low, top = 3.3 + 10.2 * t ** 0.94, 3.3 + 10.2 * t ** 0.94 + 4.7 - 0.6 * t
-        turn = rnd.uniform(0, 6.28)
-        m = tips * 2
-        ang = turn + np.arange(m) * 2 * math.pi / m
-        out = np.stack([np.cos(ang), 0 * ang, np.sin(ang)], 1)
-        long = np.array([rnd.uniform(0.88, 1.12) for _ in range(tips)])
-        droop = np.array([rnd.uniform(-0.35, 0.35) for _ in range(tips)])
-        tip = np.arange(m) % 2 == 0
-        edge_r = np.where(tip, np.repeat(long, 2), 0.74) * radius
-        edge_y = np.where(tip, low + np.repeat(droop, 2) - 0.25, low + 0.75)
-        c = lean * (t * 1.4)
-        ring = lambda r, y: out * np.asarray(r).reshape(-1, 1) + np.stack([0 * ang, y + 0 * ang, 0 * ang], 1) + c
-        apex = ring(np.full(m, 0.12), top)
-        mid = ring(np.where(tip, 0.56, 0.45) * radius, low + (top - low) * np.where(tip, 0.40, 0.34))  # sweeps in, then out
-        edge = ring(edge_r, edge_y)
-        under = ring(np.full(m, radius * 0.25), low + 1.5)
-        V = np.concatenate([apex, mid, edge, edge, under])
-        F = []
-        for a, b in ((0, 1), (1, 2), (3, 4)):
-            for j in range(m):
-                p, q = a * m + j, a * m + (j + 1) % m
-                r, s = b * m + j, b * m + (j + 1) % m
-                if a == 0:
-                    F += [(p, s, r)]
-                elif (j % 2 == 0):  # the ridge runs out to each tip
-                    F += [(p, s, r), (p, q, s)]
-                else:
-                    F += [(p, q, r), (q, s, r)]
-        F = np.array(F)
-        slope = unit(out * 0.8 + np.array([0, 0.62, 0]))
-        side = np.stack([-out[:, 2], 0 * ang, out[:, 0]], 1)
-        N = np.concatenate([slope, slope, unit(slope + np.array([0, 0.15, 0])), unit(out * 0.35 - np.array([0, 1, 0]))[:], unit(out * 0.2 - np.array([0, 1, 0]))])
-        top_c = lambda v: mix(GREEN[0], GREEN[1], v)
-        s0 = 0.16 + 0.12 * t
-        C = np.concatenate([top_c(np.full(m, 0.9 if k == tiers - 1 else s0)), top_c(np.where(tip, 0.62, 0.42) + 0.16 * t), top_c(np.where(tip, 1.0, 0.55) + 0.1 * t),
-                            top_c(np.full(m, 0.12)), top_c(np.full(m, 0.0))])
-        parts.append((V, N, F, C))
-    return dict(Leaves=join(*parts), Trunk=trunk(6, 0.7, 0.5, [], rnd, BARK, lean=0.1)[0])
+    top, V, N, F, K = 25.0, [], [], [], []
+    turn = 0.0
+    for k in range(9):
+        t = k / 8
+        y, r, n = 3.0 + 18.8 * t ** 0.93, 6.4 * (1 - t) ** 0.86 + 1.1, 9 - k // 2
+        turn += 0.5
+        for j in range(n):
+            a = turn + j * 2 * math.pi / n + rnd.uniform(-0.14, 0.14)
+            e = np.array([math.cos(a), 0, math.sin(a)]); side = np.array([-e[2], 0, e[0]])
+            reach, w = r * rnd.uniform(0.82, 1.15), 0.52 * (r * 6.28 / n)
+            root, tip = np.array([0, y + 2.6 - t * 0.7, 0]) + e * 0.2, e * reach + np.array([0, y - rnd.uniform(0.2, 0.9), 0])
+            mid = root * 0.42 + tip * 0.58 + np.array([0, -0.15, 0])
+            o = len(V)
+            V += [root, mid + side * w - (0, 0.45, 0), tip, mid - side * w - (0, 0.45, 0), mid + (0, 0.35, 0), mid - (0, 1.0, 0)]
+            up = unit(e * 0.75 + np.array([0, 0.75, 0]))
+            N += [up, unit(up + side * 0.5), up, unit(up - side * 0.5), up, unit(e * 0.3 - np.array([0, 1, 0]))]
+            s = rnd.uniform(-0.08, 0.1) + 0.12 * t
+            K += [0.12 + s, 0.42 + s, 0.95 + s, 0.42 + s, 0.6 + s, 0.0]
+            for q in ((o, o + 4, o + 1), (o + 4, o + 2, o + 1), (o, o + 3, o + 4), (o + 4, o + 3, o + 2), (o + 5, o + 1, o + 2), (o + 5, o + 2, o + 3)):
+                A = [V[x] for x in q]
+                want = up if o + 5 not in q else -up
+                F.append(q if np.dot(np.cross(A[1] - A[0], A[2] - A[0]), want) > 0 else (q[0], q[2], q[1]))
+    o = len(V)
+    for j in range(5):
+        a = j * 1.2566
+        V.append(np.array([math.cos(a) * 0.7, top - 3.4, math.sin(a) * 0.7])); N.append(unit(np.array([math.cos(a), 0.5, math.sin(a)]))); K.append(0.5)
+    V.append(np.array([0, top, 0])); N.append(np.array([0, 1.0, 0])); K.append(1)
+    F += [(o + j, o + 5, o + (j + 1) % 5) for j in range(5)]
+    wood, _ = timber(12, 0.75, 0.4, [], rnd, BARK, lean=0.1, sides=6)
+    return dict(Leaves=(np.array(V), np.array(N), np.array(F), mix(*LEAFY, np.clip(np.array(K), 0, 1))), Trunk=wood)
 
 
 # small things ----------------------------------------------------------------------------------------
@@ -480,20 +521,21 @@ def rock(seed):
 
 PLANTS = {  # template name -> (kind, builder)
     "OakA": ("TreeOak", lambda: oak(11)), "OakB": ("TreeOak", lambda: oak(24)), "OakC": ("TreeOak", lambda: oak(37)),
-    "BirchA": ("TreeBirch", lambda: birch(5)), "BirchB": ("TreeBirch", lambda: birch(18)), "BirchC": ("TreeBirch", lambda: birch(42)),
-    "BlossomA": ("TreeBlossom", lambda: blossom(3)), "BlossomB": ("TreeBlossom", lambda: blossom(16)), "BlossomC": ("TreeBlossom", lambda: blossom(29)),
     "PineA": ("TreePine", lambda: pine(7)), "PineB": ("TreePine", lambda: pine(21)), "PineC": ("TreePine", lambda: pine(33)),
+    "BirchA": ("TreeBirch", lambda: birch(5)), "BirchB": ("TreeBirch", lambda: birch(18)),
+    "MapleA": ("TreeMaple", lambda: maple(3)), "MapleB": ("TreeMaple", lambda: maple(16)),
+    "SpruceA": ("TreeSpruce", lambda: spruce(4)), "SpruceB": ("TreeSpruce", lambda: spruce(19)),
     "BushA": ("Bush", lambda: bush(2)), "BushB": ("Bush", lambda: bush(9)), "BushC": ("Bush", lambda: bush(14)),
     "Hedge": ("Hedge", lambda: hedge(6)), "Flowers": ("Flowers", lambda: flowers(4)),
     "Grass": ("Grass", lambda: grass(8, False)), "TallGrass": ("Grass", lambda: grass(12, True)),
     "RockA": ("Rock", lambda: rock(1)), "RockB": ("Rock", lambda: rock(5)),
 }
-COLOURS = {  # template name -> part -> colour; anything missing uses the kind's
-    "TreeOak": dict(Leaves="#7CC458", Trunk="#8A6244"), "TreeBirch": dict(Leaves="#A3D35F", Trunk="#EFE8DA"),
-    "TreeBlossom": dict(Leaves="#FFC3D6", Trunk="#7A5448"), "TreePine": dict(Leaves="#58AD6B", Trunk="#7D573C"),
-    "Bush": dict(Leaves="#79C25C"), "Hedge": dict(Leaves="#66B45A"), "Flowers": dict(Leaves="#77BE58", Petals="#FFF4F6"),
-    "Grass": dict(Leaves="#9AD465"), "Rock": dict(Stone="#B4B8BE"),
-    "OakB": dict(Leaves="#8ACA55"), "OakC": dict(Leaves="#6DBB5A"), "BirchB": dict(Leaves="#B3D65C"), "BirchC": dict(Leaves="#96CE66"),
-    "BlossomB": dict(Leaves="#FFB3CC"), "BlossomC": dict(Leaves="#FFD6E2"), "PineB": dict(Leaves="#4FA36A"), "PineC": dict(Leaves="#66B468"),
-    "BushB": dict(Leaves="#8BCB5B"), "BushC": dict(Leaves="#69B65C"),
+COLOURS = {  # template name -> part -> colour; anything missing uses the kind's. Dull, natural greens.
+    "TreeOak": dict(Leaves="#7E9A5C", Trunk="#7A6654"), "TreePine": dict(Leaves="#6F9068", Trunk="#8A6A54"),
+    "TreeBirch": dict(Leaves="#A3AE62", Trunk="#D9D3C6"), "TreeMaple": dict(Leaves="#B9824A", Trunk="#6E5C4E"),
+    "TreeSpruce": dict(Leaves="#5F8468", Trunk="#6B5444"),
+    "Bush": dict(Leaves="#5F8052"), "Hedge": dict(Leaves="#557A4E"), "Flowers": dict(Leaves="#6F9A58", Petals="#FFF4F6"),
+    "Grass": dict(Leaves="#8E9C62"), "Rock": dict(Stone="#A3A39E"),
+    "OakB": dict(Leaves="#8B9E5A"), "OakC": dict(Leaves="#73925C"), "BirchB": dict(Leaves="#B5AE5E"), "MapleB": dict(Leaves="#A86A3E"),
+    "PineB": dict(Leaves="#64885F"), "PineC": dict(Leaves="#7A966A"), "BushB": dict(Leaves="#6B8955"), "BushC": dict(Leaves="#56774F"),
 }

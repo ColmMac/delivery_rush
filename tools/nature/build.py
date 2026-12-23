@@ -118,9 +118,9 @@ def render(path, built):
     cols = 6
     spots = {}
     for k, n in enumerate(big):
-        spots[n] = ((k % cols) * 14.5, (k // cols) * 21)
+        spots[n] = ((k % cols) * 26, (k // cols) * 48)
     rows = math.ceil(len(big) / cols)
-    x, z = -5, rows * 21 - 8 if big else 0
+    x, z = -5, rows * 48 - 22 if big else 0
     for n in small:
         w = 11 if n == "Hedge" else 5.6 if n.startswith("Bush") else 4.6
         spots[n] = (x + w / 2, z); x += w
@@ -145,7 +145,7 @@ def render(path, built):
     if not big:
         x0, x1 = P[:, 0].min() - 3.5, P[:, 0].max() + 3
     tilt = math.radians(float(opt("--tilt", "72")))
-    tall = 19 if big else 3
+    tall = 42 if big else 3
     depth = P[:, 1].max() - P[:, 1].min()
     cam = bpy.data.cameras.new("cam"); cam.type, cam.ortho_scale, cam.clip_end = "ORTHO", x1 - x0, 2000
     co = bpy.data.objects.new("cam", cam)

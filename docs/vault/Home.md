@@ -14,6 +14,7 @@ A Roblox driving game. Open the courier app, pick a job, collect, race the clock
 - [[Vision]]: what the game should feel like, and for whom
 - [[Driving]] and [[Car physics]]: easy drifts, and crashes that stay on the ground
 - [[Garage]]: buy, tune and style cars on a turntable. [[Parts and stages]], [[Body kits and looks]]
+- [[Car look]]: the reference pictures the cars are built from
 - [[Daily rewards]]: the eight-day calendar
 - [[Jobs]], [[Economy]], [[Events and raiders]], [[Progress]], [[Depot]]
 - [[Shop and fairness]]: what may be sold, and what never will be
@@ -21,7 +22,8 @@ A Roblox driving game. Open the courier app, pick a job, collect, race the clock
 
 ## The world
 
-- [[Map]]: the town, the motorway and what lies outside it
+- [[Map]]: the town, the ring road and what lies outside it
+- [[Map look]]: the reference pictures the world is built from
 - [[Speedway]]: the race track and its time trial
 - [[Traffic and street life]], [[Day and night]], [[Sound and music]]
 

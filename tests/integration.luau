@@ -1,5 +1,7 @@
 --[[ lune run tests/integration   (needs build/DeliveryRush.rbxl: rojo build -o build/DeliveryRush.rbxl)
 	Boots the real server and client from the built place and drives real deliveries end to end.
+	Driving takes most of the time, so it can be shared out: "integration drive" makes the four deliveries and stops,
+	"integration raids" makes one and is robbed, "integration rest" makes one and runs everything else.
 ]]
 local roblox = require("@lune/roblox")
 local Engine = require("./engine")
@@ -326,7 +328,8 @@ local function deliver(job)
 end
 
 print("deliveries")
-local count = tonumber(process.args[1]) or 4
+local half = process.args[1]
+local count = if half == "rest" or half == "raids" then 1 else tonumber(half) or 4
 local cash0 = Data.get(player).cash
 local total, onTime = 0, 0
 for i = 1, count do
@@ -363,20 +366,91 @@ for i = 1, count do
 	end
 	Engine.run(1)
 end
-check(
-	"prompts led through the first deliveries",
-	table.find(lessons, "follow") and table.find(lessons, "stop") and table.find(lessons, "deliver") and table.find(lessons, "nitro"),
-	table.concat(lessons, " ")
-)
-check("menu buttons appeared along the way", menu.Jobs.Visible and menu.Garage.Visible and menu.Rewards.Visible and menu.Shop.Visible)
-check("money earned", Data.get(player).cash > cash0)
-check("most deliveries on time", onTime >= count * 0.7, onTime)
-check(
-	string.format("stays upright (max tilt %.3f) and on roads (%.1f%% off), top %.0f studs/s", stats.maxRoll, stats.off / stats.samples * 100, stats.top),
-	stats.maxRoll < 0.1 and stats.off / stats.samples < 0.05
-)
+if count > 1 then -- judged over several deliveries
+	check(
+		"prompts led through the first deliveries",
+		table.find(lessons, "follow") and table.find(lessons, "stop") and table.find(lessons, "deliver") and table.find(lessons, "nitro"),
+		table.concat(lessons, " ")
+	)
+	check("menu buttons appeared along the way", menu.Jobs.Visible and menu.Garage.Visible and menu.Rewards.Visible and menu.Shop.Visible)
+	check("money earned", Data.get(player).cash > cash0)
+	check("most deliveries on time", onTime >= count * 0.7, onTime)
+	check(
+		string.format("stays upright (max tilt %.3f) and on roads (%.1f%% off), top %.0f studs/s", stats.maxRoll, stats.off / stats.samples * 100, stats.top),
+		stats.maxRoll < 0.1 and stats.off / stats.samples < 0.05
+	)
+end
 print(string.format("  average delivery %.0fs", total / count))
 check("client HUD cash matches server", Store.get("Profile").cash == Data.get(player).cash)
+
+local function raids()
+	print("raids")
+	local data = Data.get(player)
+	data.deliveries, data.xp = 10, 5000
+	Economy.pushProfile(player)
+	local outcome, taken = nil, 0
+	Raids.begin(player, 2, function(o, lost)
+		outcome, taken = o, lost
+	end)
+	Engine.run(5.5)
+	check("raiders drawn on the client", #CL("World", "Raiders").mine() == 2)
+	local robbedAfter = 0
+	while not outcome and robbedAfter < 40 do
+		Engine.run(1)
+		robbedAfter += 1
+	end
+	check(`sitting still for {robbedAfter} s costs {taken * 100}% of the pay`, outcome == "stolen" and taken == 0.9 and robbedAfter < 30, outcome)
+	outcome = nil
+	Raids.begin(player, 1, function(o, lost)
+		outcome, taken = o, lost
+	end)
+	local most = 0
+	for _ = 1, 60 do
+		Engine.run(0.5)
+		most = math.max(most, #CL("World", "Raiders").mine())
+		if outcome then
+			break
+		end
+	end
+	check("a second car joins in when you stop", most == 2, most)
+	outcome = nil
+	-- run away along the ring road
+	local JG = S("JobGenerator")
+	Engine.run(1)
+	local escapes, trials = 0, tonumber(process.env.RAIDS) -- RAIDS=5 measures the escape rate
+	for _ = 1, trials or 3 do -- the bot is a clumsy driver, so normally it gets three tries
+		outcome = nil
+		Engine.run(1)
+		Navigator.setOverride({ x = 700, z = -700, name = "x", color = Engine.roblox.Color3.new(1, 1, 1), radius = 20 })
+		Raids.begin(player, 1, function(o)
+			outcome = o
+		end)
+		local laps = { { 700, 700 }, { -700, 700 }, { -700, -700 }, { 700, -700 } }
+		local lap = 1
+		drive(60, function()
+			if not Navigator.target then
+				local c = laps[lap % 4 + 1]
+				lap += 1
+				Navigator.setOverride({ x = c[1], z = c[2], name = "x", color = Engine.roblox.Color3.new(1, 1, 1), radius = 20 })
+			end
+			return outcome ~= nil
+		end)
+		Navigator.setOverride(nil)
+		escapes += if outcome == "escaped" then 1 else 0
+		if escapes > 0 and not trials then
+			break
+		end
+	end
+	check(`driving hard shakes them off ({escapes} of {trials or "up to 3"})`, escapes >= (trials or 1) * 0.6, outcome)
+end
+
+if half == "raids" then
+	raids()
+end
+if half == "drive" or half == "raids" then
+	print(`{passed} passed, {failed} failed`)
+	process.exit(if failed == 0 then 0 else 1)
+end
 
 print("job list")
 do
@@ -696,7 +770,7 @@ do
 	for _, d in player.PlayerGui.Map.Window.World:GetChildren() do
 		names += if d.ClassName == "TextLabel" then 1 else 0
 	end
-	check("full map with its districts", player.PlayerGui.Map.Enabled and names == 8, names)
+	check("full map with its districts", player.PlayerGui.Map.Enabled and names == #serverEnv.require(Shared.CityData).Districts, names)
 	Map.close()
 	Engine.run(0.3)
 	check("closes again", not player.PlayerGui.Map.Enabled and player.PlayerGui.Minimap.Enabled)
@@ -862,63 +936,11 @@ do
 	Engine.run(1)
 end
 
-print("raids")
 data.deliveries, data.xp = 10, 5000
 Economy.pushProfile(player)
-local outcome, taken = nil, 0
-Raids.begin(player, 2, function(o, lost)
-	outcome, taken = o, lost
-end)
-Engine.run(5.5)
-check("raiders drawn on the client", #CL("World", "Raiders").mine() == 2)
-local robbedAfter = 0
-while not outcome and robbedAfter < 40 do
-	Engine.run(1)
-	robbedAfter += 1
+if not half then
+	raids()
 end
-check(`sitting still for {robbedAfter} s costs {taken * 100}% of the pay`, outcome == "stolen" and taken == 0.9 and robbedAfter < 30, outcome)
-outcome = nil
-Raids.begin(player, 1, function(o, lost)
-	outcome, taken = o, lost
-end)
-local most = 0
-for _ = 1, 60 do
-	Engine.run(0.5)
-	most = math.max(most, #CL("World", "Raiders").mine())
-	if outcome then
-		break
-	end
-end
-check("a second car joins in when you stop", most == 2, most)
-outcome = nil
--- run away along the ring road
-local JG = S("JobGenerator")
-Engine.run(1)
-local escapes, trials = 0, tonumber(process.env.RAIDS) -- RAIDS=5 measures the escape rate
-for _ = 1, trials or 3 do -- the bot is a clumsy driver, so normally it gets three tries
-	outcome = nil
-	Engine.run(1)
-	Navigator.setOverride({ x = 700, z = -700, name = "x", color = Engine.roblox.Color3.new(1, 1, 1), radius = 20 })
-	Raids.begin(player, 1, function(o)
-		outcome = o
-	end)
-	local laps = { { 700, 700 }, { -700, 700 }, { -700, -700 }, { 700, -700 } }
-	local lap = 1
-	drive(60, function()
-		if not Navigator.target then
-			local c = laps[lap % 4 + 1]
-			lap += 1
-			Navigator.setOverride({ x = c[1], z = c[2], name = "x", color = Engine.roblox.Color3.new(1, 1, 1), radius = 20 })
-		end
-		return outcome ~= nil
-	end)
-	Navigator.setOverride(nil)
-	escapes += if outcome == "escaped" then 1 else 0
-	if escapes > 0 and not trials then
-		break
-	end
-end
-check(`driving hard shakes them off ({escapes} of {trials or "up to 3"})`, escapes >= (trials or 1) * 0.6, outcome)
 
 print("events")
 Events.begin("CrateDrop")

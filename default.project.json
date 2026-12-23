@@ -54,40 +54,40 @@
       "$properties": {
         "StreamingEnabled": true,
         "StreamingMinRadius": 384,
-        "StreamingTargetRadius": 1200,
+        "StreamingTargetRadius": 1000,
         "FallenPartsDestroyHeight": -200,
         "Gravity": 196.2
       },
       "City": { "$path": "assets/roblox/City.rbxm" },
       "Terrain": {
-        "$className": "Terrain",
-        "Clouds": { "$className": "Clouds", "$properties": { "Cover": 0.55, "Density": 0.45, "Color": [1, 0.98, 0.95] } }
+        "$path": "assets/roblox/Terrain.rbxm",
+        "Clouds": { "$className": "Clouds", "$properties": { "Cover": 0.68, "Density": 0.5, "Color": [0.93, 0.95, 1] } }
       }
     },
     "Lighting": {
       "$properties": {
         "ClockTime": 14.9,
         "GeographicLatitude": 38,
-        "Brightness": 2.8,
-        "ExposureCompensation": 0.05,
-        "Ambient": [0.38, 0.4, 0.46],
-        "OutdoorAmbient": [0.5, 0.53, 0.6],
-        "ColorShift_Top": [0.14, 0.09, 0.02],
-        "EnvironmentDiffuseScale": 0.75,
+        "Brightness": 2.6,
+        "ExposureCompensation": 0.1,
+        "Ambient": [0.38, 0.38, 0.39],
+        "OutdoorAmbient": [0.52, 0.52, 0.53],
+        "ColorShift_Top": [0.1, 0.06, 0.01],
+        "EnvironmentDiffuseScale": 0.4,
         "EnvironmentSpecularScale": 0.75,
         "GlobalShadows": true,
         "Technology": { "Enum": 5 },
         "LightingStyle": "Realistic",
         "PrioritizeLightingQuality": true,
-        "ShadowSoftness": 0.2
+        "ShadowSoftness": 0.35
       },
       "Atmosphere": {
         "$className": "Atmosphere",
-        "$properties": { "Density": 0.25, "Offset": 0.15, "Color": [0.79, 0.87, 0.95], "Decay": [0.96, 0.86, 0.74], "Glare": 0.2, "Haze": 1 }
+        "$properties": { "Density": 0.3, "Offset": 0.1, "Color": [0.8, 0.82, 0.83], "Decay": [0.84, 0.76, 0.68], "Glare": 0.25, "Haze": 1.7 }
       },
       "Sky": { "$className": "Sky", "$properties": { "SunAngularSize": 14, "CelestialBodiesShown": true } },
       "Bloom": { "$className": "BloomEffect", "$properties": { "Intensity": 0.3, "Size": 24, "Threshold": 1.8 } },
-      "Grade": { "$className": "ColorCorrectionEffect", "$properties": { "Saturation": 0.1, "Contrast": 0.08, "TintColor": [1, 0.985, 0.96] } },
+      "Grade": { "$className": "ColorCorrectionEffect", "$properties": { "Saturation": -0.02, "Contrast": 0.1, "TintColor": [1, 0.985, 0.965] } },
       "SunRays": { "$className": "SunRaysEffect", "$properties": { "Intensity": 0.06, "Spread": 0.7 } }
     },
     "TextChatService": { "$properties": { "ChatVersion": "TextChatService" } },

@@ -1,4 +1,5 @@
-"""Wheels: one tyre shape and a handful of rims, all a unit wide so the game can scale them to any car."""
+"""Wheels: one tyre shape and a handful of rims, all a unit wide so the game can scale them to any car.
+Rims are bright and open, with the dark of the tyre well showing through."""
 import math
 import numpy as np
 from shape import Car, tidy
@@ -42,20 +43,24 @@ def spoke(c, th, r0, r1, w0, w1, x0, x1, depth=0.12, twist=0.0):
 def rim(style):
     c = Car()
     R = 0.34
-    def lip(depth=0.12):
-        c.lathe("Rim", [(R - 0.045, 0.40 - depth), (R - 0.035, 0.42), (R, 0.45), (R + 0.005, 0.42)][::-1], (0, 0, 0), "x", SEG)
+    def lip(depth=0.12):  # flat outer ring with a step inside it
+        c.lathe("Rim", [(R - 0.05, 0.40 - depth), (R - 0.045, 0.39), (R - 0.045, 0.39), (R - 0.03, 0.43), (R - 0.03, 0.43), (R + 0.004, 0.45), (R + 0.004, 0.45), (R + 0.006, 0.42)][::-1], (0, 0, 0), "x", SEG)
     def hub(r, x, dome=0.04):
         c.lathe("Rim", [(r, x - 0.12), (r, x), (r * 0.6, x + dome), (0.001, x + dome)][::-1], (0, 0, 0), "x", 12)
     k = 2 * math.pi
-    if style == "Steel":       # pressed steel with a chrome cap
+    if style == "Steel":       # pressed steel: ten slots round a chrome cap
         lip()
-        c.lathe("Rim", [(R - 0.03, 0.32), (0.24, 0.26), (0.17, 0.34), (0.11, 0.33)][::-1], (0, 0, 0), "x", SEG)
-        hub(0.12, 0.34, 0.08)
-    elif style == "Five":      # clean five-spoke
+        for i in range(10):
+            spoke(c, k * (i + 0.5) / 10, 0.2, R - 0.03, 0.075, 0.12, 0.33, 0.37)
+        c.lathe("Rim", [(0.215, 0.24), (0.215, 0.33), (0.215, 0.33), (0.13, 0.36), (0.13, 0.36)][::-1], (0, 0, 0), "x", SEG)
+        hub(0.12, 0.38, 0.05)
+    elif style == "Five":      # five split spokes
         lip()
         for i in range(5):
-            spoke(c, k * i / 5, 0.05, R - 0.02, 0.13, 0.09, 0.34, 0.4)
-        hub(0.075, 0.36)
+            spoke(c, k * i / 5, 0.05, 0.19, 0.1, 0.085, 0.36, 0.385)
+            for d in (-1, 1):
+                spoke(c, k * i / 5 + d * 0.13, 0.15, R - 0.02, 0.05, 0.06, 0.37, 0.4, twist=d * 0.012)
+        hub(0.085, 0.37)
     elif style == "Multi":     # fine ten-spoke
         lip()
         for i in range(10):

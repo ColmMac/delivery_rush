@@ -4,7 +4,9 @@ local PaintConfig = require(script.Parent.PaintConfig)
 
 local StreetCars = {}
 
-local CARS = { "Hatchback", "Civet", "Fielder", "Trekka", "Civet", "Bean", "Crumpet", "SportsSedan", "Ladybird", "BlackCab", "Marlin", "Hatchback" }
+local DARK = 2 -- "Limo" windows: nobody is modelled inside, and an empty driving seat would show
+
+local CARS = { "Hatchback", "Civet", "Fielder", "PipGTi", "Civet", "Bean", "Crumpet", "SportsSedan", "Ladybird", "BlackCab", "Marlin", "Hatchback" }
 local VANS = { "DeliveryVan", "Wanderer", "DeliveryVan", "Mule" }
 
 function StreetCars.pick(seed: number, van: boolean?): (string, { [string]: string | number })
@@ -12,11 +14,11 @@ function StreetCars.pick(seed: number, van: boolean?): (string, { [string]: stri
 	local list = if van then VANS else CARS
 	local id = list[rng:NextInteger(1, #list)]
 	if id == "BlackCab" then
-		return id, {}
+		return id, { tint = DARK }
 	elseif id == "DeliveryVan" and rng:NextNumber() < 0.6 then
-		return id, {} -- white van, naturally
+		return id, { tint = DARK } -- white van, naturally
 	end
-	return id, { paint = PaintConfig[rng:NextInteger(1, #PaintConfig)].color:ToHex() }
+	return id, { paint = PaintConfig[rng:NextInteger(1, #PaintConfig)].color:ToHex(), tint = DARK }
 end
 
 return StreetCars

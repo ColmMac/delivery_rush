@@ -35,10 +35,10 @@ rojo serve
 - **Cars:** 29 to earn, from the free Pip to the £184,000 Eclipse LM, plus two optional gamepass cars. Six parts for each, in three stages with their own models.
 - **Style:** any paint colour, four finishes, second colour, wheel designs and colours, window tint, underglow, body kits and hats. Trying a look is free; you pay when you fit it.
 - **Drifting:** hold A or D at speed, or tap Space while steering. Taps and slight turns grip. A long drift gives a boost when you straighten up.
-- **World:** a central town, a motorway ring, docks, a factory, farmland, and a speedway with a weekly time trial.
+- **World:** Pinebrook, a small country town with hills, a river and woods round it, a motorway ring, docks, a factory, farmland, and a speedway with a weekly time trial.
 - **Events:** AI raiders who chase you for your parcel, rush hour, surge pricing, supply drops, rain, traffic with near-miss nitro, and a big order the whole server fills together.
 - **Reasons to return:** an eight-day calendar that waits for you and ends in a free car, a five-stamp weekly shift card, quests that pay out even if you forget to collect them, playtime rewards and +10% pay while a friend is in town.
-- **Progress:** free 28-day seasons, ranks for every kind of delivery, a town book of 119 front doors with a daily regular who tips 50%, and titles worn over your head. Nothing in it costs Robux.
+- **Progress:** free 28-day seasons, ranks for every kind of delivery, a town book of 112 front doors with a daily regular who tips 50%, and titles worn over your head. Nothing in it costs Robux.
 - **Depot:** from level 5, hire couriers who earn a small income. The long-term use for cash.
 - **Shop:** gamepasses and products, all hidden until you add their IDs.
 
@@ -49,7 +49,7 @@ rojo serve
 | `src/shared` | Configuration and shared rules. Balance lives in the `*Config.luau` files |
 | `src/server` | Money, jobs, vehicles, saving, raids, events, purchases, analytics funnels |
 | `src/client` | Opening cutscene, play-to-learn prompts, driving, camera, navigation, UI, traffic, sound |
-| `assets/roblox` | Models used by the game: the town in native Roblox parts, cars and plants as compressed meshes |
+| `assets/roblox` | Models used by the game: the town in native Roblox parts, the land as Roblox terrain, cars and plants as compressed meshes |
 | `assets/blender`, `assets/fbx` | Blender sources and FBX exports of the first, blocky version (no longer used for cars and plants) |
 | `assets/audio` | Original sound effects, ready to upload |
 | `docs/vault` | Obsidian vault about the design, the world and the project. `lune run tools/vault` refreshes its tables |
@@ -59,17 +59,17 @@ rojo serve
 `CityData.luau`, `VehicleGeometry.luau` and everything in `assets/` are generated. Edit `tools/`, then rebuild:
 
 ```bash
-python3 tools/assets/build_data.py && lune run tools/assets/bake && rojo build -o build/DeliveryRush.rbxl
+bash tools/assets/build.sh
 ```
 
 Cars and plants are shaped in Blender 5.x (no window needed), then packed:
 
 ```bash
-blender -b --factory-startup -P tools/cars/build.py -- --out build/cars && lune run tools/cars/bake
+BLENDER=/path/to/blender bash tools/cars/build.sh
 blender -b --factory-startup -P tools/nature/build.py -- --out build/nature && lune run tools/nature/bake
 ```
 
-Add `--sheet picture.png` to either Blender command to see the result.
+Add `--sheet picture.png` to the plant command to see the result. `tools/cars/live.py` shows cars in a Blender that is already open.
 
 The interface icons are modelled in Blender too, and rendered at 256 px:
 

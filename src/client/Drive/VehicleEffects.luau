@@ -13,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local SoundConfig = require(Shared.SoundConfig)
 local VehicleConfig = require(Shared.VehicleConfig)
+local KitFits = require(Shared.KitFits)
 local VehicleGeometry = require(Shared.VehicleGeometry)
 
 local Audio = require(script.Parent.Parent.Audio)
@@ -374,7 +375,9 @@ local function animate(rig: Rig, dt: number, cameraPosition: Vector3): boolean
 	return true
 end
 
--- drivers behind opaque windows ---------------------------------------------------------------------
+-- drivers seen through the windows -----------------------------------------------------------------
+-- Avatars come in every size. Whatever would stick out through the roof or a side window is hidden: a hat, a wide sleeve, or
+-- the whole driver if even the head does not fit.
 type Hidden = { character: Instance, parts: { any }, at: number }
 local hidden: { [Instance]: Hidden } = {} -- by car
 
@@ -403,11 +406,30 @@ local function hideDriver(rig: Rig, near: boolean)
 	local now = os.clock()
 	if not entry or now - entry.at > 1 then
 		-- hats and clothes can load in later, so look again every second
+		local g = VehicleGeometry[rig.id]
+		local pivot, roof, side = rig.model:GetPivot(), KitFits[rig.id].roof.Y, g.cabin
+		local function sticksOut(part: Instance?): boolean
+			if not part or not part:IsA("BasePart") then
+				return false
+			end
+			local cf, half = pivot:ToObjectSpace(part.CFrame), part.Size / 2
+			local right, up, look = cf.RightVector:Abs() * half.X, cf.UpVector:Abs() * half.Y, cf.LookVector:Abs() * half.Z
+			local reach = right + up + look
+			return cf.Y + reach.Y > roof - 0.05 or (cf.Y + reach.Y > g.bodyTop and math.abs(cf.X) + reach.X > side + 0.05)
+		end
+		local head = character:FindFirstChild("Head") -- round, so only its height counts, not its corners
+		local everyone = head ~= nil and head:IsA("BasePart") and pivot:PointToObjectSpace(head.Position).Y + head.Size.Y / 2 > roof
 		local parts = {}
 		for _, object in character:GetDescendants() do
 			if object:IsA("BasePart") or object:IsA("Decal") then
-				table.insert(parts, object)
+				local accessory = object:FindFirstAncestorOfClass("Accessory")
+				if everyone or (object ~= head and object.Parent ~= head and sticksOut(if accessory then accessory:FindFirstChild("Handle") else object)) then
+					table.insert(parts, object)
+				end
 			end
+		end
+		if entry then
+			reveal(rig.model) -- something hidden a second ago may fit now
 		end
 		entry = { character = character, parts = parts, at = now }
 		hidden[rig.model] = entry

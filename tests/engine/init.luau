@@ -693,7 +693,7 @@ function Engine.indexGround(ground)
 	end
 end
 function Engine.groundY(x, z)
-	local best = -1e9
+	local best = -0.45 -- the terrain, which is this level near every road
 	for _, b in groundBoxes[cellKey(x, z)] or {} do
 		if x >= b[1] and x <= b[2] and z >= b[3] and z <= b[4] and b[5] > best then
 			local dx, dz = x - b[6], z - b[7]
@@ -1041,6 +1041,7 @@ function Engine.environment(cache)
 			end,
 		},
 		os = {
+			date = os.date,
 			clock = Engine.now,
 			time = function()
 				return math.floor(1.8e9 + clock) + (Engine.dayOffset or 0) * 86400
@@ -1088,6 +1089,10 @@ end
 
 -- place loading -----------------------------------------------------------------------------------
 local SKIP = { UniqueId = true, HistoryId = true, SourceAssetId = true }
+local readable: { [string]: { string } } = {}
+local function read(source, name)
+	return source[name]
+end
 local function import(source, parent)
 	local class = source.ClassName
 	local inst = if parent == game then (services[class] or make(class, class)) else make(class)
@@ -1096,14 +1101,19 @@ local function import(source, parent)
 	end
 	local st = raw[inst]
 	st.props.Name = source.Name
-	for name, info in propInfo(class, "Name") and propCache[class] or {} do
-		if not SKIP[name] and info.Datatype ~= "Ref" and st.props[name] == nil then
-			local ok, v = pcall(function()
-				return source[name]
-			end)
-			if ok and v ~= nil then
-				st.props[name] = v
+	local names = readable[class]
+	if not names then -- a place file stores the same properties for everything of one class, so ask only once
+		names = {}
+		for name, info in propInfo(class, "Name") and propCache[class] or {} do
+			if not SKIP[name] and info.Datatype ~= "Ref" and pcall(read, source, name) then
+				table.insert(names, name)
 			end
+		end
+		readable[class] = names
+	end
+	for _, name in names do
+		if st.props[name] == nil then
+			st.props[name] = source[name]
 		end
 	end
 	for k, v in source:GetAttributes() do

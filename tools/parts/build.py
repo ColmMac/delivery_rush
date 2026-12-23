@@ -416,26 +416,49 @@ KITS = dict(Spoiler=(spoiler, ("Lip", "Ducktail", "Street", "GT", "Swan")), Bump
             Skirts=(skirts, ("Street", "Race", "Vented")), Topper=(topper, ("Taxi", "Crown", "Party", "Propeller", "Cat", "Duck", "Halo", "Cone")))
 
 
+def outline(tris, half, zs):
+    """Height of the bodywork at each depth: the middle one of nine looks straight down, side to side."""
+    a, b, c = (tris[:, i][:, [0, 2]] for i in range(3))
+    det = (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (c[:, 0] - a[:, 0]) * (b[:, 1] - a[:, 1])
+    keep = np.abs(det) > 1e-7
+    a, b, c, det, y = a[keep], b[keep], c[keep], det[keep], tris[keep][:, :, 1]
+    out = []
+    for z in zs:
+        tops = []
+        for x in np.linspace(-half, half, 9):
+            u = ((x - a[:, 0]) * (c[:, 1] - a[:, 1]) - (c[:, 0] - a[:, 0]) * (z - a[:, 1])) / det
+            v = ((b[:, 0] - a[:, 0]) * (z - a[:, 1]) - (x - a[:, 0]) * (b[:, 1] - a[:, 1])) / det
+            hit = (u >= -1e-4) & (v >= -1e-4) & (u + v <= 1.0001)
+            if hit.any():
+                tops.append((y[hit, 0] + u[hit] * (y[hit, 1] - y[hit, 0]) + v[hit] * (y[hit, 2] - y[hit, 0])).max())
+        out.append(np.median(tops) if tops else -1.0)
+    return np.array(out)
+
+
 def fits():
     """Where the boot lid, roof and nose are on every car, measured from the finished meshes."""
     info = json.load(open(ROOT + "/build/cars/cars.json"))["cars"]
     out = {}
     for name, car in info.items():
         raw, at, found = open(f"{ROOT}/build/cars/{name}.bin", "rb").read(), 4, {}
+        corners = {}
         for _ in range(struct.unpack_from("<I", raw, 0)[0]):
             ln = raw[at]; key = raw[at + 1:at + 1 + ln].decode(); at += 1 + ln
             size = struct.unpack_from("<I", raw, at)[0]; at += 4
-            n = struct.unpack_from("<I", raw, at)[0]
+            n, faces = struct.unpack_from("<II", raw, at)
             centre, dims = np.frombuffer(raw, "<f4", 3, at + 8), np.frombuffer(raw, "<f4", 3, at + 20)
             q = np.frombuffer(raw, "<u2", n * 3, at + 32).reshape(-1, 3) / 65535 - 0.5
-            found[key] = q * dims + centre; at += size
+            found[key] = q * dims + centre
+            corners[key] = found[key][np.frombuffer(raw, "<u2", faces * 3, at + 32 + n * 9).reshape(-1, 3)]; at += size
         g = car["geometry"]
-        shell = np.concatenate([found[k] for k in ("Paint", "Accent", "Glass") if k in found])
-        mid = shell[np.abs(shell[:, 0]) < g["width"] * 0.36]
-        tail = mid[(mid[:, 2] > g["back"] - 1.7) & (mid[:, 2] < g["back"] - 0.35)]
-        roof = mid[mid[:, 1] > mid[:, 1].max() - 0.22]
+        shell = np.concatenate([corners[k] for k in ("Paint", "Accent", "Glass") if k in corners])
+        zs = np.linspace(g["front"] + 0.3, g["back"] - 0.3, 70)
+        tops = outline(shell, g["width"] * 0.27, zs)
+        roof = zs[tops > tops.max() - 0.12]
+        ends = outline(shell, g["width"] * 0.27, np.linspace(g["back"] - 1.7, g["back"] - 0.08, 16))
+        tail = np.percentile(ends[ends > 0], 88)  # up at the end of the roof on a hatchback, the tailgate on a pickup
         nose = found["Paint"][found["Paint"][:, 2] < g["front"] + 1.6]
-        out[name] = dict(tail=[round(float(np.percentile(tail[:, 1], 88)), 2), round(g["back"] - 0.75, 2)], roof=[round(float(mid[:, 1].max()), 2), round(float((roof[:, 2].min() + roof[:, 2].max()) / 2), 2)],
+        out[name] = dict(tail=[round(float(tail), 2), round(g["back"] - 0.75, 2)], roof=[round(float(tops.max()), 2), round(float((roof.min() + roof.max()) / 2), 2)],
                          nose=round(float(np.abs(nose[:, 0]).max() * 2), 2), wing=any(getattr(e, "__qualname__", "").startswith("wing.") for e in specs.CARS[name]["extras"]))
     return out
 

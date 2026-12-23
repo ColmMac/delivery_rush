@@ -16,7 +16,12 @@ tags: [project]
 | Three stages for each part, each with a model | "Unlocked in stages", and you can see what you are buying |
 | Everything can be tried on free | Players should see a look before paying |
 | Town in the middle, then motorway, docks, factory and race track | From the reference map. See [[Map]] |
+| A small country town, not a city of towers | The old map looked basic, blocky and generic. See [[Map look]] |
+| Roblox terrain for the land, parts for roads and buildings | Hills, water and grass look real; roads stay perfectly smooth |
+| Snow on roofs but not on the ground | Matches the references, and keeps the grip the same all year |
 | Daily calendar never resets | Fairer to children, and to anyone with a busy week |
 | Smooth models, drawn icons | Blocky models and emoji looked unfinished |
+| Crisp folded cars with clear glass and a full cabin | From the reference pictures. See [[Car look]] |
+| Traffic has dark windows | Nobody is inside, and an empty driver's seat looks wrong |
 | Medal times follow the car | A new player can win gold on the [[Speedway]] |
 | Crashes worked out on each player's device | Quick to react. The cost is that friends may see traffic differently |

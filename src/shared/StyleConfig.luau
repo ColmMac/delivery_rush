@@ -59,16 +59,16 @@ StyleConfig.Slots = {
 		cost = 300,
 		kind = "choice",
 		choices = {
-			{ name = "Smoke", color = Color3.fromRGB(22, 29, 40) },
-			{ name = "Limo", color = Color3.fromRGB(6, 7, 9) },
-			{ name = "Ice", color = Color3.fromRGB(120, 168, 200) },
-			{ name = "Gold", color = Color3.fromRGB(150, 108, 38) },
-			{ name = "Ember", color = Color3.fromRGB(120, 34, 30) },
-			{ name = "Violet", color = Color3.fromRGB(74, 44, 130) },
-			{ name = "Emerald", color = Color3.fromRGB(18, 92, 66) },
-			{ name = "Amber", color = Color3.fromRGB(214, 128, 20) }, -- earned, as above
-			{ name = "Neon pink", color = Color3.fromRGB(226, 48, 150) },
-			{ name = "Aqua", color = Color3.fromRGB(30, 190, 200) },
+			{ name = "Smoke", color = Color3.fromRGB(22, 29, 40), clear = 0.4 },
+			{ name = "Limo", color = Color3.fromRGB(6, 7, 9), clear = 0.1 },
+			{ name = "Ice", color = Color3.fromRGB(120, 168, 200), clear = 0.5 },
+			{ name = "Gold", color = Color3.fromRGB(150, 108, 38), clear = 0.35 },
+			{ name = "Ember", color = Color3.fromRGB(120, 34, 30), clear = 0.35 },
+			{ name = "Violet", color = Color3.fromRGB(74, 44, 130), clear = 0.35 },
+			{ name = "Emerald", color = Color3.fromRGB(18, 92, 66), clear = 0.35 },
+			{ name = "Amber", color = Color3.fromRGB(214, 128, 20), clear = 0.4 }, -- earned, as above
+			{ name = "Neon pink", color = Color3.fromRGB(226, 48, 150), clear = 0.4 },
+			{ name = "Aqua", color = Color3.fromRGB(30, 190, 200), clear = 0.4 },
 		},
 	},
 	{ key = "glow", name = "Underglow", cost = 1500, kind = "color" },
@@ -403,9 +403,12 @@ function StyleConfig.apply(model: Model, id: string, style: Style?)
 			if not item:GetAttribute("Factory") then
 				item:SetAttribute("Factory", item.Color)
 				item:SetAttribute("FactoryShine", item.Reflectance)
+				item:SetAttribute("FactoryClear", item.Transparency)
 			end
 			item.Color = paints[item.Name] or item:GetAttribute("Factory") :: Color3
-			if item.Name ~= "Glass" then
+			if item.Name == "Glass" then
+				item.Transparency = if tint then tint.clear else item:GetAttribute("FactoryClear") :: number
+			else
 				item.Material = if finish then finish.material else Enum.Material.SmoothPlastic
 				item.Reflectance = if finish then finish.reflect else item:GetAttribute("FactoryShine") :: number
 			end

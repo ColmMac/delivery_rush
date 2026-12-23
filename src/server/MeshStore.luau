@@ -139,6 +139,9 @@ end
 -- Turns contents into parts, a few at a time across all groups, and waits for them. Returns what went wrong, if anything.
 local function makeAll(group: Group, contents: { [string]: Content }, running: { count: number }, limit: number): string?
 	local left, problem = 0, nil :: string?
+	-- "Automatic" swaps in a coarse copy for anything small on screen, which smears door lines, spokes and lettering in the
+	-- garage's pictures. Only the scenery, seen by the hundred, is worth that.
+	local fidelity = if group.folder == "NatureMeshes" then Enum.RenderFidelity.Automatic else Enum.RenderFidelity.Precise
 	for key, content in contents do
 		while running.count >= limit do
 			task.wait()
@@ -147,7 +150,7 @@ local function makeAll(group: Group, contents: { [string]: Content }, running: {
 		running.count += 1
 		task.spawn(function()
 			local made, part = pcall(function()
-				return AssetService:CreateMeshPartAsync(content, { CollisionFidelity = group.wanted[key], RenderFidelity = Enum.RenderFidelity.Automatic })
+				return AssetService:CreateMeshPartAsync(content, { CollisionFidelity = group.wanted[key], RenderFidelity = fidelity })
 			end)
 			if made then
 				group.prototypes[key] = part

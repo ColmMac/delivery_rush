@@ -14,7 +14,7 @@ local function check(name, ok, info)
 	end
 	print(`  {if ok then "ok  " else "FAIL"} {name}  {if ok then "" else tostring(info or "")}`)
 end
-Engine.loadPlace("build/DeliveryRush.rbxl", true)
+Engine.loadPlace("build/DeliveryRush.rbxl", part == 1) -- only the map checks look at the scenery, and it is slow to load
 local env = Engine.environment({})
 local service, raw = Engine.service, Engine.raw
 local Shared, Server = service("ReplicatedStorage").Shared, service("ServerScriptService").Server

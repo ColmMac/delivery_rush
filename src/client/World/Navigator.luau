@@ -266,7 +266,7 @@ end
 
 function Navigator.start()
 	build()
-	rays.FilterDescendantsInstances = { Workspace:WaitForChild("City") }
+	rays.FilterDescendantsInstances = { Workspace:WaitForChild("City"), Workspace.Terrain }
 	Store.on("Delivery", function()
 		refreshRoute()
 	end)
