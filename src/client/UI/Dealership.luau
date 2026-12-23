@@ -1,7 +1,9 @@
 --!strict
 -- Showroom: compare and buy vehicles. The server re-checks price, ownership and location.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local CityData = require(Shared.CityData)
 local DeliveryConfig = require(Shared.DeliveryConfig)
 local Format = require(Shared.Format)
 local GameConfig = require(Shared.GameConfig)
@@ -222,6 +224,14 @@ function Dealership.select(id: string)
 	render()
 end
 
+-- The server only sells to somebody at the showroom, so the window closes once you have left
+local function awayFromDealer(): boolean
+	local character = Players.LocalPlayer.Character
+	local root = character and character.PrimaryPart
+	local dealer = CityData.Points.dealer
+	return root == nil or Vector2.new(root.Position.X - dealer.x, root.Position.Z - dealer.z).Magnitude > GameConfig.Dealership.BuyRadius
+end
+
 function Dealership.open()
 	Phone.close()
 	panel.Visible = true
@@ -230,6 +240,10 @@ end
 
 function Dealership.close()
 	panel.Visible = false
+end
+
+function Dealership.isOpen(): boolean
+	return panel ~= nil and panel.Visible
 end
 
 function Dealership.start()
@@ -252,11 +266,19 @@ function Dealership.start()
 	})
 	Kit.scroller({ Name = "List", Parent = panel, Position = UDim2.fromOffset(22, 62), Size = UDim2.new(0, 212, 1, -80) }, 8)
 	Kit.button(
-		{ Parent = panel, Text = "✕", Position = UDim2.new(1, -56, 0, 14), Size = UDim2.fromOffset(36, 34), BackgroundColor3 = C.raised, TextSize = 16 },
+		{ Parent = panel, Text = "×", Position = UDim2.new(1, -56, 0, 14), Size = UDim2.fromOffset(36, 34), BackgroundColor3 = C.raised, TextSize = 25 },
 		Dealership.close
 	)
 	Store.on("Profile", render)
 	Store.on("OpenDealership", Dealership.open)
+	task.spawn(function()
+		while true do
+			task.wait(0.5)
+			if panel.Visible and awayFromDealer() then
+				Dealership.close()
+			end
+		end
+	end)
 end
 
 return Dealership

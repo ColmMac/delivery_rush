@@ -23,11 +23,21 @@ local receiptHolder: Frame
 local order = 0
 
 local MOST = 3 -- on screen at once; the rest wait their turn
+local HOLD = 1.5 -- messages this fresh when a receipt opens are shown again after it
 local showing, waiting = 0, {} :: { { any } }
+local live: { [Frame]: { any } } = {} -- what each message on screen says, and when it appeared
+local reading = 0 -- receipts on screen. They cover the messages, so nothing is shown until they close
+
+local function nextWaiting()
+	while showing < MOST and reading == 0 and #waiting > 0 do
+		local after = table.remove(waiting, 1) :: { any }
+		Toasts.notice(after[1], after[2] or nil, after[3] or nil)
+	end
+end
 
 function Toasts.notice(title: string, body: string?, tone: string?)
-	if showing >= MOST then
-		if #waiting < 6 then
+	if showing >= MOST or reading > 0 then
+		if #waiting < 8 then
 			table.insert(waiting, { title, body or false, tone or false })
 		end
 		return
@@ -66,22 +76,47 @@ function Toasts.notice(title: string, body: string?, tone: string?)
 			TextTruncate = Enum.TextTruncate.AtEnd,
 		})
 	end
+	live[toast] = { title, body or false, tone or false, os.clock() }
 	local scale = Kit.new("UIScale", { Scale = 0.7, Parent = toast })
 	Kit.tween(scale, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
 	task.delay(if #waiting > 0 then 2 else 3.4, function()
+		if not live[toast] then
+			return -- put back in the queue by a receipt
+		end
 		Kit.tween(scale, 0.2, { Scale = 0 })
 		task.wait(0.2)
-		toast:Destroy()
-		showing -= 1
-		local after = table.remove(waiting, 1)
-		if after then
-			Toasts.notice(after[1], after[2] or nil, after[3] or nil)
+		if live[toast] then
+			live[toast] = nil
+			toast:Destroy()
+			showing -= 1
+			nextWaiting()
 		end
 	end)
 end
 
+-- Clears the space a receipt needs. Messages nobody has had time to read go back to the front of the queue.
+local function makeRoom()
+	local unread = {}
+	for toast, message in live do
+		if os.clock() - message[4] < HOLD then
+			table.insert(unread, { message, toast.LayoutOrder } :: { any })
+		end
+		live[toast] = nil
+		toast:Destroy()
+		showing -= 1
+	end
+	table.sort(unread, function(a, b)
+		return a[2] > b[2]
+	end)
+	for _, entry in unread do
+		table.insert(waiting, 1, entry[1])
+	end
+end
+
 local function receipt(result: any)
 	Kit.clear(receiptHolder)
+	makeRoom()
+	reading += 1
 	local payout, job = result.payout, result.job
 	local t = DeliveryConfig.Types[job.type]
 	local good = payout.onTime
@@ -220,6 +255,8 @@ local function receipt(result: any)
 			task.wait(0.25)
 			card:Destroy()
 		end
+		reading -= 1
+		nextWaiting()
 	end)
 end
 
@@ -228,11 +265,13 @@ function Toasts.start()
 	stack = Kit.new("Frame", {
 		Name = "Stack",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 148),
 		Size = UDim2.fromOffset(330, 200),
 		BackgroundTransparency = 1,
 		Parent = gui,
 	}, { Kit.list(8, false, Enum.HorizontalAlignment.Center), Kit.scale() })
+	Kit.onResize(function(f, view)
+		stack.Position = UDim2.new(0.5, 0, 0, view.centre + 170 * f + 18) -- under the delivery card and a raid
+	end)
 	receiptHolder = Kit.new("Frame", {
 		Name = "ReceiptHolder",
 		AnchorPoint = Vector2.new(0.5, 0),

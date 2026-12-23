@@ -19,6 +19,7 @@ local DriveController = require(script.Parent.Parent.Drive.DriveController)
 local Navigator = require(script.Parent.Parent.World.Navigator)
 local Net = require(script.Parent.Parent.Net)
 local Store = require(script.Parent.Parent.Store)
+local Dealership = require(script.Parent.Dealership)
 local Kit = require(script.Parent.Kit)
 local PaceMeter = require(script.Parent.PaceMeter)
 local Phone = require(script.Parent.Phone)
@@ -40,7 +41,6 @@ end
 
 function Hud.start()
 	local gui = Kit.screen("Hud", 10)
-	local top = 12 + Kit.topInset()
 
 	-- cash + level ---------------------------------------------------------------------------
 	local cash = Kit.label({ Text = "£0", Position = UDim2.fromOffset(16, 8), Size = UDim2.new(1, -32, 0, 28), TextSize = 26, Font = Kit.Black })
@@ -64,10 +64,7 @@ function Hud.start()
 		TextColor3 = C.blue,
 		TextXAlignment = Enum.TextXAlignment.Right,
 	})
-	pill(
-		{ Name = "Wallet", Position = UDim2.fromOffset(14, top), Size = UDim2.fromOffset(196, 70), Parent = gui },
-		{ cash, level, streak, boost, xpBar, Kit.scale() }
-	)
+	local wallet = pill({ Name = "Wallet", Size = UDim2.fromOffset(196, 70), Parent = gui }, { cash, level, streak, boost, xpBar, Kit.scale() })
 
 	local boostEnds = 0
 	Store.on("Rewards", function(rewards)
@@ -132,7 +129,6 @@ function Hud.start()
 	local card = pill({
 		Name = "Delivery",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, top),
 		Size = UDim2.fromOffset(410, 72),
 		Visible = false,
 		Parent = gui,
@@ -140,18 +136,17 @@ function Hud.start()
 
 	-- town event -----------------------------------------------------------------------------
 	local eventLabel = Kit.label({
-		Position = UDim2.fromOffset(14, 0),
-		Size = UDim2.new(1, -28, 1, 0),
-		TextSize = 13,
+		Position = UDim2.fromOffset(12, 0),
+		Size = UDim2.new(1, -24, 1, 0),
+		TextSize = if Kit.touch then 12 else 13,
+		TextWrapped = true,
 		RichText = true,
 		TextXAlignment = Enum.TextXAlignment.Center,
 	})
 	local eventPill = pill({
 		Name = "TownEvent",
 		AnchorPoint = Vector2.new(if Kit.touch then 1 else 0, 0),
-		-- on desktop this stays clear of Roblox's player list
-		Position = if Kit.touch then UDim2.new(1, -14, 0, top) else UDim2.fromOffset(14, top + 80),
-		Size = UDim2.fromOffset(300, 34),
+		Size = if Kit.touch then UDim2.fromOffset(228, 44) else UDim2.fromOffset(300, 34),
 		Visible = false,
 		Parent = gui,
 	}, { eventLabel, Kit.stroke(C.amber, 1.5, 0.3), Kit.scale() })
@@ -167,8 +162,7 @@ function Hud.start()
 	local shiftPill = pill({
 		Name = "Shift",
 		AnchorPoint = Vector2.new(if Kit.touch then 1 else 0, 0),
-		Position = if Kit.touch then UDim2.new(1, -14, 0, top + 32) else UDim2.fromOffset(14, top + 120),
-		Size = UDim2.fromOffset(300, 34),
+		Size = if Kit.touch then UDim2.fromOffset(228, 34) else UDim2.fromOffset(300, 34),
 		Visible = false,
 		Parent = gui,
 	}, { shiftLabel, Kit.stroke(C.accent, 1.5, 0.3), Kit.scale() })
@@ -181,7 +175,6 @@ function Hud.start()
 	local raidPill = pill({
 		Name = "Raid",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, top + 82),
 		Size = UDim2.fromOffset(330, 48),
 		Visible = false,
 		Parent = gui,
@@ -219,7 +212,6 @@ function Hud.start()
 		Size = UDim2.fromOffset(176, 90),
 		Visible = false,
 		Parent = gui,
-		Position = if Kit.touch then UDim2.new(1, -14, 1, -196) else UDim2.new(1, -14, 1, -14),
 	}, { speedText, mph, nitroBar, nitroLabel, Kit.scale() })
 
 	-- next job: accept the best offer without opening the phone --------------------------------
@@ -235,7 +227,6 @@ function Hud.start()
 	local nextCard = pill({
 		Name = "NextJob",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, top),
 		Size = UDim2.fromOffset(410, 56),
 		Visible = false,
 		Parent = gui,
@@ -282,9 +273,10 @@ function Hud.start()
 
 	-- hint -----------------------------------------------------------------------------------
 	local hint = Kit.label({
-		Position = UDim2.fromScale(0, 0),
-		Size = UDim2.fromScale(1, 1),
+		Position = UDim2.fromOffset(8, 0),
+		Size = UDim2.new(1, -16, 1, 0),
 		TextSize = if Kit.touch then 14 else 15,
+		TextWrapped = true,
 		TextScaled = false,
 		RichText = true,
 		TextXAlignment = Enum.TextXAlignment.Center,
@@ -292,10 +284,31 @@ function Hud.start()
 	local hintPill = pill({
 		Name = "Hint",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, if Kit.touch then -20 else -28),
-		Size = UDim2.fromOffset(if Kit.touch then 360 else 430, 38),
+		Size = if Kit.touch then UDim2.fromOffset(256, 50) else UDim2.fromOffset(430, 38),
 		Parent = gui,
 	}, { hint, Kit.scale() })
+
+	-- where everything goes ------------------------------------------------------------------
+	local centre = 12
+	Kit.onResize(function(f, view)
+		centre = view.centre
+		local left = view.bar + 4
+		wallet.Position = UDim2.fromOffset(14, left)
+		card.Position = UDim2.new(0.5, 0, 0, centre)
+		nextCard.Position = UDim2.new(0.5, 0, 0, centre)
+		if Kit.touch then
+			eventPill.Position = UDim2.new(1, -14, 0, 12)
+			shiftPill.Position = UDim2.new(1, -14, 0, 18 + 44 * f)
+			speedo.Position = UDim2.new(1, -14, 1, -262 * f) -- above the pedals
+			hintPill.Position = UDim2.new(0.5, -50 * f, 1, -14) -- between steering and pedals
+		else
+			-- on the left, clear of Roblox's player list
+			eventPill.Position = UDim2.fromOffset(14, left + 80 * f)
+			shiftPill.Position = UDim2.fromOffset(14, left + 122 * f)
+			speedo.Position = UDim2.new(1, -14, 1, -14)
+			hintPill.Position = UDim2.new(0.5, 0, 1, -28)
+		end
+	end)
 
 	Store.on("Delivery", function(d)
 		card.Visible = d ~= false
@@ -322,7 +335,7 @@ function Hud.start()
 		local pacing = PaceMeter.update(d, dt)
 		card.Size = UDim2.fromOffset(410, if pacing then 72 + PaceMeter.Height else 72)
 		timeBar.Visible = not pacing -- the meter says more than a draining bar
-		raidPill.Position = UDim2.new(0.5, 0, 0, top + 82 + (if pacing then PaceMeter.Height * raidScale.Scale else 0))
+		raidPill.Position = UDim2.new(0.5, 0, 0, centre + 10 + (if pacing then 72 + PaceMeter.Height else 72) * raidScale.Scale)
 		if d then
 			if d.loading then
 				distance.Text = if d.stage == "ToPickup" then "Loading…" else "Unloading…"
@@ -397,7 +410,7 @@ function Hud.start()
 		end
 
 		local ride = DriveController.ride
-		speedo.Visible = ride ~= nil
+		speedo.Visible = ride ~= nil and not Phone.isOpen()
 		if ride then
 			speedText.Text = tostring(math.floor(math.abs(DriveController.telemetry.forwardSpeed) * GameConfig.SpeedDisplayFactor + 0.5))
 			nitroFill.Size = UDim2.fromScale(DriveController.nitro, 1)
@@ -441,7 +454,7 @@ function Hud.start()
 				elseif Kit.device() == "pad" then "Press <b>Y</b> and accept a delivery"
 				else "Press <b>Q</b> and accept a delivery"
 		end
-		hintPill.Visible = text ~= ""
+		hintPill.Visible = text ~= "" and not Phone.isOpen() and not Dealership.isOpen()
 		hint.Text = text
 	end)
 

@@ -22,6 +22,7 @@ local big = false
 
 function Minimap.start()
 	local gui = Kit.screen("Minimap", 9)
+	local scale = Kit.scale()
 	local window = Kit.new("Frame", {
 		Name = "Map",
 		Size = UDim2.fromOffset(SIZE, SIZE),
@@ -29,8 +30,8 @@ function Minimap.start()
 		ClipsDescendants = true,
 		Parent = gui,
 		AnchorPoint = if Kit.touch then Vector2.zero else Vector2.new(0, 1),
-		Position = if Kit.touch then UDim2.fromOffset(14, 66 + Kit.topInset()) else UDim2.new(0, 14, 1, -14),
-	}, { Kit.corner(16), Kit.stroke(Kit.Color.bg, 4), Kit.scale() })
+		Position = UDim2.new(0, 14, 1, -14),
+	}, { Kit.corner(16), Kit.stroke(Kit.Color.bg, 4), scale })
 	local corner = { AnchorPoint = window.AnchorPoint, Position = window.Position }
 	local world =
 		Kit.new("Frame", { Name = "World", BackgroundTransparency = 1, Size = UDim2.fromOffset(EXTENT * 2 * SCALE, EXTENT * 2 * SCALE), Parent = window })
@@ -123,9 +124,8 @@ function Minimap.start()
 	local function layout()
 		local camera = Workspace.CurrentCamera
 		local view = if camera then camera.ViewportSize else Vector2.new(1280, 720)
-		local scale = window:FindFirstChildOfClass("UIScale")
 		-- fits any screen, whatever the interface scale
-		side = if big then math.min(BIG, (math.min(view.X, view.Y) - 40) / (if scale then scale.Scale else 1)) else SIZE
+		side = if big then math.min(BIG, (math.min(view.X, view.Y) - 40) / scale.Scale) else SIZE
 		window.Size = UDim2.fromOffset(side, side)
 		window.AnchorPoint = if big then Vector2.new(0.5, 0.5) else corner.AnchorPoint
 		window.Position = if big then UDim2.fromScale(0.5, 0.5) else corner.Position
@@ -145,8 +145,14 @@ function Minimap.start()
 			toggle()
 		end
 	end)
-	Kit.onResize(function()
-		task.defer(layout) -- after the window's own scale has changed
+	Kit.onResize(function(f, view)
+		if Kit.touch then
+			-- between the wallet and the steering buttons, smaller if a short screen needs it
+			local y = view.bar + 10 + 70 * f
+			corner.Position = UDim2.fromOffset(14, y)
+			scale.Scale = math.min(f, (view.height - 147 * f - 8 - y) / SIZE)
+		end
+		layout()
 	end)
 
 	RunService.RenderStepped:Connect(function()

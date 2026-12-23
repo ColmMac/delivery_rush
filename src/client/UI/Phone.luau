@@ -94,7 +94,7 @@ function Phone.start()
 	end
 	Kit.onResize(fitHeight)
 	Kit.button(
-		{ Parent = frame, Text = "✕", Position = UDim2.new(1, -52, 0, 14), Size = UDim2.fromOffset(34, 32), BackgroundColor3 = C.raised, TextSize = 15 },
+		{ Parent = frame, Text = "×", Position = UDim2.new(1, -52, 0, 14), Size = UDim2.fromOffset(34, 32), BackgroundColor3 = C.raised, TextSize = 24 },
 		Phone.close
 	)
 
@@ -178,8 +178,9 @@ function Phone.start()
 	Kit.stroke(C.accent, 2, 0.2).Parent = launcher
 	Kit.scale().Parent = launcher
 	if Kit.touch then
-		Kit.onResize(function(f)
-			launcher.Position = UDim2.fromOffset(24 + 196 * f, 12 + Kit.topInset()) -- beside the wallet, clear of both thumbs
+		Kit.onResize(function(f, view)
+			-- right of the minimap, under the delivery card and clear of both thumbs
+			launcher.Position = UDim2.fromOffset(24 + 196 * f, view.centre + 110 * f + 8)
 		end)
 	end
 	badge.Parent = launcher

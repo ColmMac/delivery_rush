@@ -14,6 +14,7 @@ local DriveController = require(script.Parent.Parent.Drive.DriveController)
 local Navigator = require(script.Parent.Parent.World.Navigator)
 local Store = require(script.Parent.Parent.Store)
 local Kit = require(script.Parent.Kit)
+local PaceMeter = require(script.Parent.PaceMeter)
 local Phone = require(script.Parent.Phone)
 local C = Kit.Color
 
@@ -46,11 +47,9 @@ end
 
 function Onboarding.start()
 	local gui = Kit.screen("Onboarding", 9)
-	local top = 12 + Kit.topInset()
 
 	local card = Kit.new("Frame", {
 		Name = "FirstShift",
-		Position = UDim2.fromOffset(14, top + 160),
 		Size = UDim2.fromOffset(236, if Kit.touch then 58 else 146),
 		BackgroundColor3 = C.bg,
 		BackgroundTransparency = 0.12,
@@ -84,7 +83,6 @@ function Onboarding.start()
 		Name = "NextCar",
 		Text = "",
 		AutoButtonColor = true,
-		Position = UDim2.fromOffset(14, top + 160),
 		Size = UDim2.fromOffset(236, 52),
 		BackgroundColor3 = C.bg,
 		BackgroundTransparency = 0.12,
@@ -110,14 +108,17 @@ function Onboarding.start()
 		TextXAlignment = Enum.TextXAlignment.Right,
 	})
 	local _, goalFill = Kit.bar({ Parent = goalPill, Position = UDim2.fromOffset(14, 35), Size = UDim2.new(1, -28, 0, 6) }, C.accent)
-	if Kit.touch then
-		Kit.onResize(function(f)
+	Kit.onResize(function(f, view)
+		if Kit.touch then
 			-- under the delivery card: the minimap and steering own the left edge
-			local at = UDim2.new(0.5, 0, 0, top + 72 * f + 8)
+			local below = UDim2.new(0.5, 0, 0, view.centre + (72 + PaceMeter.Height) * f + 8)
 			card.AnchorPoint, goalPill.AnchorPoint = Vector2.new(0.5, 0), Vector2.new(0.5, 0)
-			card.Position, goalPill.Position = at, at
-		end)
-	end
+			card.Position, goalPill.Position = below, below
+		else
+			local under = UDim2.fromOffset(14, view.bar + 4 + 164 * f) -- wallet, town event and shift come first
+			card.Position, goalPill.Position = under, under
+		end
+	end)
 
 	local ready = false
 	local function visitDealer()

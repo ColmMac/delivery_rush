@@ -222,7 +222,7 @@ function EconomyService.buy(player: Player, id: unknown): (boolean, string?)
 	-- no yields between the check above and these writes, so double-clicks cannot double-spend
 	data.cash -= stats.price
 	data.owned[stats.id] = true
-	data.equipped = stats.id
+	-- it is equipped when it is first driven: the old car is still the one outside
 	EconomyService.pushProfile(player)
 	task.spawn(DataService.save, player)
 	return true, stats.name

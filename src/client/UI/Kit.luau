@@ -119,10 +119,18 @@ function Kit.label(props: { [string]: any }): any
 	return Kit.new("TextLabel", props)
 end
 
+-- What the screen leaves free. Roblox's own buttons cover the top left corner, `bar` pixels deep.
+export type View = {
+	width: number,
+	height: number,
+	bar: number, -- first pixel below Roblox's buttons
+	centre: number, -- top of the cards in the middle, which fit beside the buttons on all but narrow screens
+}
+
 -- Panels scale with the viewport so the same layout works on phones and monitors
 -- `fit` is a panel's full height: tall panels shrink further rather than run off a short screen.
 local scaled: { { scale: UIScale, fit: number? } } = {}
-local resized: { (number) -> () } = {}
+local resized: { (number, View) -> () } = {}
 local function factor(fit: number?): number
 	local camera = Workspace.CurrentCamera
 	local size = if camera then camera.ViewportSize else Vector2.new(1280, 720)
@@ -137,10 +145,26 @@ function Kit.scale(fit: number?): any
 	return s
 end
 
--- Calls back with the current factor now and whenever the screen changes
-function Kit.onResize(callback: (number) -> ())
+local CARD = 410 -- the widest card in the middle
+local function view(f: number): View
+	local camera = Workspace.CurrentCamera
+	local size = if camera then camera.ViewportSize else Vector2.new(1280, 720)
+	local free = GuiService.TopbarInset
+	local bar = math.max(GuiService:GetGuiInset().Y, free.Height)
+	return {
+		width = size.X,
+		height = size.Y,
+		bar = bar,
+		centre = if size.X / 2 - CARD / 2 * f - 8 >= free.Min.X then 12 else bar + 6,
+	}
+end
+
+-- Calls back with the current factor and free space, now and whenever either changes.
+-- Roblox reports its top bar a moment after the game starts, so nothing may read it only once.
+function Kit.onResize(callback: (number, View) -> ())
 	table.insert(resized, callback)
-	callback(factor())
+	local f = factor()
+	callback(f, view(f))
 end
 
 function Kit.watchViewport()
@@ -148,10 +172,13 @@ function Kit.watchViewport()
 		for _, entry in scaled do
 			entry.scale.Scale = factor(entry.fit)
 		end
+		local f = factor()
+		local free = view(f)
 		for _, callback in resized do
-			callback(factor())
+			callback(f, free)
 		end
 	end
+	GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(apply)
 	local function hook()
 		local camera = Workspace.CurrentCamera
 		if camera then
@@ -161,10 +188,6 @@ function Kit.watchViewport()
 	end
 	Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(hook)
 	hook()
-end
-
-function Kit.topInset(): number
-	return GuiService:GetGuiInset().Y
 end
 
 function Kit.tween(object: Instance, seconds: number, goal: { [string]: any }, style: Enum.EasingStyle?): Tween
