@@ -1,6 +1,6 @@
 """Deterministic town layout: roads, blocks, buildings, delivery locations and the GPS road graph."""
 import random
-from dsl import Asset, PALETTE
+from dsl import Asset, PALETTE, mat_vec
 
 LINES = [-720, -480, -240, 0, 240, 480, 720]
 RING, AVENUE, STREET = 26, 26, 20          # road half widths
@@ -15,7 +15,26 @@ PLAN = ["RrPPrR",
         "RhDGHr",
         "PrHRWw",
         "rRhWWW"]
+MAP_KINDS = {"R": "Homes", "P": "Park", "H": "Shops", "O": "Offices", "W": "Industry", "D": "Dealer", "G": "Depot"}
 REMOVED = [("v", 3, 0), ("v", 5, 5), ("h", 1, 4)]   # road segments swallowed by merged blocks
+
+
+MAP_BUILDINGS = {"Houses": "House", "Restaurants": "Restaurant", "Shops": "Shop", "Offices": "Office", "Warehouses": "Warehouse", "Dealership": "Landmark"}
+
+
+def footprint(asset):
+    """Centre and size on the ground of everything solid in an asset."""
+    xs, zs = [], []
+    for p in asset.prims:
+        if p.get("collide") is False:
+            continue
+        for sx in (-.5, .5):
+            for sy in (-.5, .5):
+                for sz in (-.5, .5):
+                    c = mat_vec(p["rot"], [sx * p["size"][0], sy * p["size"][1], sz * p["size"][2]])
+                    xs.append(p["pos"][0] + c[0])
+                    zs.append(p["pos"][2] + c[2])
+    return (min(xs) + max(xs)) / 2, (min(zs) + max(zs)) / 2, max(xs) - min(xs), max(zs) - min(zs)
 
 
 def half(i):
@@ -25,7 +44,7 @@ def half(i):
 def build(lib, vehicles):
     rnd = random.Random(20260)
     g = Asset("Ground", "City")
-    placements, locations, spawns = [], [], []
+    placements, locations, spawns, blocks = [], [], [], []
     removed = {(k, a, b) for k, a, b in REMOVED}
 
     def put(name, x, z, ry=0, y=SLAB, sign=None):
@@ -153,6 +172,7 @@ def build(lib, vehicles):
             z0, z1 = LINES[r] + half(r), LINES[r2 + 1] - half(r2 + 1)
             cx, cz, W, D = (x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0
             kind = letter.upper()
+            blocks.append(dict(kind=MAP_KINDS[kind], x=cx, z=cz, w=W, d=D))
             inner = {"R": ("grass", "Grass"), "P": ("grass", "Grass"), "H": ("paving", "Pavement"), "O": ("lightgrey", "Pavement"),
                      "W": ("midgrey", "Concrete"), "D": ("lightgrey", "Pavement"), "G": ("midgrey", "Asphalt")}[kind]
             # four pavement strips, a kerb lip and the block surface
@@ -292,6 +312,7 @@ def build(lib, vehicles):
                     g.box(cx + s * iw * 0.3, SLAB - 0.05, cz, 9, 0.16, D - WALK * 2, "paving", "Pavement", name="Path")
                 if W > 300:
                     g.cyl(cx, SLAB - 0.02, cz, 74, 0.14, "sand", "Sand", name="Path")
+                    blocks.append(dict(kind="Pond", x=cx, z=cz, w=66, d=66))
                     g.cyl(cx, SLAB, cz, 66, 0.2, "water", "SmoothPlastic", collide=False, name="Pond")
                     put("Gazebo", cx - iw * 0.42, cz)
                     put("Fountain", cx + iw * 0.42, cz)
@@ -367,5 +388,16 @@ def build(lib, vehicles):
         col = max(i for i in range(7) if LINES[i] <= l["x"])
         assert (row * 7 + col + 1, row * 7 + col + 2) in edges, l
         l["edge"] = [row * 7 + col + 1, row * 7 + col + 2]
-    return dict(ground=g, placements=placements, locations=keep, spawns=spawns, nodes=nodes, edges=edges,
+    # what the in-game map draws: one footprint per building, plus the ponds
+    footprints, buildings = {}, []
+    for p in placements:
+        a = lib.get(p["asset"])
+        if a is None or a.category not in MAP_BUILDINGS:
+            continue
+        if p["asset"] not in footprints:
+            footprints[p["asset"]] = footprint(a)
+        fx, fz, w, d = footprints[p["asset"]]
+        s = -1 if p["ry"] == 180 else 1
+        buildings.append(dict(kind=MAP_BUILDINGS[a.category], x=p["x"] + fx * s, z=p["z"] + fz * s, w=w, d=d))
+    return dict(ground=g, placements=placements, locations=keep, spawns=spawns, blocks=blocks, buildings=buildings, streets=STREETS_Z, nodes=nodes, edges=edges,
                 roads=dict(lines=LINES, half=[half(i) for i in range(7)], removed=REMOVED))

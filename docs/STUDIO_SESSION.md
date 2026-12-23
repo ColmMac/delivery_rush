@@ -26,6 +26,7 @@ Do these in order. Note anything odd, and copy any red text from Output.
 - [ ] Drive hard into a building and over kerbs. It should not flip or fly.
 - [ ] **F** gets you out next to the car. **R** puts a stuck car back on the road.
 - [ ] Press **Q**, accept a job, follow the blue line, stop in the ring. The parcel loads after about a second.
+- [ ] Press **M**, then try clicking the minimap. The full map shows a solid line to this stop and dashes to the next. Scroll zooms, dragging moves, nothing draws outside the map's frame.
 - [ ] Deliver it. The receipt adds up and your cash rises.
 - [ ] Cancel a job. Then let one run late: it should pay half.
 - [ ] Go to Rush Motors and open the showroom. Buying with too little cash is refused.

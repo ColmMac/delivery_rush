@@ -125,7 +125,12 @@ local offers = cEnv.require(Client.Store).get("Offers").jobs
 Engine.task.spawn(function()
 	S("DeliveryService").accept(player, offers[1].id)
 end)
-Engine.run(4.5)
+Engine.run(1)
+UI("FullMap").open()
+Engine.run(0.5)
+shot("map")
+UI("FullMap").close()
+Engine.run(3)
 Engine.keys.W = true
 Engine.run(2)
 S("RaidService").begin(player, 2, function() end)

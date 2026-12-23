@@ -13,14 +13,20 @@ local RoadNetwork = require(Shared.RoadNetwork)
 
 local Store = require(script.Parent.Parent.Store)
 
+-- One place still to visit on the current delivery. `leg` is the drive to it from the stop before.
+export type Stop = { x: number, z: number, name: string, color: Color3, icon: string, action: string, leg: number }
 export type Target = { x: number, z: number, name: string, color: Color3, radius: number }
 
 local Navigator = {}
 Navigator.target = nil :: Target?
 Navigator.route = {} :: { RoadNetwork.Point }
 Navigator.distance = 0
+Navigator.detour = false -- true while an override such as the dealership replaces the delivery
+Navigator.stops = {} :: { Stop }
+Navigator.legs = {} :: { { RoadNetwork.Point } } -- legs[i] runs from stops[i] to stops[i + 1]
 
 local CHEVRONS, SPACING = 22, 15
+local PICKUP, DROPOFF = Color3.fromRGB(63, 156, 235), Color3.fromRGB(25, 195, 125)
 local override: Target? = nil
 local folder: Folder
 local arms: { BasePart } = {}
@@ -99,8 +105,37 @@ local function chooseTarget(): Target?
 	local location = RoadNetwork.LocationById[delivery.target]
 	return {
 		x = location.x, z = location.z, name = location.name, radius = DeliveryConfig.ZoneRadius,
-		color = if collecting then Color3.fromRGB(63, 156, 235) else Color3.fromRGB(25, 195, 125),
+		color = if collecting then PICKUP else DROPOFF,
 	}
+end
+
+-- Everything left to do on this delivery, for the maps. Tables are replaced, never edited, so readers can compare them.
+local planned = ""
+local function plan(delivery: any)
+	local key = if delivery then `{delivery.job.id}{delivery.stage}{delivery.stop}` else ""
+	if key == planned then
+		return
+	end
+	planned = key
+	local stops: { Stop }, legs = {}, {}
+	if delivery then
+		local function add(id: string, color: Color3, icon: string, action: string)
+			local l, last = RoadNetwork.LocationById[id], stops[#stops]
+			local leg = 0
+			if last then
+				legs[#stops], leg = RoadNetwork.route(last.x, last.z, l.x, l.z)
+			end
+			table.insert(stops, { x = l.x, z = l.z, name = l.name, color = color, icon = icon, action = action, leg = leg })
+		end
+		if delivery.stage == "ToPickup" then
+			add(delivery.job.pickup, PICKUP, "📦", "Collect")
+		end
+		local many = #delivery.job.dropoffs > 1
+		for i = delivery.stop, #delivery.job.dropoffs do
+			add(delivery.job.dropoffs[i], DROPOFF, if many then tostring(i) else "🏁", if many then `Drop {i}` else "Deliver")
+		end
+	end
+	Navigator.stops, Navigator.legs = stops, legs
 end
 
 local function refreshRoute()
@@ -115,6 +150,7 @@ local function refreshRoute()
 		Navigator.route, Navigator.distance = {}, 0
 	end
 	Navigator.target = target
+	Navigator.detour = override ~= nil
 end
 
 local function placeChevrons(offset: number)
@@ -153,7 +189,8 @@ end
 
 function Navigator.start()
 	build()
-	Store.on("Delivery", function()
+	Store.on("Delivery", function(delivery)
+		plan(delivery)
 		refreshRoute()
 	end)
 	local routeTimer, drawTimer = 0, 0

@@ -221,6 +221,65 @@ Engine.run(1)
 local offer = Store.get("Offers").jobs[1]
 check("accept works", remote("AcceptJob", offer.id))
 Engine.run(1)
+
+print("map")
+local FullMap, PhoneUI = CL("UI", "FullMap"), CL("UI", "Phone")
+local mapGui, miniGui = player.PlayerGui.FullMap, player.PlayerGui.Minimap
+local uis = service("UserInputService")
+local function press(code, processed)
+	Engine.fire(uis, "InputBegan", { KeyCode = Engine.roblox.Enum.KeyCode[code], UserInputType = Engine.roblox.Enum.UserInputType.Keyboard }, processed or false)
+	Engine.run(0.4)
+end
+check("map starts closed", not FullMap.isOpen() and not mapGui.Panel.Visible)
+press("M", true)
+check("typing an M in chat does not open it", not FullMap.isOpen())
+press("M")
+check("M opens the map", FullMap.isOpen() and mapGui.Panel.Visible)
+check("every stop of the job is on it", #Navigator.stops == 1 + #offer.dropoffs and #Navigator.legs == #offer.dropoffs, #Navigator.stops)
+local area = mapGui.Panel.Area
+local canvas = area.Canvas
+local function shown(name)
+	local count = 0
+	for _, c in canvas:GetChildren() do
+		if c.Name == name and c.Visible then
+			count += 1
+		end
+	end
+	return count
+end
+check("route, next leg and stops are drawn", shown("Route") >= 1 and shown("Later") >= 1 and shown("Badge") >= 2 + #Navigator.stops, `{shown("Route")} {shown("Later")} {shown("Badge")}`)
+local turned = 0
+for _, gui in { mapGui, miniGui } do
+	for _, d in gui:GetDescendants() do
+		if d:IsA("GuiObject") and d.Name ~= "Arrow" and d.Rotation ~= 0 then
+			turned += 1
+		end
+	end
+end
+check("nothing on the maps is rotated (Roblox would not clip it)", turned == 0, turned)
+-- wheel over a point a quarter of the way in: that point must stay put, and panning must stop at the edge
+Engine.raw[area].props.AbsoluteSize, Engine.raw[area].props.AbsolutePosition = Engine.roblox.Vector2.new(560, 560), Engine.roblox.Vector2.new(100, 50)
+local function under(px, pz)
+	return (px - canvas.Position.X.Offset) / canvas.Size.X.Offset, (pz - canvas.Position.Y.Offset) / canvas.Size.Y.Offset
+end
+local ux, uz = under(140, 140)
+Engine.fire(area, "InputChanged", { UserInputType = Engine.roblox.Enum.UserInputType.MouseWheel, Position = Engine.roblox.Vector3.new(240, 190, 3) })
+local vx, vz = under(140, 140)
+check("scrolling zooms at the cursor", canvas.Size.X.Offset > 1000 and math.abs(ux - vx) < 1e-3 and math.abs(uz - vz) < 1e-3, `{ux} {vx}`)
+local grab = { UserInputType = Engine.roblox.Enum.UserInputType.MouseButton1, Position = Engine.roblox.Vector3.new(200, 200, 0) }
+Engine.fire(area, "InputBegan", grab)
+Engine.fire(uis, "InputChanged", { UserInputType = Engine.roblox.Enum.UserInputType.MouseMovement, Position = Engine.roblox.Vector3.new(9000, 9000, 0) })
+check("dragging stops at the edge of town", math.abs(canvas.Position.X.Offset) < 0.01 and math.abs(canvas.Position.Y.Offset) < 0.01, canvas.Position)
+Engine.fire(uis, "InputEnded", grab)
+press("Q")
+check("opening the phone puts the map away", PhoneUI.isOpen() and not FullMap.isOpen())
+Engine.fire(miniGui.Map.Open, "Activated")
+Engine.run(0.4)
+check("pressing the minimap opens it and closes the phone", FullMap.isOpen() and not PhoneUI.isOpen())
+press("M")
+check("M closes it again", not FullMap.isOpen() and not mapGui.Panel.Visible)
+
+print("security, continued")
 check("second job refused while active", not remote("AcceptJob", offer.id))
 Engine.run(1)
 -- teleport straight to the pickup: must not load before the trip is physically possible

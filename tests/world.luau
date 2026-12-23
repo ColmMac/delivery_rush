@@ -64,6 +64,31 @@ for _, l in City.Locations do
 	assert(Engine.groundY(l.x, l.z) > -0.01 and Engine.groundY(l.x, l.z) < 0.1, l.name)
 end
 check("every stop is on tarmac", true)
+-- the in-game map is drawn from these rectangles, so they must agree with the roads
+local covered, stray = 0, 0
+local function inside(b, x, z, margin)
+	return math.abs(x - b.x) <= b.w / 2 + margin and math.abs(z - b.z) <= b.d / 2 + margin
+end
+for _, e in City.Edges do
+	local a, b = City.Nodes[e[1]], City.Nodes[e[2]]
+	for t = 0, 1, 0.1 do
+		for _, block in City.Blocks do
+			if inside(block, a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, 15) then
+				covered += 1
+			end
+		end
+	end
+end
+for _, building in City.Buildings do
+	local home = false
+	for _, block in City.Blocks do
+		home = home or inside(block, building.x, building.z, -math.max(building.w, building.d) / 2)
+	end
+	if not home then
+		stray += 1
+	end
+end
+check(`map: no block covers a road, all {#City.Buildings} buildings sit inside a block`, covered == 0 and stray == 0 and #City.Streets == #City.Lines, `{covered} covered, {stray} stray`)
 
 print("traffic")
 local jumps, off = 0, 0
