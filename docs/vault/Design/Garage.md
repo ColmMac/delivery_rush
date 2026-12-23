@@ -12,7 +12,7 @@ One full-screen menu for everything about cars. The car turns on a lit stand in 
 
 | Page | What it does |
 |---|---|
-| Change car | Every car, with price and stats. Pick one to see it on the stand, then buy or drive it |
+| Change car | Every car, with price and stats. Pick one to see it on the stand. **A bought car is driven at once.** The My cars tab lists only yours, with a Switch to this car button. The bar under the cards scrolls: drag it, use its arrows or the mouse wheel |
 | Performance | Six parts, each stock plus three stages. The part itself is shown beside the car. [[Parts and stages]] |
 | Looks | Paint, finish, wheels, windows, underglow |
 | Body kit | Spoilers, bumpers, skirts and hats. [[Body kits and looks]] |
@@ -27,5 +27,7 @@ One full-screen menu for everything about cars. The car turns on a lit stand in 
 ## Opening it
 
 **G**, or the Garage button. It appears after the first delivery. All keys are in [[Controls]].
+
+The room must stay longer than the camera distance of the biggest car, or the camera ends up behind the wall and the screen goes black.
 
 Code: `src/client/UI/Garage.luau` (menu) and `src/client/World/Workshop.luau` (room, stand and camera). The server checks every purchase in `VehicleService`.

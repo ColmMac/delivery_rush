@@ -6,10 +6,11 @@
 	steered towards the rate a real car would have at that wheel angle. The caller applies the returned
 	force and torque with a VectorForce and a Torque.
 
-	Drifting is its own mode rather than a loss of grip. Slight turns always grip: only holding the wheel hard over
-	through a long bend swings the tail out by itself. The handbrake does it at once and swings it further. A controller holds the
-	angle, so a slide never turns into a spin. Steering into the corner tightens it, countersteering opens it
-	up, and letting go of the wheel (or braking) straightens the car in about half a second.
+	Drifting is its own mode rather than a loss of grip. Turning in and keeping the wheel over swings the tail out
+	within a quarter of a second. A tap, a stick held part of the way, and weaving from side to side only turn: a turn
+	that follows one the other way is a correction, so it has to be held much longer to count as asking for a slide.
+	The handbrake swings the tail at once, and further. A controller holds the angle, so a slide never turns into a
+	spin. Letting go of the wheel, steering the other way or braking straightens the car in about half a second.
 ]]
 local Dynamics = {}
 
@@ -32,6 +33,10 @@ export type State = {
 	idle: number, -- seconds without steering into the drift
 	counter: number, -- seconds of full opposite lock while drifting
 	held: number, -- seconds the wheel has been held hard over
+	last: number, -- side last steered to
+	since: number, -- seconds since the wheel was over to that side
+	weaving: boolean, -- this turn came straight after one the other way
+	age: number, -- seconds this slide has been asked for; a young one is called off by letting go
 	wide: number, -- 0 for a slide started by steering, 1 for one opened up with the handbrake
 	airTime: number,
 	heave: number, -- eased acceleration, for squat and dive
@@ -52,14 +57,35 @@ local GRAVITY = 196.2
 Dynamics.RayTravel = 1.1 -- how far a wheel can drop below its rest position
 
 local DRIFT_MIN_SPEED, DRIFT_END_SPEED = 22, 15
-local SWING_SPEED, SWING_TIME = 52, 0.75 -- steering alone starts a slide above this speed, after this long
+local SWING_SPEED, SWING_TIME = 34, 0.2 -- steering alone starts a slide above this speed, after this long
+local WEAVE_GAP, WEAVE_TIME = 0.8, 0.6 -- a turn this soon after one the other way has to be held this long instead
 local DRIFT_ANGLE, WIDE_ANGLE = math.rad(24), math.rad(41) -- by steering alone, and with the handbrake
-local SWAP_TIME = 0.45 -- seconds of opposite lock that swing a slide over to the other side, without the handbrake
+local SWAP_TIME = 0.08 -- seconds of opposite lock that swing a slide over to the other side, with the handbrake on
+local SWING_RATE = 16 -- how quickly the tail swings out to its angle
+local COMMIT_TIME = 0.45 -- seconds until a slide carries on for a moment after the wheel is let go
 local DRIFT_TURN = 2.1 -- fastest a drift can bend the car's path, radians per second
 local DRIFT_BITE = 1.06 -- a slide turns a little tighter than the same car would with grip
 
 function Dynamics.newState(): State
-	return { steer = 0, throttle = 0, loose = 0, side = 0, drift = 0, angle = 0, idle = 0, counter = 0, held = 0, wide = 0, airTime = 0, heave = 0, lean = 0 }
+	return {
+		steer = 0,
+		throttle = 0,
+		loose = 0,
+		side = 0,
+		drift = 0,
+		angle = 0,
+		idle = 0,
+		counter = 0,
+		held = 0,
+		last = 0,
+		since = math.huge,
+		weaving = false,
+		age = 0,
+		wide = 0,
+		airTime = 0,
+		heave = 0,
+		lean = 0,
+	}
 end
 
 function Dynamics.newTelemetry(): Telemetry
@@ -82,15 +108,27 @@ end
 -- Decides whether the car is drifting, and eases it in and out. Returns true while the slide is held.
 local function updateDrift(state: State, input: Input, vf: number, planar: number, dt: number): boolean
 	local power = input.throttle > -0.1
+	local way = if math.abs(input.steer) > 0.3 then math.sign(input.steer) else 0
+	if way == 0 then
+		state.since += dt
+	else
+		if way ~= state.last then
+			state.weaving = state.last ~= 0 and state.since < WEAVE_GAP
+		elseif state.since > WEAVE_GAP then
+			state.weaving = false
+		end
+		state.last, state.since = way, 0
+	end
 	local over = math.abs(input.steer) > 0.8 and input.steer * state.steer > 0
 	state.held = if over and vf > SWING_SPEED and input.throttle > 0.3 then state.held + dt else 0
 	local yanked = input.handbrake and vf > DRIFT_MIN_SPEED and math.abs(input.steer) > 0.2 and power
 	if state.side == 0 or (state.idle >= 1 and (yanked or state.held > 0)) then
-		if yanked or state.held > SWING_TIME then
+		if yanked or state.held > (if state.weaving then WEAVE_TIME else SWING_TIME) then
 			local side = math.sign(input.steer)
 			if state.side ~= side then
 				state.wide = 0
 			end
+			state.age = 0
 			state.side, state.idle, state.counter = side, 0, 0
 		end
 	end
@@ -98,27 +136,29 @@ local function updateDrift(state: State, input: Input, vf: number, planar: numbe
 		return false
 	end
 	local lean = state.steer * state.side
+	local commit = math.min(1, state.age / COMMIT_TIME) ^ 2
 	local on = planar > DRIFT_END_SPEED and vf > 0 and power and state.idle < 1
 	if on then
-		-- hold the wheel the other way and the car swings straight into a slide on that side
-		state.counter = if lean < -0.6 and input.throttle > 0.1 then state.counter + dt else 0
-		if state.counter > (if input.handbrake then 0.08 else SWAP_TIME) then
+		-- with the handbrake on, opposite lock swings the car straight into a slide on that side; without, it catches it
+		state.counter = if input.handbrake and lean < -0.6 and input.throttle > 0.1 then state.counter + dt else 0
+		if state.counter > SWAP_TIME then
 			state.side, state.counter, state.idle = -state.side, 0, 0
 			lean = -lean
 		end
-		state.idle = if input.handbrake or (lean > 0.1 and input.throttle > 0.1) then 0 else state.idle + dt
-		on = state.idle < 0.04 + 0.18 * state.drift ^ 2 -- a dab of the wheel is only a flick
+		state.idle = if input.handbrake or (input.steer * state.side > 0.1 and input.throttle > 0.1) then 0 else state.idle + dt
+		on = state.idle < 0.01 + 0.2 * commit
 	end
 	if on then
+		state.age += dt
 		state.wide += ((if input.handbrake then 1 else 0) - state.wide) * (1 - math.exp(-(if input.handbrake then 9 else 0.9) * dt))
-		state.drift = math.min(1, state.drift + (if input.handbrake then 8 else 5) * dt)
+		state.drift = math.min(1, state.drift + 12 * dt)
 		local lock = math.clamp((lean + 1) / 2, 0, 1)
 		local goal = mix(DRIFT_ANGLE, WIDE_ANGLE, state.wide) * mix(0.35, 1, lock) * state.side
-		state.angle += (goal - state.angle) * (1 - math.exp(-6 * dt))
+		state.angle += (goal - state.angle) * (1 - math.exp(-SWING_RATE * dt))
 	else
 		state.idle = 1 -- let go: only a fresh swing of the wheel or the handbrake catches it again
-		state.angle *= math.exp(-7 * dt)
-		state.drift = math.max(0, state.drift - 2.8 * dt)
+		state.angle *= math.exp(-mix(26, 7, commit) * dt)
+		state.drift = math.max(0, state.drift - mix(4, 2.8, commit) * dt)
 		if state.drift == 0 then
 			state.side, state.angle, state.wide = 0, 0, 0
 		end
@@ -247,7 +287,7 @@ local function forces(
 			local scrub = stats.accel * 0.2 * math.min(1.3, math.abs(state.angle) / DRIFT_ANGLE) * math.min(1, planar / 40)
 			local along = (travel + forward).Unit
 			push = push:Lerp(along * (a * 0.9 - scrub) + travel:Cross(normal) * bend, w)
-			yaw = mix(yaw, bend / planar + (state.angle - slide) * 7, w)
+			yaw = mix(yaw, bend / planar + (state.angle - slide) * 9, w)
 			side = mix(side, bend, w)
 		end
 		force += push * mass * contact

@@ -23,7 +23,7 @@ local C = Kit.Color
 
 local DailyRewards = {}
 
-local GOLD = Color3.fromRGB(255, 200, 60)
+local GOLD = C.amber
 local SMALL, BIG, HEIGHT, GAP = 128, 172, 300, 10
 local gui: ScreenGui
 local stage: Frame -- everything, at the size the layout was drawn for
@@ -56,16 +56,16 @@ local function card(reward: any, day: number, x: number, r: any)
 		Parent = stage,
 		Position = UDim2.fromOffset(x, 170),
 		Size = UDim2.fromOffset(w, HEIGHT),
-		BackgroundColor3 = if reward.big then Color3.fromRGB(62, 50, 26) else Color3.fromRGB(34, 38, 52),
+		BackgroundColor3 = if reward.big then Color3.fromRGB(56, 46, 30) else C.card,
 		BackgroundTransparency = if reward.claimed then 0.45 else 0.05,
 	}, {
-		Kit.corner(20),
-		Kit.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.new(0.72, 0.72, 0.78)) }),
-		Kit.stroke(if ready or reward.big then GOLD else C.steel, if ready then 5 elseif reward.big then 3 else 1.5, if reward.claimed then 0.5 else 0),
+		Kit.corner(14),
+		Kit.shade(),
+		Kit.stroke(if ready or reward.big then GOLD else C.edge, if ready then 3 else 1, if ready then 0 elseif reward.big then 0.4 else 0.76),
 	})
 	Kit.label({
 		Parent = frame,
-		Text = `DAY {day}`,
+		Text = `Day {day}`,
 		Position = UDim2.fromOffset(14, 12),
 		Size = UDim2.fromOffset(80, 20),
 		TextSize = 17,
@@ -78,9 +78,8 @@ local function card(reward: any, day: number, x: number, r: any)
 			{
 				Kit.corner(8),
 				Kit.label({
-					Text = "BIG",
-					Outline = false,
-					TextColor3 = C.night,
+					Text = "Big",
+					TextColor3 = C.ink,
 					TextSize = 15,
 					Size = UDim2.fromScale(1, 1),
 					TextXAlignment = Enum.TextXAlignment.Center,
@@ -104,10 +103,10 @@ local function card(reward: any, day: number, x: number, r: any)
 
 	local name, line, extra = reward.name or "", "", ""
 	if reward.car then
-		name, line = VehicleConfig.ById[reward.car].name, "YOURS TO KEEP"
+		name, line = VehicleConfig.ById[reward.car].name, "Yours to keep"
 		extra = `+ {Format.money(reward.cash)}`
 	elseif reward.icon == "car" then -- already has the car
-		name, line = Format.money(reward.cash), "INSTEAD OF THE CAR"
+		name, line = Format.money(reward.cash), "Instead of the car"
 	elseif reward.cash > 0 then
 		line = Format.money(reward.cash)
 		extra = if reward.boost > 0 then `+ 2x cash, {reward.boost} min` else ""
@@ -120,7 +119,7 @@ local function card(reward: any, day: number, x: number, r: any)
 		center(frame, extra, 252, 22, 16, C.cash)
 	end
 	if reward.claimed then
-		Kit.icon(frame, "check", 0, 0, 62, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 112), ZIndex = 5 })
+		Kit.icon(frame, "@check", 0, 0, 54, { ImageColor3 = C.bright, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 112), ZIndex = 5 })
 	end
 	if ready then
 		Kit.pop(frame, 0.94, 1, 0.5)
@@ -174,9 +173,9 @@ local function render()
 			TextXAlignment = middle.TextXAlignment,
 		})
 	end
-	line(`DAILY REWARDS  ·  DAY {r.dailySlot} OF {#r.daily}`, 14, 18, C.amber)
-	line("COME BACK EVERY DAY", 38, 58, C.text)
-	line("Days 2 and 8 are the big ones. Miss a day and the calendar just waits for you.", 112, 19, C.muted)
+	line(`Day {r.dailySlot} of {#r.daily}`, 30, 18, C.amber)
+	line("Daily rewards", 54, 44, C.text)
+	line("Days 2 and 8 are the big ones. Miss a day and the calendar just waits for you.", 114, 18, C.muted)
 	local x = (stage.Size.X.Offset - total) / 2
 	for day, reward in r.daily do
 		card(reward, day, x, r)
@@ -187,11 +186,9 @@ local function render()
 		Parent = stage,
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 496),
-		Size = UDim2.fromOffset(430, 74),
-		Radius = 20,
-		Text = if r.dailyClaimable then `CLAIM DAY {r.dailySlot}` else "SEE YOU TOMORROW",
-		TextSize = 32,
-		TextColor3 = if r.dailyClaimable then C.night else C.text,
+		Size = UDim2.fromOffset(340, 58),
+		Text = if r.dailyClaimable then `Claim day {r.dailySlot}` else "See you tomorrow",
+		TextSize = 24,
 		BackgroundColor3 = if r.dailyClaimable then GOLD else C.slate,
 	}, claim)
 end
@@ -253,16 +250,11 @@ function DailyRewards.start()
 	})
 	scale = Kit.scale()
 	scale.Parent = stage
-	local shut = Kit.button({
-		Name = "Close",
+	local shut = Kit.close({
 		Parent = gui,
-		Text = "X",
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -22, 0, 22),
-		Size = UDim2.fromOffset(58, 56),
-		BackgroundColor3 = C.red,
-		TextSize = 30,
-		Radius = 16,
+		Size = UDim2.fromOffset(48, 46),
 		ZIndex = 5,
 	}, DailyRewards.close)
 	Kit.scale().Parent = shut

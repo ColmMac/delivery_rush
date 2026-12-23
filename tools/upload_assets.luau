@@ -22,7 +22,7 @@ if not log then
 	log.Parent = ServerStorage
 end
 local FOLDERS = { ServerStorage.CarMeshes, ServerStorage.NatureMeshes, ServerStorage.PartMeshes }
-local TOTAL = 1 -- the icon sheet; the meshes are added when it starts
+local TOTAL = 2 -- the two icon sheets; the meshes are added when it starts
 local DRY = true
 local started, built, uploaded, failed = os.clock(), 0, 0, 0
 
@@ -139,15 +139,18 @@ local function buildMesh(data: buffer, at: number, length: number): any
 	return mesh
 end
 
-local function icons(): boolean
-	if log:FindFirstChild("Icons") then
+local function icons(name: string, height: number, channels: number): boolean
+	if log:FindFirstChild(name) then
 		return true
 	end
 	local side = 1024
-	local data = unpackValue(game:GetService("ReplicatedStorage").Assets.Icons)
-	local pixels, at = buffer.create(side * side * 4), 0
-	for channel = 0, 3 do
-		for y = 0, side - 1 do
+	local data = unpackValue(game:GetService("ReplicatedStorage").Assets[name])
+	local pixels, at = buffer.create(side * height * 4), 0
+	if channels == 1 then
+		buffer.fill(pixels, 0, 255) -- white, and only the opacity comes from the sheet
+	end
+	for channel = 4 - channels, 3 do
+		for y = 0, height - 1 do
 			local v, out = 0, y * side * 4 + channel
 			for _ = 1, side do
 				v = (v + buffer.readu8(data, at)) % 256
@@ -158,9 +161,9 @@ local function icons(): boolean
 		end
 		task.wait()
 	end
-	local image = AssetService:CreateEditableImage({ Size = Vector2.new(side, side) })
+	local image = AssetService:CreateEditableImage({ Size = Vector2.new(side, height) })
 	image:WritePixelsBuffer(Vector2.zero, image.Size, pixels)
-	local ok = publish("Icons", image, Enum.AssetType.Image)
+	local ok = publish(name, image, Enum.AssetType.Image)
 	image:Destroy()
 	return ok
 end
@@ -195,13 +198,13 @@ return function(mode: string?): string
 	assert(os.time() - (log:GetAttribute("Busy") or 0) > 180, "An upload is already running here. Let it finish; there is no need to run this again.")
 	DRY = mode ~= "upload"
 	busy()
-	TOTAL = 1
+	TOTAL = 2
 	for _, folder in FOLDERS do
 		for _, value in folder:GetChildren() do
 			TOTAL += buffer.readu32(unpackValue(value), 0)
 		end
 	end
-	local finished = icons() and meshes()
+	local finished = icons("Icons", 1024, 4) and icons("Glyphs", 768, 1) and meshes()
 	log:SetAttribute("Busy", nil)
 	local noted = count()
 	local summary = if DRY

@@ -186,9 +186,10 @@ return {
 	PickupDistance = { 150, 1000 }, -- preferred road distance from player to pickup
 	Newcomer = { deliveries = 2, pickup = { 100, 420 }, distance = { 300, 600 } }, -- the first jobs are short hops
 
-	ZoneRadius = 17, -- studs from the kerbside stop
-	StopSpeed = 9, -- must be slower than this to load / unload
-	DwellTime = 1.0, -- seconds stationary in the zone
+	ZoneRadius = 24, -- studs from the kerbside stop
+	RollSpeed = 45, -- loading works while rolling through the ring, up to this speed
+	DwellTime = 0.6, -- seconds in the ring
+	DwellDrain = 0.5, -- how fast the loading falls back outside the ring; a shove out of it does not start it again
 
 	PickupLegPay = 0.03, -- per stud driven empty
 	LevelPayBonus = 0.02, -- per level above 1

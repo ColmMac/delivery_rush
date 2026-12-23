@@ -192,6 +192,7 @@ local RUNTIME = {
 	RemoteFunction = { "OnServerInvoke", "OnClientInvoke" },
 	MarketplaceService = { "ProcessReceipt" },
 	GuiObject = { "AbsoluteSize", "AbsolutePosition" },
+	LayerCollector = { "AbsoluteSize" },
 	ScrollingFrame = { "AbsoluteCanvasSize" },
 	ViewportFrame = { "CurrentCamera" },
 	Part = { "Shape" },
@@ -336,6 +337,8 @@ meta.__index = function(self, key)
 		return self.CFrame.Position
 	elseif key == "AbsolutePosition" and (isA(class, "GuiObject") or isA(class, "ScreenGui")) then
 		return roblox.Vector2.new(0, 0)
+	elseif key == "AbsoluteSize" and isA(class, "LayerCollector") then
+		return roblox.Vector2.new(1280, 720)
 	elseif key == "AbsoluteSize" and isA(class, "GuiObject") then -- no layout here: the offsets are near enough
 		return roblox.Vector2.new(self.Size.X.Offset, self.Size.Y.Offset)
 	elseif key == "TextBounds" then

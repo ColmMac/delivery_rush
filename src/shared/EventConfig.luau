@@ -1,15 +1,15 @@
 --!strict
 -- Things that shake up the routine: town-wide events and raider chases.
 return {
-	FirstEventAfter = 90,
-	Gap = { 150, 260 }, -- seconds between events
+	FirstEventAfter = 40,
+	Gap = { 25, 50 }, -- seconds between events
 	Town = {
-		RushHour = { weight = 3, duration = 150, title = "Rush hour!", icon = "flame", body = "Every delivery pays 50% more", payMultiplier = 1.5 },
-		Surge = { weight = 3, duration = 180, title = "Surge pricing", icon = "chart", body = "%s pickups pay double", payMultiplier = 2 },
-		Rain = { weight = 3, duration = 150, title = "Downpour", icon = "rain", body = "Slippery roads, 30% better pay", payMultiplier = 1.3, grip = 0.7 },
+		RushHour = { weight = 3, duration = 100, title = "Rush hour!", icon = "flame", body = "Every delivery pays 50% more", payMultiplier = 1.5 },
+		Surge = { weight = 3, duration = 110, title = "Surge pricing", icon = "chart", body = "%s pickups pay double", payMultiplier = 2 },
+		Rain = { weight = 2, duration = 100, title = "Downpour", icon = "rain", body = "Slippery roads, 30% better pay", payMultiplier = 1.3, grip = 0.7 },
 		CrateDrop = {
-			weight = 4,
-			duration = 120,
+			weight = 5, -- the one that is not about deliveries
+			duration = 100,
 			title = "Supply drop!",
 			icon = "gift",
 			body = "Find the crates in town!",

@@ -217,7 +217,8 @@ local function play(isSkipped: () -> boolean)
 	local title = Kit.label({
 		Name = "Title",
 		Parent = gui,
-		Text = "DELIVERY RUSH",
+		Text = "Delivery Rush",
+		Outline = true,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.36),
 		Size = UDim2.fromOffset(900, 90),
@@ -230,6 +231,7 @@ local function play(isSkipped: () -> boolean)
 		Name = "Tagline",
 		Parent = gui,
 		Text = "Your shift starts now",
+		Outline = true,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.47),
 		Size = UDim2.fromOffset(700, 34),
@@ -240,7 +242,7 @@ local function play(isSkipped: () -> boolean)
 	})
 	local outline = title:FindFirstChild("Outline") :: UIStroke
 	local outline2 = tagline:FindFirstChild("Outline") :: UIStroke
-	outline.Thickness, outline2.Thickness = 6, 3
+	outline.Thickness, outline2.Thickness = 3, 2
 	outline.Transparency, outline2.Transparency = 1, 1
 	Kit.scale().Parent = title
 	Kit.scale().Parent = tagline

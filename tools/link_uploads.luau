@@ -31,6 +31,10 @@ if process.args[1] == "prepare" then
 	if sheet and sheet ~= "0" then
 		note("Icons", sheet)
 	end
+	local glyphs = fs.readFile("src/client/UI/Icons.luau"):match("local GLYPHS_ID = (%d+)")
+	if glyphs and glyphs ~= "0" then
+		note("Glyphs", glyphs)
+	end
 	log.Parent = module.Parent
 	fs.writeFile(FILE, roblox.serializePlace(game))
 	print(`made {FILE}, {known} uploaded before`)
@@ -40,7 +44,7 @@ end
 local game = roblox.deserializePlace(fs.readFile(FILE))
 local log = game:GetService("ServerStorage"):FindFirstChild("UploadLog")
 assert(log, "no uploads noted in this file; was it saved after uploading?")
-local lines, sheet, seen = {}, nil, {}
+local lines, sheet, glyphs, seen = {}, nil, nil, {}
 for _, entry in log:GetChildren() do
 	local id = entry.Value:match("^rbxassetid://(%d+)")
 	assert(id, `bad entry {entry.Name}`)
@@ -50,6 +54,8 @@ for _, entry in log:GetChildren() do
 	seen[entry.Name] = true
 	if entry.Name == "Icons" then
 		sheet = id
+	elseif entry.Name == "Glyphs" then
+		glyphs = id
 	else
 		table.insert(lines, `\t["{entry.Name}"] = {id},`)
 	end
@@ -65,6 +71,11 @@ fs.writeFile(
 if sheet then
 	local source, count = fs.readFile("src/client/UI/Icons.luau"):gsub("local SHEET_ID = %d+", `local SHEET_ID = {sheet}`)
 	assert(count == 1, "SHEET_ID line not found")
+	fs.writeFile("src/client/UI/Icons.luau", source)
+end
+if glyphs then
+	local source, count = fs.readFile("src/client/UI/Icons.luau"):gsub("local GLYPHS_ID = %d+", `local GLYPHS_ID = {glyphs}`)
+	assert(count == 1, "GLYPHS_ID line not found")
 	fs.writeFile("src/client/UI/Icons.luau", source)
 end
 print(`linked {#lines} meshes, icon sheet {if sheet then "linked" else "missing"}`)

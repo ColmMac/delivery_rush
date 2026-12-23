@@ -12,9 +12,9 @@ tags: [design]
 | Nitro | Shift | A | NITRO |
 | Get in or out | E / F | Prompt | Prompt / Get out |
 | Reset the car | R | D-pad down | Reset |
-| Nearest job | N | D-pad right | Next job |
-| Jobs menu | Q | | Jobs |
+| Job list | N or Q | D-pad right or Y | Jobs, or Choose a job |
 | Garage | G | | Garage |
+| Rewards, progress, depot, shop | B, P, H, K | | Buttons at the top |
 | Map | M | | Tap the small map |
 | Time trial, on the [[Speedway]] line | T | | Time trial |
 

@@ -36,3 +36,28 @@ Played by script in Roblox Studio, in a copy of the game file.
 - The raiders came on the second job. Sitting still lost 35%, 65%, then 90% of the pay in about 23 seconds
 - All 24 garage parts stand on top of their stand. They used to sink by half their height, because the models are saved without a pivot
 - The opening scene with the masked man, start to finish
+
+## 23 December 2026, after the second real play
+
+**Checked in Studio**
+- Holding A at speed: 13° of slide after about 0.2 seconds, 23° after 0.3, then straight again within half a second of letting go
+- Buying the Haulster puts you in it at once. My cars and Switch to this car put you back in the Pip City
+- The Haulster shows in the garage. The camera used to sit behind the back wall
+- The scroll bar, its arrows and the mouse wheel reach the last cars
+- A parcel loaded at a steady 35 studs a second, and one was delivered while still rolling with raiders ramming the van
+- The first town event came about 40 seconds in
+
+**Not tested yet**
+- The new scroll bar and flat icons on a real phone or in a published game
+
+## 23 December 2026, new look and calmer steering
+
+**Checked in Studio**
+- Rocking between A and D at 55 to 75 studs a second: 2° of slide at most. Holding D for 0.7 seconds: 27°
+- Every screen in the new look: main screen, jobs, rewards, daily rewards, season, ranks, town book, titles, depot, shop, map, garage, cars, parts, looks, body kit, raid bar and receipt
+- Main screen, job list and parts page on a simulated iPhone 14
+- N opens the job list and takes nothing until a card is accepted
+- One arrow, beside the button it means
+
+**Not tested yet**
+- A real phone, the race clock, and a shop with things for sale in the new look

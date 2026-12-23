@@ -15,16 +15,18 @@ local B = CityData.Bounds
 MapDraw.Width, MapDraw.Depth = B.x1 - B.x0, B.z1 - B.z0
 local W, D = MapDraw.Width, MapDraw.Depth
 
-local SEA, LAND = Color3.fromRGB(58, 126, 190), Color3.fromRGB(116, 166, 98)
+local SEA, LAND = Color3.fromRGB(26, 42, 58), Color3.fromRGB(44, 52, 50)
+MapDraw.Water = SEA
 local AREAS: { [string]: Color3 } = {
 	sea = SEA,
 	river = SEA,
-	lake = Color3.fromRGB(78, 150, 212),
-	yard = Color3.fromRGB(150, 154, 164),
-	town = Color3.fromRGB(196, 200, 188),
-	field = Color3.fromRGB(202, 186, 100),
+	lake = Color3.fromRGB(32, 52, 72),
+	yard = Color3.fromRGB(58, 62, 70),
+	town = Color3.fromRGB(60, 66, 70),
+	field = Color3.fromRGB(66, 68, 50),
 }
-local ROAD, MOTORWAY, EDGE, TRACK = Color3.fromRGB(250, 178, 72), Color3.fromRGB(240, 122, 48), Color3.fromRGB(92, 78, 66), Color3.fromRGB(58, 62, 74)
+local ROAD, MOTORWAY, EDGE, TRACK = Color3.fromRGB(150, 156, 166), Color3.fromRGB(206, 210, 216), Color3.fromRGB(28, 32, 36), Color3.fromRGB(196, 92, 84)
+MapDraw.Road, MapDraw.Motorway, MapDraw.Track = ROAD, MOTORWAY, TRACK
 
 function MapDraw.place(x: number, z: number): UDim2
 	return UDim2.fromScale((x - B.x0) / W, (z - B.z0) / D)
@@ -78,7 +80,7 @@ function MapDraw.draw(world: Frame, bold: number, outline: boolean)
 	for i, p in track.points do
 		local q = track.points[i % #track.points + 1]
 		if outline then
-			MapDraw.segment(world, p.x, p.z, q.x, q.z, track.half * 2 * bold + 14, Color3.new(1, 1, 1), 2)
+			MapDraw.segment(world, p.x, p.z, q.x, q.z, track.half * 2 * bold + 14, EDGE, 2)
 		end
 		MapDraw.segment(world, p.x, p.z, q.x, q.z, track.half * 2 * bold, TRACK, 3)
 	end

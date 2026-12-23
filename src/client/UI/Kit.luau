@@ -12,31 +12,38 @@ local Icons = require(script.Parent.Icons)
 
 local Kit = {}
 
+--[[
+	One look everywhere: dark see-through panels with a hairline edge, clean white lettering without outlines, flat white
+	icons, amber for what is chosen or matters most, green for "go" and money. Other colours only carry meaning.
+]]
 Kit.Color = {
-	bg = Color3.fromRGB(33, 58, 138), -- window body
-	card = Color3.fromRGB(50, 84, 184),
-	raised = Color3.fromRGB(104, 124, 178), -- quiet or unavailable buttons
-	line = Color3.fromRGB(24, 42, 104), -- empty part of bars, slots
-	text = Color3.fromRGB(255, 255, 255),
-	muted = Color3.fromRGB(200, 217, 255),
-	ink = Color3.fromRGB(14, 20, 48), -- every outline
-	accent = Color3.fromRGB(64, 212, 78),
-	accentDark = Color3.fromRGB(38, 150, 60),
-	cash = Color3.fromRGB(140, 255, 110),
-	amber = Color3.fromRGB(255, 196, 38),
-	red = Color3.fromRGB(255, 76, 76),
-	blue = Color3.fromRGB(56, 172, 255),
-	pink = Color3.fromRGB(255, 96, 172),
-	purple = Color3.fromRGB(158, 98, 255),
-	orange = Color3.fromRGB(255, 138, 44),
-	-- the darker look of the full-screen garage, rewards and map
-	night = Color3.fromRGB(22, 24, 33),
-	slate = Color3.fromRGB(66, 72, 92),
-	steel = Color3.fromRGB(96, 104, 128),
+	bg = Color3.fromRGB(24, 27, 33), -- panels and window bodies
+	card = Color3.fromRGB(35, 39, 47),
+	raised = Color3.fromRGB(50, 56, 67), -- quiet or unavailable buttons
+	line = Color3.fromRGB(11, 13, 16), -- empty part of bars, slots
+	edge = Color3.fromRGB(176, 188, 210), -- hairline round panels, mostly see-through
+	text = Color3.fromRGB(244, 246, 250),
+	muted = Color3.fromRGB(162, 170, 184),
+	ink = Color3.fromRGB(16, 18, 22), -- lettering on amber
+	accent = Color3.fromRGB(34, 122, 85), -- go
+	accentDark = Color3.fromRGB(26, 82, 60),
+	bright = Color3.fromRGB(72, 199, 142), -- green that has to show on dark: bars, markers
+	cash = Color3.fromRGB(126, 219, 168),
+	amber = Color3.fromRGB(255, 176, 56),
+	red = Color3.fromRGB(214, 66, 70),
+	blue = Color3.fromRGB(74, 144, 226),
+	pink = Color3.fromRGB(224, 104, 158),
+	purple = Color3.fromRGB(146, 112, 226),
+	orange = Color3.fromRGB(240, 134, 52),
+	-- the full-screen garage, rewards and map
+	night = Color3.fromRGB(20, 22, 27),
+	slate = Color3.fromRGB(46, 51, 61),
+	steel = Color3.fromRGB(92, 100, 116),
 }
-Kit.Bold = Enum.Font.FredokaOne
-Kit.Black = Enum.Font.FredokaOne
-Kit.Medium = Enum.Font.FredokaOne
+Kit.Glass = 0.14 -- how see-through panels over the game are
+Kit.Bold = Enum.Font.BuilderSansBold
+Kit.Black = Enum.Font.BuilderSansExtraBold
+Kit.Medium = Enum.Font.BuilderSansMedium
 
 Kit.touch = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
 
@@ -136,26 +143,33 @@ function Kit.list(gap: number, horizontal: boolean?, align: Enum.HorizontalAlign
 	})
 end
 
--- The dark outline that keeps white lettering readable on any colour
+-- The hairline round panels, cards and quiet buttons
+function Kit.edge(transparency: number?): UIStroke
+	return Kit.stroke(Kit.Color.edge, 1, transparency or 0.76)
+end
+
+-- A soft dark outline, only for lettering that floats over the game itself
 function Kit.outline(label: Instance, thickness: number?): UIStroke
 	return Kit.new("UIStroke", {
 		Name = "Outline",
 		Color = Kit.Color.ink,
-		Thickness = thickness or 2,
+		Thickness = thickness or 1.5,
+		Transparency = 0.35,
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual,
 		LineJoinMode = Enum.LineJoinMode.Round,
 		Parent = label,
 	})
 end
 
--- Outlined text. Outline = false leaves the outline off.
+-- Quiet text is set lighter. Outline = true is for words straight over the game.
 function Kit.label(props: { [string]: any }): TextLabel
 	props.TextXAlignment = props.TextXAlignment or Enum.TextXAlignment.Left
-	local outlined = props.Outline ~= false
+	local outlined = props.Outline == true
 	props.Outline = nil
+	props.Font = props.Font or (if props.TextColor3 == Kit.Color.muted then Kit.Medium else Kit.Bold)
 	local label = Kit.new("TextLabel", props)
 	if outlined then
-		Kit.outline(label, math.clamp(label.TextSize / 11, 1.3, 3))
+		Kit.outline(label, math.clamp(label.TextSize / 16, 1, 2))
 	end
 	return label
 end
@@ -179,6 +193,13 @@ function Kit.tag(label: TextLabel, name: string, size: number?): ImageLabel
 	local room = side + math.ceil(side * 0.22)
 	Kit.new("UIPadding", { PaddingLeft = UDim.new(0, room), Parent = label })
 	local image = Kit.icon(label, name, 0, 0, side, { AnchorPoint = Vector2.new(0, 0.5), ZIndex = label.ZIndex + 1 })
+	if name:sub(1, 1) == "@" then -- a flat icon is part of the words
+		local function tint()
+			image.ImageColor3 = label.TextColor3
+		end
+		label:GetPropertyChangedSignal("TextColor3"):Connect(tint)
+		tint()
+	end
 	local function place()
 		local scale = image.AbsoluteSize.X / side
 		local width = label.AbsoluteSize.X - room * scale
@@ -197,17 +218,37 @@ function Kit.tag(label: TextLabel, name: string, size: number?): ImageLabel
 	return image
 end
 
--- Light at the top, darker at the bottom; `lip` adds a hard dark edge underneath, like the side of a thick button
+-- A touch lighter at the top; `lip` adds a darker edge underneath, so a button looks pressable
 local function grey(v: number): Color3
 	return Color3.new(v, v, v)
 end
 function Kit.shade(lip: number?): UIGradient
-	local keys = { ColorSequenceKeypoint.new(0, grey(1)), ColorSequenceKeypoint.new(if lip then 1 - lip else 1, grey(0.86)) }
+	local keys = { ColorSequenceKeypoint.new(0, grey(1)), ColorSequenceKeypoint.new(if lip then 1 - lip else 1, grey(0.92)) }
 	if lip then
-		table.insert(keys, ColorSequenceKeypoint.new(1 - lip + 0.004, grey(0.58)))
-		table.insert(keys, ColorSequenceKeypoint.new(1, grey(0.58)))
+		table.insert(keys, ColorSequenceKeypoint.new(1 - lip + 0.004, grey(0.66)))
+		table.insert(keys, ColorSequenceKeypoint.new(1, grey(0.66)))
 	end
 	return Kit.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(keys) })
+end
+
+-- A small key cap, for "press this"
+function Kit.key(parent: Instance, text: string, size: number, props: { [string]: any }?): Frame
+	local cap = Kit.new("Frame", {
+		Name = "Key",
+		Parent = parent,
+		Size = UDim2.fromOffset(math.max(size, 10 + #text * size * 0.42), size),
+		BackgroundColor3 = Kit.Color.line,
+		BackgroundTransparency = 0.15,
+		ZIndex = 5,
+	}, {
+		Kit.corner(math.ceil(size * 0.26)),
+		Kit.edge(0.8),
+		Kit.label({ Text = text, TextSize = math.floor(size * 0.62), Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 6 }),
+	})
+	for key, value in props or {} do
+		cap[key] = value
+	end
+	return cap
 end
 
 -- Panels scale with the viewport so the same layout works on phones and monitors
@@ -215,18 +256,18 @@ local scaled: { UIScale } = {}
 local function factor(): number
 	local camera = Workspace.CurrentCamera
 	local size = if camera then camera.ViewportSize else Vector2.new(1280, 720)
-	-- on a computer the left-hand column (wallet, goal, menu, map) has to fit under Roblox's top bar
-	local tall = if Kit.touch then size.Y / 700 else (size.Y - 86) / 625
+	-- on a computer the left-hand column (menu, cash, level, goal, event, map) has to fit under Roblox's top bar
+	local tall = if Kit.touch then size.Y / 700 else (size.Y - 78) / 590
 	return math.clamp(math.min(size.X / 1180, tall), 0.5, 1.25)
 end
 
 -- Windows fill more of a small screen than the panels around its edge, so their text stays readable on a phone
-Kit.Window = Vector2.new(640, 460)
+Kit.Window = Vector2.new(780, 466)
 local windows: { [UIScale]: boolean } = {}
 local function windowFactor(): number
 	local camera = Workspace.CurrentCamera
 	local size = if camera then camera.ViewportSize else Vector2.new(1280, 720)
-	return math.clamp(math.min((size.X - 60) / Kit.Window.X, (size.Y - 48) / Kit.Window.Y), 0.5, 1.15)
+	return math.clamp(math.min((size.X - 40) / Kit.Window.X, (size.Y - 40) / Kit.Window.Y, math.max(1.15, size.Y / 760)), 0.5, 1.8)
 end
 
 -- A screen that works out its own size says so here, so that Kit.pop settles on it
@@ -268,8 +309,56 @@ end
 -- The goal card sits beside the wallet where there is room, else under it (which moves the minimap down on touch)
 function Kit.goalBeside(): boolean
 	local camera = Workspace.CurrentCamera
-	return Kit.touch and camera ~= nil and camera.ViewportSize.X / 2 > 24 + 655 * factor()
+	return Kit.touch and camera ~= nil and camera.ViewportSize.X / 2 > 24 + 675 * factor()
 end
+
+--[[
+	The left-hand column on a computer. Panels stack up from the minimap in the corner, lowest `rank` at the bottom, and
+	close up over the ones that are hidden. `least` lets a panel give up height in a short window, and hide below that.
+]]
+Kit.Column = 236 -- width
+local docked: { { object: GuiObject, rank: number, least: number?, full: number } } = {}
+local stacking = false
+local function stack()
+	if stacking then
+		return
+	end
+	stacking = true
+	local f, y = factor(), 16
+	local camera = Workspace.CurrentCamera
+	local room = (if camera then camera.ViewportSize.Y - 66 else 654) / f
+	for _, entry in docked do
+		if entry.object.Visible and not entry.least then
+			room -= entry.object.Size.Y.Offset + 6
+		end
+	end
+	for _, entry in docked do
+		if entry.least then
+			local height = math.floor(math.min(entry.full, room))
+			entry.object.Visible = height >= entry.least
+			entry.object.Size = UDim2.fromOffset(entry.object.Size.X.Offset, math.max(height, entry.least))
+		end
+	end
+	for _, entry in docked do
+		local object = entry.object
+		if object.Visible then
+			object.Position = UDim2.new(0, 16, 1, -math.floor(y + 0.5))
+			y += (object.Size.Y.Offset + 6) * f
+		end
+	end
+	stacking = false
+end
+function Kit.dock(object: GuiObject, rank: number, least: number?)
+	object.AnchorPoint = Vector2.new(0, 1)
+	table.insert(docked, { object = object, rank = rank, least = least, full = object.Size.Y.Offset })
+	table.sort(docked, function(a, b)
+		return a.rank < b.rank
+	end)
+	object:GetPropertyChangedSignal("Visible"):Connect(stack)
+	object:GetPropertyChangedSignal("Size"):Connect(stack)
+	stack()
+end
+Kit.onLayout(stack)
 
 function Kit.watchViewport()
 	local function apply()
@@ -321,54 +410,80 @@ function Kit.pop(object: GuiObject, from: number?, to: number?, seconds: number?
 	Kit.tween(scale, seconds or 0.25, { Scale = rest * (to or 1) }, Enum.EasingStyle.Back)
 end
 
+-- Dark words on amber and other light colours, white on the rest
+local function wordsOn(color: Color3): Color3
+	return if color.R * 0.3 + color.G * 0.59 + color.B * 0.11 > 0.58 then Kit.Color.ink else Kit.Color.text
+end
+
 --[[
-	Chunky button: glossy face, thick outline, and a lip it sinks into when pressed.
-	Its Text, BackgroundColor3 and Visible can be changed freely afterwards. Icon puts a picture before the text.
+	Flat button with a hairline edge and a thin lip. Its Text, BackgroundColor3 and Visible can be changed freely
+	afterwards; the words turn dark on a light colour. Icon puts a picture before the text, Key a key cap at the end
+	(not on touch screens).
 ]]
+-- Shrinks a label's words to its width. The limit is in real pixels, so it has to follow the size of the holder.
+function Kit.fit(label: TextLabel, holder: GuiObject, size: number)
+	local limit = Kit.new("UITextSizeConstraint", { MaxTextSize = size, MinTextSize = 6, Parent = label })
+	label.TextScaled = true
+	local function follow()
+		local height = holder.Size.Y.Offset
+		if height > 0 and holder.AbsoluteSize.Y > 0 then
+			limit.MaxTextSize = math.max(7, math.floor(size * holder.AbsoluteSize.Y / height + 0.5))
+		end
+	end
+	holder:GetPropertyChangedSignal("AbsoluteSize"):Connect(follow)
+	follow()
+end
+
 function Kit.button(props: { [string]: any }, onClick: () -> ()): TextButton
 	props.BackgroundColor3 = props.BackgroundColor3 or Kit.Color.accent
-	local radius, textColor, fade = props.Radius or 12, props.TextColor3 or Kit.Color.text, props.TextTransparency or 0
+	local radius, textColor, fade = props.Radius or 9, props.TextColor3, props.TextTransparency or 0
 	local height = if props.Size then props.Size.Y.Offset else 0
-	local lip = if height > 0 then math.clamp(4 / height, 0.05, 0.14) else 0.1
-	local icon = props.Icon
-	props.Radius, props.TextColor3, props.Icon = nil, nil, nil
-	props.TextTransparency = 1 -- the label below shows it, with an outline
-	local button = Kit.new("TextButton", props, { Kit.corner(radius), Kit.shade(lip), Kit.stroke(Kit.Color.ink, 2.5) }) :: TextButton
+	local lip = if height > 0 then math.clamp(3 / height, 0.03, 0.1) else 0.06
+	local icon, key = props.Icon, if Kit.touch then nil else props.Key
+	props.Radius, props.TextColor3, props.Icon, props.Key = nil, nil, nil, nil
+	props.TextTransparency = 1 -- the label below shows it
+	local button = Kit.new("TextButton", props, { Kit.corner(radius), Kit.shade(lip), Kit.edge() }) :: TextButton
 	local size = button.TextSize
+	local room = if key then height * 0.56 + 8 else 0
 	local label = Kit.label({
 		Name = "Label",
 		Parent = button,
 		Text = button.Text,
 		TextSize = size,
-		TextColor3 = textColor,
-		Outline = if select(3, textColor:ToHSV()) < 0.3 then false else nil, -- dark words need no dark outline
+		TextColor3 = textColor or wordsOn(button.BackgroundColor3),
 		TextTransparency = fade,
 		RichText = button.RichText,
 		TextXAlignment = Enum.TextXAlignment.Center,
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.fromScale(0.5, 0),
-		Size = UDim2.new(1, -12, 1 - lip, 0),
-		TextScaled = true,
+		Position = UDim2.fromOffset(8, 0),
+		Size = UDim2.new(1, -16 - room, 1 - lip, 0),
 		ZIndex = 2,
 	})
-	Kit.new("UITextSizeConstraint", { MaxTextSize = size, MinTextSize = 6, Parent = label })
+	Kit.fit(label, button, size)
 	if icon then
-		Kit.tag(label, icon, math.ceil(size * 1.45))
+		Kit.tag(label, icon, math.ceil(size * 1.25))
+	end
+	if key then
+		Kit.key(button, key, math.floor(height * 0.56), { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5 - lip / 2, 0) })
 	end
 	button:GetPropertyChangedSignal("Text"):Connect(function()
 		label.Text = button.Text
 	end)
+	if not textColor then
+		button:GetPropertyChangedSignal("BackgroundColor3"):Connect(function()
+			label.TextColor3 = wordsOn(button.BackgroundColor3)
+		end)
+	end
 
 	button.MouseEnter:Connect(function()
 		if not Kit.touch then
-			Kit.pop(button, nil, 1.04, 0.15)
+			Kit.pop(button, nil, 1.02, 0.15)
 		end
 	end)
 	button.MouseLeave:Connect(function()
 		Kit.pop(button, nil, 1, 0.15)
 	end)
 	button.MouseButton1Down:Connect(function()
-		Kit.pop(button, nil, 0.92, 0.08)
+		Kit.pop(button, nil, 0.96, 0.08)
 	end)
 	button.MouseButton1Up:Connect(function()
 		Kit.pop(button, nil, 1, 0.3)
@@ -388,68 +503,81 @@ end
 
 function Kit.bar(props: { [string]: any }, color: Color3): (Frame, Frame)
 	props.BackgroundColor3 = props.BackgroundColor3 or Kit.Color.line
-	local fill = Kit.new("Frame", { Name = "Fill", BackgroundColor3 = color, Size = UDim2.fromScale(0, 1) }, { Kit.corner(8), Kit.shade() })
-	return Kit.new("Frame", props, { Kit.corner(8), Kit.stroke(Kit.Color.ink, 2), fill }), fill
+	local fill = Kit.new("Frame", { Name = "Fill", BackgroundColor3 = color, Size = UDim2.fromScale(0, 1) }, { Kit.corner(6) })
+	return Kit.new("Frame", props, { Kit.corner(6), Kit.edge(0.82), fill }), fill
 end
 
--- A coloured, outlined block to put things on
+-- A panel to put things on
 function Kit.block(props: { [string]: any }, radius: number?): Frame
 	props.BackgroundColor3 = props.BackgroundColor3 or Kit.Color.card
-	return Kit.new("Frame", props, { Kit.corner(radius or 16), Kit.shade(), Kit.stroke(Kit.Color.ink, 2.5) })
+	return Kit.new("Frame", props, { Kit.corner(radius or 10), Kit.shade(), Kit.edge() })
 end
 
-export type Window = { frame: Frame, body: Frame, title: TextLabel, icon: ImageLabel, header: { Frame }, open: () -> (), close: () -> () }
+-- The short amber bar in front of a heading
+function Kit.marker(parent: Instance, x: number, y: number, height: number, color: Color3?): Frame
+	return Kit.new("Frame", {
+		Name = "Marker",
+		Parent = parent,
+		Position = UDim2.fromOffset(x, y),
+		Size = UDim2.fromOffset(4, height),
+		BackgroundColor3 = color or Kit.Color.amber,
+		ZIndex = 4,
+	}, { Kit.corner(2) })
+end
 
--- A big centred window: coloured header with a tilted icon, and a red X on the corner
-function Kit.window(gui: ScreenGui, name: string, color: Color3, icon: string, onClose: () -> ()): Window
+-- The X that shuts a window or a whole screen
+function Kit.close(props: { [string]: any }, onClick: () -> ()): TextButton
+	props.Name, props.BackgroundColor3, props.Radius = "Close", Kit.Color.slate, 10
+	local button = Kit.button(props, onClick)
+	Kit.icon(button, "@cross", 0, 0, math.floor(props.Size.Y.Offset * 0.42), {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.47),
+		ZIndex = 3,
+	})
+	return button
+end
+
+export type Window = { frame: Frame, header: Frame, body: Frame, title: TextLabel, open: () -> (), close: () -> () }
+
+-- A big centred window: a header with a marked title, room for tabs, and a close button
+function Kit.window(gui: ScreenGui, name: string, onClose: () -> ()): Window
 	local scale = Kit.new("UIScale", { Scale = windowFactor() })
 	windows[scale] = true
 	local frame = Kit.new("Frame", {
 		Name = name,
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.5, 0, 0.5, 8),
+		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromOffset(Kit.Window.X, Kit.Window.Y),
 		BackgroundColor3 = Kit.Color.bg,
+		BackgroundTransparency = 0.03,
 		Visible = false,
 		Active = true,
 		Parent = gui,
-	}, { Kit.corner(24), Kit.stroke(Kit.Color.ink, 4), scale })
-	local header = Kit.new(
-		"Frame",
-		{ Name = "Header", Size = UDim2.new(1, 0, 0, 58), BackgroundColor3 = color, Parent = frame },
-		{ Kit.corner(24), Kit.shade() }
-	)
-	-- squares off the header's lower corners
-	local skirt = Kit.new(
-		"Frame",
-		{ Name = "Skirt", Position = UDim2.fromOffset(0, 34), Size = UDim2.new(1, 0, 0, 24), BackgroundColor3 = color:Lerp(Color3.new(), 0.1), Parent = frame }
-	)
-	Kit.new("Frame", { Name = "Edge", Position = UDim2.fromOffset(0, 58), Size = UDim2.new(1, 0, 0, 4), BackgroundColor3 = Kit.Color.ink, Parent = frame })
-	local badge = Kit.icon(frame, icon, -6, -24, 90, { Rotation = -6, ZIndex = 4 })
-	local title = Kit.label({ Parent = frame, Text = name, Position = UDim2.fromOffset(92, 6), Size = UDim2.new(1, -160, 0, 48), TextSize = 34, ZIndex = 4 })
-	Kit.button({
-		Name = "Close",
+	}, { Kit.corner(16), Kit.edge(0.6), scale })
+	local header = Kit.new("Frame", { Name = "Header", Size = UDim2.new(1, 0, 0, 56), BackgroundTransparency = 1, Parent = frame })
+	Kit.marker(header, 20, 17, 24)
+	local title =
+		Kit.label({ Parent = header, Text = name, Position = UDim2.fromOffset(34, 6), Size = UDim2.fromOffset(150, 46), TextSize = 27, Font = Kit.Black })
+	Kit.close({ Parent = header, Position = UDim2.new(1, -52, 0, 10), Size = UDim2.fromOffset(38, 37), ZIndex = 6 }, onClose)
+	Kit.new("Frame", {
+		Name = "Edge",
+		Position = UDim2.fromOffset(0, 56),
+		Size = UDim2.new(1, 0, 0, 1),
+		BackgroundColor3 = Kit.Color.edge,
+		BackgroundTransparency = 0.8,
 		Parent = frame,
-		Text = "X",
-		Position = UDim2.new(1, -40, 0, -12),
-		Size = UDim2.fromOffset(52, 50),
-		BackgroundColor3 = Kit.Color.red,
-		TextSize = 28,
-		Radius = 14,
-		ZIndex = 6,
-	}, onClose)
+	})
 	local body =
-		Kit.new("Frame", { Name = "Body", BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 74), Size = UDim2.new(1, -32, 1, -86), Parent = frame })
+		Kit.new("Frame", { Name = "Body", BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 68), Size = UDim2.new(1, -28, 1, -78), Parent = frame })
 	return {
 		frame = frame,
+		header = header,
 		body = body,
 		title = title,
-		icon = badge,
-		header = { header, skirt },
 		open = function()
 			if not frame.Visible then
 				frame.Visible = true
-				Kit.pop(frame, 0.75, 1, 0.35)
+				Kit.pop(frame, 0.94, 1, 0.25)
 			end
 		end,
 		close = function()
@@ -460,7 +588,7 @@ end
 
 -- Confetti from the middle of `parent`, for good news only
 function Kit.burst(parent: GuiObject)
-	local colors = { Kit.Color.accent, Kit.Color.amber, Kit.Color.blue, Kit.Color.pink, Kit.Color.purple }
+	local colors = { Kit.Color.bright, Kit.Color.amber, Kit.Color.text, Kit.Color.amber }
 	for i = 1, 18 do
 		local angle, reach = i / 18 * math.pi * 2, math.random(110, 210)
 		local piece = Kit.new("Frame", {
@@ -492,14 +620,14 @@ end
 
 function Kit.scroller(props: { [string]: any }, gap: number): ScrollingFrame
 	props.BackgroundTransparency = 1
-	props.ScrollBarThickness = 6
-	props.ScrollBarImageColor3 = Kit.Color.muted
+	props.ScrollBarThickness = 5
+	props.ScrollBarImageColor3 = Kit.Color.amber
 	props.CanvasSize = UDim2.new()
 	props.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	props.ScrollingDirection = Enum.ScrollingDirection.Y
 	return Kit.new("ScrollingFrame", props, {
 		Kit.list(gap),
-		Kit.new("UIPadding", { PaddingLeft = UDim.new(0, 3), PaddingTop = UDim.new(0, 3), PaddingRight = UDim.new(0, 10), PaddingBottom = UDim.new(0, 8) }),
+		Kit.new("UIPadding", { PaddingLeft = UDim.new(0, 2), PaddingTop = UDim.new(0, 2), PaddingRight = UDim.new(0, 10), PaddingBottom = UDim.new(0, 8) }),
 	})
 end
 

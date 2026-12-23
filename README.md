@@ -25,7 +25,8 @@ rojo serve
 | Nitro | Shift | A | NITRO |
 | Get in / out | E / F | prompt | prompt / Get out |
 | Reset car | R | | Reset |
-| Jobs / garage / map | Q / G / M | | Buttons, or tap the small map |
+| Job list / garage / map | N / G / M | | Buttons, or tap the small map |
+| Rewards / progress / depot / shop | B / P / H / K | | Buttons |
 | Time trial (on the speedway start line) | T | | Button |
 
 ## What is in it
@@ -33,7 +34,7 @@ rojo serve
 - **Jobs:** three offers at a time from seven kinds: standard, express, long haul, VIP, multi-drop, fragile and secure cargo. Pay depends on distance, type, level, car, time left and on-time streak.
 - **Cars:** 29 to earn, from the free Pip to the £184,000 Eclipse LM, plus two optional gamepass cars. Six parts for each, in three stages with their own models.
 - **Style:** any paint colour, four finishes, second colour, wheel designs and colours, window tint, underglow, body kits and hats. Trying a look is free; you pay when you fit it.
-- **Drifting:** tap Space while steering, or hold the wheel over through a long bend. Slight turns grip. A long drift gives a boost when you straighten up.
+- **Drifting:** hold A or D at speed, or tap Space while steering. Taps and slight turns grip. A long drift gives a boost when you straighten up.
 - **World:** a central town, a motorway ring, docks, a factory, farmland, and a speedway with a weekly time trial.
 - **Events:** AI raiders who chase you for your parcel, rush hour, surge pricing, supply drops, rain, traffic with near-miss nitro, and a big order the whole server fills together.
 - **Reasons to return:** an eight-day calendar that waits for you and ends in a free car, a five-stamp weekly shift card, quests that pay out even if you forget to collect them, playtime rewards and +10% pay while a friend is in town.
@@ -79,11 +80,19 @@ blender -b --factory-startup -P tools/icons/pack.py -- build/icons && lune run t
 
 To add one, write its model in `render.py`, list it in `ICONS`, and use its name in a config or with `Kit.icon`.
 
+The flat white icons used in menus are drawn separately, with Chrome or Edge:
+
+```
+node tools/icons/glyphs.js && lune run tools/icons/bake glyphs
+```
+
+Put `@` before the name to use one: `Kit.icon(parent, "@car", ...)`, coloured with `ImageColor3`.
+
 ### How the meshes and icons reach players
 
 The server builds the car and plant meshes from data in the place file when it starts, and players receive them from there. Nothing has to be uploaded to try the game in Studio. In a **published** game this needs "Allow Mesh / Image APIs" in Experience Settings > Security; without it the cars and trees fall back to plain blocks. Uploading the meshes and listing their ids in `src/server/MeshIds.luau` removes both that need and the wait of about 15 seconds after a server starts.
 
-The icons work the same way: one picture unpacked on each player's device. Without that setting the interface falls back to emoji, unless `assets/roblox/Icons.png` has been uploaded and its id put in `SHEET_ID` in `src/client/UI/Icons.luau`.
+The icons work the same way: one picture unpacked on each player's device. Without that setting the interface falls back to emoji, unless `assets/roblox/Icons.png` has been uploaded and its id put in `SHEET_ID` in `src/client/UI/Icons.luau`. The flat icons fall back to the coloured ones, unless `assets/roblox/Glyphs.png` is uploaded and its id put in `GLYPHS_ID`.
 
 To upload everything instead, run `lune run tools/link_uploads prepare`, open `build/UploadAssets.rbxl`, run `require(game.ServerStorage.UploadAssets:Clone())("upload")` in the command bar and save the file. `lune run tools/link_uploads` then puts the ids in the source.
 

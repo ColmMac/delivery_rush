@@ -328,7 +328,7 @@ function DeliveryService.step(dt: number)
 			local p, v = vehicle.chassis.Position, vehicle.chassis.AssemblyLinearVelocity
 			local inside = (Vector2.new(p.X, p.Z) - Vector2.new(target.X, target.Z)).Magnitude <= DeliveryConfig.ZoneRadius
 				and math.abs(p.Y) < 25
-				and v.Magnitude <= DeliveryConfig.StopSpeed
+				and Vector3.new(v.X, 0, v.Z).Magnitude <= DeliveryConfig.RollSpeed
 				and vehicle.seat.Occupant ~= nil
 				and plausible(player, active, target)
 
@@ -336,7 +336,7 @@ function DeliveryService.step(dt: number)
 				checkDamage(player, session, active, vehicle, v.Magnitude, dt)
 			end
 			local before = active.dwell
-			active.dwell = if inside then active.dwell + dt else 0
+			active.dwell = if inside then active.dwell + dt else math.max(0, active.dwell - dt * DeliveryConfig.DwellDrain)
 			if active.dwell >= DeliveryConfig.DwellTime then
 				if active.stage == "ToPickup" then
 					active.stage = "ToDropoff"

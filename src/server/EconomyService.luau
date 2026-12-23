@@ -319,7 +319,6 @@ function EconomyService.restyle(player: Player, id: unknown, changes: unknown): 
 	return true
 end
 
-Network.handle("BuyVehicle", 0.5, EconomyService.buy)
 Network.handle("BuyUpgrade", 0.15, EconomyService.upgrade)
 
 return EconomyService

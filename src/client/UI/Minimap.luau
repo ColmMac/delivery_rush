@@ -11,28 +11,30 @@ local MapDraw = require(script.Parent.MapDraw)
 local MapScreen = require(script.Parent.MapScreen)
 
 local Minimap = {}
-local SIZE, SCALE = 176, 0.17 -- pixels, pixels per stud
+local WIDE, SIZE, SCALE = if Kit.touch then 176 else Kit.Column, 176, 0.17 -- pixels, pixels per stud
 
 function Minimap.start()
 	local gui = Kit.screen("Minimap", 9)
 	local frame = Kit.new("Frame", {
 		Name = "Map",
-		Size = UDim2.fromOffset(SIZE, SIZE),
+		Size = UDim2.fromOffset(WIDE, SIZE),
 		BackgroundTransparency = 1,
 		Parent = gui,
 		AnchorPoint = if Kit.touch then Vector2.zero else Vector2.new(0, 1),
 		Position = UDim2.new(0, 16, 1, -16),
-	}, { Kit.corner(20), Kit.stroke(Kit.Color.ink, 4), Kit.scale() })
+	}, { Kit.corner(12), Kit.edge(0.5), Kit.scale() })
 	if Kit.touch then
 		Kit.onLayout(function(inset, scale)
-			frame.Position = UDim2.fromOffset(16, inset + 22 + (if Kit.goalBeside() then 72 else 150) * scale) -- under the wallet
+			frame.Position = UDim2.fromOffset(16, inset + 22 + (if Kit.goalBeside() then 81 else 140) * scale) -- under the wallet
 		end)
+	else
+		Kit.dock(frame, 1, 90)
 	end
 	-- a CanvasGroup also cuts off roads that run at an angle
 	local window = Kit.new(
 		"CanvasGroup",
-		{ Name = "Window", Parent = frame, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(58, 126, 190) },
-		{ Kit.corner(20) }
+		{ Name = "Window", Parent = frame, Size = UDim2.fromScale(1, 1), BackgroundColor3 = MapDraw.Water },
+		{ Kit.corner(12) }
 	)
 	local world = Kit.new("Frame", { Name = "World", Size = UDim2.fromOffset(MapDraw.Width * SCALE, MapDraw.Depth * SCALE), Parent = window })
 	MapDraw.draw(world, 1.35, false)
@@ -48,15 +50,15 @@ function Minimap.start()
 			Parent = world,
 		}, { Kit.corner(size) })
 		if picture then
-			Kit.icon(spot, picture, 0, 0, size)
+			Kit.icon(spot, picture, 0, 0, size, { ImageColor3 = color })
 		end
 		return spot
 	end
-	local target = dot(13, Kit.Color.accent)
+	local target = dot(13, Kit.Color.bright)
 	Kit.stroke(Color3.new(1, 1, 1), 2).Parent = target
 	local crates, raiders, lines = {}, {}, {}
 	for i = 1, 5 do
-		crates[i] = dot(22, Kit.Color.amber, "gift")
+		crates[i] = dot(18, Kit.Color.amber, "@gift")
 		raiders[i] = dot(10, Kit.Color.red)
 	end
 	local me = MapDraw.arrow(window, 22)
@@ -64,26 +66,7 @@ function Minimap.start()
 	local press = Kit.new("TextButton", { Name = "Open", Parent = frame, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 10 })
 	press.Activated:Connect(MapScreen.toggle)
 	if not Kit.touch then
-		Kit.new("Frame", {
-			Parent = frame,
-			Name = "Key",
-			Position = UDim2.fromOffset(-6, -6),
-			Size = UDim2.fromOffset(24, 24),
-			BackgroundColor3 = Kit.Color.text,
-			ZIndex = 11,
-		}, {
-			Kit.corner(7),
-			Kit.stroke(Kit.Color.ink, 2),
-			Kit.label({
-				Text = "M",
-				Outline = false,
-				TextColor3 = Kit.Color.ink,
-				TextSize = 15,
-				Size = UDim2.fromScale(1, 1),
-				TextXAlignment = Enum.TextXAlignment.Center,
-				ZIndex = 12,
-			}),
-		})
+		Kit.key(frame, "M", 22, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -8, 1, -8), ZIndex = 11 })
 	end
 
 	RunService.RenderStepped:Connect(function()
@@ -94,7 +77,7 @@ function Minimap.start()
 		end
 		local p, look = root.Position, root.CFrame.LookVector
 		local here = MapDraw.place(p.X, p.Z)
-		world.Position = UDim2.fromOffset(SIZE / 2 - here.X.Scale * MapDraw.Width * SCALE, SIZE / 2 - here.Y.Scale * MapDraw.Depth * SCALE)
+		world.Position = UDim2.fromOffset(WIDE / 2 - here.X.Scale * MapDraw.Width * SCALE, frame.Size.Y.Offset / 2 - here.Y.Scale * MapDraw.Depth * SCALE)
 		me.Rotation = math.deg(math.atan2(look.X, -look.Z))
 
 		local t = Navigator.target
@@ -102,8 +85,8 @@ function Minimap.start()
 		if t then
 			target.BackgroundColor3 = t.color
 			-- pin distant targets to the edge of the map so there is always a direction to follow
-			local limit = (SIZE / 2 - 12) / SCALE
-			target.Position = MapDraw.place(p.X + math.clamp(t.x - p.X, -limit, limit), p.Z + math.clamp(t.z - p.Z, -limit, limit))
+			local side, limit = (WIDE / 2 - 12) / SCALE, (frame.Size.Y.Offset / 2 - 12) / SCALE
+			target.Position = MapDraw.place(p.X + math.clamp(t.x - p.X, -side, side), p.Z + math.clamp(t.z - p.Z, -limit, limit))
 		end
 		local route = Navigator.path
 		for i = 1, math.max(#route - 1, #lines) do

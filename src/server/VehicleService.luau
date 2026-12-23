@@ -367,6 +367,18 @@ function VehicleService.start()
 		lastSpawn[player] = t
 		return VehicleService.spawn(player, id, true)
 	end)
+	-- a car just bought is brought round straight away, wherever the old one was
+	Network.handle("BuyVehicle", 0.5, function(player, id)
+		local ok, message = EconomyService.buy(player, id)
+		if ok and type(id) == "string" then
+			lastSpawn[player] = os.clock()
+			local out, problem = VehicleService.spawn(player, id, true)
+			if not out then
+				warn(`[Vehicle] {player.Name} bought {id} but it could not be brought round: {problem}`)
+			end
+		end
+		return ok, message
+	end)
 	Network.handle("Restyle", 0.2, function(player, id, changes)
 		local ok, message = EconomyService.restyle(player, id, changes)
 		local vehicle, data = vehicles[player], DataService.get(player)

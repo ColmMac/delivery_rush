@@ -67,7 +67,7 @@ local function sign(wall: Part, face: Enum.NormalId, text: string, color: Color3
 	gui.SizingMode, gui.PixelsPerStud = Enum.SurfaceGuiSizingMode.PixelsPerStud, 32
 	local label = Instance.new("TextLabel")
 	label.Size, label.BackgroundTransparency = UDim2.fromScale(1, 1), 1
-	label.Font, label.TextScaled, label.Text, label.TextColor3 = Enum.Font.FredokaOne, true, text, color
+	label.Font, label.TextScaled, label.Text, label.TextColor3 = Enum.Font.BuilderSansExtraBold, true, text, color
 	label.Parent = gui
 	gui.Parent = wall
 end
@@ -94,16 +94,19 @@ local function build(): Model
 	model.Name = "Workshop"
 	local brick, dark, steel = Color3.fromRGB(150, 84, 66), Color3.fromRGB(34, 37, 46), Color3.fromRGB(92, 98, 112)
 	local amber, red = Color3.fromRGB(255, 190, 40), Color3.fromRGB(196, 44, 40)
-	local W, D, H = 76, 58, 24
+	-- the camera backs away for long cars, so the room runs a good way behind it
+	local W, D, H = 76, 100, 24
+	local FAR = -25 -- the wall behind the car
+	local MID = FAR + D / 2
 
-	block(model, Vector3.new(W, 1, D), Vector3.new(0, -0.5, 4), Color3.fromRGB(70, 74, 84), Enum.Material.Concrete, { Reflectance = 0.04 })
-	block(model, Vector3.new(W, 1, D), Vector3.new(0, H + 0.5, 4), dark)
-	block(model, Vector3.new(W, H, 1), Vector3.new(0, H / 2, -25), brick, Enum.Material.Brick)
-	block(model, Vector3.new(W, H, 1), Vector3.new(0, H / 2, 33), dark)
+	block(model, Vector3.new(W, 1, D), Vector3.new(0, -0.5, MID), Color3.fromRGB(70, 74, 84), Enum.Material.Concrete, { Reflectance = 0.04 })
+	block(model, Vector3.new(W, 1, D), Vector3.new(0, H + 0.5, MID), dark)
+	block(model, Vector3.new(W, H, 1), Vector3.new(0, H / 2, FAR), brick, Enum.Material.Brick)
+	block(model, Vector3.new(W, H, 1), Vector3.new(0, H / 2, FAR + D), dark)
 	for _, side in { -1, 1 } do
-		block(model, Vector3.new(1, H, D), Vector3.new(side * W / 2, H / 2, 4), brick, Enum.Material.Brick)
-		block(model, Vector3.new(0.6, 5, D), Vector3.new(side * (W / 2 - 0.6), 2.5, 4), dark)
-		block(model, Vector3.new(0.7, 0.3, D), Vector3.new(side * (W / 2 - 0.7), 5.1, 4), amber)
+		block(model, Vector3.new(1, H, D), Vector3.new(side * W / 2, H / 2, MID), brick, Enum.Material.Brick)
+		block(model, Vector3.new(0.6, 5, D), Vector3.new(side * (W / 2 - 0.6), 2.5, MID), dark)
+		block(model, Vector3.new(0.7, 0.3, D), Vector3.new(side * (W / 2 - 0.7), 5.1, MID), amber)
 	end
 	block(model, Vector3.new(W, 5, 0.6), Vector3.new(0, 2.5, -24.4), dark)
 	block(model, Vector3.new(W, 0.3, 0.7), Vector3.new(0, 5.1, -24.3), amber)

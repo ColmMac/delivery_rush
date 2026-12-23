@@ -9,6 +9,7 @@
         "Vehicles": { "$path": "assets/roblox/Vehicles.rbxm" },
         "Props": { "$path": "assets/roblox/Props.rbxm" },
         "Icons": { "$path": "assets/roblox/Icons.rbxm" },
+        "Glyphs": { "$path": "assets/roblox/Glyphs.rbxm" },
         "Rims": { "$path": "assets/roblox/Rims.rbxm" },
         "Parts": { "$path": "assets/roblox/Parts.rbxm" },
         "Nature": { "$path": "assets/roblox/Nature.rbxm" }

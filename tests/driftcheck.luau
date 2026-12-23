@@ -9,7 +9,7 @@ end
 local Stats, Dyn, Geo = R("VehicleStats"), R("VehicleDynamics"), R("VehicleGeometry")
 local Vector3, CFrame = Engine.roblox.Vector3, Engine.roblox.CFrame
 for _, id in { "Hatchback", "DeliveryVan", "SportsSedan", "Supercar" } do
-	for _, mode in { "steer", "handbrake", "flick" } do
+	for _, mode in { "steer", "handbrake", "tap", "press", "slight", "weave", "slow weave" } do
 		local g, stats = Geo[id], Stats.effective(id, {})
 		local fps = 60
 		local dt = 1 / fps
@@ -57,14 +57,19 @@ for _, id in { "Hatchback", "DeliveryVan", "SportsSedan", "Supercar" } do
 		sim(0.3, { throttle = 1, steer = 0, handbrake = false })
 		local start, from = vel.Magnitude, cf.Position
 		local line, turned = "", 0
-		for k = 1, 12 do
-			local steer = if mode == "flick" and k > 1 then 0 elseif k <= 8 then 1 else 0
+		for k = 1, 16 do -- tap: the key is down for 0.1 s, press: 0.2 s. slight: a stick held 60% over
+			local steer = if (mode == "tap" and k > 1) or (mode == "press" and k > 2) then 0 elseif mode == "weave"
+				then (if (k - 1) // 2 % 2 == 0 then 1 else -1) -- 0.2 s each way
+				elseif mode == "slow weave" then (if (k - 1) // 4 % 2 == 0 then 1 else -1) -- 0.4 s each way
+				elseif k > 10 then 0
+				elseif mode == "slight" then 0.6
+				else 1
 			local was = math.atan2(vel.X, -vel.Z)
-			sim(0.2, { throttle = 1, steer = steer, handbrake = mode == "handbrake" and k <= 2 })
+			sim(0.1, { throttle = 1, steer = steer, handbrake = mode == "handbrake" and k <= 4 })
 			local d = math.atan2(vel.X, -vel.Z) - was
 			turned += (d + math.pi) % (2 * math.pi) - math.pi
 			line ..= string.format(" %3.0f/%-3.0f", math.deg(tele.slideAngle), math.deg(turned))
 		end
-		print(string.format("%-12s %-9s %3.0f>%-3.0f slide/turned every 0.2s:%s", id, mode, start, vel.Magnitude, line))
+		print(string.format("%-12s %-9s %3.0f>%-3.0f slide/turned every 0.1s:%s", id, mode, start, vel.Magnitude, line))
 	end
 end

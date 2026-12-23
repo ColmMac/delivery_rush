@@ -9,6 +9,7 @@ local MonetizationConfig = require(Shared.MonetizationConfig)
 local Audio = require(script.Parent.Parent.Audio)
 local Purchases = require(script.Parent.Parent.Purchases)
 local Store = require(script.Parent.Parent.Store)
+local Icons = require(script.Parent.Icons)
 local Kit = require(script.Parent.Kit)
 local C = Kit.Color
 
@@ -57,31 +58,44 @@ function show(notice: Notice)
 	local title, body, tone = notice.title, notice.body, notice.tone
 	order += 1
 	showing += 1
-	local color = if tone == "good" then C.accentDark elseif tone == "warn" then C.orange elseif tone == "bad" then C.red else C.blue
-	local sign = notice.icon or (if tone == "good" then "check" elseif tone == "warn" then "warn" elseif tone == "bad" then "cross" else "info")
-	local toast =
-		Kit.block({ Name = "Toast", LayoutOrder = order, Size = UDim2.fromOffset(360, if body then 58 else 42), BackgroundColor3 = color, Parent = stack })
-	local side = if body then 50 else 38
-	Kit.icon(toast, sign, 27, 0, side, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 29, 0.5, 0) })
+	local color = if tone == "good" then C.bright elseif tone == "warn" then C.amber elseif tone == "bad" then C.red else C.text
+	local sign = Icons.flat(notice.icon or (if tone == "good" then "check" elseif tone == "warn" then "warn" elseif tone == "bad" then "cross" else "info"))
+	local tall = if body then 56 else 42
+	local toast = Kit.block({
+		Name = "Toast",
+		LayoutOrder = order,
+		Size = UDim2.fromOffset(360, tall),
+		BackgroundColor3 = C.bg,
+		BackgroundTransparency = 0.06,
+		Parent = stack,
+	})
+	Kit.marker(toast, 8, 10, tall - 20, color)
+	local flat = sign:sub(1, 1) == "@"
+	Kit.icon(toast, sign, 0, 0, if flat then 24 else 40, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0, 34, 0.5, 0),
+		ImageColor3 = if flat then color else C.text,
+	})
 	Kit.label({
 		Parent = toast,
 		Text = title,
-		Position = UDim2.fromOffset(52, if body then 6 else 9),
-		Size = UDim2.new(1, -62, 0, 24),
-		TextSize = 20,
+		Position = UDim2.fromOffset(60, if body then 7 else 9),
+		Size = UDim2.new(1, -72, 0, 24),
+		TextSize = 18,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	})
 	if body then
 		Kit.label({
 			Parent = toast,
 			Text = body,
-			Position = UDim2.fromOffset(52, 31),
-			Size = UDim2.new(1, -62, 0, 19),
-			TextSize = 15,
+			Position = UDim2.fromOffset(60, 30),
+			Size = UDim2.new(1, -72, 0, 18),
+			TextSize = 14,
+			TextColor3 = C.muted,
 			TextTruncate = Enum.TextTruncate.AtEnd,
 		})
 	end
-	local scale = Kit.new("UIScale", { Scale = 0.7, Parent = toast })
+	local scale = Kit.new("UIScale", { Scale = 0.9, Parent = toast })
 	Kit.tween(scale, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
 	task.delay(3.4, function()
 		Kit.tween(scale, 0.2, { Scale = 0 })
@@ -100,7 +114,7 @@ local function receipt(result: any)
 	local profile = Store.get("Profile")
 	local lost = if profile then profile.lostStreak or 0 else 0
 	local offerSaver = not good and lost >= 3 and saver.id > 0
-	local height = 132 + 23 * #payout.lines + (if offerSaver then 54 else 0)
+	local height = 124 + 23 * #payout.lines + (if offerSaver then 54 else 0)
 
 	local card = Kit.block({
 		Name = "Receipt",
@@ -108,42 +122,35 @@ local function receipt(result: any)
 		Position = UDim2.fromScale(0.5, 0),
 		Size = UDim2.fromOffset(350, height),
 		BackgroundColor3 = C.bg,
+		BackgroundTransparency = 0.04,
 		Parent = receiptHolder,
-	}, 20)
-	local banner = Kit.block({
-		Parent = card,
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, -18),
-		Size = UDim2.fromOffset(300, 52),
-		Rotation = -2,
-		BackgroundColor3 = if good then C.accent else C.orange,
-		ZIndex = 3,
-	}, 16)
+	}, 14)
+	Kit.marker(card, 20, 16, 38, if good then C.bright else C.amber)
 	Kit.label({
-		Parent = banner,
-		Text = if good then "DELIVERED!" else "DELIVERED LATE",
-		Size = UDim2.fromScale(1, 1),
-		TextSize = 32,
-		TextXAlignment = Enum.TextXAlignment.Center,
-	})
-	local item = Kit.label({
 		Parent = card,
-		Text = `{job.item}  +{result.xp} XP`,
-		Position = UDim2.fromOffset(12, 39),
-		Size = UDim2.new(1, -24, 0, 20),
-		TextSize = 16,
+		Text = if good then "Delivered" else "Delivered late",
+		Font = Kit.Black,
+		Position = UDim2.fromOffset(34, 10),
+		Size = UDim2.new(1, -110, 0, 28),
+		TextSize = 24,
+	})
+	Kit.label({
+		Parent = card,
+		Text = `{job.item}  ·  +{result.xp} XP`,
+		Position = UDim2.fromOffset(34, 38),
+		Size = UDim2.new(1, -110, 0, 18),
+		TextSize = 15,
 		TextColor3 = C.muted,
-		TextXAlignment = Enum.TextXAlignment.Center,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	})
-	Kit.tag(item, DeliveryConfig.icon(job), 26)
+	Kit.icon(card, DeliveryConfig.icon(job), 0, 0, 54, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 6) })
 	if good then
 		Kit.burst(card)
 	end
 	receiptCard = card
 	placeStack()
 	for i, line in payout.lines do
-		local y = 41 + i * 23
+		local y = 43 + i * 23
 		Kit.label({ Parent = card, Text = line.label, Position = UDim2.fromOffset(20, y), Size = UDim2.new(0.65, 0, 0, 20), TextSize = 16 })
 		Kit.label({
 			Parent = card,
@@ -156,13 +163,14 @@ local function receipt(result: any)
 			TextColor3 = if line.amount < 0 then C.red elseif i > 1 then C.cash else C.text,
 		})
 	end
-	local bottom = 76 + 23 * #payout.lines
+	local bottom = 73 + 23 * #payout.lines
 	local total = Kit.label({
 		Parent = card,
 		Text = "£0",
 		Position = UDim2.fromOffset(20, bottom),
 		Size = UDim2.new(1, -40, 0, 42),
-		TextSize = 40,
+		TextSize = 34,
+		Font = Kit.Black,
 		TextColor3 = if good then C.cash else C.amber,
 	})
 	if good and result.streak > 1 then
@@ -176,22 +184,22 @@ local function receipt(result: any)
 			TextSize = 20,
 			TextColor3 = C.amber,
 		})
-		Kit.tag(run, "flame")
+		Kit.tag(run, "@flame", 19)
 	end
 	if offerSaver then
 		Kit.button({
 			Parent = card,
-			Icon = "saver",
+			Icon = "@safe",
 			Text = `Keep your {lost} streak   {Purchases.price(saver)}`,
 			Position = UDim2.new(0, 20, 0, bottom + 48),
 			Size = UDim2.new(1, -40, 0, 44),
-			BackgroundColor3 = C.orange,
-			TextSize = 17,
+			BackgroundColor3 = C.amber,
+			TextSize = 16,
 		}, function()
 			Purchases.buy(saver)
 		end)
 	end
-	local scale = Kit.new("UIScale", { Scale = 0.6, Parent = card })
+	local scale = Kit.new("UIScale", { Scale = 0.85, Parent = card })
 	Kit.tween(scale, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
 	task.spawn(function()
 		for i = 1, 24 do
