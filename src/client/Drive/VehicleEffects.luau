@@ -5,6 +5,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local SoundConfig = require(Shared.SoundConfig)
 local VehicleConfig = require(Shared.VehicleConfig)
 local VehicleGeometry = require(Shared.VehicleGeometry)
 
@@ -21,9 +22,16 @@ type Rig = {
 	hubs: { Weld },
 	rest: { CFrame },
 	brakes: { BasePart },
-	engine: Sound,
-	accelerate: Sound,
+	low: Sound,
+	high: Sound?,
+	tone: EqualizerSoundEffect, -- muffles the engine when you lift off
 	skid: Sound,
+	wind: Sound,
+	jet: Sound,
+	revs: number,
+	gear: number,
+	load: number,
+	horn: number,
 	spin: number,
 	steer: number,
 	id: string,
@@ -78,6 +86,11 @@ local function build(model: Model): Rig?
 		Color = ColorSequence.new(Color3.fromRGB(96, 190, 255), Color3.fromRGB(255, 150, 60)), LightEmission = 1,
 		Size = NumberSequence.new(1.3, 0.2), Transparency = NumberSequence.new(0.1, 1),
 	}) or nil
+	emitter(chassis, {
+		Texture = "rbxasset://textures/particles/sparkles_main.dds", Rate = 0, Lifetime = NumberRange.new(0.2, 0.5), Speed = NumberRange.new(18, 42), SpreadAngle = Vector2.new(180, 180),
+		Acceleration = Vector3.new(0, -70, 0), LightEmission = 1, Color = ColorSequence.new(Color3.fromRGB(255, 236, 170), Color3.fromRGB(255, 140, 50)),
+		Size = NumberSequence.new(0.7, 0.1), Transparency = NumberSequence.new(0, 1), Drag = 2,
+	}).Name = "Sparks"
 	local function loop(name: string): Sound
 		local sound = Audio.create(name, chassis :: BasePart)
 		sound.RollOffMaxDistance = 220
@@ -88,9 +101,19 @@ local function build(model: Model): Rig?
 		end
 		return sound
 	end
+	local voice = VehicleConfig.ById[id].voice
+	local low = loop(if voice == "Electric" then "Electric" else voice .. "Low")
+	local high = if voice == "Electric" then nil else loop(voice .. "High")
+	local tone = Instance.new("EqualizerSoundEffect")
+	tone.Parent = low
+	if high then
+		tone = tone:Clone()
+		tone.Parent = high
+	end
 	return {
 		model = model, chassis = chassis, hubs = hubs, rest = rest, brakes = brakes, id = id, spin = 0, steer = 0,
-		engine = loop("Engine"), accelerate = loop("Accelerate"), skid = loop("Skid"), flame = flame, smoke = smoke,
+		low = low, high = high, tone = tone, skid = loop("Skid"), wind = loop("Wind"), jet = loop("Nitro"), flame = flame, smoke = smoke,
+		revs = 0.12, gear = 0, load = 0, horn = model:GetAttribute("Horn") or 0,
 	}
 end
 
@@ -138,19 +161,50 @@ local function animate(rig: Rig, dt: number, cameraPosition: Vector3)
 		rig.flame.Enabled = mine and DriveController.nitroActive
 	end
 
-	-- engine note climbs through fake gears
+	-- Engine: revs climb through pretend gears, dropping on each change. Two recordings, made at 30% and
+	-- 75% revs, are pitched to match and crossfaded, so it growls low down and screams at the top.
 	local occupied = not chassis.Anchored
-	local fraction = math.clamp(math.abs(speed) / stats.topSpeed, 0, 1)
-	local gear = fraction * stats.gears
-	local revs = if gear >= stats.gears - 0.01 then 1 else 0.35 + 0.65 * (gear % 1)
-	revs = math.max(revs * math.min(1, 0.3 + gear), 0.12)
-	local pitch = stats.enginePitch
-	local goal = pitch[1] + (pitch[2] - pitch[1]) * revs
-	rig.engine.PlaybackSpeed += (goal - rig.engine.PlaybackSpeed) * math.min(1, dt * 9)
-	rig.engine.Volume = if occupied then 0.18 + 0.2 * math.abs(throttle) else 0
-	rig.accelerate.PlaybackSpeed = rig.engine.PlaybackSpeed
-	rig.accelerate.Volume = if occupied and throttle > 0 then 0.22 * throttle else 0
-	rig.skid.Volume = if skidding then math.clamp(sideways / 60, 0.1, 0.4) else 0
+	local fraction = math.clamp(math.abs(speed) / stats.topSpeed, 0, 1.15)
+	local along = fraction * stats.gears
+	local gear = math.min(math.floor(along), stats.gears - 1)
+	local revs = if stats.gears == 1 then 0.15 + 0.8 * fraction else (if gear == 0 then 0.18 + 0.77 * along else 0.5 + 0.45 * (along - gear))
+	if mine and math.abs(speed) < 6 and throttle ~= 0 then
+		revs = math.max(revs, 0.34) -- a blip as you pull away
+	end
+	if mine and DriveController.nitroActive then
+		revs += 0.12
+	end
+	if mine and gear > rig.gear and throttle > 0 and stats.gears > 1 then
+		Audio.play("Shift", 0.6 + 0.4 * fraction)
+		rig.load = 0 -- the driver lifts off for a moment
+	end
+	rig.gear = gear
+	rig.revs += (math.clamp(revs, 0.14, 1.15) - rig.revs) * math.min(1, dt * 11)
+	rig.load += (math.abs(throttle) - rig.load) * math.min(1, dt * 8)
+	local tone = stats.enginePitch[2] / 1.9
+	local volume = if occupied then (if mine then 0.55 else 0.4) + 0.45 * rig.load else 0
+	rig.low.PlaybackSpeed = rig.revs / 0.3 * tone * (if rig.high then 1 else 0.4)
+	local high = rig.high
+	if high then
+		high.PlaybackSpeed = rig.revs / 0.75 * tone
+		local blend = math.clamp((rig.revs - 0.32) / 0.36, 0, 1) * math.pi / 2
+		high.Volume = SoundConfig[high.Name].volume * volume * math.sin(blend)
+		volume *= math.cos(blend)
+	end
+	rig.low.Volume = SoundConfig[rig.low.Name].volume * volume
+	rig.tone.HighGain = -14 * (1 - rig.load)
+
+	rig.skid.Volume = if skidding then SoundConfig.Skid.volume * math.clamp(sideways / 38, 0.25, 1) else math.max(0, rig.skid.Volume - dt * 3)
+	rig.skid.PlaybackSpeed = 0.85 + 0.3 * math.clamp(math.abs(speed) / 140, 0, 1)
+	rig.wind.Volume = if mine then SoundConfig.Wind.volume * math.clamp((math.abs(speed) - 35) / 130, 0, 1) else 0
+	rig.wind.PlaybackSpeed = 0.8 + 0.5 * fraction
+	rig.jet.Volume = if mine and DriveController.nitroActive then SoundConfig.Nitro.volume else math.max(0, rig.jet.Volume - dt * 2)
+
+	local honks = rig.model:GetAttribute("Horn")
+	if type(honks) == "number" and honks ~= rig.horn then
+		rig.horn = honks
+		Audio.playAt(if stats.voice == "Big" then "HornBig" else "Horn", chassis, 1, 0.8 + 0.2 * tone)
+	end
 end
 
 function VehicleEffects.start()

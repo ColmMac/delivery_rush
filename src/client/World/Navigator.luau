@@ -33,6 +33,7 @@ local arms: { BasePart } = {}
 local marker: Model
 local beam: BasePart
 local ring: BasePart
+local bullseye: BasePart
 local label: TextLabel
 
 local function part(props: { [string]: any }): Part
@@ -61,6 +62,7 @@ local function build()
 	marker = Instance.new("Model")
 	marker.Name = "Marker"
 	beam = part({ Name = "Beam", Shape = Enum.PartType.Cylinder, Size = Vector3.new(120, 9, 9), Transparency = 0.8, Parent = marker })
+	bullseye = part({ Name = "Bullseye", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 2 * DeliveryConfig.Style.Bullseye, 2 * DeliveryConfig.Style.Bullseye), Transparency = 1, Color = Color3.new(1, 1, 1), Parent = marker })
 	ring = part({ Name = "Ring", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 34, 34), Transparency = 0.55, Parent = marker })
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Tag"
@@ -215,13 +217,15 @@ function Navigator.start()
 			beam.CFrame = CFrame.new(target.x, 60, target.z) * upright
 			ring.Color, beam.Color = target.color, target.color
 			ring.Transparency = 0.45 + 0.25 * pulse
+			bullseye.CFrame = ring.CFrame
+			bullseye.Transparency = if target.radius == DeliveryConfig.ZoneRadius then 0.35 else 1
 			local d = (Vector2.new(p.X, p.Z) - Vector2.new(target.x, target.z)).Magnitude
 			beam.Transparency = math.clamp(1 - (d - 25) / 90, 0.78, 1)
 			label.Text = `{target.name}\n{Format.distance(math.max(Navigator.distance, d))}`
 			label.TextTransparency = 0
 			label.TextStrokeTransparency = 0.4
 		else
-			ring.Transparency, beam.Transparency = 1, 1
+			ring.Transparency, beam.Transparency, bullseye.Transparency = 1, 1, 1
 			label.TextTransparency, label.TextStrokeTransparency = 1, 1
 		end
 	end)

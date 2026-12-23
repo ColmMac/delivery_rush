@@ -107,7 +107,7 @@ local function forces(
 		else
 			a = -math.sign(vf) * math.min(9 + speed * 0.12, speed / dt * 0.5)
 		end
-		if input.handbrake then
+		if input.handbrake and throttle <= 0.02 then -- with the power on it slides instead of stopping
 			a -= math.sign(vf) * math.min(stats.brake * 0.55, speed / dt * 0.5)
 		end
 		if speed > top then
@@ -128,6 +128,14 @@ local function forces(
 			yaw *= 1.35
 		end
 		yaw = math.clamp(yaw, -limit, limit)
+		if input.handbrake and vf > 12 then
+			-- Past about 17 degrees of slide the nose stops running ahead of the car's path, so holding the
+			-- handbrake and the power is a drift you can keep up rather than a spin
+			local slide = math.atan2(-vr, vf)
+			if slide * yaw > 0 then
+				yaw += (side / math.max(speed, 6) - yaw) * math.clamp((math.abs(slide) - 0.3) / 0.26, 0, 1)
+			end
+		end
 		local yawTorque = (-yaw - localAng.Y) * 9 * inertia.Y * contact
 
 		-- body language: squat under power, dive on the brakes, lean out of corners

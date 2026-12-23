@@ -18,13 +18,15 @@ return function(options)
 	local service = Engine.service
 	H.service = service
 	H.Shared = service("ReplicatedStorage").Shared
-	-- enable the shop with fake ids before anything reads the config
-	local shop = Engine.raw[H.Shared.MonetizationConfig].props
+	-- fill in fake shop and sound ids before anything reads the configs
 	local nextId = 100
-	shop.Source = shop.Source:gsub("id = 0", function()
-		nextId += 1
-		return `id = {nextId}`
-	end)
+	for _, name in { "MonetizationConfig", "SoundConfig" } do
+		local config = Engine.raw[H.Shared[name]].props
+		config.Source = config.Source:gsub("id = 0", function()
+			nextId += 1
+			return `id = {nextId}`
+		end)
+	end
 	local serverEnv, clientEnv = Engine.environment({}), Engine.environment({})
 	H.serverEnv, H.clientEnv = serverEnv, clientEnv
 	local Server, Client = service("ServerScriptService").Server, service("StarterPlayer").StarterPlayerScripts.Client

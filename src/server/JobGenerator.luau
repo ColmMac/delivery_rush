@@ -153,6 +153,8 @@ export type PayoutContext = {
 	streak: number, -- before this delivery
 	integrity: number?, -- fragile cargo, 0-1
 	raid: string?, -- "escaped" | "stolen"
+	drift: number?, -- seconds spent sliding with the parcel on board
+	bullseye: boolean?, -- stopped in the middle of the ring
 	multipliers: { { label: string, factor: number } }?, -- events, boosts, gamepasses
 }
 
@@ -183,6 +185,10 @@ function JobGenerator.payout(job: Job, ctx: PayoutContext): Payout
 	end
 	if onTime then
 		add("Speed tip", job.payment * C.SpeedTip * math.clamp(ctx.timeLeft / job.timeLimit, 0, 1))
+		add("Style tip", job.payment * C.Style.Tip * math.clamp((ctx.drift or 0) / C.Style.FullAfter, 0, 1))
+		if ctx.bullseye then
+			add("Perfect stop", job.payment * C.Style.BullseyeTip)
+		end
 		add(`Streak x{ctx.streak}`, core * C.StreakBonus * math.min(ctx.streak, C.StreakCap))
 	else
 		add("Late", -total * (1 - C.LatePay))

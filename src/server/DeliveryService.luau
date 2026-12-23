@@ -37,6 +37,8 @@ type Active = {
 	integrity: number, -- fragile cargo condition
 	lastSpeed: number,
 	raid: string?, -- "escaped" | "stolen"
+	drift: number, -- seconds of sliding with the parcel on board
+	bullseye: boolean, -- stopped in the middle of the last ring
 }
 type Session = { offers: { JobGenerator.Job }, refreshAt: number, active: Active? }
 
@@ -119,7 +121,7 @@ function DeliveryService.accept(player: Player, id: unknown): (boolean, string?)
 		if job.id == id then
 			session.active = {
 				job = job, stage = "ToPickup", legStart = now(), legFrom = position(player), deadline = nil, dwell = 0,
-				stop = 1, integrity = 1, lastSpeed = 0, raid = nil,
+				stop = 1, integrity = 1, lastSpeed = 0, raid = nil, drift = 0, bullseye = false,
 			}
 			session.offers = {} -- each offer can be used once
 			pushOffers(player, session)
@@ -179,12 +181,13 @@ local function complete(player: Player, session: Session, active: Active, vehicl
 	local fragile = DeliveryConfig.Types[job.type].fragile
 	local payout = JobGenerator.payout(job, {
 		vehicle = vehicle.stats, timeLeft = timeLeft, streak = data.streak, raid = active.raid, multipliers = multipliers,
+		drift = active.drift, bullseye = active.bullseye,
 		integrity = if fragile then active.integrity else nil,
 	})
 	local xp = if payout.onTime then job.xp else job.xp // 2
 	EconomyService.rewardDelivery(player, payout.total, xp, payout.onTime)
 	VehicleService.setCargo(player, false)
-	Network.send(player, "Completed", { job = job, payout = payout, xp = xp, streak = data.streak, timeLeft = timeLeft })
+	Network.send(player, "Completed", { job = job, payout = payout, xp = xp, streak = data.streak, timeLeft = timeLeft, bullseye = active.bullseye and payout.onTime })
 
 	local stats: { [string]: number } = { deliveries = 1, cash = payout.total, distance = job.distance, [job.type] = 1 }
 	if payout.onTime then
@@ -193,12 +196,18 @@ local function complete(player: Player, session: Session, active: Active, vehicl
 	if fragile and active.integrity >= 1 then
 		stats.perfectFragile = 1
 	end
+	if active.bullseye then
+		stats.bullseye = 1
+	end
+	if active.drift >= 1 then
+		stats.drift = active.drift
+	end
 	for stat, amount in stats do
 		QuestService.progress(player, stat, amount)
 	end
 	pushActive(player, session)
 	-- before the new offers: finishing the practice job is what opens the full board
-	Moments.fire("Delivered", player, { job = job, payout = payout, integrity = active.integrity, raid = active.raid, vehicle = vehicle.stats.id })
+	Moments.fire("Delivered", player, { job = job, payout = payout, integrity = active.integrity, raid = active.raid, vehicle = vehicle.stats.id, drift = active.drift, bullseye = active.bullseye })
 	newOffers(player, session)
 end
 
@@ -247,7 +256,8 @@ function DeliveryService.step(dt: number)
 			local location = RoadNetwork.LocationById[targetId(active)]
 			local target = Vector3.new(location.x, 0, location.z)
 			local p, v = vehicle.chassis.Position, vehicle.chassis.AssemblyLinearVelocity
-			local inside = (Vector2.new(p.X, p.Z) - Vector2.new(target.X, target.Z)).Magnitude <= DeliveryConfig.ZoneRadius
+			local away = (Vector2.new(p.X, p.Z) - Vector2.new(target.X, target.Z)).Magnitude
+			local inside = away <= DeliveryConfig.ZoneRadius
 				and math.abs(p.Y) < 25
 				and v.Magnitude <= DeliveryConfig.StopSpeed
 				and vehicle.seat.Occupant ~= nil
@@ -256,6 +266,14 @@ function DeliveryService.step(dt: number)
 			if active.stage == "ToDropoff" and DeliveryConfig.Types[active.job.type].fragile then
 				checkDamage(player, session, active, vehicle, v.Magnitude, dt)
 			end
+			local Style = DeliveryConfig.Style
+			if active.stage == "ToDropoff" and not vehicle.chassis.Anchored then
+				local cf = vehicle.chassis.CFrame
+				if math.abs(v:Dot(cf.RightVector)) > Style.MinSide and v:Dot(cf.LookVector) > Style.MinSpeed then
+					active.drift += dt
+				end
+			end
+			active.bullseye = inside and away <= Style.Bullseye
 			local before = active.dwell
 			active.dwell = if inside then active.dwell + dt else 0
 			if active.dwell >= DeliveryConfig.DwellTime then

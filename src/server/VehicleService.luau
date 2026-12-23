@@ -368,6 +368,14 @@ function VehicleService.start()
 		end
 		return ok, message
 	end)
+	Network.handle("Horn", 0.45, function(player)
+		local vehicle = vehicles[player]
+		if vehicle and vehicle.seat.Occupant then
+			vehicle.model:SetAttribute("Horn", (vehicle.model:GetAttribute("Horn") or 0) :: number + 1) -- every client hears it
+			return true
+		end
+		return false
+	end)
 	Network.handle("ExitVehicle", 0.4, VehicleService.exit)
 	Network.handle("ResetVehicle", GameConfig.Vehicle.ResetCooldown, VehicleService.reset)
 

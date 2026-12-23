@@ -8,6 +8,7 @@ local MonetizationConfig = require(Shared.MonetizationConfig)
 local Audio = require(script.Parent.Parent.Audio)
 local Purchases = require(script.Parent.Parent.Purchases)
 local Store = require(script.Parent.Parent.Store)
+local Juice = require(script.Parent.Juice)
 local Kit = require(script.Parent.Kit)
 local C = Kit.Color
 
@@ -122,11 +123,28 @@ function Toasts.start()
 		Toasts.notice(n.title, n.body, n.tone)
 	end)
 	Store.on("Completed", function(result)
-		Audio.play(if result.payout.onTime then "Complete" else "Late")
+		local good = result.payout.onTime
+		Audio.play(if good then "Complete" else "Late")
 		receipt(result)
+		if good then
+			Juice.confetti(if result.streak >= 5 then 1 else 0.6)
+		end
+		Juice.cash(math.clamp(math.ceil(result.payout.total / 90), 3, 9), function() end)
+		if result.bullseye then
+			Juice.shout("Perfect stop!", C.accent, 38, true)
+			task.delay(0.35, Audio.play, "Perfect")
+		end
+		if good and result.streak > 1 then
+			task.delay(0.9, Audio.play, "Streak", 1, 1 + 0.03 * math.min(result.streak, 12))
+		end
 	end)
 	Store.on("LevelUp", function(result)
-		Audio.play("Purchase")
+		task.delay(1.2, function() -- let the receipt land first
+			Audio.play("LevelUp")
+			Juice.confetti(1.4)
+			Juice.flash(C.accent, 0.25)
+			Juice.shout(`LEVEL {result.level}`, C.accent, 54, true)
+		end)
 		Toasts.notice(`Level {result.level}!`, `Level-up bonus {Format.money(result.cash)}`, "good")
 		for _, id in DeliveryConfig.Order do
 			local t = DeliveryConfig.Types[id]

@@ -13,6 +13,11 @@ local FollowCamera = {}
 local yaw, orbit, orbitPitch, lastOrbit = 0, 0, 0, 0
 local fov = 70
 local touching: InputObject? = nil
+local trauma = 0 -- 0-1; the shake grows with its square, so small knocks stay small
+
+function FollowCamera.shake(amount: number)
+	trauma = math.min(1, trauma + amount)
+end
 
 local function headingOf(cf: CFrame): number
 	return math.atan2(-cf.LookVector.X, -cf.LookVector.Z)
@@ -68,7 +73,14 @@ local function update(dt: number)
 		offset = offset.Unit * math.max(5, hit.Distance - 0.8)
 	end
 	local position = focus + offset
-	camera.CFrame = CFrame.lookAt(position, focus + rotation * Vector3.new(0, 0, -8))
+	local view = CFrame.lookAt(position, focus + rotation * Vector3.new(0, 0, -8))
+	if trauma > 0 then
+		trauma = math.max(0, trauma - 1.7 * dt)
+		local s, now = trauma * trauma, os.clock() * 22
+		view *= CFrame.new(0.9 * s * math.noise(now, 1), 0.9 * s * math.noise(now, 2), 0)
+			* CFrame.Angles(0.05 * s * math.noise(now, 3), 0.05 * s * math.noise(now, 4), 0.09 * s * math.noise(now, 5))
+	end
+	camera.CFrame = view
 	local goal = 68 + fraction * 16 + (if DriveController.nitroActive then 9 else 0)
 	fov += (goal - fov) * (1 - math.exp(-5 * dt))
 	camera.FieldOfView = fov

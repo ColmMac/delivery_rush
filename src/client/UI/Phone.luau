@@ -79,6 +79,16 @@ function Phone.start()
 	}, { Kit.corner(30), Kit.stroke(Color3.fromRGB(70, 80, 100), 3), title, Kit.scale() })
 	Kit.button({ Parent = frame, Text = "✕", Position = UDim2.new(1, -52, 0, 14), Size = UDim2.fromOffset(34, 32), BackgroundColor3 = C.raised, TextSize = 15 }, Phone.close)
 
+	local music: TextButton
+	music = Kit.button({ Name = "Music", Parent = frame, Text = "🎵", Position = UDim2.new(1, -94, 0, 14), Size = UDim2.fromOffset(34, 32), BackgroundColor3 = C.raised, TextSize = 15 }, function()
+		local on = not (Store.get("Settings") or { music = true }).music
+		Store.set("Settings", { music = on })
+		Net.call("SetSetting", "music", on)
+	end)
+	Store.on("Settings", function(settings)
+		music.TextTransparency = if settings.music then 0 else 0.7
+	end)
+
 	local bar = Kit.new("Frame", { Name = "Tabs", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(300, 52), BackgroundColor3 = C.card, Parent = frame }, { Kit.corner(18) })
 	for i, tab in TABS do
 		local name = tab[1]

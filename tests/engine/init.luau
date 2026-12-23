@@ -178,6 +178,7 @@ local EVENTS = {
 }
 -- properties that exist at runtime but are absent from, or not readable in, the serialisation database
 local RUNTIME = {
+	Sound = { "IsPlaying" }, GuiService = { "ReducedMotionEnabled" },
 	Players = { "LocalPlayer" }, Player = { "Character", "UserId", "DisplayName" }, Humanoid = { "SeatPart", "Sit", "Health", "MoveDirection" },
 	Seat = { "Occupant" }, Workspace = { "CurrentCamera" }, DataModel = { "JobId", "PlaceId", "GameId" }, Camera = { "ViewportSize" },
 	BasePart = { "AssemblyMass", "AssemblyCenterOfMass", "AssemblyLinearVelocity", "AssemblyAngularVelocity", "Position", "Orientation", "Mass" },
@@ -304,7 +305,7 @@ local function getDefault(class, name)
 	return nil
 end
 
-local FALLBACK = { AssemblyLinearVelocity = Vector3.zero, AssemblyAngularVelocity = Vector3.zero, ViewportSize = nil, Health = 100, Sit = false, AbsolutePosition = roblox.Vector2.zero, AbsoluteSize = roblox.Vector2.zero, KeyboardEnabled = true, MouseEnabled = true }
+local FALLBACK = { AssemblyLinearVelocity = Vector3.zero, AssemblyAngularVelocity = Vector3.zero, ViewportSize = nil, Health = 100, Sit = false, IsPlaying = false, ReducedMotionEnabled = false, AbsolutePosition = roblox.Vector2.zero, AbsoluteSize = roblox.Vector2.zero, KeyboardEnabled = true, MouseEnabled = true }
 Engine.fallback = FALLBACK
 
 meta.__index = function(self, key)
@@ -727,8 +728,15 @@ end)
 method("Sound", "Play", function(self)
 	Engine.played = Engine.played or {}
 	Engine.played[self.Name] = (Engine.played[self.Name] or 0) + 1
+	raw[self].props.IsPlaying = true
 end)
-method("Sound", "Stop", function() end)
+method("Sound", "Stop", function(self)
+	raw[self].props.IsPlaying = false
+end)
+method("ParticleEmitter", "Emit", function(self, count)
+	Engine.emitted = (Engine.emitted or 0) + (count or 1)
+end)
+method("HapticService", "SetMotor", function() end)
 method("RemoteEvent", "FireClient", function(self, player, ...)
 	assert(raw[player].class == "Player")
 	local args = table.pack(...)

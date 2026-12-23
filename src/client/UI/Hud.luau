@@ -198,6 +198,7 @@ function Hud.start()
 		hint.Text = text
 	end)
 
+	local alarmFor = 0
 	-- near-miss callout
 	local miss = Kit.label({
 		Name = "NearMiss", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.64), Size = UDim2.fromOffset(300, 40), TextSize = 26, Font = Kit.Black,
@@ -213,6 +214,10 @@ function Hud.start()
 	end)
 
 	Store.on("Raid", function(raid)
+		if not raid.over and raid.meter == 0 and raid.startsAt > now() and alarmFor ~= raid.startsAt then
+			alarmFor = raid.startsAt
+			Audio.play("Alarm")
+		end
 		if raid.over == "escaped" then
 			Audio.play("Purchase")
 			require(script.Parent.Toasts).notice("Raiders lost!", "Escape bonus added to this delivery", "good")

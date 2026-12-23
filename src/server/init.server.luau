@@ -45,6 +45,16 @@ Network.handle("GetSnapshot", 0.5, function(player)
 	EventService.push(player)
 	DepotService.push(player)
 	TutorialService.push(player)
+	Network.send(player, "Settings", (DataService.get(player) :: DataService.SaveData).settings)
+	return true
+end)
+
+Network.handle("SetSetting", 0.2, function(player, name, value)
+	local data = DataService.get(player)
+	if not data or type(name) ~= "string" or data.settings[name] == nil or type(value) ~= "boolean" then
+		return false
+	end
+	data.settings[name] = value
 	return true
 end)
 

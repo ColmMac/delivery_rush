@@ -86,6 +86,8 @@ return {
 	SpeedTip = 0.35, -- max tip, scaled by time left
 	StreakBonus = 0.03, -- per consecutive on-time delivery
 	StreakCap = 10,
+	-- showing off: drifting with a parcel on board, and stopping right on the bullseye
+	Style = { MinSide = 17, MinSpeed = 24, FullAfter = 8, Tip = 0.2, Bullseye = 5, BullseyeTip = 0.08 },
 	LatePay = 0.5, -- late parcels still earn something
 
 	-- Fragile cargo: sudden speed loss beyond what the brakes can do counts as a crash

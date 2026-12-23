@@ -160,7 +160,12 @@ data.tutorial = 8
 S("TutorialService").push(player)
 Engine.run(3)
 Engine.keys.W = true
-Engine.run(2)
+Engine.keys.LeftShift = true
+Engine.run(3)
+Engine.keys.Space, Engine.keys.D = true, true
+Engine.run(1.6)
+shot("drift")
+Engine.keys.Space, Engine.keys.D, Engine.keys.LeftShift = false, false, false
 S("RaidService").begin(player, 2, function() end)
 Engine.run(8)
 shot("driving")
@@ -169,9 +174,9 @@ S("EventService").begin("Rain")
 local J = S("JobGenerator")
 local V = sEnv.require(Shared.VehicleConfig)
 service("ReplicatedStorage").Remotes.State:FireClient(player, "Completed", {
-	job = offers[1], xp = 32, streak = 5, timeLeft = 12,
-	payout = J.payout(offers[1], { vehicle = V.ById.DeliveryVan, timeLeft = 12, streak = 4, raid = "escaped", multipliers = { { label = "Rush hour", factor = 1.5 } } }),
+	job = offers[1], xp = 32, streak = 5, timeLeft = 12, bullseye = true,
+	payout = J.payout(offers[1], { vehicle = V.ById.DeliveryVan, timeLeft = 12, streak = 4, raid = "escaped", drift = 6, bullseye = true, multipliers = { { label = "Rush hour", factor = 1.5 } } }),
 })
-Engine.run(3)
+Engine.run(0.7)
 shot("receipt")
 assert(#Engine.errors == 0, "script errors")

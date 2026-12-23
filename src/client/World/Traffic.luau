@@ -8,8 +8,8 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local TrafficPaths = require(ReplicatedStorage:WaitForChild("Shared").TrafficPaths)
-local Audio = require(script.Parent.Parent.Audio)
 local DriveController = require(script.Parent.Parent.Drive.DriveController)
+local Feel = require(script.Parent.Parent.Drive.Feel)
 local Store = require(script.Parent.Parent.Store)
 
 local Traffic = {}
@@ -29,7 +29,7 @@ local function strike(car: Car, cf: CFrame, ride: DriveController.Ride)
 	car.fling = Vector3.new(v.X, 0, v.Z) * 0.9 + Vector3.new(0, 26 + v.Magnitude * 0.18, 0)
 	chassis.AssemblyLinearVelocity = Vector3.new(v.X * 0.6, v.Y, v.Z * 0.6)
 	combo = 0
-	Audio.play("Late")
+	Feel.impact(v.Magnitude * 0.6)
 end
 
 local function interact(car: Car, cf: CFrame)

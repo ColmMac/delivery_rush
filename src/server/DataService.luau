@@ -40,6 +40,7 @@ export type SaveData = {
 	depot: { couriers: number, banked: number, seen: number },
 	tutorial: number, -- current step in TutorialConfig; Done when finished or skipped
 	onboarding: number, -- furthest onboarding step already sent to analytics
+	settings: { [string]: boolean },
 	receipts: { string }, -- recent PurchaseIds, so a purchase is granted exactly once
 }
 export type Profile = { data: SaveData, persistent: boolean }
@@ -81,6 +82,7 @@ local function default(): SaveData
 		depot = { couriers = 0, banked = 0, seen = 0 },
 		tutorial = 1,
 		onboarding = 0,
+		settings = { music = true },
 		receipts = {},
 	}
 end
@@ -151,6 +153,11 @@ function DataService.reconcile(raw: any): SaveData
 		data.depot = {
 			couriers = whole(raw.depot.couriers, DepotConfig.MaxCouriers), banked = whole(raw.depot.banked, 1e6), seen = whole(raw.depot.seen, 1e11),
 		}
+	end
+	for name in data.settings do
+		if type(raw.settings) == "table" and type(raw.settings[name]) == "boolean" then
+			data.settings[name] = raw.settings[name]
+		end
 	end
 	for _, receipt in if type(raw.receipts) == "table" then raw.receipts else {} do
 		if type(receipt) == "string" then

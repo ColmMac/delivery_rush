@@ -1,6 +1,7 @@
 --!strict
 -- Client entry point.
 local Audio = require(script.Audio)
+local Music = require(script.Music)
 local Net = require(script.Net)
 local Purchases = require(script.Purchases)
 local Store = require(script.Store)
@@ -17,6 +18,7 @@ local Toasts = require(script.UI.Toasts)
 local Tutorial = require(script.UI.Tutorial)
 
 local DriveController = require(script.Drive.DriveController)
+local Feel = require(script.Drive.Feel)
 local FollowCamera = require(script.Drive.FollowCamera)
 local VehicleEffects = require(script.Drive.VehicleEffects)
 
@@ -34,6 +36,11 @@ Store.on("Delivery", function(delivery)
 		Audio.play("Pickup")
 	end
 	Store.set("LastStage", stage)
+	local loading = delivery and delivery.loading or false
+	if loading and not Store.get("Loading") then
+		Audio.play("Door")
+	end
+	Store.set("Loading", loading)
 end)
 
 Audio.start()
@@ -45,6 +52,8 @@ Traffic.start()
 Weather.start()
 
 Juice.start()
+Feel.start()
+Music.start()
 Toasts.start()
 Hud.start()
 Phone.start()
