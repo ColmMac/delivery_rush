@@ -21,5 +21,7 @@ tags: [project]
 | Snow on roofs but not on the ground | Matches the references, and keeps the grip the same all year |
 | Daily calendar never resets | Fairer to children, and to anyone with a busy week |
 | Smooth models, drawn icons | Blocky models and emoji looked unfinished |
+| Crisp folded cars with clear glass and a full cabin | From the reference pictures. See [[Car look]] |
+| Traffic has dark windows | Nobody is inside, and an empty driver's seat looks wrong |
 | Medal times follow the car | A new player can win gold on the [[Speedway]] |
 | Crashes worked out on each player's device | Quick to react. The cost is that friends may see traffic differently |

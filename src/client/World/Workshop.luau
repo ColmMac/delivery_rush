@@ -7,6 +7,7 @@
 
 	UI/Garage says what to show; this module only puts it there, turns it and points the camera.
 ]]
+local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -22,6 +23,7 @@ local ORIGIN = CFrame.new(0, 1400, 5200)
 local TABLE_TOP = 0.7
 local SPIN = math.rad(16) -- a second
 local REST = 5 -- seconds the turntable waits after the player has turned the car
+local INDOORS = Color3.fromRGB(112, 114, 124)
 local STAND = Vector3.new(-9.5, 0, 9)
 
 export type View = "car" | "part" | "wheels"
@@ -123,7 +125,7 @@ local function build(): Model
 			local lamp = block(model, Vector3.one, Vector3.new(x, H - 3.6, z), dark, nil, { Transparency = 1 })
 			local light = Instance.new("SpotLight")
 			light.Face, light.Angle, light.Range = Enum.NormalId.Bottom, 130, 44
-			light.Brightness, light.Color, light.Shadows = 0.95, Color3.fromRGB(255, 238, 212), x == 0
+			light.Brightness, light.Color, light.Shadows = 0.8, Color3.fromRGB(255, 238, 212), x == 0
 			light.Parent = lamp
 		end
 	end
@@ -226,6 +228,9 @@ local function step(dt: number)
 		return
 	end
 	dt = math.min(dt, 0.1)
+	-- the same light at any time of day, so paint always looks its own colour; DayNight takes over again on closing
+	Lighting.Ambient, Lighting.OutdoorAmbient = INDOORS, INDOORS
+	Lighting.Brightness, Lighting.ExposureCompensation = 1, 0
 	if aim then
 		local gap = (aim - yaw + math.pi) % (2 * math.pi) - math.pi
 		yaw += gap * (1 - math.exp(-5 * dt))
@@ -324,6 +329,10 @@ function Workshop.open()
 	Workshop.part(nil)
 	eye, focus = goal()
 	yaw, aim, still = math.rad(-32), nil, os.clock() + 1.5
+end
+
+function Workshop.isOpen(): boolean
+	return open
 end
 
 function Workshop.close()

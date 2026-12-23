@@ -65,11 +65,11 @@ bash tools/assets/build.sh
 Cars and plants are shaped in Blender 5.x (no window needed), then packed:
 
 ```bash
-blender -b --factory-startup -P tools/cars/build.py -- --out build/cars && lune run tools/cars/bake
+BLENDER=/path/to/blender bash tools/cars/build.sh
 blender -b --factory-startup -P tools/nature/build.py -- --out build/nature && lune run tools/nature/bake
 ```
 
-Add `--sheet picture.png` to either Blender command to see the result.
+Add `--sheet picture.png` to the plant command to see the result. `tools/cars/live.py` shows cars in a Blender that is already open.
 
 The interface icons are modelled in Blender too, and rendered at 256 px:
 

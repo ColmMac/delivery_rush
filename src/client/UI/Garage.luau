@@ -298,21 +298,12 @@ local function modelPicture(source: Instance?, frame: Frame, look: Vector3)
 		end
 	end
 	local box, size = model:GetBoundingBox()
-	local camera = Instance.new("Camera")
-	camera.FieldOfView = 24
-	camera.CFrame = CFrame.lookAt(box.Position + look.Unit * size.Magnitude * 2.25, box.Position)
-	local view = Kit.new("ViewportFrame", {
-		Parent = frame,
-		Size = UDim2.fromScale(1, 1),
-		BackgroundTransparency = 1,
-		Ambient = Color3.fromRGB(165, 170, 185),
-		LightColor = Color3.fromRGB(255, 250, 240),
-		LightDirection = Vector3.new(0.6, -1, -0.5),
-		CurrentCamera = camera,
-		ZIndex = 2,
-	}) :: ViewportFrame
-	camera.Parent = view
-	model.Parent = view
+	Preview.picture(frame, { Size = UDim2.fromScale(1, 1), ZIndex = 2 }, function(camera)
+		camera.FieldOfView = 24
+		camera.CFrame = CFrame.lookAt(box.Position + look.Unit * size.Magnitude * 2.25, box.Position)
+	end, function()
+		return model
+	end)
 end
 
 local function partSource(name: string): Instance?
@@ -641,12 +632,12 @@ local function carCards()
 			end
 			addCard({
 				name = entry.id,
-				width = 152,
+				width = 178,
 				title = entry.name,
 				color = look.color,
 				tag = look.name,
 				draw = function(frame)
-					Preview.create(frame, entry.id, profile().styles[entry.id], { Size = UDim2.fromScale(1, 1), Position = UDim2.fromOffset(0, 6), ZIndex = 2 })
+					Preview.create(frame, entry.id, profile().styles[entry.id], { Size = UDim2.fromScale(1, 1), ZIndex = 2 })
 				end,
 			}, function(card)
 				local now = profile()

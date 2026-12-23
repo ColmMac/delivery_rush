@@ -9,6 +9,7 @@ local Workspace = game:GetService("Workspace")
 local Audio = require(script.Parent.Parent.Audio)
 local Store = require(script.Parent.Parent.Store)
 local Kit = require(script.Parent.Parent.UI.Kit)
+local Workshop = require(script.Parent.Workshop)
 
 local Weather = {}
 
@@ -79,7 +80,7 @@ function Weather.start()
 	end)
 	RunService.PreRender:Connect(function()
 		local camera = Workspace.CurrentCamera
-		if (raining or snow.Enabled) and camera then
+		if (raining or snow.Enabled) and camera and not Workshop.isOpen() then -- none falls in the garage
 			local look = camera.CFrame.LookVector
 			cloud.Position = camera.CFrame.Position + Vector3.new(look.X * 40, 32, look.Z * 40)
 		end

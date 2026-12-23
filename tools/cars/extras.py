@@ -1,6 +1,9 @@
 """Bolt-on details. Each returns a function(car, spec, shell, cabin)."""
 import numpy as np
-from shape import curve, ellipse, rounded
+import cabin
+from shape import curve, ellipse, facing, lettering, rounded, vertex_normals
+
+INK, PAPER, SIGN = "Detail#16181d", "Detail#f4f4ef", "Detail#ffc01e"
 
 
 def ground(surface, x, z):
@@ -18,7 +21,7 @@ def wing(z, y, w, chord, post_x, _=0, material="Trim"):
 
 def ducktail(c, material, surface, z, w, chord, h, rot):
     """Lip that follows the crown of the panel under it."""
-    n = 15
+    n = 9
     xs = np.linspace(-w / 2, w / 2, n)
     V, F = [], []
     for x in xs:
@@ -38,8 +41,7 @@ def ducktail(c, material, surface, z, w, chord, h, rot):
     fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
     if fn[:2, 1].sum() < 0:
         F = F[:, ::-1]
-    from shape import vertex_normals
-    c.add(material, V, vertex_normals(V, F), F)
+    c.folded(material, V, F)
 
 
 def tail_lip(z, _, w, material="Paint", h=0.22):
@@ -79,7 +81,7 @@ def stripes(xs, width, on_cab=True, material="Accent", z0=None, z1=None):
             o = [(x - width / 2, a), (x + width / 2, a), (x + width / 2, b), (x - width / 2, b)]
             c.patch(material, shell, "top", o, 0.022)
             if cab and on_cab:
-                za, zb = cab.path[:, 0].min() + 0.3, cab.path[:, 0].max() - 0.3
+                za, zb = cab.path[1][0] + 0.05, cab.path[-2][0] - 0.05  # the roof, not the glass
                 c.patch(material, cab, "top", [(x - width / 2, za), (x + width / 2, za), (x + width / 2, zb), (x - width / 2, zb)], 0.012)
     return add
 
@@ -172,16 +174,15 @@ def bed(z0, z1, w, rim_y, floor_y, bars=True):
     return add
 
 
-def cockpit(z0, z1, w, floor, seat_z, seat_y, screen_z, screen_y, screen_h, hoops=True, seat="Seat"):
+def cockpit(z0, z1, w, floor, seat_z, seat_y, screen_z, screen_y, screen_h, hoops=True):
     """Open cabin: seats, wheel, dash and a raked windscreen."""
     def add(c, s, shell, cab):
         x = w * 0.25
-        c.box(seat, (x, floor + 0.3, seat_z), (1.45, 0.45, 1.5), 0.18, mirror=True)
-        c.box(seat, (x, seat_y + 0.55, seat_z + 0.95), (1.45, 2.0, 0.42), 0.18, (14, 0, 0), mirror=True)
-        c.box("Trim", (0, seat_y + 0.45, z0 + 0.4), (w * 0.96, 0.6, 0.8), 0.22)
-        c.box("Trim", (0, floor + 0.35, seat_z), (0.6, 0.6, 2.4), 0.12)
-        t = np.linspace(0, 2 * np.pi, 15)
-        c.tube("Trim", [(-x + 0.52 * np.cos(a), seat_y + 0.75 + 0.48 * np.sin(a), z0 + 1.15 + 0.2 * np.sin(a)) for a in t], 0.05, 5)
+        cabin.seat(c, x, floor, seat_z, 12, s["seat_look"], 1.45, 1.75, mirror=True)
+        cabin.dash(c, s, w * 0.48, floor + 0.7, seat_y + 0.85, z0 - 0.05, z0 + 0.75, -x)
+        cabin.wheel(c, -x, seat_y + 0.75, z0 + 1.35)
+        c.box(cabin.GREY, (0, floor + 0.35, seat_z), (0.5, 0.6, 2.4), 0.08)
+        cabin.parcel(c, x, floor + 0.35, seat_z - 0.1, 1.0, 0.8, 1.0, 14)
         if hoops:
             c.tube("Chrome", [(x + 0.5, seat_y + 0.9, seat_z + 1.5), (x + 0.42, seat_y + 1.95, seat_z + 1.5), (x, seat_y + 2.12, seat_z + 1.5), (x - 0.42, seat_y + 1.95, seat_z + 1.5), (x - 0.5, seat_y + 0.9, seat_z + 1.5)], 0.08, 6, mirror=True)
         if screen_h:
@@ -193,7 +194,6 @@ def cockpit(z0, z1, w, floor, seat_z, seat_y, screen_z, screen_y, screen_h, hoop
                 rows.append([(u * half, screen_y, screen_z + bow), (u * half * 0.93, screen_y + screen_h, screen_z + bow * 0.85 + screen_h * 0.85)])
             P = np.array(rows)
             F = [t for i in range(n) for t in ((i * 2, i * 2 + 1, i * 2 + 3), (i * 2, i * 2 + 3, i * 2 + 2))]
-            from shape import vertex_normals
             V = P.reshape(-1, 3)
             N = vertex_normals(V, np.array(F))
             c.add("Screen", V, N, F)
@@ -221,8 +221,7 @@ def fins(z0, z1, x, h):
         V, F = np.array(V), np.array(F)
         if np.cross(V[F[2, 1]] - V[F[2, 0]], V[F[2, 2]] - V[F[2, 0]])[1] < 0:
             F = F[:, ::-1]
-        from shape import vertex_normals
-        c.mirrored("Paint", V, vertex_normals(V, F), F)
+        c.folded("Paint", V, F, True)
         y = V[29][1]
         for dy in (0.28, 0.72):
             c.lathe("BrakeLight", [(0.001, z1 + 0.3), (0.1, z1 + 0.12), (0.16, z1 - 0.02)][::-1], (x + 0.05, y - dy, 0), "z", 10, mirror=True)
@@ -253,11 +252,83 @@ def roof_box(z, w, h, length, material="Trim"):
     return lambda c, s, shell, cab: c.box(material, (0, ground(cab, 0, z) + h / 2 + 0.1, z), (w, h, length), 0.22)
 
 
-def sign(z, w=1.9, material="Headlight"):
+def sign(words, z, w=2.1, look=SIGN):
+    """Lit box on the roof, lettered front and back."""
     def add(c, s, shell, cab):
         y = ground(cab, 0, z)
-        c.box("Trim", (0, y + 0.06, z), (w + 0.2, 0.14, 0.75), 0.05)
-        c.box(material, (0, y + 0.38, z), (w, 0.52, 0.55), 0.16)
+        c.box("Trim", (0, y + 0.07, z), (w * 0.8, 0.16, 0.5), 0.04)
+        n, top = 4, 0.62
+        V = [(sx * (w / 2 - (0.16 if up else 0)), y + 0.14 + up * top, z + sz * (0.34 - 0.1 * up)) for up in (0, 1) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        F = [t for k in range(n) for t in ((k, k + 4, (k + 1) % n + 4), (k, (k + 1) % n + 4, (k + 1) % n))] + [(4, 7, 6), (4, 6, 5), (0, 1, 2), (0, 2, 3)]
+        c.folded(look, V, F)
+        P, T = lettering(words)
+        size = min(0.34, w * 0.74 / np.ptp(P[:, 0]))
+        for k in (-1, 1):
+            up = 0.5 + P[:, 1] * size / top
+            L = np.stack([k * P[:, 0] * size, y + 0.14 + up * top, z + k * (0.355 - 0.1 * up)], 1)
+            c.folded(INK, L, facing(L, T, np.tile((0, 0, k), (len(L), 1))))
+    return add
+
+
+def door_sign(words, z, y, h=0.36, w=None, strip=True, panel=PAPER, ink=INK):
+    """Lettering on both doors, on a panel so that it reads on any paint."""
+    def add(c, s, shell, cab):
+        P, _ = lettering(words)
+        half = (w or np.ptp(P[:, 0]) * h + 0.5) / 2
+        lo, hi = y - h * (1.45 if strip else 0.85), y + h * 0.95
+        c.patch(panel, shell, "side", [(z - half, lo), (z + half, lo), (z + half, hi), (z - half, hi)], 0.03, mirror=True)
+        c.write(ink, shell, "side", words, (z, y), h, 0.06)
+        if strip:  # a row of dashes, like tape on a parcel
+            n = int(half * 2 / 0.22)
+            for k in range(n):
+                a = z - half + 0.1 + k * (half * 2 - 0.2) / n
+                c.patch(SIGN if k % 2 else ink, shell, "side", [(a, lo + 0.08), (a + 0.19, lo + 0.08), (a + 0.19, lo + 0.2), (a, lo + 0.2)], 0.045, mirror=True)
+    return add
+
+
+def van_sign(words, z, y, h, ink=INK, view="side"):
+    """Big lettering straight onto the side of a van's cabin."""
+    return lambda c, s, shell, cab: c.write(ink, cab, view, words, (z, y), h, 0.03)
+
+
+def badge(words, y, h=0.2, x=0.0):
+    """Name across the tail."""
+    def add(c, s, shell, cab):
+        light = sum(int(s["color"][i:i + 2], 16) for i in (1, 3, 5)) > 500
+        c.write(INK if light else "Detail#eceef2", shell, "back", words, (x, y), h, 0.035)
+    return add
+
+
+def gills(z, y, n=3, w=0.7, gap=0.24):
+    """Slots behind the front wheel."""
+    def add(c, s, shell, cab):
+        for k in range(n):
+            c.patch("Trim", shell, "side", [(z, y + k * gap), (z + w, y + k * gap), (z + w, y + k * gap + 0.12), (z, y + k * gap + 0.12)], 0.03, mirror=True)
+    return add
+
+
+def aerial(x, z, h=1.6, on_cab=True):
+    def add(c, s, shell, cab):
+        y = ground(cab if on_cab else shell, x, z)
+        c.box("Trim", (x, y + 0.04, z), (0.16, 0.1, 0.24), 0.03)
+        c.tube("Trim", [(x, y, z), (x, y + h, z + h * 0.45)], 0.022, 4)
+    return add
+
+
+def flaps(y=0.55):
+    """Mudflaps behind the wheels."""
+    def add(c, s, shell, cab):
+        for z in s["axles"]:
+            c.box("Trim", (s["track"] / 2 + 0.05, s["wheel"] * 0.36 + 0.1, z + s["wheel"] / 2 + 0.22), (s["tyre_w"] * 1.05, s["wheel"] * 0.42, 0.07), 0.02, (-8, 0, 0), mirror=True)
+    return add
+
+
+def louvres(z0, z1, x0, x1, n=5):
+    """Vents cut into the bonnet."""
+    def add(c, s, shell, cab):
+        for k in range(n):
+            z = z0 + (z1 - z0) * k / max(n - 1, 1)
+            c.patch("Trim", shell, "top", [(x0, z), (x1, z), (x1, z + 0.12), (x0, z + 0.12)], 0.03, mirror=True)
     return add
 
 
@@ -295,7 +366,3 @@ def suspension(material="Trim"):
             for dz in (-0.75, 0.75):
                 c.tube("Accent", [(2.5, s["wheel"] / 2 + 0.1, z + dz * 0.6), (2.2, y + 0.6, z + dz)], 0.2, 8, mirror=True)
     return add
-
-
-def paddles():
-    return lambda c, s, shell, cab: None

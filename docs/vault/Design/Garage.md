@@ -24,6 +24,8 @@ One full-screen menu for everything about cars. The car turns on a lit stand in 
 - The price is on the button. If you are short, the button says how much is still to go.
 - Leaving without buying puts the car back as it was.
 
+The pictures on the cards are drawn to stay sharp. How: [[Car look]].
+
 ## Opening it
 
 **G**, or the Garage button. It appears after the first delivery. All keys are in [[Controls]].

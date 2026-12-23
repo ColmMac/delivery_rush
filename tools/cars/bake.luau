@@ -30,15 +30,17 @@ local function hex(h: string)
 end
 
 local LOOK = {
-	Paint = { material = "SmoothPlastic", reflect = 0.06 },
-	Accent = { material = "SmoothPlastic", reflect = 0.05 },
+	Paint = { material = "SmoothPlastic", reflect = 0.1 },
+	Accent = { material = "SmoothPlastic", reflect = 0.08 },
 	Trim = { material = "SmoothPlastic", color = Color3.fromRGB(30, 31, 36) },
-	Glass = { material = "SmoothPlastic", color = Color3.fromRGB(22, 29, 40), reflect = 0.22 },
+	Glass = { material = "SmoothPlastic", color = Color3.fromRGB(150, 178, 196), reflect = 0.12, transparency = 0.62 },
 	Chrome = { material = "Metal", color = Color3.fromRGB(205, 208, 214), reflect = 0.25 },
 	Headlight = { material = "Neon", color = Color3.fromRGB(255, 250, 232) },
 	BrakeLight = { material = "Neon", color = Color3.fromRGB(150, 32, 30) },
 	Glow = { material = "Neon", color = Color3.fromRGB(60, 225, 255) },
-	Seat = { material = "Leather", color = Color3.fromRGB(122, 74, 43) },
+	-- these two carry their own colours, painted on the corners
+	Interior = { material = "SmoothPlastic", color = Color3.new(1, 1, 1) },
+	Detail = { material = "SmoothPlastic", color = Color3.new(1, 1, 1) },
 	Screen = { material = "Glass", color = Color3.fromRGB(190, 215, 225), transparency = 0.7 },
 	Tyre = { material = "SmoothPlastic", color = Color3.fromRGB(26, 26, 29) },
 	Rim = { material = "Metal", reflect = 0.12 },
@@ -154,7 +156,7 @@ for _, id in ids do
 	table.insert(
 		geometry,
 		string.format(
-			"\t%s = { width = %g, length = %g, front = %g, back = %g, wheel = %g, track = %g, axles = { %g, %g }, clearance = %g, bodyTop = %g, seat = { %g, %g, %g, %g }, cargo = { %g, %g, %g }, tyre = %g, rim = %q, accent = %s, open = %s },",
+			"\t%s = { width = %g, length = %g, front = %g, back = %g, wheel = %g, track = %g, axles = { %g, %g }, clearance = %g, bodyTop = %g, seat = { %g, %g, %g, %g }, cargo = { %g, %g, %g }, tyre = %g, rim = %q, accent = %s, open = %s, cabin = %g },",
 			id,
 			g.width,
 			g.length,
@@ -176,7 +178,8 @@ for _, id in ids do
 			s.tyre_w,
 			s.rim,
 			tostring(car.parts.Accent ~= nil),
-			tostring(g.open)
+			tostring(g.open),
+			g.cabin
 		)
 	)
 end
