@@ -1,0 +1,458 @@
+--!strict
+--[[
+	Teaches the game while it is being played: one short prompt at the bottom of the screen, an arrow bouncing on
+	the button to press, and a cheer when it has been done. What to say is decided in shared/TutorialConfig.
+	Nothing here ever stops the player from doing something else instead.
+]]
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local GoalConfig = require(Shared.GoalConfig)
+local TutorialConfig = require(Shared.TutorialConfig)
+local VehicleStats = require(Shared.VehicleStats)
+
+local Audio = require(script.Parent.Parent.Audio)
+local DriveController = require(script.Parent.Parent.Drive.DriveController)
+local Net = require(script.Parent.Parent.Net)
+local Navigator = require(script.Parent.Parent.World.Navigator)
+local Store = require(script.Parent.Parent.Store)
+local Icons = require(script.Parent.Icons)
+local DailyRewards = require(script.Parent.DailyRewards)
+local Garage = require(script.Parent.Garage)
+local Kit = require(script.Parent.Kit)
+local Phone = require(script.Parent.Phone)
+local C = Kit.Color
+
+local Coach = {}
+Coach.step = nil :: TutorialConfig.Step? -- read by the tests
+
+local HOLD = 1.4 -- seconds a prompt stays up at least, so it can be read
+local STUCK = 7 -- seconds of going nowhere before offering a way out
+local learned: { [string]: boolean } = {}
+local practice: { [string]: number } = {} -- seconds spent doing each skill
+local NEEDED = { drive = 0.8, steer = 0.4, nitro = 0.4, drift = 0.01 }
+
+-- Where the things the prompts point at live on the screen
+local GARAGE = { Home = "Garage", Cars = "Showroom", Performance = "Parts", Looks = "Style", Body = "Style" }
+local PLACES: { [string]: { string } } = {
+	Garage = { "Menu", "Garage" },
+	Rewards = { "Menu", "Rewards" },
+	Goal = { "Hud", "Goal" },
+	NextJob = { "Hud", "NextJob" },
+	Reset = { "Controls", "Reset" },
+	Upgrade = { "Garage", "HomePerformance" },
+	Cars = { "Garage", "HomeCars" },
+	Buy = { "Garage", "Main" },
+	Claim = { "DailyRewards", "ClaimDaily" },
+	gas = { "Controls", "gas" },
+	left = { "Controls", "left" },
+	right = { "Controls", "right" },
+	brake = { "Controls", "brake" },
+	nitro = { "Controls", "nitro" },
+	drift = { "Controls", "drift" },
+}
+
+local function onScreen(object: GuiObject): boolean
+	local at: Instance? = object
+	while at do
+		if at:IsA("GuiObject") and not at.Visible then
+			return false
+		elseif at:IsA("ScreenGui") then
+			return at.Enabled
+		end
+		at = at.Parent
+	end
+	return false
+end
+
+local function find(name: string): GuiObject?
+	local place = PLACES[name]
+	local screen = place and Players.LocalPlayer.PlayerGui:FindFirstChild(place[1])
+	local object = screen and screen:FindFirstChild(place[2], true)
+	return if object and object:IsA("GuiObject") and onScreen(object) then object else nil
+end
+
+-- What the player is up to -----------------------------------------------------------------------
+local function straightAhead(): number
+	local route, walked = Navigator.route, 0
+	for i = 1, #route - 1 do
+		local a, b, c = route[i], route[i + 1], route[i + 2]
+		local one = Vector2.new(b.x - a.x, b.z - a.z)
+		walked += one.Magnitude
+		if c then
+			local two = Vector2.new(c.x - b.x, c.z - b.z)
+			if one.Magnitude > 1 and two.Magnitude > 1 and one.Unit:Dot(two.Unit) < 0.9 then
+				return walked
+			end
+		end
+	end
+	return walked
+end
+
+local function ownCar(): Model?
+	local vehicles = Workspace:FindFirstChild("Vehicles")
+	local car = vehicles and vehicles:FindFirstChild(tostring(Players.LocalPlayer.UserId))
+	return if car and car:IsA("Model") then car else nil
+end
+
+local function cheapestUpgrade(car: string): number
+	return VehicleStats.upgradeCost(car, 1)
+end
+
+local still = 0
+local function look(): TutorialConfig.State?
+	local p = Store.get("Profile")
+	local garage, rewards = Garage.page(), DailyRewards.isOpen()
+	if not p or Store.get("Cutscene") or (Kit.panelOpen() and not Phone.isOpen() and not garage and not rewards) then
+		return nil
+	end
+	local d, raid, offers, gifts = Store.get("Delivery"), Store.get("Raid"), Store.get("Offers"), Store.get("Rewards")
+	local ride, at = DriveController.ride, Navigator.position()
+	local car = if ride then nil else ownCar()
+	local gap = if car and at then (car:GetPivot().Position - at).Magnitude else math.huge
+	local upgraded = false
+	for _, levels in p.upgrades do
+		for _, level in levels do
+			upgraded = upgraded or level > 0
+		end
+	end
+	local nextCar = GoalConfig.nextCar(p)
+	local target = Navigator.target
+	return {
+		driving = ride ~= nil,
+		nearCar = gap < 14,
+		deliveries = p.deliveries,
+		stage = if d then d.stage else nil,
+		loading = d and d.loading or false,
+		distance = if d and at and target then (Vector2.new(at.X, at.Z) - Vector2.new(target.x, target.z)).Magnitude else math.huge,
+		speed = if ride then DriveController.telemetry.forwardSpeed else 0,
+		straight = straightAhead(),
+		stuck = still > STUCK,
+		chased = raid ~= nil and not raid.over and p.raidsEscaped == 0,
+		page = if garage then GARAGE[garage] elseif rewards then "Rewards" elseif Phone.isOpen() then Phone.page() else nil,
+		hasOffer = offers ~= nil and #offers.jobs > 0,
+		canUpgrade = not upgraded and p.cash >= cheapestUpgrade(p.equipped),
+		canClaim = gifts ~= nil and gifts.dailyClaimable and not p.dailyClaimed,
+		canBuyCar = (p.boughtCars or 1) <= 1 and nextCar ~= nil and p.cash >= nextCar.price,
+		learned = learned,
+	}
+end
+
+-- On screen --------------------------------------------------------------------------------------
+local gui: ScreenGui
+local bubble: Frame
+local picture: ImageLabel
+local words: TextLabel
+local caps: Frame
+local content: Frame
+local pointers: { { ring: Frame, arrow: Frame } } = {}
+local party: Frame -- confetti flies from here; inside the prompt it would stretch it
+local cheering = 0
+
+-- A chunky arrowhead pointing down, the same shape as the arrows on the road
+local function newArrow(): Frame
+	local arrow = Kit.new("Frame", { Name = "Arrow", Parent = gui, BackgroundTransparency = 1, Size = UDim2.fromOffset(64, 54), Visible = false, ZIndex = 3 })
+	for layer = 1, 2 do -- outline first, colour on top
+		for side = -1, 1, 2 do
+			Kit.new("Frame", {
+				Parent = arrow,
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.new(0.5, side * 13, 0.5, 0),
+				Size = UDim2.fromOffset(if layer == 1 then 48 else 40, if layer == 1 then 24 else 15),
+				Rotation = -45 * side,
+				BackgroundColor3 = if layer == 1 then C.ink else C.amber,
+				ZIndex = layer,
+			}, { Kit.corner(12) })
+		end
+	end
+	return arrow
+end
+
+local function build()
+	gui = Kit.screen("Coach", 25)
+	bubble = Kit.block({
+		Name = "Prompt",
+		Parent = gui,
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, if Kit.touch then -5 else -16),
+		Size = UDim2.fromOffset(0, 62),
+		AutomaticSize = Enum.AutomaticSize.X,
+		Visible = false,
+	}, 22)
+	content = Kit.new("Frame", {
+		Name = "Content",
+		Parent = bubble,
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(0, 1),
+		AutomaticSize = Enum.AutomaticSize.X,
+	}, {
+		Kit.new("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			Padding = UDim.new(0, 12),
+		}),
+		Kit.new("UIPadding", { PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 20) }),
+	})
+	Kit.scale().Parent = bubble
+	party = Kit.new("Frame", {
+		Name = "Party",
+		Parent = gui,
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = bubble.Position,
+		Size = UDim2.fromOffset(10, 62),
+		ZIndex = 0,
+	})
+	picture = Kit.icon(content, "car", 0, 0, 52, { LayoutOrder = 1 })
+	words = Kit.label({
+		Name = "Words",
+		Parent = content,
+		LayoutOrder = 2,
+		Size = UDim2.fromScale(0, 1),
+		AutomaticSize = Enum.AutomaticSize.X,
+		TextSize = 30,
+	})
+	caps = Kit.new("Frame", {
+		Name = "Keys",
+		Parent = content,
+		LayoutOrder = 3,
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(0, 1),
+		AutomaticSize = Enum.AutomaticSize.X,
+	}, {
+		Kit.new("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			Padding = UDim.new(0, 8),
+		}),
+	})
+	for i = 1, 2 do
+		local ring = Kit.new(
+			"Frame",
+			{ Name = "Ring", Parent = gui, BackgroundTransparency = 1, Visible = false, ZIndex = 2 },
+			{ Kit.corner(20), Kit.stroke(C.amber, 5) }
+		)
+		pointers[i] = { ring = ring, arrow = newArrow() }
+	end
+end
+
+-- Keyboard keys drawn as real keys, or controller buttons; touch screens get an arrow on the button instead
+local function showKeys(action: string?)
+	Kit.clear(caps)
+	local entry = if action then TutorialConfig.Keys[action] else nil
+	local names = if not entry or Kit.touch then {} elseif UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then entry.pad else entry.keys
+	caps.Visible = #names > 0
+	for i, name in names do
+		local wide = math.max(46, 24 + #name * 15)
+		local cap = Kit.new("Frame", {
+			Name = "Key",
+			Parent = caps,
+			LayoutOrder = i,
+			Size = UDim2.fromOffset(wide, 46),
+			BackgroundColor3 = C.text,
+		}, { Kit.corner(10), Kit.shade(0.12), Kit.stroke(C.ink, 3), Kit.new("UIScale", {}) })
+		Kit.label({
+			Parent = cap,
+			Text = name,
+			Outline = false,
+			TextColor3 = C.ink,
+			TextSize = if #name > 1 then 22 else 28,
+			Size = UDim2.fromScale(1, 0.92),
+			TextXAlignment = Enum.TextXAlignment.Center,
+		})
+	end
+end
+
+-- At the bottom of the screen, or the top while the garage's cards are there
+local function settle()
+	local up = Garage.page() ~= nil
+	local at = if up then UDim2.new(0.5, 0, 0, 12) else UDim2.new(0.5, 0, 1, if Kit.touch then -5 else -16)
+	if bubble.Position ~= at then
+		bubble.AnchorPoint, bubble.Position = Vector2.new(0.5, if up then 0 else 1), at
+		party.AnchorPoint, party.Position = bubble.AnchorPoint, at
+	end
+end
+
+local function show(step: TutorialConfig.Step)
+	bubble.BackgroundColor3 = if step.id == "raid" then C.red else C.bg
+	Icons.set(picture, step.icon)
+	words.Text = step.text
+	showKeys(step.action)
+	bubble.Visible = true
+	Kit.pop(bubble, 0.7, 1, 0.35)
+end
+
+-- "Nice!" with a tick, for a moment
+local function cheer()
+	cheering = os.clock() + 1
+	bubble.BackgroundColor3 = C.accentDark
+	Icons.set(picture, "check")
+	words.Text = TutorialConfig.Praise[math.random(#TutorialConfig.Praise)]
+	showKeys(nil)
+	bubble.Visible = true
+	Audio.play("Pickup")
+	Kit.pop(bubble, 0.6, 1, 0.4)
+	Kit.burst(party)
+end
+
+local function targets(step: TutorialConfig.Step?): { GuiObject }
+	local out = {}
+	if step and os.clock() >= cheering then
+		local entry = if step.action then TutorialConfig.Keys[step.action] else nil
+		for _, name in step.point or (if Kit.touch and entry then entry.touch else nil) or {} do
+			local object = find(name)
+			if object and #out < #pointers then
+				table.insert(out, object)
+			end
+		end
+	end
+	return out
+end
+
+local function drawPointers()
+	settle()
+	local wanted = targets(Coach.step)
+	local t = os.clock()
+	local bounce = math.abs(math.sin(t * 5))
+	for i, pointer in pointers do
+		local object = wanted[i]
+		pointer.ring.Visible, pointer.arrow.Visible = object ~= nil, object ~= nil
+		if object then
+			local size = object.AbsoluteSize
+			local at = object.AbsolutePosition - gui.AbsolutePosition
+			local grow = 5 + 5 * (0.5 + 0.5 * math.sin(t * 6))
+			local shape = object:FindFirstChildOfClass("UICorner")
+			local scale = if object.Size.Y.Offset > 0 then size.Y / object.Size.Y.Offset else 1
+			local corner = pointer.ring:FindFirstChildOfClass("UICorner") :: UICorner
+			corner.CornerRadius = UDim.new(0, (if shape then shape.CornerRadius.Offset * scale else 14) + grow)
+			pointer.ring.Position = UDim2.fromOffset(at.X - grow, at.Y - grow)
+			pointer.ring.Size = UDim2.fromOffset(size.X + grow * 2, size.Y + grow * 2)
+			-- from above, or from below when the button is near the top of the screen
+			local below = at.Y < 90
+			local y = if below then at.Y + size.Y + 14 + 14 * bounce else at.Y - 68 - 14 * bounce
+			pointer.arrow.Position = UDim2.fromOffset(at.X + size.X / 2 - 32, y)
+			pointer.arrow.Rotation = if below then 180 else 0
+		end
+	end
+	for _, cap in caps:GetChildren() do
+		local scale = cap:FindFirstChildOfClass("UIScale")
+		if scale then
+			scale.Scale = 1 - 0.1 * bounce
+		end
+	end
+end
+
+-- Learning ---------------------------------------------------------------------------------------
+local function learn(skill: string)
+	learned[skill] = true
+	local step = Coach.step
+	if step and (step.id == skill) then
+		cheer()
+	end
+	task.spawn(function()
+		for _ = 1, 5 do
+			if Net.call("Milestone", skill) then
+				return
+			end
+			task.wait(1)
+		end
+	end)
+end
+
+local function watch(dt: number)
+	if not DriveController.ride then
+		still = 0
+		return
+	end
+	local speed = DriveController.telemetry.forwardSpeed
+	-- only while they are trying to get somewhere
+	still = if math.abs(speed) < 4 and DriveController.throttle ~= 0 then still + dt elseif math.abs(speed) > 12 then 0 else still
+	local doing = {
+		drive = speed > 14,
+		steer = math.abs(DriveController.steer) > 0.25 and speed > 8,
+		nitro = DriveController.nitroActive,
+		drift = DriveController.miniBoost,
+	}
+	for _, skill in TutorialConfig.Skills do
+		if not learned[skill] and (doing :: any)[skill] then
+			practice[skill] = (practice[skill] or 0) + dt
+			if practice[skill] >= (NEEDED :: any)[skill] then
+				learn(skill)
+			end
+		end
+	end
+end
+
+-- On foot, the arrows on the ground lead to the car
+local function guideToCar(state: TutorialConfig.State?)
+	local car = if state and not state.driving and not state.shopping and state.deliveries < TutorialConfig.HelpUntil then ownCar() else nil
+	local p = car and car:GetPivot().Position
+	Navigator.walk = if p then { x = p.X, z = p.Z, name = "Your car", color = C.amber, radius = 9 } else nil
+end
+
+function Coach.start()
+	build()
+	Store.on("Profile", function(p)
+		for skill in p.learned or {} do
+			learned[skill] = true
+		end
+	end)
+	-- things the server sees them do for the first time
+	local before: any = nil
+	Store.on("Profile", function(p)
+		local step = Coach.step
+		if before and step then
+			if step.id == "upgrade" and p.cash < before.cash or step.id == "claim" and p.dailyClaimed and not before.dailyClaimed then
+				cheer()
+			end
+		end
+		before = p
+	end)
+
+	local timer, changed = 0, 0
+	RunService.Heartbeat:Connect(function(dt)
+		watch(dt)
+		timer += dt
+		if timer < 0.1 then
+			return
+		end
+		timer = 0
+		local state = look()
+		guideToCar(state)
+		local step = if state then TutorialConfig.pick(state) else nil
+		local now, old = os.clock(), Coach.step
+		if now < cheering then
+			Coach.step = step
+			changed = 0
+			return
+		end
+		local same = (step and step.id) == (old and old.id)
+		if same and changed > 0 then
+			return
+		end
+		-- do not flicker: a prompt about driving stays long enough to read, unless a window opened over it
+		if step == nil and old and state and not state.page and now - changed < HOLD then
+			return
+		end
+		changed = now
+		Coach.step = step
+		Store.set("Lesson", step and step.id)
+		if step then
+			show(step)
+			if old then
+				Audio.play("Notify")
+			end
+		else
+			bubble.Visible = false
+		end
+	end)
+	RunService.PreRender:Connect(drawPointers)
+end
+
+return Coach

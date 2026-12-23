@@ -1,0 +1,19 @@
+filters:
+  and:
+    - file.hasTag("car")
+views:
+  - type: table
+    name: All cars
+    order:
+      - file.name
+      - price
+      - top_speed_mph
+      - tuned_mph
+      - launch
+      - grip
+      - brakes
+      - pay_bonus_percent
+      - robux_pass
+    sort:
+      - property: order
+        direction: ASC

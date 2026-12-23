@@ -1,0 +1,28 @@
+---
+tags: [building]
+---
+
+# Build and test
+
+Needs `rojo`, `lune`, `stylua` and `selene`.
+
+| Do this | Command |
+|---|---|
+| Build the game file | `rojo build -o build/DeliveryRush.rbxl` |
+| Every check | `bash tools/check.sh` |
+| Only the game rules and menus | `lune run tests/integration` |
+| One of six parts of the world checks | `lune run tests/world 1/6` |
+| How cars drift | `lune run tests/driftcheck` |
+| Refresh the tables in this vault | `lune run tools/vault` |
+
+The checks run the real scripts in a small imitation of Roblox. They find broken rules and errors. They cannot tell you how it feels or looks, so play it in Studio too: [[Studio test log]].
+
+## Shortcuts while testing in Studio
+
+In the command bar on the **Server** side while playing:
+
+```lua
+workspace:SetAttribute("Dev", "cash 100000")
+```
+
+Also `xp 5000`, `deliveries 10`, `raid 1`, `car Supercar`, and `event` with `RushHour`, `Surge`, `Rain`, `CrateDrop` or `BigOrder`. They do nothing in the published game.

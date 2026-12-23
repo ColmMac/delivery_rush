@@ -1,0 +1,282 @@
+{
+ "Bench": {
+  "category": "Props",
+  "objects": 1,
+  "triangles": 108
+ },
+ "BigStomper": {
+  "category": "Vehicles",
+  "objects": 7,
+  "triangles": 2648
+ },
+ "Billboard": {
+  "category": "Props",
+  "objects": 1,
+  "triangles": 144
+ },
+ "Bin": {
+  "category": "Props",
+  "objects": 1,
+  "triangles": 120
+ },
+ "Bollard": {
+  "category": "Props",
+  "objects": 1,
+  "triangles": 72
+ },
+ "BusShelter": {
+  "category": "Props",
+  "objects": 2,
+  "triangles": 256
+ },
+ "Bush": {
+  "category": "Props",
+  "objects": 1,
+  "triangles": 160
+ },
+ "CafeTable": {
+  "category": "Props",
+  "objects": 1,
+  "triangles": 388
+ },
+ "ContainerBlue": {
+  "category": "Props",
+  "objects": 1,
+  "triangles": 460
+ },
+ "ContainerRed": {
+  "category": "Props",
+  "objects": 1,
+  "triangles": 460
+ },
+ "ContainerTeal": {
+  "category": "Props",
+  "objects": 1,
+  "triangles": 460
+ },
+ "Dealership": {
+  "category": "Dealership",
+  "objects": 3,
+  "triangles": 1312
+ },
+ "DeliveryBox": {
+  "category": "Props",
+  "objects": 1,
+  "triangles": 100
+ },
+ "DeliveryVan": {
+  "category": "Vehicles",
+  "objects": 7,
+  "triangles": 2044
+ },
+ "DispatchHQ": {
+  "category": "Dealership",
+  "objects": 2,
+  "triangles": 876
+ },
+ "Fence": {
+  "category": "Props",
+  "objects": 1,
+  "triangles": 156
+ },
+ "Fountain": {
+  "category": "Props",
+  "objects": 1,
+  "triangles": 632
+ },
+ "Gazebo": {
+  "category": "Props",
+  "objects": 1,
+  "triangles": 280
+ },
+ "Hatchback": {
+  "category": "Vehicles",
+  "objects": 7,
+  "triangles": 1980
+ },
+ "Hedge": {
+  "category": "Props",
+  "objects": 1,
+  "triangles": 88
+ },
+ "HouseCottageBlue": {
+  "category": "Houses",
+  "objects": 2,
+  "triangles": 540
+ },
+ "HouseCottageCream": {
+  "category": "Houses",
+  "objects": 2,
+  "triangles": 540
+ },
+ "HouseModernGrey": {
+  "category": "Houses",
+  "objects": 2,
+  "triangles": 504
+ },
+ "HouseModernWhite": {
+  "category": "Houses",
+  "objects": 2,
+  "triangles": 504
+ },
+ "HouseTownBrick": {
+  "category": "Houses",
+  "objects": 2,
+  "triangles": 800
+ },
+ "HouseTownMint": {
+  "category": "Houses",
+  "objects": 2,
+  "triangles": 800
+ },
+ "OfficeBlock": {
+  "category": "Offices",
+  "objects": 3,
+  "triangles": 3632
+ },
+ "OfficeCobalt": {
+  "category": "Offices",
+  "objects": 3,
+  "triangles": 4864
+ },
+ "OfficeTower": {
+  "category": "Offices",
+  "objects": 3,
+  "triangles": 5920
+ },
+ "Pallet": {
+  "category": "Props",
+  "objects": 1,
+  "triangles": 312
+ },
+ "ParkingBarrier": {
+  "category": "Props",
+  "objects": 1,
+  "triangles": 172
+ },
+ "Performance": {
+  "category": "Vehicles",
+  "objects": 7,
+  "triangles": 2100
+ },
+ "PostBox": {
+  "category": "Props",
+  "objects": 1,
+  "triangles": 192
+ },
+ "RestaurantCafe": {
+  "category": "Restaurants",
+  "objects": 2,
+  "triangles": 1952
+ },
+ "RestaurantDiner": {
+  "category": "Restaurants",
+  "objects": 2,
+  "triangles": 2168
+ },
+ "RestaurantNoodle": {
+  "category": "Restaurants",
+  "objects": 2,
+  "triangles": 1772
+ },
+ "RestaurantPizza": {
+  "category": "Restaurants",
+  "objects": 2,
+  "triangles": 2272
+ },
+ "ShopBakery": {
+  "category": "Shops",
+  "objects": 2,
+  "triangles": 1816
+ },
+ "ShopConvenience": {
+  "category": "Shops",
+  "objects": 2,
+  "triangles": 1772
+ },
+ "ShopElectronics": {
+  "category": "Shops",
+  "objects": 2,
+  "triangles": 1772
+ },
+ "ShopFlorist": {
+  "category": "Shops",
+  "objects": 2,
+  "triangles": 1772
+ },
+ "SignParking": {
+  "category": "Props",
+  "objects": 1,
+  "triangles": 48
+ },
+ "SignSpeed30": {
+  "category": "Props",
+  "objects": 1,
+  "triangles": 168
+ },
+ "SignStop": {
+  "category": "Props",
+  "objects": 1,
+  "triangles": 48
+ },
+ "SportsSedan": {
+  "category": "Vehicles",
+  "objects": 7,
+  "triangles": 1968
+ },
+ "StreetLamp": {
+  "category": "Props",
+  "objects": 2,
+  "triangles": 164
+ },
+ "Supercar": {
+  "category": "Vehicles",
+  "objects": 7,
+  "triangles": 2252
+ },
+ "TrafficCone": {
+  "category": "Props",
+  "objects": 1,
+  "triangles": 120
+ },
+ "TreeBirch": {
+  "category": "Props",
+  "objects": 1,
+  "triangles": 300
+ },
+ "TreeBlossom": {
+  "category": "Props",
+  "objects": 1,
+  "triangles": 300
+ },
+ "TreeOak": {
+  "category": "Props",
+  "objects": 1,
+  "triangles": 380
+ },
+ "TreePine": {
+  "category": "Props",
+  "objects": 1,
+  "triangles": 156
+ },
+ "VoltEV": {
+  "category": "Vehicles",
+  "objects": 7,
+  "triangles": 1980
+ },
+ "WarehouseBlue": {
+  "category": "Warehouses",
+  "objects": 2,
+  "triangles": 1320
+ },
+ "WarehouseGrey": {
+  "category": "Warehouses",
+  "objects": 2,
+  "triangles": 1320
+ },
+ "WarehouseSand": {
+  "category": "Warehouses",
+  "objects": 2,
+  "triangles": 1320
+ }
+}

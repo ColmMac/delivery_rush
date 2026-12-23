@@ -1,0 +1,31 @@
+---
+tags: [design, garage]
+---
+
+# Garage
+
+One full-screen menu for everything about cars. The car turns on a lit stand in a workshop. **There is no dealership in town.**
+
+![[garage.jpg|700]]
+
+## Pages
+
+| Page | What it does |
+|---|---|
+| Change car | Every car, with price and stats. Pick one to see it on the stand, then buy or drive it |
+| Performance | Six parts, each stock plus three stages. The part itself is shown beside the car. [[Parts and stages]] |
+| Looks | Paint, finish, wheels, windows, underglow |
+| Body kit | Spoilers, bumpers, skirts and hats. [[Body kits and looks]] |
+
+## Rules
+
+- **Try before you buy.** Tapping anything puts it on the car straight away, even if you cannot afford it.
+- The panel shows how each number changes before you pay. Green means better.
+- The price is on the button. If you are short, the button says how much is still to go.
+- Leaving without buying puts the car back as it was.
+
+## Opening it
+
+**G**, or the Garage button. It appears after the first delivery. All keys are in [[Controls]].
+
+Code: `src/client/UI/Garage.luau` (menu) and `src/client/World/Workshop.luau` (room, stand and camera). The server checks every purchase in `VehicleService`.

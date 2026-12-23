@@ -1,0 +1,2 @@
+std = "roblox_offline"
+exclude = ["tools/**", "tests/**", "src/shared/CityData.luau"]
