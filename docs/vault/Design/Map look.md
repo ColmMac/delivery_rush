@@ -48,4 +48,6 @@ Open hay barn, silos, rail fence, brick house. Strong sunset colour.
 - **Ground is never one flat colour.** Tall grass, bare red-brown earth round houses, gravel drives, worn verges.
 - **Depth.** Haze and layered ridges behind everything.
 
+The city has its own page: [[City look]].
+
 See [[Map]] for what was built and [[Interface]] for the menus.

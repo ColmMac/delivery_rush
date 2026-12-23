@@ -144,21 +144,27 @@ for _, id in Jobs.Order do
 end
 note("Job list", jobs)
 
-local places, kinds = { "---", "tags: [reference]", "---", "", NOTICE, "", "| District | x | z |", "|---|---|---|" }, {}
-for _, d in City.Districts do
-	table.insert(places, `| {d.name} | {d.x} | {d.z} |`)
-end
-for _, location in City.Locations do
-	kinds[location.kind] = (kinds[location.kind] or 0) + 1
-end
-table.insert(places, "\n| Delivery stops | Count |\n|---|---|")
-local names = {}
-for kind in kinds do
-	table.insert(names, kind)
-end
-table.sort(names)
-for _, kind in names do
-	table.insert(places, `| {kind} | {kinds[kind]} |`)
+local Maps = R("MapConfig")
+local places = { "---", "tags: [reference]", "---", "", NOTICE }
+for _, map in Maps.List do
+	table.insert(places, `\n## {map.name}\n\n| District | x | z |\n|---|---|---|`)
+	for _, d in map.districts do
+		table.insert(places, `| {d.name} | {d.x} | {d.z} |`)
+	end
+	local kinds, names = {}, {}
+	for _, location in City.Locations do
+		if Maps.at(location.x) == map then
+			if not kinds[location.kind] then
+				table.insert(names, location.kind)
+			end
+			kinds[location.kind] = (kinds[location.kind] or 0) + 1
+		end
+	end
+	table.sort(names)
+	table.insert(places, "\n| Delivery stops | Count |\n|---|---|")
+	for _, kind in names do
+		table.insert(places, `| {kind} | {kinds[kind]} |`)
+	end
 end
 table.insert(places, string.format("\nOne lap of the [[Speedway]] is %d studs.", Speedway.Length))
 note("Place list", places)

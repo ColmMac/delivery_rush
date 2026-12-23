@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local MapConfig = require(Shared.MapConfig)
 local StreetCars = require(Shared.StreetCars)
 local StyleConfig = require(Shared.StyleConfig)
 local TrafficPaths = require(Shared.TrafficPaths)
@@ -19,6 +20,7 @@ local VehicleTemplates = require(Shared.VehicleTemplates)
 local DriveController = require(script.Parent.Parent.Drive.DriveController)
 local Store = require(script.Parent.Parent.Store)
 local Bodies = require(script.Parent.Bodies)
+local Here = require(script.Parent.Here)
 local Quality = require(script.Parent.Quality)
 
 local Traffic = {}
@@ -185,8 +187,11 @@ local function pullBack(car: Car, dt: number, chassis: BasePart?): CFrame
 end
 
 -- A parked-looking car whose wheels can be turned; waits for the model if the server is still making it
-local function build(seed: number): (Model, { { model: Model, rest: CFrame } }, string)
+local function build(seed: number, cab: boolean): (Model, { { model: Model, rest: CFrame } }, string)
 	local id, style = StreetCars.pick(seed, seed % 5 == 0)
+	if cab then
+		id, style = StreetCars.cab(seed)
+	end
 	local model = VehicleTemplates.clone(id)
 	StyleConfig.apply(model, id, style)
 	local wheels = {}
@@ -272,14 +277,24 @@ function Traffic.start()
 	local folder = Instance.new("Folder")
 	folder.Name = "Traffic"
 	folder.Parent = Workspace
-	task.spawn(function()
+	-- each map's traffic is made the first time the player goes there
+	local made: { [string]: boolean } = {}
+	Here.on(function(map)
+		if made[map.id] then
+			return
+		end
+		made[map.id] = true
+		local city = map ~= MapConfig.Home
 		for i, loop in TrafficPaths.Loops do
-			local count = math.clamp(math.floor(loop.length / 800), 2, 8)
+			if loop.map ~= map.id then
+				continue
+			end
+			local count = math.clamp(math.floor(loop.length / (if city then 560 else 800)), 2, 8)
 			for k = 1, count do
 				if Quality.level > 1 and k > count / 2 then
 					break
 				end
-				local model, wheels, id = build(i * 100 + k)
+				local model, wheels, id = build(i * 100 + k, city and k % 5 < 2)
 				task.wait()
 				local g = VehicleGeometry[id]
 				table.insert(cars, {
@@ -317,6 +332,9 @@ function Traffic.start()
 		local chassis = if ride and not ride.chassis.Anchored then ride.chassis else nil
 		local now, hidden = Workspace:GetServerTimeNow(), Store.get("Cutscene") == true or Store.get("GarageOpen") == true
 		for i, car in cars do
+			if car.loop.map ~= Here.map.id and not car.visible then
+				continue
+			end
 			update(car, i, dt, eye, chassis, now, folder, hidden)
 		end
 	end)

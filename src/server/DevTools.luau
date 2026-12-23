@@ -4,7 +4,7 @@
 
 		workspace:SetAttribute("Dev", "cash 100000")
 
-	cash N | xp N | raid N | event RushHour|Surge|Rain|CrateDrop|BigOrder | car <VehicleId>
+	cash N | xp N | raid N | event RushHour|Surge|Rain|CrateDrop|BigOrder | car <VehicleId> | map <MapId>
 	(An attribute works where require() does not: the command bar gets its own copy of every module.)
 ]]
 local Players = game:GetService("Players")
@@ -15,7 +15,9 @@ local DataService = require(script.Parent.DataService)
 local EconomyService = require(script.Parent.EconomyService)
 local EventConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").EventConfig)
 local EventService = require(script.Parent.EventService)
+local MapConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").MapConfig)
 local RaidService = require(script.Parent.RaidService)
+local TravelService = require(script.Parent.TravelService)
 local VehicleConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").VehicleConfig)
 
 local DevTools = {}
@@ -37,6 +39,9 @@ local function run(player: Player, command: string, argument: string): boolean
 	elseif command == "event" and EventConfig.Town[argument] then
 		EventService.finish()
 		EventService.begin(argument)
+	elseif command == "map" and MapConfig.ById[argument] then
+		data.maps[argument] = true
+		print("[Dev] travel:", TravelService.travel(player, argument))
 	elseif command == "car" and VehicleConfig.ById[argument] then
 		data.owned[argument] = true
 		EconomyService.pushProfile(player)

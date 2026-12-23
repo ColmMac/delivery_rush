@@ -61,9 +61,63 @@ for _, name in
 		"TyreWall",
 		"HayBale",
 		"FlowerBed",
+		"SignalCity",
+		"CrowdBarrier",
+		"SteamStack",
+		"FoodCart",
+		"NewsStand",
+		"Flagpole",
 	}
 do
 	BREAKS[name] = true
+end
+
+-- An advert: shapes measured in heights of the board, and words. The designs are ADS in tools/assets/metro.py.
+local function screenOn(part, design)
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "Screen"
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 12
+	gui.LightInfluence = 0
+	gui.Brightness = 1.5
+	gui.MaxDistance = 900
+	local board = Instance.new("Frame")
+	board.Name = "Board"
+	board.Size = UDim2.fromScale(1, 1)
+	board.BorderSizePixel = 0
+	board.BackgroundColor3 = part.Color
+	board.ClipsDescendants = true
+	local tall = part.Size.Y * 12
+	for i, item in design do
+		local thing = Instance.new(if item.text then "TextLabel" else "Frame")
+		thing.AnchorPoint = Vector2.new(0.5, 0.5)
+		thing.Position = UDim2.fromScale(item.x, item.y)
+		thing.BorderSizePixel = 0
+		thing.ZIndex = i
+		if item.text then
+			thing.Name = "Words"
+			thing.Size = UDim2.fromScale(item.w, item.h)
+			thing.BackgroundTransparency = 1
+			thing.FontFace = roblox.Font.fromEnum(Enum.Font[item.font])
+			thing.TextScaled = true
+			thing.TextColor3 = Color3.fromHex(item.color)
+			thing.Text = item.text
+		else
+			thing.Name = "Shape"
+			thing.Size = UDim2.fromOffset(item.w * tall, item.h * tall)
+			thing.Rotation = item.turn
+			thing.BackgroundColor3 = Color3.fromHex(item.color)
+			if item.round > 0 then
+				local corner = Instance.new("UICorner")
+				corner.CornerRadius = roblox.UDim.new(item.round, 0)
+				corner.Parent = thing
+			end
+		end
+		thing.Parent = board
+	end
+	board.Parent = gui
+	gui.Parent = part
 end
 
 local function partFrom(p, base, sign, paint)
@@ -122,6 +176,9 @@ local function partFrom(p, base, sign, paint)
 		label.Text = if sign and p.key == "sign" then sign else p.text
 		label.Parent = gui
 		gui.Parent = part
+	end
+	if p.screen then
+		screenOn(part, p.screen)
 	end
 	return part
 end

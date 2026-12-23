@@ -24,6 +24,7 @@ end
 local City, Net, Config, Vehicles, Stats, Dyn, Geo, Paths =
 	R("CityData"), R("RoadNetwork"), R("DeliveryConfig"), R("VehicleConfig"), R("VehicleStats"), R("VehicleDynamics"), R("VehicleGeometry"), R("TrafficPaths")
 local Jobs = env.require(Server.JobGenerator)
+local Maps = R("MapConfig")
 
 if part == 1 then
 	print("map")
@@ -31,6 +32,9 @@ if part == 1 then
 	for i, a in City.Locations do
 		for k = i, #City.Locations do -- the way back is the same length: checked below for a few
 			local b = City.Locations[k]
+			if Maps.at(a.x) ~= Maps.at(b.x) then
+				continue
+			end
 			local _, d = Net.route(a.x, a.z, b.x, b.z)
 			if d ~= d or d == math.huge or d < math.sqrt((a.x - b.x) ^ 2 + (a.z - b.z) ^ 2) - Net.snap(a.x, a.z).off - Net.snap(b.x, b.z).off - 1 then
 				bad += 1
@@ -38,12 +42,15 @@ if part == 1 then
 		end
 	end
 	for i = 2, #City.Locations, 7 do
+		if Maps.at(City.Locations[i].x) ~= Maps.Home then
+			continue
+		end
 		local a, b = City.Locations[1], City.Locations[i]
 		if math.abs(Net.distance(a.x, a.z, b.x, b.z) - Net.distance(b.x, b.z, a.x, a.z)) > 0.01 then
 			bad += 1
 		end
 	end
-	check(`all {#City.Locations} locations reachable from each other`, bad == 0, bad)
+	check(`all {#City.Locations} locations reachable from each other on their map`, bad == 0, bad)
 	-- nothing solid may stand where cars must stop or drive
 	local solids = {}
 	for _, group in service("Workspace").City:GetChildren() do
@@ -137,7 +144,8 @@ do
 	local tally, problems = {}, {}
 	for i = part, 700, parts do
 		local level = i % 30 + 1
-		local offers = Jobs.offers(rng, rng:NextInteger(-740, 740), rng:NextInteger(-740, 740), level, i % 5 + 1, if i % 4 == 0 then 4 else nil)
+		local map = Maps.List[(i // parts) % 2 + 1]
+		local offers = Jobs.offers(rng, map.crates.x + rng:NextInteger(-740, 740), rng:NextInteger(-740, 740), level, i % 5 + 1, if i % 4 == 0 then 4 else nil)
 		local seen = {}
 		if offers[1].type ~= "Standard" then
 			table.insert(problems, "first offer not standard")
@@ -156,6 +164,9 @@ do
 					table.insert(problems, "location reused within a set of offers")
 				end
 				seen[id] = true
+				if Maps.at(Net.LocationById[id].x) ~= map or job.mapPay ~= map.pay then
+					table.insert(problems, `job on the wrong map: {id}`)
+				end
 			end
 		end
 	end
@@ -372,7 +383,7 @@ if part == parts then
 		if car then
 			local earned, minutes = 0, 0
 			for _ = 1, 6 do
-				local spot = Net.LocationById[City.Locations[rng:NextInteger(1, #City.Locations)].id]
+				local spot = City.Locations[rng:NextInteger(1, 155)] -- all in Pinebrook
 				local job = Jobs.offers(rng, spot.x, spot.z, level, car.tier, 2)[2]
 				earned += 0.9 * Jobs.payout(job, { vehicle = car, timeLeft = job.timeLimit * 0.25, streak = 5 }).total
 				minutes += (25 + (job.distance + job.pickupDistance) / (car.topSpeed * 0.62)) / 60

@@ -1231,6 +1231,69 @@ Engine.run(4)
 check("gamepass car drives", remote("SpawnVehicle", "VoltEV"))
 Engine.run(1)
 
+print("second map")
+do
+	local Maps, Net = serverEnv.require(Shared.MapConfig), serverEnv.require(Shared.RoadNetwork)
+	local data, Travel, Jobs = Data.get(player), S("TravelService"), S("JobGenerator")
+	local kept = { cash = data.cash, xp = data.xp }
+	local city = Maps.ById.Manhaven
+	if Store.get("Delivery") then
+		remote("CancelJob")
+	end
+	data.xp, data.cash = 0, city.price
+	check("locked below its level", not remote("UnlockMap", "Manhaven") and not remote("Travel", "Manhaven"))
+	Engine.run(1.2)
+	data.xp, data.cash = 1e6, city.price - 1
+	check("locked without the cash", not remote("UnlockMap", "Manhaven") and data.cash == city.price - 1)
+	Engine.run(1.2)
+	data.cash = city.price + 40
+	check("unlocks once", remote("UnlockMap", "Manhaven") and data.cash == 40)
+	Engine.run(1.2)
+	check("and is never paid for twice", not remote("UnlockMap", "Manhaven") and data.cash == 40)
+	check("nonsense is refused", not remote("UnlockMap", {}) and not remote("Travel", 5))
+	Engine.run(2.2)
+	Vehicles.seat(player)
+	Engine.run(1)
+	check("travels", remote("Travel", "Manhaven") and data.map == "Manhaven")
+	Engine.run(1.5)
+	local car = Vehicles.get(player)
+	check("the car is there, with its driver", car and Maps.at(car.chassis.Position.X) == city and car.seat.Occupant ~= nil)
+	check("the screen follows", CL("World", "Here").map.id == "Manhaven" and Store.get("Profile").map == "Manhaven")
+	local offers = Store.get("Offers").jobs
+	local here = #offers >= 3
+	for _, job in offers do
+		here = here and job.mapPay == 2 and Maps.at(Net.LocationById[job.pickup].x) == city
+	end
+	check("new offers in the city at 2x", here)
+	Events.begin("CrateDrop")
+	Engine.run(0.2)
+	local crates = Store.get("TownEvent").crates
+	check("crates land here", #crates == 5 and Maps.at(crates[1].x) == city, #crates)
+	Events.finish()
+	local job = offers[1]
+	local plain = Jobs.payout(job, { vehicle = car.stats, timeLeft = 5, streak = 0 }).total
+	local double = Jobs.payout(job, { vehicle = car.stats, timeLeft = 5, streak = 0, multipliers = { { label = "2x", factor = job.mapPay } } }).total
+	check("which doubles the whole receipt", double == plain * 2, `{plain} {double}`)
+	local saved = Data.reconcile({ maps = { Manhaven = true, Nowhere = true }, map = "Manhaven" })
+	check("saved, and rubbish is dropped", saved.maps.Manhaven and not saved.maps.Nowhere and saved.map == "Manhaven")
+	check("a map that was never bought is not kept", Data.reconcile({ map = "Manhaven" }).map == "Pinebrook")
+	-- whoever left the game in the city comes back to it
+	Vehicles.remove(player)
+	player.Character:PivotTo(Engine.roblox.CFrame.new(Points.player.x, 4, Points.player.z))
+	Engine.task.spawn(Travel.spawned, player)
+	Engine.run(1)
+	check("respawning returns to the city", Maps.at(player.Character.PrimaryPart.Position.X) == city)
+	Engine.task.spawn(Vehicles.callEquipped, player, true)
+	Engine.run(1.5)
+	check("a delivery blocks travel", remote("AcceptJob", Store.get("Offers").jobs[1].id) and not remote("Travel", "Pinebrook"))
+	remote("CancelJob")
+	Engine.run(2.2)
+	check("and back home", remote("Travel", "Pinebrook") and Maps.at(Vehicles.get(player).chassis.Position.X) == Maps.Home)
+	Engine.run(1.5)
+	data.cash, data.xp = kept.cash, kept.xp
+	Economy.pushProfile(player)
+end
+
 print("saving")
 local expected = data.cash
 Engine.fire(service("Players"), "PlayerRemoving", player)

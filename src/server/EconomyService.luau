@@ -120,6 +120,8 @@ function EconomyService.pushProfile(player: Player)
 		stars = data.stars,
 		boughtCars = boughtCars,
 		learned = data.learned,
+		maps = data.maps,
+		map = data.map,
 	}
 	Network.send(player, "Profile", profile)
 	for _, listener in profileListeners do
@@ -191,6 +193,16 @@ function EconomyService.grant(player: Player, cash: number, xp: number)
 		checkLevel(player, data, before)
 		EconomyService.pushProfile(player)
 	end
+end
+
+-- False, and nothing is taken, if there is not enough. The caller sends the profile.
+function EconomyService.spend(player: Player, cash: number): boolean
+	local data = DataService.get(player)
+	if not data or data.cash < cash then
+		return false
+	end
+	data.cash -= cash
+	return true
 end
 
 -- False if there was nothing to bring back

@@ -5,7 +5,7 @@ local Workspace = game:GetService("Workspace")
 local DayNight = require(script.Parent.DayNight)
 
 local Windows = {}
-local GROUPS = { "Houses", "Shops", "Restaurants", "Offices", "Warehouses", "Headquarters", "Docks", "Factory", "Farm", "Speedway" }
+local GROUPS = { "Houses", "Shops", "Restaurants", "Offices", "Warehouses", "Headquarters", "Docks", "Factory", "Farm", "Speedway", "Towers" }
 local SHARE = 0.6 -- of windows that are ever lit
 -- Neon burns out to white in Studio well before these reach full brightness, so they are kept low
 local PANE = { Color3.fromRGB(172, 122, 62), Color3.fromRGB(158, 104, 46), Color3.fromRGB(150, 130, 98) }

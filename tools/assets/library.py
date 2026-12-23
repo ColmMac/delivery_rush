@@ -186,5 +186,5 @@ def build():
     import outskirts
     outskirts.models()
     homes.build(LIB); buildings.build(LIB); props()
-    parked("ParkedCoral", "coral"); parked("ParkedNavy", "navy"); parked("ParkedCream", "cream"); parked("ParkedVan", "white", True)
+    parked("ParkedCoral", "coral"); parked("ParkedNavy", "navy"); parked("ParkedCream", "cream"); parked("ParkedVan", "white", True); parked("ParkedCab", "yellow")
     return LIB

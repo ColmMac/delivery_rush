@@ -11,6 +11,8 @@ tags: [project]
 - [ ] Upload the sounds and music ([[Sound and music]])
 - [ ] Upload the new cars, part and body kit models, and the new trees ([[Publishing]])
 - [ ] Check the new town on a phone: it has 15% more parts than the old one, plus terrain and tall grass ([[Map]])
+- [ ] Check [[Manhaven]] on a phone: it adds about 30,000 parts to the file, though only nearby ones are sent
+- [ ] Check that Manhaven stays unlocked after leaving and coming back, once published
 - [ ] Check the new cars and garage cards on a phone: they have more detail than before ([[Car look]])
 - [ ] Publish privately and check that saving works
 
@@ -21,5 +23,6 @@ tags: [project]
 
 ## Ideas set aside
 
+- [ ] People walking in [[Manhaven]]. The reference pictures have crowds
 - [ ] Walking people, landmarks to discover, an online leaderboard and a second-parcel "Rush Shift" were in the cloud version. See [[Cloud session merge]]
 - [ ] The town book's "every door" prizes ask for 57 doors, and there are now 112. Raise them, or leave them easy

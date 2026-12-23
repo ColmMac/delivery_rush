@@ -12,11 +12,12 @@ Everything is made by programs, so it can be changed and made again.
 bash tools/assets/build.sh
 ```
 
-About 20 seconds. It works out the plan (`build_data.py`), shapes the land round it in Blender's Python (`terrain.py`), packs both (`bake.luau`) and builds the game file.
+About 30 seconds. It works out the plan (`build_data.py`), shapes the land round it in Blender's Python (`terrain.py`), packs both (`bake.luau`) and builds the game file.
 
 | File | Makes |
 |---|---|
 | `city.py` | The plan of the town |
+| `metro.py` | All of [[Manhaven]] |
 | `outskirts.py` | Everything outside it |
 | `terrain.py` | Hills, river, lakes, sea, and what the ground is made of |
 | `homes.py`, `buildings.py` | Houses; shops and landmarks |

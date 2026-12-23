@@ -2,7 +2,6 @@
 -- Server entry point: wires the services together in dependency order.
 local Players = game:GetService("Players")
 
-local GameConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").GameConfig)
 local Analytics = require(script.Analytics)
 local BookService = require(script.BookService)
 local CarMeshes = require(script.CarMeshes)
@@ -26,6 +25,7 @@ local Scenery = require(script.Scenery)
 local SeasonService = require(script.SeasonService)
 local SpeedwayService = require(script.SpeedwayService)
 local TitleService = require(script.TitleService)
+local TravelService = require(script.TravelService)
 local VehicleService = require(script.VehicleService)
 local Winter = require(script.Winter)
 
@@ -50,6 +50,7 @@ SeasonService.start()
 FriendService.start()
 SpeedwayService.start()
 TitleService.start()
+TravelService.start()
 DevTools.start()
 Analytics.start()
 
@@ -118,14 +119,12 @@ local function onPlayer(player: Player)
 		character:WaitForChild("HumanoidRootPart", 10)
 		task.wait(0.5)
 		TitleService.show(player)
+		TravelService.spawned(player)
 		local vehicle = VehicleService.get(player)
 		local root = character.PrimaryPart
 		-- after a respawn the old car may be on the other side of town
 		if player.Parent and root and (not vehicle or (vehicle.chassis.Position - root.Position).Magnitude > 120) then
-			local id = profile.data.equipped
-			-- an equipped gamepass car is only available once ownership is confirmed
-			local ready = EconomyService.owns(player, id)
-			VehicleService.spawn(player, if ready then id else GameConfig.StarterVehicle, false, not ready)
+			VehicleService.callEquipped(player, false)
 		end
 	end
 	player.CharacterAdded:Connect(onCharacter)
@@ -144,6 +143,7 @@ Players.PlayerRemoving:Connect(function(player)
 	DeliveryService.removePlayer(player)
 	VehicleService.removePlayer(player)
 	SpeedwayService.removePlayer(player)
+	TravelService.removePlayer(player)
 	RaidService.removePlayer(player)
 	EventService.removePlayer(player)
 	FriendService.removePlayer(player)

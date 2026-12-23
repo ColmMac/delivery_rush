@@ -77,7 +77,7 @@ def curve(points, step, closed=False):
 
 STYLE = {   # verge: width, colour, material
     "motorway": (5, "tarmacworn", "Asphalt"), "main": (2.6, "slabgrey", "Pavement"), "street": (2.6, "slabgrey", "Pavement"),
-    "lane": (3.4, "gravel", "Pebble"), "yard": (0, None, None), "country": (4, "gravel", "Pebble")}
+    "lane": (3.4, "gravel", "Pebble"), "yard": (0, None, None), "drive": (1.6, "slabgrey", "Pavement"), "country": (4, "gravel", "Pebble")}
 
 
 class Region:
@@ -475,7 +475,7 @@ def draw_roads(R):
             g.cyl(x, 0, z, 3, 0.03, "grate", "DiamondPlate", collide=False, name="Detail")
     # lamps
     for r in R.roads:
-        gap = {"motorway": 170, "yard": 130, "lane": 190, "main": 120}.get(r["style"])
+        gap = {"motorway": 170, "yard": 130, "lane": 190, "drive": 110, "main": 120}.get(r["style"])
         if not gap:
             continue
         run, side = gap * 0.4, 1

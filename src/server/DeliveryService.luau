@@ -11,9 +11,9 @@ local RunService = game:GetService("RunService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local BookConfig = require(Shared.BookConfig)
-local CityData = require(Shared.CityData)
 local DeliveryConfig = require(Shared.DeliveryConfig)
 local EventConfig = require(Shared.EventConfig)
+local MapConfig = require(Shared.MapConfig)
 local MonetizationConfig = require(Shared.MonetizationConfig)
 local RoadNetwork = require(Shared.RoadNetwork)
 local TutorialConfig = require(Shared.TutorialConfig)
@@ -53,13 +53,12 @@ local function now(): number
 end
 
 local function position(player: Player): Vector3
-	local vehicle = VehicleService.get(player)
-	if vehicle then
-		return vehicle.chassis.Position
-	end
+	local data, vehicle = DataService.get(player), VehicleService.get(player)
 	local root = player.Character and player.Character.PrimaryPart
-	-- still spawning: they are about to appear here
-	return if root then root.Position else Vector3.new(CityData.Points.player.x, 0, CityData.Points.player.z)
+	local map = MapConfig.ById[if data then data.map else MapConfig.Home.id]
+	local at = if vehicle then vehicle.chassis.Position elseif root then root.Position else nil
+	-- still spawning, or not yet on the map they work in: they are about to appear here
+	return if at and MapConfig.at(at.X) == map then at else Vector3.new(map.arrive.x, 0, map.arrive.z)
 end
 
 local function targetId(active: Active): string
@@ -109,7 +108,7 @@ local function bookExtras(data: DataService.SaveData, at: Vector3): JobGenerator
 	local today = QuestService.today()
 	local door = BookConfig.regular(today)
 	local near = (Vector2.new(door.x, door.z) - Vector2.new(at.X, at.Z)).Magnitude < DeliveryConfig.ZoneRadius * 3
-	if data.deliveries >= BookConfig.RegularFrom and data.book.regular < today and not near then
+	if data.map == MapConfig.Home.id and data.deliveries >= BookConfig.RegularFrom and data.book.regular < today and not near then
 		extras.regular, extras.regularDay = door.id, today
 	end
 	return extras
@@ -145,6 +144,14 @@ function DeliveryService.addPlayer(player: Player)
 	local session: Session = { offers = {}, refreshAt = 0, active = nil }
 	sessions[player] = session
 	newOffers(player, session)
+end
+
+-- After travelling: the old offers are on another map
+function DeliveryService.arrived(player: Player)
+	local session = sessions[player]
+	if session and not session.active then
+		newOffers(player, session)
+	end
 end
 
 function DeliveryService.removePlayer(player: Player)
@@ -226,6 +233,9 @@ local function complete(player: Player, session: Session, active: Active, vehicl
 	local job = active.job
 	local timeLeft = (active.deadline or 0) - now()
 	local multipliers = EventService.multipliers(RoadNetwork.LocationById[job.pickup].kind)
+	if job.mapPay > 1 then
+		table.insert(multipliers, 1, { label = `{MapConfig.at(RoadNetwork.LocationById[job.pickup].x).name} {job.mapPay}x`, factor = job.mapPay })
+	end
 	if EconomyService.hasPass(player, "CourierPlus") then
 		table.insert(multipliers, { label = "Courier+", factor = 1 + MonetizationConfig.CourierPlusBonus })
 	end

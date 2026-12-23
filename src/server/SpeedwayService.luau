@@ -163,6 +163,10 @@ function SpeedwayService.step()
 	end
 end
 
+function SpeedwayService.isRunning(player: Player): boolean
+	return runs[player] ~= nil
+end
+
 function SpeedwayService.removePlayer(player: Player)
 	runs[player] = nil
 end

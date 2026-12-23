@@ -27,6 +27,8 @@
         "BuyUpgrade": { "$className": "RemoteFunction" },
         "SetTitle": { "$className": "RemoteFunction" },
         "TimeTrial": { "$className": "RemoteFunction" },
+        "UnlockMap": { "$className": "RemoteFunction" },
+        "Travel": { "$className": "RemoteFunction" },
         "StartShift": { "$className": "RemoteFunction" },
         "Restyle": { "$className": "RemoteFunction" },
         "ClaimDaily": { "$className": "RemoteFunction" },

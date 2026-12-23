@@ -92,3 +92,20 @@ Played by script in Roblox Studio, in a copy of the game file.
 
 **Not tested yet**
 - A phone, two players, and a published game. The cars need uploading first
+
+## 23 December 2026, Manhaven
+
+**Checked in Studio**
+- The level 20 notice, the map tab, paying £60,000 and arriving on the bridge
+- A whole delivery, moved between stops by script: £815 before the city, £1,630 after it, then a 2x boost on top
+- The square, avenues, Brownstone Row, terminal, tower plaza and park by day; the square at night
+- Job cards, receipt and map screen
+- 60 frames a second in the square, by day and night, on this computer
+
+**Found and fixed**
+- Grass grew through the road beside the park
+- Blank walls at the ends of some buildings, dim billboards, map names on top of each other
+- "2x city pay" was half hidden by the Accept button
+
+**Not tested yet**
+- Driving the city by hand, a phone, two players on different maps, and saving the unlock in a published game

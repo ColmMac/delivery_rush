@@ -158,34 +158,69 @@ def encode(mat, occ):
     return rows[keep].tobytes()
 
 
-H = h - 2                                                   # land (not water) sits half a voxel above what is stored
 out, last, count = bytearray([1, 5]), (0, 0, 0), 0
-top = int(math.floor(H.max() / 4 / 32))
-for cx in range(*CX):
-    for cz in range(*CZ):
-        s = (slice((cx - CX[0]) * 32, (cx - CX[0] + 1) * 32), slice((cz - CZ[0]) * 32, (cz - CZ[0] + 1) * 32))
-        hh, mm, lv, ww = H[s].T, m[s].T, level[s].T, wet[s].T          # [z, x]
-        for cy in range(-1, top + 1):
-            low = (np.arange(cy * 32, cy * 32 + 32) * 4)[:, None, None]
-            if hh.max() <= low[0, 0, 0] and cy >= 0:
-                continue
-            occ = np.clip((hh - low) / 4, 0, 1)
-            occ[(low < FLOOR * 4)[:, 0, 0]] = 0
-            occ = np.rint(occ * 255).astype(np.int32)
-            mat = np.where(occ > 0, mm, 0)
-            sea = np.rint(np.clip((lv - low) / 4, 0, 1) * 255).astype(np.int32) * ww * (low >= FLOOR * 4)
-            over = (sea > occ) & (occ < 255)
-            mat, occ = np.where(over, WATER, mat), np.where(over, sea, occ)
-            if not mat.any():
-                continue
-            move = [struct.pack(">i", v - w) for v, w in zip((cx, cy, cz), last)]
-            out += bytes(move[k][i] for i in range(4) for k in range(3)) + encode(mat.ravel(), occ.ravel())
-            last, count = (cx, cy, cz), count + 1
+
+
+def write(h, m, level, wet, CX, CZ):
+    global out, last, count
+    H = h - 2                                               # land (not water) sits half a voxel above what is stored
+    top = int(math.floor(H.max() / 4 / 32))
+    for cx in range(*CX):
+        for cz in range(*CZ):
+            s = (slice((cx - CX[0]) * 32, (cx - CX[0] + 1) * 32), slice((cz - CZ[0]) * 32, (cz - CZ[0] + 1) * 32))
+            hh, mm, lv, ww = H[s].T, m[s].T, level[s].T, wet[s].T          # [z, x]
+            for cy in range(-1, top + 1):
+                low = (np.arange(cy * 32, cy * 32 + 32) * 4)[:, None, None]
+                if hh.max() <= low[0, 0, 0] and cy >= 0:
+                    continue
+                occ = np.clip((hh - low) / 4, 0, 1)
+                occ[(low < FLOOR * 4)[:, 0, 0]] = 0
+                occ = np.rint(occ * 255).astype(np.int32)
+                mat = np.where(occ > 0, mm, 0)
+                sea = np.rint(np.clip((lv - low) / 4, 0, 1) * 255).astype(np.int32) * ww * (low >= FLOOR * 4)
+                over = (sea > occ) & (occ < 255)
+                mat, occ = np.where(over, WATER, mat), np.where(over, sea, occ)
+                if not mat.any():
+                    continue
+                move = [struct.pack(">i", v - w) for v, w in zip((cx, cy, cz), last)]
+                out += bytes(move[k][i] for i in range(4) for k in range(3)) + encode(mat.ravel(), occ.ravel())
+                last, count = (cx, cy, cz), count + 1
+
+
+write(h, m, level, wet, CX, CZ)
+town = (x, z, h)
+
+# ------------------------------------------------------------------ Manhaven: a flat island with one rolling park
+M = W["metro"]
+CX, CZ = (56, 81), (-10, 10)
+x = (np.arange(CX[0] * 32, CX[1] * 32) * 4 + 2).astype(np.float32)
+z = (np.arange(CZ[0] * 32, CZ[1] * 32) * 4 + 2).astype(np.float32)
+X, Z = np.meshgrid(x, z, indexing="ij")
+box = lambda x0, x1, z0, z1: to_rect(X, Z, (x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, 0)
+road = nearest(blank(), segments(M["edges"]), 200, to_segment)
+pad = nearest(blank(), rects(M["pads"]), 200, to_rect)
+lake = nearest(blank(), [(a, b, r, r) for a, b, r in M["lakes"]], 200, circle)
+shore, green = box(*M["shore"]), box(*M["park"])
+small, fine, mid = noise(38, 21), noise(15, 22), noise(90, 23)
+free = np.minimum.reduce([road - 3, pad - 3, lake - 14])
+h = GROUND + np.where(green < 0, smooth((free - 4) / 60) * (mid * 9 + small * 2), 0)
+h = np.minimum(h, np.interp(lake, (-40, -14, 0, 12, 300), (-6.8, -6.0, -2.2, GROUND, 400)))
+h = np.where(shore > -5, -17, h)
+m = np.full(X.shape, LEAFY, np.uint8)
+m[green < 0] = np.where(small > 0.7, LEAFY, GRASS)[green < 0]
+verge = np.minimum(road, pad) < 7
+m[verge] = np.where(small > 0.6, SOIL, LEAFY)[verge]        # no grass blades: they would poke through the tarmac
+m[lake < 5 + 6 * fine] = SAND
+m[shore > -5] = MUD
+sea = shore > -5
+write(h, m, np.where(sea, SEA, POND), sea | (lake < 6), CX, CZ)
+isle = (x, z, h)
 open(ROOT + "/build/terrain.bin", "wb").write(out)
 
 
 # ------------------------------------------------------ heights under things
 def height(px, pz):
+    x, z, h = isle if px > 5000 else town
     u, v = (px - x[0]) / 4, (pz - z[0]) / 4
     i, j = int(u), int(v)
     fu, fv = u - i, v - j
@@ -193,5 +228,4 @@ def height(px, pz):
 
 
 json.dump([round(height(*p), 2) for p in W["standing"]], open(ROOT + "/build/heights.json", "w"))
-used, n = np.unique(m, return_counts=True)
-print("terrain: %d chunks, %.1f MB, %d heights, materials %s, %.1f s" % (count, len(out) / 1e6, len(W["standing"]), dict(zip(used.tolist(), n.tolist())), time.time() - started))
+print("terrain: %d chunks, %.1f MB, %d heights; %.1f s" % (count, len(out) / 1e6, len(W["standing"]), time.time() - started))

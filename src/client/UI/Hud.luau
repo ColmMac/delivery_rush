@@ -400,7 +400,7 @@ function Hud.start()
 					Audio.play("Tick")
 				end
 			else
-				timer.Text = Format.money(d.job.payment)
+				timer.Text = Format.money(d.job.payment * d.job.mapPay)
 				timer.TextColor3 = C.cash
 				timeFill.Size = UDim2.fromScale(0, 1)
 			end

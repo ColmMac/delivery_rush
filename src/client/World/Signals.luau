@@ -28,7 +28,7 @@ local function show(post: Post, light: string)
 end
 
 function Signals.start()
-	CityModels.each("Signal", function(model)
+	local function found(model: Model)
 		local look = (model:GetAttribute("Base") :: CFrame).LookVector
 		local post: Post =
 			{ model = model, axis = if math.abs(look.Z) > math.abs(look.X) then "NS" else "EW", lamps = { Red = {}, Amber = {}, Green = {} }, showing = nil }
@@ -44,7 +44,9 @@ function Signals.start()
 			add(part)
 		end
 		table.insert(posts, post)
-	end)
+	end
+	CityModels.each("Signal", found)
+	CityModels.each("SignalCity", found)
 	task.spawn(function()
 		while true do
 			local t = Workspace:GetServerTimeNow()

@@ -25,3 +25,6 @@ tags: [project]
 | Traffic has dark windows | Nobody is inside, and an empty driver's seat looks wrong |
 | Medal times follow the car | A new player can win gold on the [[Speedway]] |
 | Crashes worked out on each player's device | Quick to react. The cost is that friends may see traffic differently |
+| The city is a second map, not a bigger Pinebrook | Asked for, as a late-game goal. See [[Manhaven]] |
+| Manhaven opens at level 20 for £60,000, paid once | Late enough to look forward to, and free to visit after that |
+| Both maps are in one game file | Friends stay on the same server, and there is only one place to publish. The cost is a bigger file |

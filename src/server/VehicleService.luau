@@ -262,6 +262,15 @@ function VehicleService.spawn(player: Player, id: string, sit: boolean, standIn:
 	return true
 end
 
+-- The car last used, or the starter car while a gamepass one is still being confirmed
+function VehicleService.callEquipped(player: Player, sit: boolean)
+	local data = DataService.get(player)
+	if data then
+		local ready = EconomyService.owns(player, data.equipped)
+		VehicleService.spawn(player, if ready then data.equipped else GameConfig.StarterVehicle, sit, not ready)
+	end
+end
+
 function VehicleService.remove(player: Player)
 	local vehicle = vehicles[player]
 	if not vehicle then

@@ -4,11 +4,12 @@
 	left-hand lane, rounds its corners off smoothly and follows curved roads.
 ]]
 local CityData = require(script.Parent.CityData)
+local MapConfig = require(script.Parent.MapConfig)
 
 type Piece = { at: number, length: number, x: number, z: number, dx: number, dz: number, radius: number, turn: number }
 -- radius 0: a straight from (x, z) along (dx, dz). Otherwise an arc that starts there; turn is 1 right, -1 left.
 export type Stop = { at: number, axis: string } -- where to wait at a light, and the direction being driven
-export type Loop = { length: number, speed: number, pieces: { Piece }, stops: { Stop } }
+export type Loop = { map: string, length: number, speed: number, pieces: { Piece }, stops: { Stop } }
 
 local TrafficPaths = {}
 local Nodes = CityData.Nodes
@@ -103,7 +104,7 @@ local function build(route: { number }): Loop
 		end
 		widest = math.max(widest, halves[i])
 	end
-	return { length = at, speed = if widest >= 30 then 66 else 36, pieces = pieces, stops = stops }
+	return { map = MapConfig.at(Nodes[route[1]].x).id, length = at, speed = if widest >= 30 then 66 else 36, pieces = pieces, stops = stops }
 end
 
 TrafficPaths.Loops = {} :: { Loop }

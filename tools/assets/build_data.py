@@ -1,11 +1,20 @@
 """Step 1: evaluate the DSL and write build/assets.json (for bake.luau) and build/world.json (for terrain.py)."""
 import json, os
-import library, vehicles, city
+import library, vehicles, city, metro
 from dsl import PALETTE, rgb, dump
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
 lib, veh = library.build(), vehicles.build()
 town = city.build(lib, veh)
+isle = metro.build(lib)                                     # Manhaven: joined to the same lists, numbered on from the town
+base = len(town["nodes"])
+town["ground"].prims += isle["ground"].prims; town["backdrop"].prims += isle["backdrop"].prims
+town["placements"] += isle["placements"]; town["nodes"] += isle["nodes"]; town["spawns"].append(isle["spawn"])
+town["edges"] += [(a + base, b + base, half) for a, b, half in isle["edges"]]
+town["signals"] += [i + base for i in isle["signals"]]; town["loops"] += [[i + base for i in loop] for loop in isle["loops"]]
+for l in isle["locations"]:
+    l["edge"] = [i + base for i in l["edge"]]
+town["locations"] += isle["locations"]
 os.makedirs(ROOT + "/build", exist_ok=True)
 
 
@@ -15,6 +24,7 @@ for place in town["placements"]:
 backdrop = town.pop("backdrop")
 out = dict(palette={k: rgb(k) for k in PALETTE}, assets={k: dump(v) for k, v in {**lib, **veh}.items()},
            ground=dump(town.pop("ground")), backdrop=dump(backdrop), city=town)
+town["world"]["metro"] = isle["world"]
 town["world"]["standing"] = [(p["x"], p["z"]) for p in town["placements"] if p["y"] is None]
 json.dump(town.pop("world"), open(ROOT + "/build/world.json", "w"))      # for terrain.py
 json.dump(out, open(ROOT + "/build/assets.json", "w"))
@@ -37,7 +47,11 @@ L += ["\t\t},", "\t},", "\tAreas = { -- shapes for the map screen, back to front
 L += ['\t\t{ kind = "%s", x = %g, z = %g, w = %g, d = %g },' % a for a in m["areas"]]
 L += ["\t},", "\tRiver = {", "\t\thalf = %g," % m["river_half"], "\t\tpoints = {"] + ["\t\t\t{ x = %g, z = %g }," % p for p in m["river"]] + ["\t\t},"]
 L += ["\t},", "\tDistricts = {"] + ['\t\t{ name = "%s", x = %g, z = %g },' % d for d in m["districts"]]
-L += ["\t},", "\tBounds = { x0 = %g, x1 = %g, z0 = %g, z1 = %g }," % m["bounds"], "}", ""]
+L += ["\t},", "\tBounds = { x0 = %g, x1 = %g, z0 = %g, z1 = %g }," % m["bounds"]]
+m = isle["map"]
+L += ["\tMetro = { -- the same for Manhaven; its roads and stops are in the lists above", "\t\tAreas = {"] + ['\t\t\t{ kind = "%s", x = %g, z = %g, w = %g, d = %g },' % a for a in m["areas"]]
+L += ["\t\t},", "\t\tDistricts = {"] + ['\t\t\t{ name = "%s", x = %g, z = %g },' % d for d in m["districts"]]
+L += ["\t\t},", "\t\tBounds = { x0 = %g, x1 = %g, z0 = %g, z1 = %g }," % m["bounds"], "\t},", "}", ""]
 open(ROOT + "/src/shared/CityData.luau", "w", newline="\n").write("\n".join(L))
 cnt = {"Ground": len(out["ground"]["prims"]), "Backdrop": len(out["backdrop"]["prims"])}
 for p in town["placements"]:

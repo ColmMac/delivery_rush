@@ -169,7 +169,10 @@ local function jobCard(parent: Instance, job: any, order: number, onAccept: (() 
 	text(f, Format.distance(job.distance), 32, 193, 80, 14)
 	Kit.icon(f, "@clock", 116, 196, 14, { ImageColor3 = C.muted })
 	text(f, Format.time(job.timeLimit), 135, 193, 80, 14)
-	text(f, Format.money(job.payment), 15, 219, 150, 30, { TextColor3 = C.cash, Font = Kit.Black })
+	text(f, Format.money(job.payment * job.mapPay), 15, 219, 150, 30, { TextColor3 = C.cash, Font = Kit.Black })
+	if job.mapPay > 1 then
+		text(f, `{job.mapPay}x city pay`, 116, 227, 100, 15, { TextColor3 = C.amber })
+	end
 	local book = Store.get("Book")
 	for i = 1, if book then BookConfig.hearts(book.visits[last.id] or 0) else 0 do
 		Kit.icon(f, "@heart", JOB_WIDE - 10 - i * 19, 230, 16, { ImageColor3 = C.pink })
