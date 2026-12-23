@@ -80,6 +80,9 @@ local function catalogue(name: string, parent: Instance, at: CFrame, scale: numb
 		return nil
 	end
 	local model = source:Clone()
+	-- The parts are modelled standing on the origin but saved without a pivot. Roblox would then use the middle of
+	-- the model, and half of it would sink into whatever it stands on.
+	model.WorldPivot = CFrame.identity
 	model:ScaleTo(scale)
 	model:PivotTo(ORIGIN * at)
 	model.Parent = parent

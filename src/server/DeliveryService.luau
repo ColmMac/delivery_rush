@@ -40,6 +40,7 @@ type Active = {
 	integrity: number, -- fragile cargo condition
 	lastSpeed: number,
 	raid: string?, -- "escaped" | "stolen"
+	stolen: number?, -- share of the pay the raiders took
 }
 type Session = { offers: { JobGenerator.Job }, refreshAt: number, active: Active? }
 
@@ -215,7 +216,7 @@ end
 
 local function complete(player: Player, session: Session, active: Active, vehicle: VehicleService.Vehicle)
 	if RaidService.isActive(player) then
-		RaidService.stop(player, "escaped") -- made it to the door with raiders still chasing
+		RaidService.stop(player, "escaped") -- made it to the door with raiders still chasing; they keep what they have already grabbed
 	end
 	session.active = nil -- cleared before paying: a job can never be rewarded twice
 	local data = DataService.get(player)
@@ -244,6 +245,7 @@ local function complete(player: Player, session: Session, active: Active, vehicl
 		timeLeft = timeLeft,
 		streak = data.streak,
 		raid = active.raid,
+		stolen = active.stolen,
 		multipliers = multipliers,
 		integrity = if fragile then active.integrity else nil,
 	})
@@ -274,12 +276,13 @@ local function complete(player: Player, session: Session, active: Active, vehicl
 end
 
 local function startRaid(player: Player, session: Session, active: Active)
-	RaidService.maybeStart(player, active.job.type, function(outcome)
+	RaidService.maybeStart(player, active.job.type, function(outcome, stolen)
 		if session.active ~= active then
 			return
 		end
-		active.raid = outcome
-		if outcome == "escaped" then
+		active.raid, active.stolen = outcome, stolen
+		local cleanedOut = stolen >= EventConfig.Raid.Bites[#EventConfig.Raid.Bites]
+		if not cleanedOut then -- getting away with some of the load still counts as shaking them off
 			local data = DataService.get(player)
 			if data then
 				data.raidsEscaped += 1

@@ -4,14 +4,15 @@ tags: [design, driving]
 
 # Driving
 
-The aim, from the reference video: the car **drifts very easily**, holds a big angle through a whole corner, then straightens in about half a second.
+The aim: **slight turns always grip**, and a drift is there the moment you ask for one. It holds its angle through a whole corner, then straightens in about half a second.
 
 ## How a drift works
 
 | Action | Result |
 |---|---|
-| Hold full lock above about 37 mph, with the gas on | After 0.2 s the tail swings out by itself, to about 32° |
-| Tap Space while steering | The tail swings out at once, up to about 47° |
+| Tap or briefly hold the wheel | The car turns and grips, with no slide |
+| Hold full lock through a long bend, at speed with the gas on | After 0.75 s the tail swings out by itself, to about 24° |
+| Tap Space while steering | The tail swings out at once, up to about 41° |
 | Steer into the corner | Tightens the slide |
 | Steer the other way | Opens it up. Held, it swings into a slide on the other side |
 | Let go of the wheel, or brake | Straightens up |
@@ -35,9 +36,10 @@ Thick dark skid marks, heavy white tyre smoke, body roll, underglow and a boost 
 
 | Name | Now | What it does |
 |---|---|---|
-| `SWING_SPEED`, `SWING_TIME` | 44, 0.2 | How fast and how long before steering alone starts a slide |
-| `DRIFT_ANGLE` | 32° | Slide angle by steering |
-| `WIDE_ANGLE` | 47° | Slide angle with the handbrake |
+| `SWING_SPEED`, `SWING_TIME` | 52, 0.75 | How fast and how long before steering alone starts a slide |
+| `DRIFT_ANGLE` | 24° | Slide angle by steering |
+| `WIDE_ANGLE` | 41° | Slide angle with the handbrake |
+| `SWAP_TIME` | 0.45 | How long opposite lock takes to swing the slide to the other side |
 | `DRIFT_TURN` | 2.1 | How sharply a drift can bend the path |
 | `DRIFT_BITE` | 1.06 | How much tighter a slide turns than gripping |
 

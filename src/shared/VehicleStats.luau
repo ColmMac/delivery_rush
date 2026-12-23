@@ -87,8 +87,9 @@ function VehicleStats.model(part: string, stage: number): string
 	return `{part}{stage}`
 end
 
--- Parts cost a slice of the car's value so they stay relevant for every tier
-local SHARE = { 0.05, 0.09, 0.2 }
+-- Parts cost a slice of the car's value so they stay relevant for every tier. The first stage is a quick
+-- treat, and the last one has to be saved up for.
+local SHARE = { 0.05, 0.14, 0.35 }
 function VehicleStats.upgradeCost(id: string, level: number): number
 	local base = math.max(VehicleConfig.ById[id].price, 1500)
 	return math.floor(base * SHARE[level] / 25 + 0.5) * 25

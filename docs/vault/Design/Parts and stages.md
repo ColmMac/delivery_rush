@@ -14,7 +14,7 @@ The rest are in [[Part list]].
 
 ## Prices
 
-Stages cost 5%, 9% and 20% of the car's price. Cars under £1,500 are counted as £1,500. So parts stay worth buying on every car without costing more than the next one.
+Stages cost 5%, 14% and 35% of the car's price. Cars under £1,500 are counted as £1,500. The first stage comes quickly on every car, and the last one is a goal.
 
 ## Older saves
 

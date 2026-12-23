@@ -9,6 +9,7 @@ local RaiderBrain = {}
 local TURN_RATE = 2.9
 local LUNGE = 75
 local CONTACT, CONTACT_TIME, STALL_TIME = 13, 1.8, 3
+local MOVING = 12
 local ROAD_LIMIT = 21 -- never strays further than this from a road centreline
 
 function RaiderBrain.new(x: number, z: number, heading: number, side: number): Raider
@@ -53,11 +54,11 @@ function RaiderBrain.step(r: Raider, tx: number, tz: number, vx: number, vz: num
 	if gap < 10 then
 		cruise = math.min(cruise, math.sqrt(vx * vx + vz * vz) + 6)
 	end
-	-- a couple of seconds alongside and it bounces off, leaving a window to boost away
+	-- a couple of seconds alongside and it bounces off, leaving a window to boost away; nobody gets that sitting still
 	if r.stalled > 0 then
 		r.stalled -= dt
 		cruise *= 0.3
-	elseif gap < CONTACT then
+	elseif gap < CONTACT and vx * vx + vz * vz > MOVING ^ 2 then
 		r.contact += dt
 		if r.contact > CONTACT_TIME then
 			r.contact, r.stalled = 0, STALL_TIME

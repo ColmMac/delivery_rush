@@ -27,3 +27,12 @@ Played by script in Roblox Studio, in a copy of the game file.
 
 **Not tested yet**
 - A real phone, two players together, saving, and a lap driven by hand. The scripted lap never slowed for corners, so gold will be harder for a person
+
+## 23 December 2026, after the first real play
+
+**Checked in Studio**
+- A 0.35 second tap at speed turns the car 17° with at most 3° of slide. Space while steering still drifts to over 30°
+- Arrows start at the car with the target ahead, behind, and from a back garden 60 studs off the road
+- The raiders came on the second job. Sitting still lost 35%, 65%, then 90% of the pay in about 23 seconds
+- All 24 garage parts stand on top of their stand. They used to sink by half their height, because the models are saved without a pivot
+- The opening scene with the masked man, start to finish

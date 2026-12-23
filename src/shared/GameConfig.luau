@@ -2,7 +2,7 @@
 -- Global tuning values. Everything designers usually touch lives in the *Config modules.
 return {
 	Currency = "£",
-	StartingCash = 500,
+	StartingCash = 300,
 	StarterVehicle = "Hatchback",
 	IntroEveryVisit = false, -- the opening cutscene normally plays on a player's first visit only
 

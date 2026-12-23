@@ -242,6 +242,16 @@ for index, v in Vehicles.List do
 		end
 		sim(9, { throttle = 1, steer = 0, handbrake = false })
 		local top = tele.forwardSpeed
+		-- a slight turn grips; only holding full lock through a long bend, or the handbrake, starts a slide
+		sim(0.5, { throttle = 1, steer = 1, handbrake = false })
+		local gripped = tele.drift == 0 and math.abs(tele.slideAngle) < math.rad(9)
+		sim(1, { throttle = 1, steer = 0, handbrake = false })
+		sim(1.5, { throttle = 1, steer = 1, handbrake = false })
+		local slid = tele.drifting
+		sim(1.5, { throttle = 1, steer = 0, handbrake = false })
+		sim(0.3, { throttle = 1, steer = 1, handbrake = true })
+		local yanked = tele.drifting
+		sim(1.5, { throttle = 1, steer = 0, handbrake = false })
 		-- flat-out slalom, handbrake turn, kerbs and an emergency stop
 		for k = 1, 6 do
 			sim(0.5, { throttle = 1, steer = if k % 2 == 0 then 1 else -1, handbrake = false })
@@ -259,8 +269,15 @@ for index, v in Vehicles.List do
 		local drift = vel.Magnitude
 		check(
 			string.format("%-10s %dfps  0-60 %.1fs  top %.0f  max tilt %.0f deg  height %+.2f", v.id, fps, t60, top, math.deg(math.acos(1 - tilt)), height),
-			math.abs(height) < 0.2 and top > stats.topSpeed * 0.85 and top <= stats.topSpeed * 1.02 and tilt < 0.12 and drift < 0.5,
-			`drift {vel} spin {ang} up {cf.UpVector} speed {tele.forwardSpeed}`
+			math.abs(height) < 0.2
+				and top > stats.topSpeed * 0.85
+				and top <= stats.topSpeed * 1.02
+				and tilt < 0.12
+				and drift < 0.5
+				and gripped
+				and slid
+				and yanked,
+			`gripped {gripped} slid {slid} handbrake {yanked} drift {vel} spin {ang} up {cf.UpVector} speed {tele.forwardSpeed}`
 		)
 	end
 end
@@ -271,7 +288,7 @@ if part == math.min(3, parts) then
 	local rng = Engine.Random(5)
 	-- Works through a list of cars and returns the minutes at which each was bought
 	local function career(ladder)
-		local cash, xp, minutes, deliveries, streak, owned, bought = 500, 0, 0, 0, 0, 1, 0
+		local cash, xp, minutes, deliveries, streak, owned, bought = 300, 0, 0, 0, 0, 1, 0
 		local x, z = City.Points.hq.x, City.Points.hq.z
 		local reached = {}
 		while owned < #ladder and deliveries < 9000 do
@@ -340,7 +357,7 @@ if part == parts then
 	print("full showroom, each car in turn")
 	local rng = Engine.Random(8)
 	local total, first, wait, slowest = 0, nil, 0, ""
-	local cash, level = 500, 1
+	local cash, level = 300, 1
 	local car = nil
 	for _, nextCar in Vehicles.List do
 		if nextCar.pass then
@@ -372,7 +389,7 @@ if part == parts then
 	end
 	check(
 		string.format("first in %.0f min, longest wait %.0f min (%s), all in %.1f h", first, wait, slowest, total / 60),
-		first < 20 and wait < 150 and total < 26 * 60
+		first < 20 and wait < 180 and total < 30 * 60
 	)
 end
 print(`\n{passed} passed, {failed} failed`)

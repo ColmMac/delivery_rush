@@ -21,7 +21,7 @@ Earns 15% more on Long haul jobs.
 | Stage | Price for each part |
 |---|---|
 | 1 | £125 |
-| 2 | £225 |
-| 3 | £500 |
+| 2 | £350 |
+| 3 | £875 |
 
 See [[Parts and stages]] and [[Car list]].

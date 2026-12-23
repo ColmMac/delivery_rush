@@ -21,7 +21,7 @@ Earns 30% more on Express jobs.
 | Stage | Price for each part |
 |---|---|
 | 1 | £5,750 |
-| 2 | £10,350 |
-| 3 | £23,000 |
+| 2 | £16,100 |
+| 3 | £40,250 |
 
 See [[Parts and stages]] and [[Car list]].

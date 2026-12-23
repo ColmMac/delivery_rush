@@ -41,11 +41,15 @@ return {
 		Duration = 42,
 		SpawnDistance = 170,
 		GrabRadius = 13,
-		GrabTime = 4.5, -- seconds alongside you to snatch the parcel
-		FirstAfter = 3, -- deliveries before a player's first, guaranteed chase
-		FirstGrabFactor = 1.7, -- a player's first chase is this much slower to snatch
+		GrabTime = 4.5, -- seconds alongside a moving car to snatch some of the load
+		SlowSpeed = 12, -- below this you are a sitting duck...
+		SlowFactor = 1.8, -- ...and they grab this much faster
+		BackupAfter = 3, -- seconds sitting still before a second car joins in
+		FirstAfter = 1, -- deliveries before a player's first, guaranteed chase: it comes on the second job
+		FirstGrabFactor = 1.5, -- a player's first chase is this much slower to snatch
 		CoolTime = 5, -- seconds for a full meter to drain
-		StealPenalty = 0.4, -- share of the pay lost
+		Bites = { 0.35, 0.65, 0.9 }, -- share of the pay gone after each grab; the last one ends the chase
+		BitePause = 2.5, -- seconds after a grab before they can start the next
 		EscapeBonus = 0.25, -- share of the pay gained
 	},
 }

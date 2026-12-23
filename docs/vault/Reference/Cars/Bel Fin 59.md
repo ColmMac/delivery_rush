@@ -21,7 +21,7 @@ Earns 35% more on VIP jobs.
 | Stage | Price for each part |
 |---|---|
 | 1 | £3,500 |
-| 2 | £6,300 |
-| 3 | £14,000 |
+| 2 | £9,800 |
+| 3 | £24,500 |
 
 See [[Parts and stages]] and [[Car list]].

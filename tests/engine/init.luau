@@ -561,12 +561,29 @@ method("Instance", "Clone", function(self)
 end)
 
 -- models
+-- Without a primary part or a saved pivot, Roblox uses the middle of the model
+local function middleOf(self)
+	local low, high = Vector3.one * math.huge, Vector3.one * -math.huge
+	for _, d in descend(self, {}) do
+		local cf, size = raw[d].props.CFrame, raw[d].props.Size
+		if cf and size then
+			local r, u, l = cf.RightVector, cf.UpVector, cf.LookVector
+			local half = Vector3.new(
+				math.abs(r.X) * size.X + math.abs(u.X) * size.Y + math.abs(l.X) * size.Z,
+				math.abs(r.Y) * size.X + math.abs(u.Y) * size.Y + math.abs(l.Y) * size.Z,
+				math.abs(r.Z) * size.X + math.abs(u.Z) * size.Y + math.abs(l.Z) * size.Z
+			) / 2
+			low, high = low:Min(cf.Position - half), high:Max(cf.Position + half)
+		end
+	end
+	return if low.X < math.huge then CFrame.new((low + high) / 2) else CFrame.new()
+end
 local function pivotOf(self)
 	if isA(raw[self].class, "BasePart") then
 		return self.CFrame * self.PivotOffset
 	end
 	local pp = raw[self].props.PrimaryPart
-	return if pp then pp.CFrame * pp.PivotOffset else (raw[self].props.WorldPivot or CFrame.new())
+	return if pp then pp.CFrame * pp.PivotOffset else (raw[self].props.WorldPivot or middleOf(self))
 end
 method("PVInstance", "GetPivot", pivotOf)
 method("PVInstance", "PivotTo", function(self, target)
@@ -584,6 +601,9 @@ method("PVInstance", "PivotTo", function(self, target)
 			Engine.followSeat(d)
 		end
 	end
+end)
+method("ParticleEmitter", "Emit", function(_, count)
+	assert(type(count) == "number")
 end)
 method("Model", "ScaleTo", function(self, k)
 	assert(type(k) == "number" and k > 0)

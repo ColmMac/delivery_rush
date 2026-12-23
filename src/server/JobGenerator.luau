@@ -180,6 +180,7 @@ export type PayoutContext = {
 	streak: number, -- before this delivery
 	integrity: number?, -- fragile cargo, 0-1
 	raid: string?, -- "escaped" | "stolen"
+	stolen: number?, -- share of the pay the raiders took
 	multipliers: { { label: string, factor: number } }?, -- events, boosts, gamepasses
 }
 
@@ -205,14 +206,15 @@ function JobGenerator.payout(job: Job, ctx: PayoutContext): Payout
 	end
 	if ctx.raid == "escaped" then
 		add("Raiders escaped", core * EventConfig.Raid.EscapeBonus)
-	elseif ctx.raid == "stolen" then
-		add("Stolen by raiders", -core * EventConfig.Raid.StealPenalty)
 	end
 	if onTime then
 		add("Speed tip", job.payment * C.SpeedTip * math.clamp(ctx.timeLeft / job.timeLimit, 0, 1))
 		add(`Streak x{ctx.streak}`, core * C.StreakBonus * math.min(ctx.streak, C.StreakCap))
 	else
 		add("Late", -total * (1 - C.LatePay))
+	end
+	if ctx.raid == "stolen" then
+		add("Stolen by raiders", -total * (ctx.stolen or EventConfig.Raid.Bites[1])) -- tips and streak go with it
 	end
 	for _, m in ctx.multipliers or {} do
 		add(m.label, total * (m.factor - 1))

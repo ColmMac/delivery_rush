@@ -7,7 +7,7 @@ tags: [project]
 | Decision | Why |
 |---|---|
 | No dealership in town | Asked for. Cars are bought in the [[Garage]] |
-| Drifts start from steering alone | The reference video drifts very easily. See [[Driving]] |
+| Slight turns grip; a drift needs Space or a long held turn | After playing it, slides on every small turn were too much. See [[Driving]] |
 | Three stages for each part, each with a model | "Unlocked in stages", and you can see what you are buying |
 | Everything can be tried on free | Players should see a look before paying |
 | Town in the middle, then motorway, docks, factory and race track | From the reference map. See [[Map]] |

@@ -27,7 +27,7 @@ return {
 		{ minutes = 60, cash = 1200, boost = 10 },
 	},
 	LevelScale = 0.08, -- free cash grows with level and with the best car bought, so it stays worth collecting
-	LevelUpCash = 120, -- x new level
+	LevelUpCash = 80, -- x new level
 
 	-- Finish the three daily quests to stamp the shift card. Any five days fill a week. Rewards are 2x cash minutes.
 	Shift = { { stamps = 1, boost = 5 }, { stamps = 3, boost = 10 }, { stamps = 5, boost = 15 } },

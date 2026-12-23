@@ -457,13 +457,28 @@ function Hud.start()
 		Kit.tween(missStroke, 1.1, { Transparency = 1 })
 	end)
 
+	local bites = 0
 	Store.on("Raid", function(raid)
+		local taken = raid.bites or 0
+		if taken > bites then
+			Audio.play("Late")
+			require(script.Parent.Toasts).notice(
+				"They grabbed some of the load!",
+				`{math.floor(raid.lost * 100 + 0.5)}% of the pay is gone. Keep moving!`,
+				"bad"
+			)
+		end
+		bites = taken
 		if raid.over == "escaped" then
 			Audio.play("Purchase")
 			require(script.Parent.Toasts).notice("Raiders lost!", "Escape bonus added to this delivery", "good")
 		elseif raid.over == "stolen" then
 			Audio.play("Late")
-			require(script.Parent.Toasts).notice("They grabbed part of the load", "Deliver the rest for reduced pay", "bad")
+			require(script.Parent.Toasts).notice(
+				if raid.lost >= 0.9 then "The raiders cleaned you out" else "The raiders are gone",
+				`Deliver what is left for {math.floor((1 - raid.lost) * 100 + 0.5)}% of the pay`,
+				"bad"
+			)
 		end
 	end)
 end

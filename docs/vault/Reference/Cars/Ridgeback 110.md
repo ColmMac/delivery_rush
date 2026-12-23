@@ -21,7 +21,7 @@ Earns 20% more on Secure cargo jobs.
 | Stage | Price for each part |
 |---|---|
 | 1 | £1,125 |
-| 2 | £2,025 |
-| 3 | £4,500 |
+| 2 | £3,150 |
+| 3 | £7,875 |
 
 See [[Parts and stages]] and [[Car list]].

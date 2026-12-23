@@ -105,7 +105,7 @@ function Minimap.start()
 			local limit = (SIZE / 2 - 12) / SCALE
 			target.Position = MapDraw.place(p.X + math.clamp(t.x - p.X, -limit, limit), p.Z + math.clamp(t.z - p.Z, -limit, limit))
 		end
-		local route = Navigator.route
+		local route = Navigator.path
 		for i = 1, math.max(#route - 1, #lines) do
 			if t and i < #route then
 				lines[i] = MapDraw.segment(world, route[i].x, route[i].z, route[i + 1].x, route[i + 1].z, 34, t.color, 6, lines[i])

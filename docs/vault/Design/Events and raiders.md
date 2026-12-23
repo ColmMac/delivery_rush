@@ -18,7 +18,19 @@ Something happens in town every few minutes.
 
 They chase you for the parcel. Stay away for 42 seconds, or drive well enough that they cannot stay alongside.
 
-- Escaping adds 25% to the pay. Being caught costs 40%, never the whole parcel.
-- They start at level 3. The first chase is slower and gentler.
+- **The first chase always comes on the second job.** Random chases start at level 3.
+- Escaping untouched adds 25% to the pay.
+- Each grab takes more: 35% of the pay, then 65%, then 90%. The third grab ends the chase.
+- **Stopping is the worst thing to do.** They grab almost twice as fast, a second car joins in, and they do not back off. Sitting still loses 90% of the pay in about 20 seconds.
+- While you keep moving they back off after each bump, which is the moment to boost away. The first chase grabs more slowly.
+
+The numbers are under `Raid` in `EventConfig.luau`: `FirstAfter`, `Bites`, `GrabTime`, `SlowFactor`, `BackupAfter`.
+
+> [!warning] Ramming must not save the player
+> Ramming a stopped car hard pushes it out of the raiders' reach. That is why a stopped car only gets a small shove.
+
+## Opening scene
+
+A man in a black ski mask leans out of the first raider car and shoots at the courier in front. Every shot hits the road. It always plays in late afternoon light. Code: `Intro.luau` and `World/Gunman.luau`.
 
 Code: `src/shared/EventConfig.luau`, `src/server/EventService.luau`, `RaidService.luau`, `RaiderBrain.luau`.

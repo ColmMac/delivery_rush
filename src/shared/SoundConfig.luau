@@ -28,6 +28,7 @@ local Sounds: { [string]: SoundDef } = {
 	Shift = { id = 0, file = "gear_shift", group = "World", volume = 0.35, vary = 0.08 },
 	Bump = { id = 0, file = "crash_light", group = "World", fallback = BASS, volume = 0.6, vary = 0.12 },
 	Crash = { id = 0, file = "crash_heavy", group = "World", fallback = BASS, volume = 0.75, vary = 0.08 },
+	Gunshot = { id = 0, file = "crash_light", group = "World", fallback = BASS, volume = 0.5, speed = 2.4, vary = 0.06 }, -- opening cutscene only
 	Landing = { id = 0, file = "landing", group = "World", volume = 0.6, vary = 0.1 },
 	Whoosh = { id = 0, file = "whoosh", group = "World", volume = 0.6, vary = 0.12 },
 	Horn = { id = 0, file = "horn", group = "World", volume = 0.6 },

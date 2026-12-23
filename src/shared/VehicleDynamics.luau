@@ -6,8 +6,8 @@
 	steered towards the rate a real car would have at that wheel angle. The caller applies the returned
 	force and torque with a VectorForce and a Torque.
 
-	Drifting is its own mode rather than a loss of grip, and it starts easily: hold the wheel over at speed and
-	the tail swings out by itself; the handbrake does it at once and swings it further. A controller holds the
+	Drifting is its own mode rather than a loss of grip. Slight turns always grip: only holding the wheel hard over
+	through a long bend swings the tail out by itself. The handbrake does it at once and swings it further. A controller holds the
 	angle, so a slide never turns into a spin. Steering into the corner tightens it, countersteering opens it
 	up, and letting go of the wheel (or braking) straightens the car in about half a second.
 ]]
@@ -52,8 +52,9 @@ local GRAVITY = 196.2
 Dynamics.RayTravel = 1.1 -- how far a wheel can drop below its rest position
 
 local DRIFT_MIN_SPEED, DRIFT_END_SPEED = 22, 15
-local SWING_SPEED, SWING_TIME = 44, 0.2 -- steering alone starts a slide above this speed, after this long
-local DRIFT_ANGLE, WIDE_ANGLE = math.rad(32), math.rad(47) -- by steering alone, and with the handbrake
+local SWING_SPEED, SWING_TIME = 52, 0.75 -- steering alone starts a slide above this speed, after this long
+local DRIFT_ANGLE, WIDE_ANGLE = math.rad(24), math.rad(41) -- by steering alone, and with the handbrake
+local SWAP_TIME = 0.45 -- seconds of opposite lock that swing a slide over to the other side, without the handbrake
 local DRIFT_TURN = 2.1 -- fastest a drift can bend the car's path, radians per second
 local DRIFT_BITE = 1.06 -- a slide turns a little tighter than the same car would with grip
 
@@ -101,7 +102,7 @@ local function updateDrift(state: State, input: Input, vf: number, planar: numbe
 	if on then
 		-- hold the wheel the other way and the car swings straight into a slide on that side
 		state.counter = if lean < -0.6 and input.throttle > 0.1 then state.counter + dt else 0
-		if state.counter > (if input.handbrake then 0.08 else 0.2) then
+		if state.counter > (if input.handbrake then 0.08 else SWAP_TIME) then
 			state.side, state.counter, state.idle = -state.side, 0, 0
 			lean = -lean
 		end
@@ -174,7 +175,7 @@ local function forces(
 
 	-- steering: keys are eased, more gently at speed; a stick already is what the player wants --------
 	local blend = math.clamp(speed / (stats.steerTop or top), 0, 1) ^ 0.7
-	local steerRate = mix(7.5, 5.2, blend) * mix(0.88, 1.2, agility)
+	local steerRate = mix(7.5, 4.6, blend) * mix(0.88, 1.2, agility)
 	if input.analog then
 		steerRate = 12
 	elseif math.abs(input.steer) < math.abs(state.steer) or input.steer * state.steer < 0 then
@@ -224,8 +225,8 @@ local function forces(
 
 		-- lateral grip ---------------------------------------------------------------------------
 		local grip = stats.grip * (1 - 0.58 * state.loose)
-		-- leaning on the wheel at speed lets the tail step out a few degrees even without a real drift
-		local side = math.clamp(-vr * mix(11, 7, math.abs(state.steer) * math.clamp(speed / 60, 0, 1)), -grip, grip)
+		-- leaning on the wheel at speed lets the tail move a degree or two even without a real drift
+		local side = math.clamp(-vr * mix(17, 15, math.abs(state.steer) * math.clamp(speed / 60, 0, 1)), -grip, grip)
 		slip = math.clamp((math.abs(vr) - 4) / 14, 0, 1)
 		local push = forward * a + right * side
 

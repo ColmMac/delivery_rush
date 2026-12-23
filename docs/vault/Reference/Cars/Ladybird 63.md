@@ -21,7 +21,7 @@ Earns 15% more on Fragile jobs.
 | Stage | Price for each part |
 |---|---|
 | 1 | £475 |
-| 2 | £850 |
-| 3 | £1,900 |
+| 2 | £1,325 |
+| 3 | £3,325 |
 
 See [[Parts and stages]] and [[Car list]].

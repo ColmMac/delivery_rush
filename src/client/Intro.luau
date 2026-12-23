@@ -1,7 +1,7 @@
 --!strict
 --[[
-	Opening cutscene: a courier races through town with a parcel on the roof and two raiders behind,
-	loses them at the last corner and drops the parcel outside the spot where the player starts.
+	Opening cutscene: a courier races through town with a parcel on the roof and two raiders behind. A masked man
+	leans out of the first one and shoots, and misses every time. The courier loses them at the last corner and drops the parcel outside the spot where the player starts.
 
 	Runs only on this client with anchored copies of the real cars, so it costs the server nothing.
 	Any key, tap or button skips it.
@@ -21,6 +21,7 @@ local VehicleTemplates = require(Shared.VehicleTemplates)
 
 local Audio = require(script.Parent.Audio)
 local DriveController = require(script.Parent.Drive.DriveController)
+local Gunman = require(script.Parent.World.Gunman)
 local Net = require(script.Parent.Net)
 local Store = require(script.Parent.Store)
 local Kit = require(script.Parent.UI.Kit)
@@ -30,14 +31,17 @@ local gui: ScreenGui
 local fade: Frame
 
 local COURIER, RAIDER = "Hatchback", "SportsSedan"
-local LENGTH = 14 -- seconds
-local TURN = 7.7 -- when the courier reaches the last corner
-local STOP = 10
+local LENGTH = 16.8 -- seconds
+local TURN = 10.5 -- when the courier reaches the last corner
+local STOP = 12.8
+local LEAN_OUT, LEAN_IN = 3.7, 7.6 -- when the gunman shows himself, and gives up
+-- when he shoots, and where it hits the road: studs right of and behind the courier, always clear of the car
+local SHOTS = { { 4.7, 5.6, 9 }, { 5.15, -5.4, 11 }, { 5.6, 6.2, 3 }, { 6.2, 5.8, 7 }, { 6.6, -5.6, 5 }, { 7, 6.4, -6 } }
 local CORNER = 26 -- radius the cars cut corners by
-local START = 100 -- the courier begins this far along, so the raiders have road behind it
+local START = 230 -- the courier begins this far along, so the raiders have road behind it
 local HOUSE = Vector3.new(182.3, 0, 251) -- kerb outside 24 Clover Street, next to the spawn
 -- left-hand lanes: east along the main street, north up Quarry Road, then home
-local ROUTE = { Vector3.new(-170, 0, -11), Vector3.new(251, 0, -11), Vector3.new(251, 0, 251), HOUSE }
+local ROUTE = { Vector3.new(-475, 0, -11), Vector3.new(251, 0, -11), Vector3.new(251, 0, 251), HOUSE }
 local MISSED = { ROUTE[1], ROUTE[2], Vector3.new(251, 0, 470) } -- the raiders overshoot
 
 type Path = { points: { Vector3 }, at: { number }, length: number }
@@ -176,6 +180,8 @@ local function play(isSkipped: () -> boolean)
 	local raiders = { newActor(RAIDER, true, stage), newActor(RAIDER, true, stage) }
 	local route, missed = buildPath(ROUTE), buildPath(MISSED)
 	local cornerAt = route.length - (ROUTE[3] - HOUSE).Magnitude - CORNER * 0.4
+	local gunman = Gunman.new(stage)
+	local fired = 0
 	local puffs = { smoke(courier), smoke(raiders[1]), smoke(raiders[2]) }
 
 	local parcel = (ReplicatedStorage.Assets:WaitForChild("Props"):WaitForChild("DeliveryBox") :: Model):Clone()
@@ -263,16 +269,31 @@ local function play(isSkipped: () -> boolean)
 		place(courier, car, s)
 		puffs[1].Enabled = drift > 0.12
 
-		-- raiders: close in, draw level, then miss the turn and spin
+		-- raiders: close in, hang back while he shoots, draw level, then miss the turn and spin
+		local chaser = car
 		for i, raider in raiders do
 			-- the first pulls alongside, then drops back and runs wide as the courier turns in
-			local gap = if i == 1 then 62 - 47 * ease(t / 4.6) + 13 * ease((t - 5.9) / 1.4) else 84 - 40 * ease(t / 5.6)
-			local side = if i == 1 then 8 * ease((t - 3) / 1.6) - 13 * ease((t - 6.2) / 1.4) else -3 * ease((t - 3) / 2)
+			local gap = if i == 1 then 62 - 32 * ease(t / 4.2) - 15 * ease((t - 7) / 1.4) + 13 * ease((t - 8.7) / 1.4) else 88 - 40 * ease(t / 5.6)
+			local side = if i == 1 then 5 * ease((t - 2.4) / 1.6) + 3 * ease((t - 7) / 1.2) - 13 * ease((t - 9) / 1.4) else -3 * ease((t - 3) / 2)
 			local late = math.max(0, t - TURN)
 			local along = START + (cornerAt - START) * math.min(t, TURN) / TURN - gap + 120 * (1 - (1 - math.min(late / 2.6, 1)) ^ 2)
 			local spin = ease((late - 0.25) / 2) * math.pi * (if i == 1 then 2.6 else -1.8)
-			place(raider, pose(missed, along, side + math.sin(t * 3 + i) * 0.8) * CFrame.Angles(0, spin, 0), along)
+			local at = pose(missed, along, side + math.sin(t * 3 + i) * 0.8) * CFrame.Angles(0, spin, 0)
+			place(raider, at, along)
+			if i == 1 then
+				chaser = at
+				Gunman.place(gunman, at, ease((t - LEAN_OUT) / 0.7) * (1 - ease((t - LEAN_IN) / 0.6)), t)
+			end
 			puffs[i + 1].Enabled = late > 0.2 and late < 2.4
+		end
+
+		-- bullets hit the road round the courier, never the car
+		local shot = SHOTS[fired + 1]
+		if shot and t >= shot[1] then
+			fired += 1
+			local aim = car * Vector3.new(shot[2], 0, shot[3])
+			Gunman.fire(gunman, Vector3.new(aim.X, 0.1, aim.Z), t)
+			Audio.play("Gunshot")
 		end
 
 		-- parcel: strapped to the roof, then tossed to the doorstep
@@ -294,17 +315,27 @@ local function play(isSkipped: () -> boolean)
 		if t < 2.5 then
 			local u = ease(t / 2.5)
 			eye = CFrame.lookAt((car * CFrame.new(6, 30 - 12 * u, 96 - 26 * u)).Position, (car * CFrame.new(0, 2, 18)).Position)
-		elseif t < 4.7 then
+		elseif t < 3.9 then
 			eye = CFrame.lookAt((car * CFrame.new(11, 5, -17)).Position, (car * CFrame.new(3.5, 2, 12)).Position)
 			fov = 70
-		elseif t < 6.7 then
+		elseif t < 6 then -- face to face with the man leaning out
+			local u = (t - 3.9) / 2.1
+			eye = CFrame.lookAt((chaser * CFrame.new(9.5 - u, 6.4, -9.5 + u)).Position, (chaser * CFrame.new(3.6, 4.7, 1)).Position)
+			fov = 52
+		elseif t < 7.7 then -- over his shoulder, at the car he keeps missing
+			eye = CFrame.lookAt((chaser * CFrame.new(8.6, 7.6, 11)).Position, (car * CFrame.new(1, 1.5, 0)).Position)
+			fov = 58
+		elseif t < 9.5 then
 			eye = CFrame.lookAt((car * CFrame.new(17, 6, -17)).Position, (car * CFrame.new(3, 1.5, 7)).Position)
 			fov = 66
-		elseif t < 9.4 then
-			eye = CFrame.lookAt(Vector3.new(219, 6.5, 233), car.Position:Lerp(Vector3.new(251, 0, 268), ease((t - 8) / 1.4) * 0.45) + Vector3.new(0, 3, 0))
+		elseif t < STOP - 0.6 then
+			eye = CFrame.lookAt(
+				Vector3.new(219, 6.5, 233),
+				car.Position:Lerp(Vector3.new(251, 0, 268), ease((t - TURN - 0.3) / 1.4) * 0.45) + Vector3.new(0, 3, 0)
+			)
 			fov = 64
 		else
-			local u = ease((t - 9.4) / 4.4)
+			local u = ease((t - STOP + 0.6) / 4.4)
 			eye = CFrame.lookAt(Vector3.new(208 + 4 * u, 8 + 3 * u, 237), HOUSE + Vector3.new(0, 4 + 3 * u, 9))
 			fov = 60
 		end

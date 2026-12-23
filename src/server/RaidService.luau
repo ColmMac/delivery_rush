@@ -1,8 +1,9 @@
 --!strict
 --[[
 	Raider chases. Raiders are simulated as plain numbers on the server and drawn by clients, so they
-	cost no physics. Stay clear of them for the duration (or deliver) for a bonus; let one sit
-	alongside until the grab meter fills and part of the pay is gone.
+	cost no physics. Stay clear of them for the duration (or deliver) for a bonus. Each time one sits
+	alongside until the grab meter fills, another share of the pay is gone. Stopping is the worst thing to do:
+	they grab much faster, a second car joins in, and they keep going until nearly everything is taken.
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -17,7 +18,19 @@ local Network = require(script.Parent.Network)
 local RaiderBrain = require(script.Parent.RaiderBrain)
 local VehicleService = require(script.Parent.VehicleService)
 
-type Raid = { raiders: { RaiderBrain.Raider }, startsAt: number, endsAt: number, meter: number, gentle: boolean, finish: (string) -> () }
+-- "escaped" or "stolen", and the share of the pay that was taken
+type Finish = (string, number) -> ()
+type Raid = {
+	raiders: { RaiderBrain.Raider },
+	startsAt: number,
+	endsAt: number,
+	meter: number,
+	gentle: boolean,
+	bites: number, -- grabs so far
+	pause: number, -- seconds until they can grab again
+	slow: number, -- seconds the player has been sitting still
+	finish: Finish,
+}
 
 local RaidService = {}
 local raids: { [Player]: Raid } = {}
@@ -34,13 +47,19 @@ function RaidService.meterOf(player: Player): number
 	return if raid then raid.meter else 0
 end
 
-local function push(player: Player, outcome: string?)
+local function push(player: Player, outcome: string?, lost: number?)
 	local raid = raids[player]
-	Network.send(player, "Raid", if raid then { startsAt = raid.startsAt, endsAt = raid.endsAt, meter = raid.meter } else { over = outcome or "cleared" })
+	Network.send(
+		player,
+		"Raid",
+		if raid
+			then { startsAt = raid.startsAt, endsAt = raid.endsAt, meter = raid.meter, bites = raid.bites, lost = Config.Bites[raid.bites] or 0 }
+			else { over = outcome or "cleared", lost = lost or 0 }
+	)
 end
 
--- Rolls the dice when a parcel is picked up. `finish` receives "escaped" or "stolen".
-function RaidService.maybeStart(player: Player, jobType: string, finish: (string) -> ())
+-- Rolls the dice when a parcel is picked up. See Finish for what `finish` receives.
+function RaidService.maybeStart(player: Player, jobType: string, finish: Finish)
 	local data = DataService.get(player)
 	if not data then
 		return
@@ -65,7 +84,7 @@ function RaidService.maybeStart(player: Player, jobType: string, finish: (string
 	RaidService.begin(player, if first then 1 elseif certain then 2 else 1, finish, first)
 end
 
-function RaidService.begin(player: Player, count: number, finish: (string) -> (), gentle: boolean?)
+function RaidService.begin(player: Player, count: number, finish: Finish, gentle: boolean?)
 	local now = workspace:GetServerTimeNow()
 	lastRaid[player] = now
 	raids[player] = {
@@ -74,6 +93,9 @@ function RaidService.begin(player: Player, count: number, finish: (string) -> ()
 		endsAt = now + Config.Warning + Config.Duration,
 		meter = 0,
 		gentle = gentle == true,
+		bites = 0,
+		pause = 0,
+		slow = 0,
 		finish = finish,
 	}
 	for i = 1, count do
@@ -87,29 +109,31 @@ function RaidService.stop(player: Player, outcome: string?)
 	if raid then
 		raids[player] = nil
 		Positions:FireAllClients(player.UserId, {})
-		push(player, outcome)
+		local lost = Config.Bites[raid.bites] or 0
+		if outcome == "escaped" and lost > 0 then
+			outcome = "stolen" -- got away, but not with everything
+		end
+		push(player, outcome, lost)
 		if outcome then
-			raid.finish(outcome)
+			raid.finish(outcome, lost)
 		end
 	end
 end
 
--- Pick road spots on a ring around the player
-local function deploy(raid: Raid, x: number, z: number)
+-- Picks a road spot on a ring around the player
+local function deploy(r: RaiderBrain.Raider, x: number, z: number)
 	local start = rng:NextNumber() * math.pi * 2
-	for i, r in raid.raiders do
-		local best, bestMiss = nil :: any, math.huge
-		for k = 0, 11 do
-			local a = start + i * 2.4 + k * math.pi / 6
-			local s = RoadNetwork.snap(x + math.cos(a) * Config.SpawnDistance, z + math.sin(a) * Config.SpawnDistance)
-			local miss = math.abs(math.sqrt((s.x - x) ^ 2 + (s.z - z) ^ 2) - Config.SpawnDistance)
-			if miss < bestMiss then
-				best, bestMiss = s, miss
-			end
+	local best, bestMiss = nil :: any, math.huge
+	for k = 0, 11 do
+		local a = start + k * math.pi / 6
+		local s = RoadNetwork.snap(x + math.cos(a) * Config.SpawnDistance, z + math.sin(a) * Config.SpawnDistance)
+		local miss = math.abs(math.sqrt((s.x - x) ^ 2 + (s.z - z) ^ 2) - Config.SpawnDistance)
+		if miss < bestMiss then
+			best, bestMiss = s, miss
 		end
-		r.x, r.z = best.x, best.z
-		r.heading = math.atan2(-(x - r.x), -(z - r.z))
 	end
+	r.x, r.z = best.x, best.z
+	r.heading = math.atan2(-(x - r.x), -(z - r.z))
 end
 
 function RaidService.step(dt: number)
@@ -120,22 +144,37 @@ function RaidService.step(dt: number)
 			continue
 		end
 		local p, v = vehicle.chassis.Position, vehicle.chassis.AssemblyLinearVelocity
-		if raid.raiders[1].speed == 0 and raid.raiders[1].x == 0 then
-			deploy(raid, p.X, p.Z)
+		local slow = v.Magnitude < Config.SlowSpeed
+		raid.slow = if slow then raid.slow + dt else math.max(0, raid.slow - dt * 0.5) -- being shoved about is not driving
+		if raid.slow > Config.BackupAfter and #raid.raiders < 2 then
+			table.insert(raid.raiders, RaiderBrain.new(0, 0, 0, 1))
 		end
 		local closest, packed = math.huge, {}
 		for _, r in raid.raiders do
+			if r.speed == 0 and r.x == 0 then
+				deploy(r, p.X, p.Z)
+			end
 			local gap = RaiderBrain.step(r, p.X, p.Z, v.X, v.Z, vehicle.stats.topSpeed, dt)
 			closest = math.min(closest, gap)
 			table.insert(packed, { r.x, r.z, r.heading })
 		end
 		Positions:FireAllClients(player.UserId, packed)
 
-		local grab = Config.GrabTime * (if EconomyService.hasPass(player, "ArmouredCargo") then 2 else 1) * (if raid.gentle then Config.FirstGrabFactor else 1)
+		local grab = Config.GrabTime
+			* (if EconomyService.hasPass(player, "ArmouredCargo") then 2 else 1)
+			* (if raid.gentle then Config.FirstGrabFactor else 1)
+			/ (if slow then Config.SlowFactor else 1)
 		local before = raid.meter
-		raid.meter = math.clamp(raid.meter + (if closest <= Config.GrabRadius then dt / grab else -dt / Config.CoolTime), 0, 1)
+		raid.pause = math.max(0, raid.pause - dt)
+		raid.meter = math.clamp(raid.meter + (if closest <= Config.GrabRadius and raid.pause == 0 then dt / grab else -dt / Config.CoolTime), 0, 1)
 		if raid.meter >= 1 then
-			RaidService.stop(player, "stolen")
+			raid.bites += 1
+			raid.meter, raid.pause = 0, Config.BitePause
+			if raid.bites >= #Config.Bites then
+				RaidService.stop(player, "stolen")
+			else
+				push(player)
+			end
 		elseif now >= raid.endsAt then
 			RaidService.stop(player, "escaped")
 		elseif raid.meter ~= before then

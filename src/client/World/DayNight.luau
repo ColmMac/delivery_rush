@@ -9,12 +9,14 @@ local Audio = require(script.Parent.Parent.Audio)
 local DriveController = require(script.Parent.Parent.Drive.DriveController)
 local CityModels = require(script.Parent.CityModels)
 local Quality = require(script.Parent.Quality)
+local Store = require(script.Parent.Parent.Store)
 local Kit = require(script.Parent.Parent.UI.Kit)
 
 local DayNight = {}
 DayNight.darkness = 0
 
 local POOL = if Kit.touch then 8 else 14
+local CUTSCENE_HOUR = 16.4 -- a low sun
 local LAMP_HEAD = CFrame.new(0, 15.9, -5.4)
 local NIGHT = { Ambient = Color3.fromRGB(122, 128, 168), OutdoorAmbient = Color3.fromRGB(118, 130, 178), Brightness = 2, Exposure = 0.45 }
 
@@ -69,6 +71,9 @@ function DayNight.start()
 	task.spawn(function()
 		while true do
 			local hour = DayCycle.hour(Workspace:GetServerTimeNow() + (Workspace:GetAttribute("ClockOffset") or 0)) -- offset is a Studio test tool
+			if Store.get("Cutscene") then
+				hour = CUTSCENE_HOUR -- the opening always plays in the same light
+			end
 			local dark = DayCycle.darkness(hour)
 			DayNight.darkness = dark
 			Audio.setNight(dark)

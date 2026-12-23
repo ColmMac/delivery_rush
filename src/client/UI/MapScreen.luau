@@ -97,7 +97,7 @@ local function refresh()
 		me.Position = MapDraw.place(root.Position.X, root.Position.Z)
 		me.Rotation = math.deg(math.atan2(look.X, -look.Z))
 	end
-	local t, route = Navigator.target, Navigator.route
+	local t, route = Navigator.target, Navigator.path
 	target.Visible = t ~= nil
 	if t then
 		target.Position, target.BackgroundColor3 = MapDraw.place(t.x, t.z), t.color

@@ -60,7 +60,10 @@ local function ram(car: Car, position: Vector3)
 	away = Vector3.new(away.X, 0, away.Z)
 	if away.Magnitude < 9 and away.Magnitude > 0.1 and os.clock() - car.lastRam > 1.1 then
 		car.lastRam = os.clock()
-		ride.chassis:ApplyImpulse(away.Unit * ride.chassis.AssemblyMass * 16)
+		-- a stopped car is shaken but not shoved clear, or the ramming would save it
+		local stopped = math.abs(DriveController.telemetry.forwardSpeed) < 15
+		ride.chassis:ApplyImpulse(away.Unit * ride.chassis.AssemblyMass * (if stopped then 9 else 16))
+		DriveController.impact = math.max(DriveController.impact, if stopped then 0.55 else 0.3)
 	end
 end
 

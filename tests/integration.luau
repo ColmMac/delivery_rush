@@ -55,7 +55,7 @@ check("no script errors at boot", #Engine.errors == 0)
 
 local Store = CL("Store")
 local profile = Store.get("Profile")
-check("profile replicated with £500", profile and profile.cash == 500)
+check("profile replicated with £300", profile and profile.cash == 300)
 check("three offers", Store.get("Offers") and #Store.get("Offers").jobs == 3)
 check("rewards replicated", Store.get("Rewards") and #Store.get("Rewards").quests == 4)
 local Vehicles, Delivery, Economy, Data = S("VehicleService"), S("DeliveryService"), S("EconomyService"), S("DataService")
@@ -81,7 +81,19 @@ end
 
 print("opening cutscene")
 check("plays on a first visit", Store.get("Cutscene") == true and service("Workspace"):FindFirstChild("Intro") ~= nil)
-Engine.run(15)
+do
+	local out = 0
+	for _ = 1, 18 do
+		Engine.run(1)
+		local stage = service("Workspace"):FindFirstChild("Intro")
+		local seen = 0
+		for _, piece in if stage then stage.Gunman:GetChildren() else {} do
+			seen += if piece.Transparency == 0 then 1 else 0
+		end
+		out = math.max(out, seen)
+	end
+	check("the masked man leans out", out > 20, out)
+end
 check(
 	"ends and hands the game back",
 	Store.get("Cutscene") == false and service("Workspace"):FindFirstChild("Intro") == nil and service("ProximityPromptService").Enabled
@@ -442,11 +454,27 @@ press("HomePerformance")
 data.cash = 10
 Economy.pushProfile(player)
 Engine.run(0.3)
+do -- the real meshes are missing here, so stand a block in for one, modelled from the ground up like they are
+	local block = Engine.make("Part")
+	block.Size, block.CFrame = Engine.roblox.Vector3.new(2, 2, 2), Engine.roblox.CFrame.new(0, 1, 0)
+	block.Parent = service("ReplicatedStorage").Assets.Parts.Engine2
+end
 press("Engine2")
 check(
 	"parts can be looked at early",
 	garageGui:FindFirstChild("Engine2", true) ~= nil and (data.upgrades.Hatchback == nil or data.upgrades.Hatchback.Engine ~= 2)
 )
+do
+	local low = math.huge
+	for _, piece in service("Workspace").Workshop.Engine2:GetDescendants() do
+		if piece:IsA("BasePart") then
+			local cf, size = piece.CFrame, piece.Size
+			local half = math.abs(cf.UpVector.Y) * size.Y + math.abs(cf.RightVector.Y) * size.X + math.abs(cf.LookVector.Y) * size.Z
+			low = math.min(low, cf.Y - half / 2)
+		end
+	end
+	check("the part stands on its stand, not in it", math.abs(low - 1401.2) < 0.15, low)
+end
 check("stages come in order", says():find("STAGE 1 FIRST") ~= nil, says())
 press("Back")
 press("HomeBody")
@@ -717,17 +745,64 @@ do
 	check("a burst of notices is all shown, three at a time", seen == 5 and most == 3, `{seen} seen, {most} at once`)
 end
 
+print("arrows")
+do
+	local V3, CF = Engine.roblox.Vector3, Engine.roblox.CFrame
+	local home = vehicle.model:GetPivot()
+	-- nearest visible arrow in front of the car, wherever the car is and whichever way it faces
+	local function ahead(x, z, facing, anyway)
+		vehicle.model:PivotTo(CF.new(x, 1.5, z) * CF.Angles(0, facing, 0))
+		Navigator.setOverride({ x = 700, z = 0, name = "x", color = Engine.roblox.Color3.new(1, 1, 1), radius = 5 })
+		Engine.run(0.6)
+		local cf, best = vehicle.model:GetPivot(), math.huge
+		for _, arm in service("Workspace").Navigation:GetChildren() do
+			if arm.Name == "Chevron" and arm.Transparency < 1 then
+				local at = cf:PointToObjectSpace(arm.Position)
+				if at.Z < 0 or anyway then
+					best = math.min(best, at.Magnitude)
+				end
+			end
+		end
+		return best
+	end
+	local east, west = ahead(120, -11, -math.pi / 2), ahead(120, -11, math.pi / 2)
+	check("arrows start at the car, on the way", east < 32, east)
+	check("and in front of it when the way is behind", west < 32, west)
+	local field = ahead(120, -75, math.pi / 2, true)
+	check("and off the road", field < 32 and (V3.new(Navigator.path[1].x - 120, 0, Navigator.path[1].z + 75)).Magnitude < 25, field)
+	Navigator.setOverride(nil)
+	vehicle.model:PivotTo(home)
+	Engine.run(1)
+end
+
 print("raids")
 data.deliveries, data.xp = 10, 5000
 Economy.pushProfile(player)
-local outcome
-Raids.begin(player, 2, function(o)
-	outcome = o
+local outcome, taken = nil, 0
+Raids.begin(player, 2, function(o, lost)
+	outcome, taken = o, lost
 end)
 Engine.run(5.5)
 check("raiders drawn on the client", #CL("World", "Raiders").mine() == 2)
-Engine.run(40)
-check("sitting still gets you robbed", outcome == "stolen", outcome)
+local robbedAfter = 0
+while not outcome and robbedAfter < 40 do
+	Engine.run(1)
+	robbedAfter += 1
+end
+check(`sitting still for {robbedAfter} s costs {taken * 100}% of the pay`, outcome == "stolen" and taken == 0.9 and robbedAfter < 30, outcome)
+outcome = nil
+Raids.begin(player, 1, function(o, lost)
+	outcome, taken = o, lost
+end)
+local most = 0
+for _ = 1, 60 do
+	Engine.run(0.5)
+	most = math.max(most, #CL("World", "Raiders").mine())
+	if outcome then
+		break
+	end
+end
+check("a second car joins in when you stop", most == 2, most)
 outcome = nil
 -- run away along the ring road
 local JG = S("JobGenerator")
@@ -973,7 +1048,7 @@ do
 	check("the bonus ends when the friend leaves", not Friends.any(a))
 	Events.finish()
 	Events.finish()
-	check("a big order pays its helpers, once", Data.get(a).cash == annCash + Economy.scale(a, 250) and bobCash == 500, Data.get(a).cash)
+	check("a big order pays its helpers, once", Data.get(a).cash == annCash + Economy.scale(a, 250) and bobCash == 300, Data.get(a).cash)
 	Engine.friendsDown = true
 	local cat = Engine.addPlayer("Cat", 23)
 	Engine.fire(service("Players"), "PlayerAdded", cat)
@@ -1153,7 +1228,7 @@ check(
 			and d.styles.Supercar.paint == "123456"
 			and d.styles.Supercar.glow == nil
 			and d.styles.Supercar.junk == nil
-			and d.cash == 500
+			and d.cash == 300
 			and not d.owned.Nope
 			and d.owned.Supercar
 			and d.equipped == "Hatchback"

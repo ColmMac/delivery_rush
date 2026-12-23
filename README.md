@@ -33,7 +33,7 @@ rojo serve
 - **Jobs:** three offers at a time from seven kinds: standard, express, long haul, VIP, multi-drop, fragile and secure cargo. Pay depends on distance, type, level, car, time left and on-time streak.
 - **Cars:** 29 to earn, from the free Pip to the £184,000 Eclipse LM, plus two optional gamepass cars. Six parts for each, in three stages with their own models.
 - **Style:** any paint colour, four finishes, second colour, wheel designs and colours, window tint, underglow, body kits and hats. Trying a look is free; you pay when you fit it.
-- **Drifting:** hold the wheel over at speed, or tap Space while steering. A long drift gives a boost when you straighten up.
+- **Drifting:** tap Space while steering, or hold the wheel over through a long bend. Slight turns grip. A long drift gives a boost when you straighten up.
 - **World:** a central town, a motorway ring, docks, a factory, farmland, and a speedway with a weekly time trial.
 - **Events:** AI raiders who chase you for your parcel, rush hour, surge pricing, supply drops, rain, traffic with near-miss nitro, and a big order the whole server fills together.
 - **Reasons to return:** an eight-day calendar that waits for you and ends in a free car, a five-stamp weekly shift card, quests that pay out even if you forget to collect them, playtime rewards and +10% pay while a friend is in town.
