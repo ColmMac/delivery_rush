@@ -214,7 +214,11 @@ local function complete(player: Player, session: Session, active: Active, vehicl
 	EconomyService.rewardDelivery(player, payout.total, xp, payout.onTime)
 	LeaderboardService.record(player, payout.total)
 	VehicleService.setCargo(player, false)
-	Network.send(player, "Completed", { job = job, payout = payout, xp = xp, streak = data.streak, timeLeft = timeLeft })
+	Network.send(
+		player,
+		"Completed",
+		{ job = job, payout = payout, xp = xp, streak = data.streak, timeLeft = timeLeft, integrity = if fragile then active.integrity else nil }
+	)
 
 	local stats: { [string]: number } = { deliveries = 1, cash = payout.total, distance = job.distance, [job.type] = 1 }
 	if job.modifier then

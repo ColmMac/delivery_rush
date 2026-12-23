@@ -22,5 +22,6 @@ local Paints: { Paint } = {
 	{ name = "Stealth", color = Color3.fromRGB(24, 26, 32), material = Enum.Material.Slate, milestone = { "raids", 2 } },
 	{ name = "Porcelain", color = Color3.fromRGB(250, 250, 252), material = Enum.Material.Marble, milestone = { "fragile", 2 } },
 	{ name = "Champion", color = Color3.fromRGB(94, 60, 190), material = Enum.Material.Metal, reflectance = 0.25, milestone = { "medals", 2 } },
+	{ name = "Postcard", color = Color3.fromRGB(64, 190, 180), material = Enum.Material.Metal, reflectance = 0.2, milestone = { "sights", 3 } },
 }
 return Paints

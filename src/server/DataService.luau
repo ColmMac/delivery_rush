@@ -17,6 +17,7 @@ local GameConfig = require(Shared.GameConfig)
 local CosmeticConfig = require(Shared.CosmeticConfig)
 local MilestoneConfig = require(Shared.MilestoneConfig)
 local PaintConfig = require(Shared.PaintConfig)
+local SightConfig = require(Shared.SightConfig)
 local VehicleConfig = require(Shared.VehicleConfig)
 local VehicleStats = require(Shared.VehicleStats)
 local Config = GameConfig.Data
@@ -44,6 +45,7 @@ export type SaveData = {
 	stats: { [string]: number }, -- lifetime totals used by milestones
 	milestones: { [string]: number }, -- tiers claimed
 	glows: { [string]: number }, -- underglow by vehicle
+	sights: { [string]: boolean }, -- landmarks found
 	receipts: { string }, -- recent PurchaseIds, so a purchase is granted exactly once
 }
 export type Profile = { data: SaveData, persistent: boolean }
@@ -88,6 +90,7 @@ local function default(): SaveData
 		stats = {},
 		milestones = {},
 		glows = {},
+		sights = {},
 		receipts = {},
 	}
 end
@@ -172,6 +175,11 @@ function DataService.reconcile(raw: any): SaveData
 			banked = whole(raw.depot.banked, 1e6),
 			seen = whole(raw.depot.seen, 1e11),
 		}
+	end
+	for id, found in if type(raw.sights) == "table" then raw.sights else {} do
+		if SightConfig.ById[id] and found == true then
+			data.sights[id] = true
+		end
 	end
 	if type(raw.weekly) == "table" then
 		data.weekly = { week = whole(raw.weekly.week, 1e6), earned = whole(raw.weekly.earned, 1e12) }

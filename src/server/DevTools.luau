@@ -4,7 +4,7 @@
 
 		workspace:SetAttribute("Dev", "cash 100000")
 
-	fresh (new-player checklist again) | time N (jump the clock N seconds; a day is 1200) |
+	check (self-test; results in Output) | fresh (new-player checklist again) | time N (jump the clock N seconds; a day is 1200) |
 	cash N | xp N | raid N | event RushHour|Surge|Rain|CrateDrop | car <VehicleId>
 	(An attribute works where require() does not: the command bar gets its own copy of every module.)
 ]]
@@ -17,6 +17,7 @@ local EconomyService = require(script.Parent.EconomyService)
 local EventConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").EventConfig)
 local EventService = require(script.Parent.EventService)
 local RaidService = require(script.Parent.RaidService)
+local SelfTest = require(script.Parent.SelfTest)
 local VehicleConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").VehicleConfig)
 
 local DevTools = {}
@@ -29,6 +30,8 @@ local function run(player: Player, command: string, argument: string): boolean
 		EconomyService.grant(player, n, 0)
 	elseif command == "xp" and n then
 		EconomyService.grant(player, 0, n)
+	elseif command == "check" then
+		task.spawn(SelfTest.run)
 	elseif command == "fresh" then
 		data.deliveries = 0
 		EconomyService.pushProfile(player)

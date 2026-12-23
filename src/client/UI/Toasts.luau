@@ -1,10 +1,12 @@
 --!strict
 -- Short notices, the delivery receipt and level-up banner. Nothing here ever takes over the controls.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Customers = require(Shared.Customers)
 local DeliveryConfig = require(Shared.DeliveryConfig)
 local Format = require(Shared.Format)
 local MonetizationConfig = require(Shared.MonetizationConfig)
 local RewardConfig = require(Shared.RewardConfig)
+local RoadNetwork = require(Shared.RoadNetwork)
 local VehicleConfig = require(Shared.VehicleConfig)
 
 local Audio = require(script.Parent.Parent.Audio)
@@ -82,7 +84,7 @@ local function receipt(result: any)
 	local profile = Store.get("Profile")
 	local lost = if profile then profile.lostStreak or 0 else 0
 	local offerSaver = not good and lost >= 3 and saver.id > 0
-	local height = 116 + 21 * #payout.lines + (if offerSaver then 48 else 0)
+	local height = 164 + 21 * #payout.lines + (if offerSaver then 48 else 0)
 
 	local card = Kit.new("Frame", {
 		Name = "Receipt",
@@ -155,11 +157,40 @@ local function receipt(result: any)
 			TextColor3 = C.amber,
 		})
 	end
+	-- what the customer thought
+	local stars, mood = Customers.mood({
+		onTime = good,
+		timeLeft = result.timeLeft,
+		timeLimit = job.timeLimit,
+		integrity = result.integrity,
+		golden = job.modifier == "Golden",
+	})
+	local customer = Customers.name(RoadNetwork.LocationById[job.dropoffs[#job.dropoffs]])
+	Kit.new("Frame", { Parent = card, Position = UDim2.fromOffset(20, bottom + 38), Size = UDim2.new(1, -40, 0, 1), BackgroundColor3 = C.line })
+	Kit.label({
+		Parent = card,
+		Name = "Customer",
+		Text = `{customer}  <font color="#F7BE48">{("★"):rep(stars)}</font>{("☆"):rep(5 - stars)}`,
+		RichText = true,
+		Position = UDim2.fromOffset(20, bottom + 45),
+		Size = UDim2.new(1, -40, 0, 18),
+		TextSize = 13,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	})
+	Kit.label({
+		Parent = card,
+		Text = `“{Customers.line(mood, math.random())}”`,
+		Position = UDim2.fromOffset(20, bottom + 63),
+		Size = UDim2.new(1, -40, 0, 18),
+		TextSize = 13,
+		Font = Kit.Medium,
+		TextColor3 = C.muted,
+	})
 	if offerSaver then
 		Kit.button({
 			Parent = card,
 			Text = `🧯 Keep your {lost} streak   {Purchases.price(saver)}`,
-			Position = UDim2.new(0, 20, 0, bottom + 42),
+			Position = UDim2.new(0, 20, 0, bottom + 90),
 			Size = UDim2.new(1, -40, 0, 36),
 			BackgroundColor3 = C.raised,
 			TextSize = 14,

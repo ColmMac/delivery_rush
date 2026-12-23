@@ -5,6 +5,7 @@ local RunService = game:GetService("RunService")
 local Players = game:GetService("Players")
 
 local CityData = require(ReplicatedStorage:WaitForChild("Shared").CityData)
+local SightConfig = require(ReplicatedStorage.Shared.SightConfig)
 local Navigator = require(script.Parent.Parent.World.Navigator)
 local Raiders = require(script.Parent.Parent.World.Raiders)
 local Store = require(script.Parent.Parent.Store)
@@ -60,6 +61,18 @@ function Minimap.start()
 	local dealer = dot(17, Kit.Color.amber, "🚗")
 	dealer.Position = place(CityData.Points.dealer.x, CityData.Points.dealer.z - 40)
 	dealer.Visible = true
+	local sights = {}
+	for _, sight in SightConfig.List do
+		sights[sight.id] = dot(14, Kit.Color.bg, "?")
+		sights[sight.id].Position = place(sight.x, sight.z)
+	end
+	Store.on("Sights", function(found)
+		for id, d in sights do
+			d.Text = if found[id] then SightConfig.ById[id].icon else "?"
+			d.TextColor3 = Color3.new(1, 1, 1)
+			d.Visible = true
+		end
+	end)
 	local target = dot(13, Kit.Color.accent)
 	Kit.stroke(Color3.new(1, 1, 1), 2).Parent = target
 	local crates, raiders, lines = {}, {}, {}

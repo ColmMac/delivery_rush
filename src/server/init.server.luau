@@ -18,6 +18,7 @@ local Network = require(script.Network)
 local QuestService = require(script.QuestService)
 local RaidService = require(script.RaidService)
 local ShiftService = require(script.ShiftService)
+local SightService = require(script.SightService)
 local VehicleService = require(script.VehicleService)
 local WorldService = require(script.WorldService)
 
@@ -33,6 +34,7 @@ ShiftService.start()
 DeliveryService.start()
 DepotService.start()
 LeaderboardService.start()
+SightService.start()
 DevTools.start()
 
 Network.handle("GetSnapshot", 0.5, function(player)
@@ -46,6 +48,7 @@ Network.handle("GetSnapshot", 0.5, function(player)
 	DepotService.push(player)
 	ShiftService.push(player)
 	MilestoneService.check(player)
+	SightService.push(player)
 	return true
 end)
 

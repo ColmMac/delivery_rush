@@ -316,6 +316,40 @@ check("the server passes the horn on, not too often", (Vehicles.get(player).mode
 check("one switch mutes everything", CL("Audio").toggle() == false and mySounds.Game.Volume == 0 and mySounds.Horn.SoundGroup == mySounds.Game)
 CL("Audio").toggle()
 
+print("sightseeing")
+local Sights = S("SightService")
+local mine = Data.get(player)
+mine.sights = {}
+local wheelSight = serverEnv.require(Shared.SightConfig).ById.wheel
+local cashThen, car = mine.cash, Vehicles.get(player)
+local home = car.model:GetPivot()
+car.model:PivotTo(Engine.roblox.CFrame.new(wheelSight.x + 50, 2, wheelSight.z))
+Sights.check(player)
+check("teleporting to a landmark pays nothing", mine.sights.wheel == nil and mine.cash == cashThen)
+Vehicles.get(player).seenAt, Vehicles.get(player).jumped = nil, -math.huge
+Sights.check(player)
+check("driving past one pays", mine.sights.wheel == true and mine.cash > cashThen)
+cashThen = mine.cash
+Sights.check(player)
+check("only once", mine.cash == cashThen)
+Vehicles.get(player).seenAt = nil
+car.model:PivotTo(home)
+check("saves keep real landmarks only", (function()
+	local d = Data.reconcile({ sights = { wheel = true, nowhere = true, crane = "yes" } })
+	return d.sights.wheel and not d.sights.nowhere and not d.sights.crane
+end)())
+
+print("self-test")
+local clean, clientClean
+Engine.task.spawn(function()
+	clean = S("SelfTest").run()
+	clientClean = CL("SelfTest").run()
+end)
+Engine.run(8)
+-- one server failure is right here: these tests load the town without its scenery
+check("Studio self-test runs on the server", clean == 1, clean)
+check("and on the client, noticing the missing lamps and fountains", clientClean == 2, clientClean)
+
 print("together")
 local Board, Friends = S("LeaderboardService"), S("FriendService")
 local weekKey = `DeliveryRush_Week_{Data.get(player).weekly.week}`

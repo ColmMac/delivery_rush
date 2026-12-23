@@ -38,7 +38,7 @@
     "ServerScriptService": { "Server": { "$path": "src/server" } },
     "ServerStorage": { "MeshAssets": { "$className": "Folder", "$ignoreUnknownInstances": true } },
     "StarterPlayer": {
-      "$properties": { "CameraMaxZoomDistance": 60, "CharacterWalkSpeed": 20 },
+      "$properties": { "CameraMaxZoomDistance": 60, "CharacterWalkSpeed": 20, "EnableMouseLockOption": false },
       "StarterPlayerScripts": { "Client": { "$path": "src/client" } }
     },
     "Workspace": {

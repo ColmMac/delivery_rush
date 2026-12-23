@@ -74,6 +74,14 @@ local List: { Milestone } = {
 		text = "Finish %s medical runs",
 		tiers = { { goal = 5, cash = 800 }, { goal = 25, cash = 4000 } },
 	},
+	{
+		id = "sights",
+		name = "Sightseer",
+		icon = "📸",
+		stat = "sights",
+		text = "Landmarks found: %s",
+		tiers = { { goal = 4, cash = 400 }, { goal = 8, cash = 1200 }, { goal = 12, cash = 4000 } },
+	},
 }
 
 local ById: { [string]: Milestone } = {}

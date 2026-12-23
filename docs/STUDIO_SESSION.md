@@ -1,6 +1,6 @@
 # Studio session checklist
 
-Everything here needs Roblox Studio or your Roblox account. Steps 1 to 3 get you playing; the rest can come later.
+Everything here needs Roblox Studio or your Roblox account. Steps 1 to 4 get you playing; the rest can come later.
 
 ## Before you start
 
@@ -16,7 +16,20 @@ Everything here needs Roblox Studio or your Roblox account. Steps 1 to 3 get you
 
 Saving is off in an unpublished place, so a warning about data is normal here.
 
-## 2. First playtest
+## 2. Run the self-test
+
+1. Press Play and get into the car.
+2. Switch the view to **Server**, open the command bar and run:
+
+```lua
+workspace:SetAttribute("Dev", "check")
+```
+
+3. Output lists each check as `ok` or `FAIL`: models, pivots, sounds, wheels on the ground, saving and frame rate. Paste any `FAIL` lines into the chat.
+
+Some lines start with `--`. Those are notes, such as a sound that has no file yet.
+
+## 3. First playtest
 
 Do these in order. Note anything odd, and copy any red text from Output.
 
@@ -55,23 +68,25 @@ Other commands in place of `cash 100000`: `time 900` (jump to dusk), `fresh` (ne
 - [ ] The big wheel turns with level cabins, and the lighthouse sweeps at night.
 - [ ] A crash shakes the camera and makes a sound. Output shows no "failed to load sound" lines; if it does, change that `fallback` in `SoundConfig.luau`.
 - [ ] Start a Rush Shift from the Jobs tab. The timer runs and a medal is paid at the end.
+- [ ] Drive past a landmark (a **?** on the minimap). It pays once and the **?** becomes its icon.
+- [ ] Holding **Shift** for nitro does not lock the mouse.
 - [ ] Claim a milestone in Rewards, then fit its underglow or paint in the Garage. A second player sees both.
 - [ ] On foot, **C** brings your car to a sensible spot.
 
-## 3. Phone and multiplayer
+## 4. Phone and multiplayer
 
 - [ ] Test > Device: choose a phone in landscape. Buttons do not overlap each other or Roblox's own.
 - [ ] Test > start a local server with 2 players. Each sees the other's car move smoothly, with spinning wheels.
 - [ ] A player who leaves takes their car with them.
 - [ ] On a real mid-range phone after publishing: at least 30 fps. The town is about 20,400 parts, so this is the main performance risk.
 
-## 4. Publish and turn on saving
+## 5. Publish and turn on saving
 
 1. File > Publish to Roblox. Keep it **private** for now.
 2. Game Settings > Security > enable **Studio Access to API Services**.
 3. Play, earn some cash, stop, play again. Cash, cars and level should return.
 
-## 5. Sounds
+## 6. Sounds
 
 Until this is done there is no engine sound; menus use sounds bundled with Roblox.
 
@@ -79,7 +94,7 @@ Until this is done there is no engine sound; menus use sounds bundled with Roblo
 2. Give the game permission to use them if asked.
 3. Paste each number into `id` in `src/shared/SoundConfig.luau`. The comment on each line names its file.
 
-## 6. Shop (optional)
+## 7. Shop (optional)
 
 Items with `id = 0` stay hidden, so this can wait until the game is fun.
 
@@ -88,7 +103,7 @@ Items with `id = 0` stay hidden, so this can wait until the game is fun.
 3. Test every purchase in Studio, where test purchases are free. Rejoin and check that passes still work.
 4. Icons for the two pass cars are ready: `assets/previews/car_VoltEV.png` and `assets/previews/car_BigStomper.png`.
 
-## 7. Blender meshes (optional)
+## 8. Blender meshes (optional)
 
 The game already has native-part models. The FBX versions have softer edges and far fewer objects, so they may also run faster.
 

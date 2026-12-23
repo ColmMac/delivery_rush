@@ -12,8 +12,8 @@ All work is on the branch `claude/quirky-galileo-oshn3j`. Nothing was merged to 
 
 | Area | New | Main changes |
 |---|---|---|
-| Server | `MilestoneService`, `ShiftService`, `LeaderboardService`, `FriendService` | saving, deliveries, economy, vehicles, raids, purchases |
-| Shared | `MilestoneConfig`, `CosmeticConfig`, `TrafficSignals`, `DayCycle`, `WalkPaths` | delivery, vehicle, reward, sound and depot settings, traffic paths, route finding |
+| Server | `MilestoneService`, `ShiftService`, `LeaderboardService`, `FriendService`, `SightService`, `SelfTest` | saving, deliveries, economy, vehicles, raids, purchases |
+| Shared | `MilestoneConfig`, `CosmeticConfig`, `TrafficSignals`, `DayCycle`, `WalkPaths`, `SightConfig`, `Customers` | delivery, vehicle, reward, sound and depot settings, traffic paths, route finding |
 | Client | `UI/Onboarding`, `World/Ambience`, `CarFinder`, `CityModels`, `DayNight`, `Pedestrians`, `Quality`, `src/first/Loading` | HUD, phone, showroom, controls, camera, effects, audio, traffic |
 | Tools | `tools/assets/landmarks.py`, `tools/economy/report.luau`, `tools/traffic/search.luau` | city, vehicle and audio generators, test engine |
 | Assets | 7 sounds, landmark and vehicle models with previews | rebuilt `City.rbxm`, `Vehicles.rbxm`, `Props.rbxm`, `build/DeliveryRush.rbxl` |
@@ -27,8 +27,9 @@ Full list: `git diff --stat 097d4ea`.
 - **Vehicles:** Bramble 4x4, Colt 72, Titan 750 and Aurora X. Cars differ in drift, steering, lean and nitro. Call-my-car, look-back and impact shake.
 - **Deliveries:** medical runs, four order twists including rare golden orders, Rush Shift with medals.
 - **Interface:** readable phone screens, one-tap next job, loading screen, hints for the controls in use, mute button.
-- **Progression:** eight lifetime milestones, earned paints and underglow, streak rewards, vehicle level gates.
+- **Progression:** nine lifetime milestones, earned paints and underglow, streak rewards, vehicle level gates.
 - **Playing together:** weekly leaderboard board at the spawn, 10% friend bonus.
+- **Discovery and character:** 12 landmarks to find, and named customers who rate each drop.
 - **Slow devices:** scenery extras step down automatically.
 - **Feel:** crash, nitro, horn, coin and night sounds, controller rumble.
 - **First minutes:** four-step checklist, £500 first-delivery bonus, next-car goal.
@@ -61,12 +62,12 @@ Full list: `git diff --stat 097d4ea`.
 | Check | Result |
 |---|---|
 | Rojo build, StyLua, Selene | Pass, no lint warnings |
-| `tests/world` (map, traffic, jobs, handling, pacing) | 53 of 53 |
-| `tests/integration` (real scripts in the imitation engine, including attacks on the remotes) | 137 of 137 |
+| `tests/world` (map, traffic, jobs, handling, pacing) | 55 of 55 |
+| `tests/integration` (real scripts in the imitation engine, including attacks on the remotes) | 143 of 143 |
 | Interface screenshots at 1280x720 and 844x390 | Looked at; approximate, drawn in a browser |
 | Blender renders of town and vehicles | Looked at; not Roblox lighting |
 
-The session began with 117 tests and ends with 190. **Not done:** Studio play, real multiplayer, real saving, purchases, frame rate, sound.
+The session began with 117 tests and ends with 198. **Not done:** Studio play, real multiplayer, real saving, purchases, frame rate, sound.
 
 ## 7. Needs testing in Studio
 
@@ -87,7 +88,7 @@ The session began with 117 tests and ends with 190. **Not done:** Studio play, r
 
 ## 9. Recommended next steps
 
-1. Open `build/DeliveryRush.rbxl` in Studio and do sections 1 to 3 of the checklist.
+1. Open `build/DeliveryRush.rbxl` in Studio and do sections 1 to 4 of the checklist. Section 2 is a one-line self-test that prints what works in the real engine.
 2. Fix whatever that shows before adding anything.
 3. Upload the audio and paste the IDs into `SoundConfig.luau`. The engine sound will change the feel most.
 4. Publish privately and test saving with a second account.

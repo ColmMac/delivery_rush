@@ -3,6 +3,7 @@
 local Audio = require(script.Audio)
 local Net = require(script.Net)
 local Purchases = require(script.Purchases)
+local SelfTest = require(script.SelfTest)
 local Store = require(script.Store)
 
 local Controls = require(script.UI.Controls)
@@ -40,6 +41,7 @@ Store.on("Delivery", function(delivery)
 end)
 
 Audio.start()
+SelfTest.start()
 Purchases.start()
 Navigator.start()
 CarFinder.start()

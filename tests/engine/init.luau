@@ -587,6 +587,18 @@ method("BasePart", "SetNetworkOwner", function(self, player)
 	assert(not self.Anchored, "Can only call Network Ownership API on a part that is unanchored")
 	raw[self].owner = player
 end)
+method("BasePart", "GetNetworkOwner", function(self)
+	assert(not self.Anchored, "Can only call Network Ownership API on a part that is unanchored")
+	return raw[self].owner
+end)
+method("ContentProvider", "PreloadAsync", function(_, list, callback)
+	for _, item in list do
+		callback(item.SoundId, roblox.Enum.AssetFetchStatus.Success)
+	end
+end)
+method("Stats", "GetTotalMemoryUsageMb", function()
+	return 0
+end)
 method("BasePart", "ApplyImpulse", function(self, impulse)
 	raw[self].props.AssemblyLinearVelocity = self.AssemblyLinearVelocity + impulse / self.AssemblyMass
 end)
@@ -872,6 +884,9 @@ method("DataStoreService", "GetDataStore", function(_, name)
 			data[key] = deep(result)
 		end
 		return result
+	end
+	function store:SetAsync(key, value)
+		data[key] = value
 	end
 	return store
 end)

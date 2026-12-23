@@ -175,6 +175,35 @@ for t = 0, Day.Length do
 end
 check("days run smoothly from light to dark and back", smooth and brightest == 0 and darkest == 1)
 
+print("sights and customers")
+local hidden = {}
+for _, sight in R("SightConfig").List do
+	-- some stretch of road must pass inside the radius
+	local reachable = false
+	for a = 0, 2 * math.pi, 0.1 do
+		for r = 0, sight.radius - 8, 6 do
+			if Net.snap(sight.x + math.cos(a) * r, sight.z + math.sin(a) * r).off < 8 then
+				reachable = true
+			end
+		end
+	end
+	if not reachable then
+		table.insert(hidden, sight.id)
+	end
+end
+check(`all {#R("SightConfig").List} landmarks can be found from the road`, #hidden == 0, table.concat(hidden, ", "))
+local People = R("Customers")
+local named = {}
+for _, l in City.Locations do
+	named[People.name(l)] = true
+	assert(People.name(l) == People.name(l))
+end
+local moods = 0
+for _, m in { "Golden", "Fast", "OnTime", "Late", "Damaged" } do
+	moods += if #People.line(m, 0) > 0 and #People.line(m, 0.9999) > 0 and #People.line(m, 1) > 0 then 1 else 0
+end
+check("every address has a customer with something to say", next(named) ~= nil and moods == 5 and People.mood({ onTime = false, timeLeft = -3, timeLimit = 40 }) == 2)
+
 print("sounds")
 local missing = {}
 for name, def in R("SoundConfig") do
