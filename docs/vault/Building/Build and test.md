@@ -26,4 +26,4 @@ In the command bar on the **Server** side while playing:
 workspace:SetAttribute("Dev", "cash 100000")
 ```
 
-Also `xp 5000`, `deliveries 10`, `raid 1`, `car Supercar`, and `event` with `RushHour`, `Surge`, `Rain`, `CrateDrop` or `BigOrder`. They do nothing in the published game.
+Also `xp 5000`, `deliveries 10`, `raid 1`, `car Supercar`, `map Manhaven` (or `map Pinebrook`), and `event` with `RushHour`, `Surge`, `Rain`, `CrateDrop` or `BigOrder`. They do nothing in the published game.

@@ -9,6 +9,14 @@ local DARK = 2 -- "Limo" windows: nobody is modelled inside, and an empty drivin
 local CARS = { "Hatchback", "Civet", "Fielder", "PipGTi", "Civet", "Bean", "Crumpet", "SportsSedan", "Ladybird", "BlackCab", "Marlin", "Hatchback" }
 local VANS = { "DeliveryVan", "Wanderer", "DeliveryVan", "Mule" }
 
+local CABS = { "SportsSedan", "Civet", "Fielder", "SportsSedan" } -- Manhaven's yellow taxis
+local CAB_PAINT = "e8b32a"
+local TAXI_SIGN = 2 -- among the hats in StyleConfig
+
+function StreetCars.cab(seed: number): (string, { [string]: string | number })
+	return CABS[seed % #CABS + 1], { paint = CAB_PAINT, topper = TAXI_SIGN, tint = DARK }
+end
+
 function StreetCars.pick(seed: number, van: boolean?): (string, { [string]: string | number })
 	local rng = Random.new(seed)
 	local list = if van then VANS else CARS

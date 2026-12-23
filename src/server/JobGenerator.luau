@@ -4,6 +4,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local CityData = require(Shared.CityData)
 local DeliveryConfig = require(Shared.DeliveryConfig)
 local EventConfig = require(Shared.EventConfig)
+local MapConfig = require(Shared.MapConfig)
 local RoadNetwork = require(Shared.RoadNetwork)
 
 export type Job = {
@@ -18,6 +19,7 @@ export type Job = {
 	payment: number, -- before vehicle, tip and streak bonuses
 	difficulty: number,
 	xp: number,
+	mapPay: number, -- what this map multiplies the pay by, added when the delivery is paid
 	regularDay: number?, -- set on the job for today's regular customer
 }
 -- fresh: doors never visited, which come up more often. regular: the door of today's regular, if still to be served.
@@ -26,16 +28,19 @@ export type Extras = { fresh: { [string]: boolean }?, freshWeight: number?, regu
 local JobGenerator = {}
 local serial = 0
 
-local byKind: { [string]: { any } } = {}
+local places: { [string]: { [string]: { any } } } = {} -- map id, then kind
 for _, location in CityData.Locations do
-	byKind[location.kind] = byKind[location.kind] or {}
-	table.insert(byKind[location.kind], location)
+	local map = MapConfig.at(location.x).id
+	places[map] = places[map] or {}
+	places[map][location.kind] = places[map][location.kind] or {}
+	table.insert(places[map][location.kind], location)
 end
 
-local function candidates(kinds: { string }): { any }
+local function candidates(map: MapConfig.Map, kinds: { string }): { any }
 	local out = {}
 	for _, kind in kinds do
-		table.move(byKind[kind], 1, #byKind[kind], #out + 1, out)
+		local list = places[map.id][kind]
+		table.move(list, 1, #list, #out + 1, out)
 	end
 	return out
 end
@@ -112,17 +117,18 @@ function JobGenerator.create(
 	dropId: string?
 ): Job
 	local C = DeliveryConfig
+	local map = MapConfig.at(x) -- a job never leaves the map it starts in
 	local t = if forced then C.Types[forced] else chooseType(rng, level, tier, taken)
 
 	local pickupBand = if newcomer then C.Newcomer.pickup else C.PickupDistance
 	local dropBand = if newcomer then C.Newcomer.distance else t.distance
-	local pickup, pickupDistance = pickInBand(rng, candidates(t.pickups), function(l)
+	local pickup, pickupDistance = pickInBand(rng, candidates(map, t.pickups), function(l)
 		return RoadNetwork.distance(x, z, l.x, l.z)
 	end, pickupBand[1], pickupBand[2], used)
 	used[pickup.id] = true
 	local dropoffs, distance, last = {}, 0, pickup
 	for _ = 1, if t.stops then rng:NextInteger(t.stops[1], t.stops[2]) else 1 do
-		local stop, leg = pickInBand(rng, if dropId then { RoadNetwork.LocationById[dropId] } else candidates(t.dropoffs), function(l)
+		local stop, leg = pickInBand(rng, if dropId then { RoadNetwork.LocationById[dropId] } else candidates(map, t.dropoffs), function(l)
 			return RoadNetwork.distance(last.x, last.z, l.x, l.z)
 		end, dropBand[1], dropBand[2], used, extras and extras.fresh, extras and extras.freshWeight)
 		used[stop.id] = true
@@ -150,6 +156,7 @@ function JobGenerator.create(
 		payment = math.floor(payment / 5 + 0.5) * 5,
 		difficulty = math.clamp(difficulty, 1, 5),
 		xp = t.xp + math.floor(distance / 100),
+		mapPay = map.pay,
 	}
 end
 

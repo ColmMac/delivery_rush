@@ -18,6 +18,7 @@ The car does not have to stop. Anything up to a gentle roll (45 studs a second) 
 - Up to 35% tip for time left on the clock
 - 3% for each on-time delivery in a row, up to ten
 - 2% for each level, and the car's own bonus from [[Car list]]
+- Twice as much in [[Manhaven]]
 - Late parcels still pay half
 
 Fragile parcels lose value with every hard knock. Secure cargo always brings [[Events and raiders|raiders]].

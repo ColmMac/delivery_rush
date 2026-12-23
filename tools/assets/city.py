@@ -298,8 +298,8 @@ def build(lib, vehicles):
                 loops=traffic(R), map=outskirts.map_data(R), world=world)
 
 
-def traffic(R):
-    """Circular routes for the ambient traffic: a few places to pass, joined up along the shortest roads."""
+def router(R):
+    """Returns loop(places...): a circular route for the ambient traffic, joined up along the shortest roads."""
     links = {}
     for a, b, _ in R.edges:
         d = dist(R.at(a), R.at(b))
@@ -325,6 +325,11 @@ def traffic(R):
         for a, b in zip(ids, ids[1:] + ids[:1]):
             out += path(a, b)[:-1]
         return out
+    return loop
+
+
+def traffic(R):
+    loop = router(R)
     ring = [R.I(*p) for p in R.motorway]
     return [ring, ring[::-1],
             loop((-240, -240), (240, -240), (240, 240), (-240, 240)),

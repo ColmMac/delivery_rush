@@ -1,6 +1,7 @@
 --!strict
--- The town book: every front door in town, and how well its owner knows you.
+-- The town book: every front door in Pinebrook, and how well its owner knows you.
 local CityData = require(script.Parent.CityData)
+local MapConfig = require(script.Parent.MapConfig)
 
 local BookConfig = {
 	Hearts = { 1, 5, 15 }, -- visits needed for each heart
@@ -21,7 +22,7 @@ local BookConfig = {
 BookConfig.Doors = {} :: { any }
 BookConfig.IsDoor = {} :: { [string]: boolean }
 for _, location in CityData.Locations do
-	if location.kind == "House" or location.kind == "Office" then
+	if (location.kind == "House" or location.kind == "Office") and MapConfig.at(location.x) == MapConfig.Home then
 		table.insert(BookConfig.Doors, location)
 		BookConfig.IsDoor[location.id] = true
 	end

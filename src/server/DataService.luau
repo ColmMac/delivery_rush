@@ -16,6 +16,7 @@ local BookConfig = require(Shared.BookConfig)
 local DeliveryConfig = require(Shared.DeliveryConfig)
 local DepotConfig = require(Shared.DepotConfig)
 local GameConfig = require(Shared.GameConfig)
+local MapConfig = require(Shared.MapConfig)
 local RankConfig = require(Shared.RankConfig)
 local RewardConfig = require(Shared.RewardConfig)
 local StyleConfig = require(Shared.StyleConfig)
@@ -57,6 +58,8 @@ export type SaveData = {
 	book: { visits: { [string]: number }, paid: { [string]: boolean }, regular: number }, -- regular: UTC day last served
 	season: { id: number, points: number, tier: number, day: number, today: number }, -- today: deliveries counted that day
 	speedway: { week: number, best: number, medal: number }, -- best lap in hundredths of a second, this week's medal
+	maps: { [string]: boolean }, -- MapConfig ids that were bought
+	map: string, -- the one the player is working in
 	lastDay: number, -- UTC day last seen, and how many different days they have played
 	daysPlayed: number,
 	receipts: { string }, -- recent PurchaseIds, so a purchase is granted exactly once
@@ -112,6 +115,8 @@ local function default(): SaveData
 		book = { visits = {}, paid = {}, regular = 0 },
 		season = { id = 0, points = 0, tier = 0, day = 0, today = 0 },
 		speedway = { week = 0, best = 0, medal = 0 },
+		maps = {},
+		map = MapConfig.Home.id,
 		lastDay = 0,
 		daysPlayed = 0,
 		receipts = {},
@@ -229,6 +234,14 @@ function DataService.reconcile(raw: any): SaveData
 		if group(raw.unlocks)[unlock.id] == true then
 			data.unlocks[unlock.id] = true
 		end
+	end
+	for _, map in MapConfig.List do
+		if map.price > 0 and group(raw.maps)[map.id] == true then
+			data.maps[map.id] = true
+		end
+	end
+	if type(raw.map) == "string" and data.maps[raw.map] then
+		data.map = raw.map
 	end
 	for _, skill in TutorialConfig.Skills do
 		if group(raw.learned)[skill] == true then

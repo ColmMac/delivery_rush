@@ -18,7 +18,12 @@ local function stand(spot: BasePart, number: number)
 	local wanted = spot:GetAttribute("Car") :: string
 	local id, style = wanted, {} :: { [string]: string | number }
 	if not VehicleConfig.ById[wanted] then
-		id, style = StreetCars.pick(math.floor(spot.Position.X * 7 + spot.Position.Z * 13), wanted == "ParkedVan")
+		local seed = math.floor(spot.Position.X * 7 + spot.Position.Z * 13)
+		if wanted == "ParkedCab" then
+			id, style = StreetCars.cab(seed)
+		else
+			id, style = StreetCars.pick(seed, wanted == "ParkedVan")
+		end
 	end
 	local model = VehicleTemplates.clone(id)
 	StyleConfig.apply(model, id, style)

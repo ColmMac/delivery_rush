@@ -7,6 +7,7 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Audio = require(script.Parent.Parent.Audio)
+local Here = require(script.Parent.Here)
 local Store = require(script.Parent.Parent.Store)
 local Kit = require(script.Parent.Parent.UI.Kit)
 local Workshop = require(script.Parent.Workshop)
@@ -56,11 +57,17 @@ function Weather.start()
 	local volume = hiss.Volume
 	local atmosphere = Lighting:WaitForChild("Atmosphere") :: Atmosphere
 	local grade = Lighting:WaitForChild("Grade") :: ColorCorrectionEffect
-	local clear = { Density = atmosphere.Density, Color = atmosphere.Color, Haze = atmosphere.Haze }
+	local country = { Density = atmosphere.Density, Color = atmosphere.Color, Haze = atmosphere.Haze }
+	local city = { Density = 0.35, Color = Color3.fromRGB(196, 203, 208), Haze = 2 } -- the ends of the avenues fade away
+	local wet = { Density = 0.4, Color = Color3.fromRGB(150, 164, 180), Haze = 2.4 }
 	local clearGrade = { Saturation = grade.Saturation, Brightness = grade.Brightness }
 	local info = TweenInfo.new(4)
 
 	local raining = false
+	local function air()
+		TweenService:Create(atmosphere, info, if raining then wet elseif Here.map.id == "Manhaven" then city else country):Play()
+	end
+	Here.on(air)
 	Store.on("TownEvent", function(event)
 		local now = event and event.kind == "Rain" or false
 		if now == raining then
@@ -69,7 +76,7 @@ function Weather.start()
 		raining = now
 		rain.Enabled = now
 		snow.Enabled = Workspace:GetAttribute("Winter") == true and not now
-		TweenService:Create(atmosphere, info, if now then { Density = 0.4, Color = Color3.fromRGB(150, 164, 180), Haze = 2.4 } else clear):Play()
+		air()
 		TweenService:Create(grade, info, if now then { Saturation = -0.12, Brightness = -0.05 } else clearGrade):Play()
 		if now and hiss.SoundId ~= "" then
 			hiss.Volume = volume

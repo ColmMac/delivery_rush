@@ -3,6 +3,7 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
+local Here = require(script.Parent.Parent.World.Here)
 local Navigator = require(script.Parent.Parent.World.Navigator)
 local Raiders = require(script.Parent.Parent.World.Raiders)
 local Store = require(script.Parent.Parent.Store)
@@ -36,8 +37,9 @@ function Minimap.start()
 		{ Name = "Window", Parent = frame, Size = UDim2.fromScale(1, 1), BackgroundColor3 = MapDraw.Water },
 		{ Kit.corner(12) }
 	)
-	local world = Kit.new("Frame", { Name = "World", Size = UDim2.fromOffset(MapDraw.Width * SCALE, MapDraw.Depth * SCALE), Parent = window })
-	MapDraw.draw(world, 1.35, false)
+	local map, world = Here.map, nil :: Frame?
+	local drawn: { [string]: Frame } = {}
+	local movers: { Frame } = {} -- what moves about on the map goes along to the next one
 
 	local function dot(size: number, color: Color3, picture: string?): Frame
 		local spot = Kit.new("Frame", {
@@ -47,8 +49,8 @@ function Minimap.start()
 			BackgroundColor3 = color,
 			ZIndex = 7,
 			Visible = false,
-			Parent = world,
 		}, { Kit.corner(size) })
+		table.insert(movers, spot)
 		if picture then
 			Kit.icon(spot, picture, 0, 0, size, { ImageColor3 = color })
 		end
@@ -61,6 +63,21 @@ function Minimap.start()
 		crates[i] = dot(18, Kit.Color.amber, "@gift")
 		raiders[i] = dot(10, Kit.Color.red)
 	end
+	Here.on(function(now)
+		if world then
+			world.Parent = nil
+		end
+		local size = MapDraw.size(now) * SCALE
+		if not drawn[now.id] then
+			drawn[now.id] = Kit.new("Frame", { Name = "World", Size = UDim2.fromOffset(size.X, size.Y) })
+			MapDraw.draw(now, drawn[now.id], 1.35, false)
+		end
+		map, world = now, drawn[now.id]
+		drawn[now.id].Parent = window
+		for _, spot in movers do
+			spot.Parent = world
+		end
+	end)
 	local me = MapDraw.arrow(window, 22)
 	me.Position = UDim2.fromScale(0.5, 0.5)
 	local press = Kit.new("TextButton", { Name = "Open", Parent = frame, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 10 })
@@ -72,12 +89,11 @@ function Minimap.start()
 	RunService.RenderStepped:Connect(function()
 		local character = Players.LocalPlayer.Character
 		local root = character and character.PrimaryPart
-		if not root or not gui.Enabled then
+		if not root or not world or not gui.Enabled then
 			return
 		end
 		local p, look = root.Position, root.CFrame.LookVector
-		local here = MapDraw.place(p.X, p.Z)
-		world.Position = UDim2.fromOffset(WIDE / 2 - here.X.Scale * MapDraw.Width * SCALE, frame.Size.Y.Offset / 2 - here.Y.Scale * MapDraw.Depth * SCALE)
+		world.Position = UDim2.fromOffset(WIDE / 2 - (p.X - map.bounds.x0) * SCALE, frame.Size.Y.Offset / 2 - (p.Z - map.bounds.z0) * SCALE)
 		me.Rotation = math.deg(math.atan2(look.X, -look.Z))
 
 		local t = Navigator.target
@@ -86,12 +102,12 @@ function Minimap.start()
 			target.BackgroundColor3 = t.color
 			-- pin distant targets to the edge of the map so there is always a direction to follow
 			local side, limit = (WIDE / 2 - 12) / SCALE, (frame.Size.Y.Offset / 2 - 12) / SCALE
-			target.Position = MapDraw.place(p.X + math.clamp(t.x - p.X, -side, side), p.Z + math.clamp(t.z - p.Z, -limit, limit))
+			target.Position = MapDraw.place(map, p.X + math.clamp(t.x - p.X, -side, side), p.Z + math.clamp(t.z - p.Z, -limit, limit))
 		end
 		local route = Navigator.path
 		for i = 1, math.max(#route - 1, #lines) do
 			if t and i < #route then
-				lines[i] = MapDraw.segment(world, route[i].x, route[i].z, route[i + 1].x, route[i + 1].z, 34, t.color, 6, lines[i])
+				lines[i] = MapDraw.segment(map, world, route[i].x, route[i].z, route[i + 1].x, route[i + 1].z, 34, t.color, 6, lines[i])
 			elseif lines[i] then
 				lines[i].Visible = false
 			end
@@ -101,7 +117,7 @@ function Minimap.start()
 			local crate = event and event.crates and event.crates[i]
 			d.Visible = crate ~= nil and crate ~= false
 			if crate then
-				d.Position = MapDraw.place(crate.x, crate.z)
+				d.Position = MapDraw.place(map, crate.x, crate.z)
 			end
 		end
 		local chasing = Raiders.mine()
@@ -109,7 +125,7 @@ function Minimap.start()
 			local r = chasing[i]
 			d.Visible = r ~= nil
 			if r then
-				d.Position = MapDraw.place(r.X, r.Z)
+				d.Position = MapDraw.place(map, r.X, r.Z)
 			end
 		end
 	end)

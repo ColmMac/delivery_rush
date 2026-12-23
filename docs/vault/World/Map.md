@@ -6,6 +6,8 @@ tags: [world]
 
 Pinebrook, a small country town in early winter, with a ring road round it, then country roads out to the places that make long jobs worth driving. Real hills, a river you can wade through, lakes, fields and woods. The look comes from [[Map look]].
 
+The second map is [[Manhaven]], a big city for late in the game.
+
 ```mermaid
 graph TD
     Speedway --- Ring[Motorway ring]
@@ -44,7 +46,7 @@ Snow on the roofs, falling snow, wreaths and strings of lights show from Decembe
 
 ![[map.jpg|700]]
 
-**M** opens it. Tap anywhere to drop a pin and the arrows on the road take you there. It shows districts, your next stop, crates and the race track.
+**M** opens it. Tap anywhere to drop a pin and the arrows on the road take you there. The tabs at the top switch between Pinebrook and [[Manhaven]]. It shows districts, your next stop, crates and the race track.
 
 Exact positions are in [[Place list]].
 
