@@ -41,6 +41,7 @@ type Active = {
 	integrity: number, -- fragile cargo condition
 	lastSpeed: number,
 	raid: string?, -- "escaped" | "stolen"
+	perfect: number, -- stops made in the middle of the ring
 }
 type Session = { offers: { JobGenerator.Job }, refreshAt: number, active: Active? }
 
@@ -144,6 +145,7 @@ function DeliveryService.accept(player: Player, id: unknown): (boolean, string?)
 				integrity = 1,
 				lastSpeed = 0,
 				raid = nil,
+				perfect = 0,
 			}
 			session.offers = {} -- each offer can be used once
 			pushOffers(player, session)
@@ -207,6 +209,7 @@ local function complete(player: Player, session: Session, active: Active, vehicl
 		timeLeft = timeLeft,
 		streak = data.streak,
 		raid = active.raid,
+		parking = active.perfect / (#job.dropoffs + 1),
 		multipliers = multipliers,
 		integrity = if fragile then active.integrity else nil,
 	})
@@ -301,7 +304,8 @@ function DeliveryService.step(dt: number)
 			local location = RoadNetwork.LocationById[targetId(active)]
 			local target = Vector3.new(location.x, 0, location.z)
 			local p, v = vehicle.chassis.Position, vehicle.chassis.AssemblyLinearVelocity
-			local inside = (Vector2.new(p.X, p.Z) - Vector2.new(target.X, target.Z)).Magnitude <= DeliveryConfig.ZoneRadius
+			local miss = (Vector2.new(p.X, p.Z) - Vector2.new(target.X, target.Z)).Magnitude
+			local inside = miss <= DeliveryConfig.ZoneRadius
 				and math.abs(p.Y) < 25
 				and v.Magnitude <= DeliveryConfig.StopSpeed
 				and vehicle.seat.Occupant ~= nil
@@ -313,6 +317,10 @@ function DeliveryService.step(dt: number)
 			local before = active.dwell
 			active.dwell = if inside then active.dwell + dt else 0
 			if active.dwell >= DeliveryConfig.DwellTime then
+				if miss <= DeliveryConfig.PerfectRadius then
+					active.perfect += 1
+					Network.send(player, "PerfectStop", active.perfect)
+				end
 				if active.stage == "ToPickup" then
 					active.stage = "ToDropoff"
 					active.legStart, active.legFrom, active.dwell = now(), target, 0

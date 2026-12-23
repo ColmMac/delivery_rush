@@ -7,6 +7,9 @@ local TweenService = game:GetService("TweenService")
 
 local TIPS = {
 	"Stop fully inside the ring to load and unload",
+	"Drive faster, earn more: watch the pace meter on the delivery card",
+	"Stop in the white middle of the ring for a parking bonus",
+	"Press M for the full map",
 	"Every on-time delivery builds your streak, up to +30%",
 	"Skim past traffic at speed to refill your nitro",
 	"Hold the handbrake through a corner to drift and earn nitro",

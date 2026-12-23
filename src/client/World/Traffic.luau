@@ -30,7 +30,9 @@ local function strike(car: Car, cf: CFrame, ride: DriveController.Ride)
 	car.fling = Vector3.new(v.X, 0, v.Z) * 0.9 + Vector3.new(0, 26 + v.Magnitude * 0.18, 0)
 	chassis.AssemblyLinearVelocity = Vector3.new(v.X * 0.6, v.Y, v.Z * 0.6)
 	combo = 0
-	Audio.play("Crash", 1, 0.95 + math.random() * 0.15)
+	if v.Magnitude < 40 then
+		Audio.play("Crash", 0.6, 0.95 + math.random() * 0.15) -- harder hits already sound through DriveController.onImpact
+	end
 end
 
 local function interact(car: Car, cf: CFrame)

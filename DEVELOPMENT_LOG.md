@@ -143,3 +143,22 @@ Pacing after the changes: second car at about 8 minutes, Strada 22, Kestrel 50, 
 - **City Sprint:** a time trial from the Jobs page (level 3). One nine-point route a week, the same for everyone, timed by the server from the moment the car crosses the start line. Medal times follow the car's own top speed, so the starter car can win gold. Each medal pays once a week. The gold pace (60% of top speed on average) is modelled, not driven, and may need changing after a playtest.
 - **Bug fixed:** the Jobs page did not redraw when the player's level or car changed, so the Rush Shift card could stay hidden.
 - Looked at the town's part count (about 20,400) and left it alone: most of it is identical simple parts, which Roblox draws together. Measure with the self-test before cutting detail.
+
+## Third session – Review of every system, and the pace meter
+
+**Pace (requested):** the faster a parcel arrives, the more it pays, up to 80% on top of the fee (130% for medical runs). It replaces the old speed tip, which stopped at 35%. `shared/Pace.luau` holds the rule. The delivery card shows a live meter (Running late, Steady, Quick, Blazing) that projects the finish from the driving so far and shows the bonus it would earn. The server alone decides the pay. In the pay model this raises income by 5 to 18%, more for faster driving. In simulated drives the meter was within 8 points of the real result.
+
+**Fixed**
+- A fourth pop-up used to delete the first one unread. Messages now queue.
+- Hitting traffic hard played the crash sound twice.
+- Cars that drove out of range could keep smoking and humming; a half-loaded car could collect spare emitters.
+- B on a controller got you out of the car even with the phone open. It now closes the phone first.
+- Mute was forgotten on rejoining. It is now saved.
+
+**Added**
+- Perfect stop: loading or unloading within 6 studs of the middle of the ring adds up to 10% of the fee.
+- Full map: M, View/Select on a controller, or a tap on the minimap. Other couriers nearby appear in purple.
+- About 60% of the town's windows light up through dusk and go off at dawn.
+- Confetti for on-time drops, levels and medals. Long drifts are called out.
+- Notices when Rush Shift, City Sprint and the depot unlock.
+- `tests/world` takes `town` or `cars` so its halves run side by side in `check.sh`.

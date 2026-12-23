@@ -32,6 +32,7 @@
         "ClaimMilestone": { "$className": "RemoteFunction" },
         "SetGlow": { "$className": "RemoteFunction" },
         "Sprint": { "$className": "RemoteFunction" },
+        "SetMuted": { "$className": "RemoteFunction" },
         "Honk": { "$className": "RemoteFunction" }
       }
     },

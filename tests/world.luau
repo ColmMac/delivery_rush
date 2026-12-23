@@ -21,6 +21,9 @@ end
 local City, Net, Config, Vehicles, Stats, Dyn, Geo, Paths = R("CityData"), R("RoadNetwork"), R("DeliveryConfig"), R("VehicleConfig"), R("VehicleStats"), R("VehicleDynamics"), R("VehicleGeometry"), R("TrafficPaths")
 local Jobs = env.require(Server.JobGenerator)
 
+-- `town` and `cars` run one half each, so tools/check.sh can run them side by side
+local half = process.args[1]
+if half ~= "cars" then
 print("map")
 local bad = 0
 for _, a in City.Locations do
@@ -306,9 +309,21 @@ end
 check("a beginner's first job is short and generous", worst < 1100 and slowest < 0.75, `{worst} studs, {slowest}`)
 local sample = Jobs.create(Engine.Random(1), 0, 0, 10, 3, "Express", {}, {})
 sample.modifier, sample.bonus = "Golden", 300
+local paid, rising = -1, true
+for left = 0, 1, 0.05 do
+	local total = Jobs.payout(sample, { vehicle = Vehicles.ById.Hatchback, timeLeft = left * sample.timeLimit, streak = 0 }).total
+	rising = rising and total >= paid and (left > 0.75 or total > paid)
+	paid = total
+end
+check("the faster the delivery, the better the pay", rising)
+local neat = Jobs.payout(sample, { vehicle = Vehicles.ById.Hatchback, timeLeft = 5, streak = 0, parking = 1 }).total - Jobs.payout(sample, { vehicle = Vehicles.ById.Hatchback, timeLeft = 5, streak = 0 }).total
+check("perfect parking pays", neat == math.floor(sample.payment * Config.PerfectBonus + 0.5), neat)
 local golden = Jobs.payout(sample, { vehicle = Vehicles.ById.Hatchback, timeLeft = -1, streak = 0 })
 check("a twist gets its own receipt line", golden.lines[2].label == "Golden order" and golden.lines[2].amount == 300)
 
+end
+if half ~= "town" then
+local rng = Engine.Random(5)
 print("handling")
 local Vector3, CFrame = Engine.roblox.Vector3, Engine.roblox.CFrame
 for _, v in Vehicles.List do
@@ -431,5 +446,6 @@ while owned < 6 and deliveries < 3000 do
 end
 check("first new car within 30 min, last one after 2-5 h of driving", reached[2] and reached[2] < 30 and reached[5] and reached[5] > 120 and reached[5] < 300, reached[5])
 check("the dearest car is a long-term goal, not an endless one", reached[6] and reached[6] < 720, reached[6])
+end
 print(`\n{passed} passed, {failed} failed`)
 process.exit(if failed == 0 then 0 else 1)

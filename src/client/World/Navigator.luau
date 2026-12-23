@@ -14,7 +14,7 @@ local SprintConfig = require(Shared.SprintConfig)
 
 local Store = require(script.Parent.Parent.Store)
 
-export type Target = { x: number, z: number, name: string, color: Color3, radius: number }
+export type Target = { x: number, z: number, name: string, color: Color3, radius: number, middle: number? }
 
 local Navigator = {}
 Navigator.target = nil :: Target?
@@ -28,6 +28,7 @@ local arms: { BasePart } = {}
 local marker: Model
 local beam: BasePart
 local ring: BasePart
+local bullseye: BasePart
 local label: TextLabel
 
 local function part(props: { [string]: any }): Part
@@ -57,6 +58,7 @@ local function build()
 	marker.Name = "Marker"
 	beam = part({ Name = "Beam", Shape = Enum.PartType.Cylinder, Size = Vector3.new(120, 9, 9), Transparency = 0.8, Parent = marker })
 	ring = part({ Name = "Ring", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 34, 34), Transparency = 0.55, Parent = marker })
+	bullseye = part({ Name = "Middle", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 12, 12), Transparency = 1, Parent = marker })
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Tag"
 	gui.Size = UDim2.fromOffset(190, 46)
@@ -110,6 +112,7 @@ local function chooseTarget(): Target?
 		z = location.z,
 		name = location.name,
 		radius = DeliveryConfig.ZoneRadius,
+		middle = DeliveryConfig.PerfectRadius,
 		color = if collecting then Color3.fromRGB(63, 156, 235) else Color3.fromRGB(25, 195, 125),
 	}
 end
@@ -190,6 +193,9 @@ function Navigator.start()
 			ring.Size = Vector3.new(0.3, target.radius * 2, target.radius * 2)
 			ring.CFrame = CFrame.new(target.x, 0.2, target.z) * upright
 			beam.CFrame = CFrame.new(target.x, 60, target.z) * upright
+			bullseye.CFrame = CFrame.new(target.x, 0.3, target.z) * upright
+			bullseye.Size = Vector3.new(0.3, (target.middle or 1) * 2, (target.middle or 1) * 2)
+			bullseye.Color, bullseye.Transparency = Color3.new(1, 1, 1), if target.middle then 0.55 else 1
 			ring.Color, beam.Color = target.color, target.color
 			ring.Transparency = 0.45 + 0.25 * pulse
 			local d = (Vector2.new(p.X, p.Z) - Vector2.new(target.x, target.z)).Magnitude
@@ -198,7 +204,7 @@ function Navigator.start()
 			label.TextTransparency = 0
 			label.TextStrokeTransparency = 0.4
 		else
-			ring.Transparency, beam.Transparency = 1, 1
+			ring.Transparency, beam.Transparency, bullseye.Transparency = 1, 1, 1
 			label.TextTransparency, label.TextStrokeTransparency = 1, 1
 		end
 	end)

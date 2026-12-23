@@ -35,6 +35,7 @@ type Rig = {
 	id: string,
 	flame: ParticleEmitter?,
 	smoke: { ParticleEmitter },
+	near: boolean,
 }
 local rigs: { [Instance]: Rig } = {}
 
@@ -86,14 +87,19 @@ local function build(model: Model): Rig?
 	if type(id) ~= "string" or not chassis or not wheels or not body then
 		return nil
 	end
+	-- check first: giving up halfway would leave emitters behind on every retry
+	for _, name in WHEELS do
+		local tyre = wheels:FindFirstChild(name) and (wheels :: any)[name]:FindFirstChild("Tyre")
+		local hub = tyre and tyre:FindFirstChild("Hub")
+		if not hub or not hub:GetAttribute("Rest") then
+			return nil
+		end
+	end
 	local hubs, rest, smoke = {}, {}, {}
 	for i, name in WHEELS do
 		local wheel = wheels:FindFirstChild(name)
 		local tyre = wheel and wheel:FindFirstChild("Tyre")
 		local hub = tyre and tyre:FindFirstChild("Hub")
-		if not hub or not hub:GetAttribute("Rest") then
-			return nil
-		end
 		hubs[i], rest[i] = hub :: Weld, hub:GetAttribute("Rest") :: any
 		if i > 2 then
 			table.insert(
@@ -174,6 +180,7 @@ local function build(model: Model): Rig?
 		skid = loop("Skid"),
 		flame = flame,
 		smoke = smoke,
+		near = false,
 	}
 end
 
@@ -181,8 +188,16 @@ local function animate(rig: Rig, dt: number, cameraPosition: Vector3)
 	local chassis = rig.chassis
 	local cf = chassis.CFrame
 	if (cf.Position - cameraPosition).Magnitude > RANGE then
+		if rig.near then -- leave nothing smoking or humming once out of sight
+			rig.near = false
+			for _, smoke in rig.smoke do
+				smoke.Enabled = false
+			end
+			rig.engine.Volume, rig.accelerate.Volume, rig.skid.Volume = 0, 0, 0
+		end
 		return
 	end
+	rig.near = true
 	local g = VehicleGeometry[rig.id]
 	local stats = VehicleConfig.ById[rig.id]
 	local ride = DriveController.ride

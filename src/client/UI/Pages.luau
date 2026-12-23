@@ -142,8 +142,9 @@ local function jobCard(parent: Instance, job: any, order: number, onAccept: (() 
 	text(f, `<font color="#4A9EF0">●</font> {from.name}`, 12, 60, WIDTH - 24, 12, { Font = Kit.Medium, TextColor3 = C.muted, RichText = true })
 	text(f, `<font color="#19C37D">●</font> {to}`, 12, 77, WIDTH - 24, 12, { Font = Kit.Medium, TextColor3 = C.muted, RichText = true })
 	if onAccept then
-		text(f, `{Format.distance(job.distance)}  ·  {Format.time(job.timeLimit)}`, 12, 99, 140, 12, {})
-		text(f, stars(job.difficulty), 12, 118, 140, 13, { TextColor3 = C.amber })
+		text(f, `{Format.distance(job.distance)}  ·  {Format.time(job.timeLimit)}`, 12, 99, 156, 12, {})
+		local most = math.floor(job.payment * (DeliveryConfig.Types[job.type].tip or DeliveryConfig.PaceBonus) / 5) * 5
+		text(f, `{stars(job.difficulty)}  <font color="#F79632">🔥 +{Format.money(most)}</font>`, 12, 118, 156, 12, { TextColor3 = C.amber, RichText = true })
 		Kit.button({ Parent = f, Text = "Accept", Position = UDim2.fromOffset(WIDTH - 126, 102), Size = UDim2.fromOffset(114, 36), TextSize = 15 }, onAccept)
 	end
 	return f

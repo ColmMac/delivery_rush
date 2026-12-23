@@ -187,6 +187,20 @@ Engine.run(2)
 S("RaidService").begin(player, 2, function() end)
 Engine.run(8)
 shot("driving")
+do -- the same job once loaded, going well
+	local job = offers[1]
+	local State = service("ReplicatedStorage").Remotes.State
+	State:FireClient(player, "Delivery", {
+		job = job, stage = "ToDropoff", deadline = service("Workspace"):GetServerTimeNow() + job.timeLimit * 0.93,
+		loading = false, target = job.dropoffs[1], stop = 1, integrity = 1, raid = nil,
+	})
+	Engine.run(1)
+	shot("pace")
+	Engine.fire(service("UserInputService"), "InputBegan", { KeyCode = Engine.roblox.Enum.KeyCode.M, UserInputType = Engine.roblox.Enum.UserInputType.Keyboard }, false)
+	Engine.run(0.3)
+	shot("map")
+	Engine.fire(service("UserInputService"), "InputBegan", { KeyCode = Engine.roblox.Enum.KeyCode.M, UserInputType = Engine.roblox.Enum.UserInputType.Keyboard }, false)
+end
 S("RaidService").stop(player)
 S("EventService").begin("Rain")
 local J = S("JobGenerator")

@@ -20,7 +20,7 @@ export type DeliveryType = {
 	blurb: string,
 	stops: { number }?, -- min / max number of drop-offs
 	fragile: boolean?, -- crashes reduce the pay
-	tip: number?, -- replaces SpeedTip
+	tip: number?, -- replaces PaceBonus
 }
 
 -- A twist that any offer may carry. `pay` and `time` multiply the base; `accel` slows the loaded car.
@@ -220,7 +220,7 @@ local Types: { [string]: DeliveryType } = {
 		grace = 16,
 		difficulty = 3,
 		xp = 75,
-		tip = 1,
+		tip = 1.3,
 		pickups = { "Medical" },
 		dropoffs = { "House", "Civic", "Office" },
 	},
@@ -257,6 +257,8 @@ return {
 	PickupDistance = { 150, 1000 }, -- preferred road distance from player to pickup
 
 	ZoneRadius = 17, -- studs from the kerbside stop
+	PerfectRadius = 6, -- load or unload this close to the middle for a perfect stop
+	PerfectBonus = 0.1, -- share of the fee when every stop is perfect
 	StopSpeed = 9, -- must be slower than this to load / unload
 	DwellTime = 1.0, -- seconds stationary in the zone
 
@@ -268,7 +270,7 @@ return {
 	LevelTimeCut = 0.012, -- time limits tighten per level ...
 	MinTimeFactor = 0.8, -- ... but never below this
 	MinTimeLimit = 16, -- seconds, however short and rushed the job
-	SpeedTip = 0.35, -- max tip, scaled by time left
+	PaceBonus = 0.8, -- most a fast delivery adds, as a share of the fee; see Pace
 	StreakBonus = 0.03, -- per consecutive on-time delivery
 	StreakCap = 10,
 	LatePay = 0.5, -- late parcels still earn something

@@ -599,6 +599,9 @@ end)
 method("Stats", "GetTotalMemoryUsageMb", function()
 	return 0
 end)
+method("ParticleEmitter", "Emit", function(_, count)
+	assert(count == nil or count >= 0, "bad particle count")
+end)
 method("BasePart", "ApplyImpulse", function(self, impulse)
 	raw[self].props.AssemblyLinearVelocity = self.AssemblyLinearVelocity + impulse / self.AssemblyMass
 end)

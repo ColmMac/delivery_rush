@@ -6,6 +6,7 @@ local Workspace = game:GetService("Workspace")
 
 local MilestoneConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").MilestoneConfig)
 local Audio = require(script.Parent.Parent.Audio)
+local Net = require(script.Parent.Parent.Net)
 local Store = require(script.Parent.Parent.Store)
 local Kit = require(script.Parent.Kit)
 local Pages = require(script.Parent.Pages)
@@ -107,7 +108,19 @@ function Phone.start()
 		BackgroundColor3 = C.raised,
 		TextSize = 15,
 	}, function()
-		speaker.Text = if Audio.toggle() then "🔊" else "🔇"
+		local on = Audio.toggle()
+		speaker.Text = if on then "🔊" else "🔇"
+		task.spawn(Net.call, "SetMuted", not on)
+	end)
+	local restored = false
+	Store.on("Profile", function(profile)
+		if not restored then
+			restored = true
+			if profile.muted and Audio.isOn() then
+				Audio.toggle()
+				speaker.Text = "🔇"
+			end
+		end
 	end)
 
 	local bar = Kit.new("Frame", {
@@ -192,6 +205,10 @@ function Phone.start()
 	Store.on("Milestones", updateBadge)
 
 	UserInputService.InputBegan:Connect(function(input, processed)
+		if open and input.KeyCode == Enum.KeyCode.ButtonB then
+			task.defer(Phone.close) -- after Controls has seen that the phone was open
+			return
+		end
 		if processed then
 			return
 		end

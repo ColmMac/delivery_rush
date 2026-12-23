@@ -8,6 +8,7 @@ local Store = require(script.Parent.Parent.Store)
 local Input = require(script.Parent.Parent.Drive.Input)
 local Net = require(script.Parent.Parent.Net)
 local Kit = require(script.Parent.Kit)
+local Phone = require(script.Parent.Phone)
 local Toasts = require(script.Parent.Toasts)
 local C = Kit.Color
 
@@ -145,8 +146,8 @@ function Controls.start()
 		end
 	end)
 	UserInputService.InputBegan:Connect(function(input, processed)
-		if processed then
-			return
+		if processed or (input.KeyCode == Enum.KeyCode.ButtonB and Phone.isOpen()) then
+			return -- B closes the phone first
 		end
 		if not DriveController.ride then
 			if input.KeyCode == Enum.KeyCode.C or input.KeyCode == Enum.KeyCode.DPadLeft then

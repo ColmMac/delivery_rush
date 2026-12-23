@@ -51,6 +51,10 @@ function Audio.toggle(): boolean
 	return group.Volume > 0
 end
 
+function Audio.isOn(): boolean
+	return group.Volume > 0
+end
+
 function Audio.start()
 	for name, def in SoundConfig do
 		if not def.looped then

@@ -4,6 +4,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local CityData = require(Shared.CityData)
 local DeliveryConfig = require(Shared.DeliveryConfig)
 local EventConfig = require(Shared.EventConfig)
+local Pace = require(Shared.Pace)
 local RoadNetwork = require(Shared.RoadNetwork)
 
 export type Job = {
@@ -191,6 +192,7 @@ export type PayoutContext = {
 	streak: number, -- before this delivery
 	integrity: number?, -- fragile cargo, 0-1
 	raid: string?, -- "escaped" | "stolen"
+	parking: number?, -- 0-1, share of stops made in the middle of the ring
 	multipliers: { { label: string, factor: number } }?, -- events, boosts, gamepasses
 }
 
@@ -223,8 +225,10 @@ function JobGenerator.payout(job: Job, ctx: PayoutContext): Payout
 	elseif ctx.raid == "stolen" then
 		add("Stolen by raiders", -core * EventConfig.Raid.StealPenalty)
 	end
+	add(if ctx.parking == 1 then "Perfect parking" else "Neat parking", job.payment * C.PerfectBonus * (ctx.parking or 0))
 	if onTime then
-		add("Speed tip", job.payment * (C.Types[job.type].tip or C.SpeedTip) * math.clamp(ctx.timeLeft / job.timeLimit, 0, 1))
+		local share = ctx.timeLeft / job.timeLimit
+		add(`{Pace.zone(share).name} pace`, job.payment * Pace.bonus(share, C.Types[job.type].tip or C.PaceBonus))
 		add(`Streak x{ctx.streak}`, core * C.StreakBonus * math.min(ctx.streak, C.StreakCap))
 	else
 		add("Late", -total * (1 - C.LatePay))

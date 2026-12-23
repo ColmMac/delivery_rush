@@ -190,6 +190,19 @@ check("checklist shows for a new player, now on step 2", Coach.FirstShift.Visibl
 check("steps follow the delivery", Onboarding.step(false, false, 1) == 1 and Onboarding.step(false, false, 2) == 2 and Onboarding.step({ stage = "ToPickup" }, true, 2) == 3 and Onboarding.step({ stage = "ToDropoff" }, true, 3) == 4)
 
 print("deliveries")
+local Pacer, paceSeen, paceWild, paceLast = CL("UI", "PaceMeter"), 0, 0, nil
+service("RunService").Heartbeat:Connect(function()
+	local d = Store.get("Delivery")
+	if d and d.deadline then
+		paceSeen += 1
+		if paceLast and math.abs(Pacer.share - paceLast) > 0.05 then
+			paceWild += 1
+		end
+		paceLast = Pacer.share
+	else
+		paceLast = nil
+	end
+end)
 local count = tonumber(process.args[1]) or 4
 local cash0 = Data.get(player).cash
 local total, onTime = 0, 0
@@ -198,6 +211,10 @@ for i = 1, count do
 	local cashBefore = Data.get(player).cash
 	local ok, seconds = deliver(job)
 	local result = Store.get("Completed")
+	if ok then
+		local real = result.timeLeft / job.timeLimit
+		check(string.format("pace meter foresaw the finish: %.0f%% against %.0f%%", Pacer.share * 100, real * 100), math.abs(Pacer.share - real) < 0.08)
+	end
 	total += seconds
 	if ok and result.payout.onTime then
 		onTime += 1
@@ -223,6 +240,8 @@ check("most deliveries on time", onTime >= count * 0.7, onTime)
 check(string.format("stays upright (max tilt %.3f) and on roads (%.1f%% off), top %.0f studs/s", stats.maxRoll, stats.off / stats.samples * 100, stats.top), stats.maxRoll < 0.1 and stats.off / stats.samples < 0.05)
 print(string.format("  average delivery %.0fs", total / count))
 check("client HUD cash matches server", Store.get("Profile").cash == Data.get(player).cash)
+
+check("pace meter moves smoothly", paceSeen > 100 and paceWild == 0, `{paceWild} jumps in {paceSeen}`)
 
 local data
 print("quick accept")
@@ -315,6 +334,70 @@ Engine.run(0.3)
 check("the server passes the horn on, not too often", (Vehicles.get(player).model:GetAttribute("Honk") or 0) >= 1 and not (remote("Honk") and remote("Honk")))
 check("one switch mutes everything", CL("Audio").toggle() == false and mySounds.Game.Volume == 0 and mySounds.Horn.SoundGroup == mySounds.Game)
 CL("Audio").toggle()
+
+check("sound choice is saved", remote("SetMuted", true) and Data.get(player).muted == 1 and not remote("SetMuted", "yes"))
+Engine.run(0.5)
+remote("SetMuted", false)
+local Drifts = CL("Drive", "Drifts")
+for _ = 1, 25 do
+	Drifts.step(true, 0.1)
+end
+for _ = 1, 5 do
+	Drifts.step(false, 0.1)
+end
+check("a long drift is called out", (CL("Store").get("Callout") or ""):find("Great drift") ~= nil)
+local Windows = CL("World", "Windows")
+local lit, was, all = 0, {}, 0
+Engine.task.spawn(function()
+	Windows.sweep(1)
+end)
+Engine.run(0.1) -- before the game's own daytime sweep
+for _, building in service("Workspace").City.Landmarks:GetChildren() do
+	for _, p in building:GetChildren() do
+		if p.Name == "Glass" then
+			all += 1
+			lit += if tostring(p.Material):find("Neon") then 1 else 0
+		end
+	end
+end
+Engine.task.spawn(function()
+	Windows.sweep(0)
+end)
+Engine.run(1)
+local left = 0
+for _, building in service("Workspace").City.Landmarks:GetChildren() do
+	for _, p in building:GetChildren() do
+		left += if p.Name == "Glass" and tostring(p.Material):find("Neon") then 1 else 0
+	end
+end
+check("some windows light up at night and all go dark by day", lit > all * 0.3 and lit < all * 0.9 and left == 0, `{lit} of {all}, {left} left`)
+local mapFrame = player.PlayerGui.Minimap.Map
+local small = mapFrame.Size.X.Offset
+local function press(key)
+	Engine.fire(service("UserInputService"), "InputBegan", { KeyCode = Engine.roblox.Enum.KeyCode[key], UserInputType = Engine.roblox.Enum.UserInputType.Keyboard }, false)
+	Engine.run(0.2)
+end
+press("M")
+local large = mapFrame.Size.X.Offset
+press("M")
+check("M opens and closes the full map", large > small * 2 and mapFrame.Size.X.Offset == small, large)
+local Toast = CL("UI", "Toasts")
+Engine.run(7)
+for i = 1, 5 do
+	Toast.notice(`Queue {i}`)
+end
+local function shownToasts()
+	local names = {}
+	for _, d in player.PlayerGui:GetDescendants() do
+		if d.Name == "Toast" then
+			table.insert(names, d)
+		end
+	end
+	return #names
+end
+local first = shownToasts()
+Engine.run(4)
+check("messages queue instead of replacing each other", first == 3 and shownToasts() == 2, `{first} then {shownToasts()}`)
 
 print("sightseeing")
 local Sights = S("SightService")

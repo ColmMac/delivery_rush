@@ -44,6 +44,7 @@ export type SaveData = {
 	weekly: { week: number, earned: number }, -- leaderboard score
 	shiftBest: number, -- most drops in one Rush Shift
 	sprint: { week: number, best: number, medal: number }, -- City Sprint this week; best is in hundredths of a second
+	muted: number, -- 1 when the player switched sound off
 	shiftReady: number, -- server time when the next Rush Shift may start
 	stats: { [string]: number }, -- lifetime totals used by milestones
 	milestones: { [string]: number }, -- tiers claimed
@@ -90,6 +91,7 @@ local function default(): SaveData
 		depot = { couriers = 0, banked = 0, seen = 0 },
 		weekly = { week = 0, earned = 0 },
 		shiftBest = 0,
+		muted = 0,
 		shiftReady = 0,
 		sprint = { week = 0, best = 0, medal = 0 },
 		stats = {},

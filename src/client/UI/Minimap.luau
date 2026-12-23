@@ -3,9 +3,12 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
 
 local CityData = require(ReplicatedStorage:WaitForChild("Shared").CityData)
 local SightConfig = require(ReplicatedStorage.Shared.SightConfig)
+local Audio = require(script.Parent.Parent.Audio)
 local Navigator = require(script.Parent.Parent.World.Navigator)
 local Raiders = require(script.Parent.Parent.World.Raiders)
 local Store = require(script.Parent.Parent.Store)
@@ -14,6 +17,8 @@ local Kit = require(script.Parent.Kit)
 local Minimap = {}
 local SIZE, SCALE = 176, 0.17 -- pixels, pixels per stud
 local EXTENT = 860
+local BIG = 560 -- the full map
+local big = false
 
 function Minimap.start()
 	local gui = Kit.screen("Minimap", 9)
@@ -26,8 +31,11 @@ function Minimap.start()
 		AnchorPoint = if Kit.touch then Vector2.zero else Vector2.new(0, 1),
 		Position = if Kit.touch then UDim2.fromOffset(14, 66 + Kit.topInset()) else UDim2.new(0, 14, 1, -14),
 	}, { Kit.corner(16), Kit.stroke(Kit.Color.bg, 4), Kit.scale() })
+	local corner = { AnchorPoint = window.AnchorPoint, Position = window.Position }
 	local world =
 		Kit.new("Frame", { Name = "World", BackgroundTransparency = 1, Size = UDim2.fromOffset(EXTENT * 2 * SCALE, EXTENT * 2 * SCALE), Parent = window })
+
+	local zoom = Kit.new("UIScale", { Scale = 1, Parent = world })
 
 	local function place(x: number, z: number): UDim2
 		return UDim2.fromOffset((x + EXTENT) * SCALE, (z + EXTENT) * SCALE)
@@ -75,6 +83,12 @@ function Minimap.start()
 	end)
 	local target = dot(13, Kit.Color.accent)
 	Kit.stroke(Color3.new(1, 1, 1), 2).Parent = target
+	local others: { TextLabel } = {}
+	for i = 1, 12 do
+		others[i] = dot(9, Color3.fromRGB(150, 108, 230))
+		Kit.stroke(Color3.new(1, 1, 1), 1).Parent = others[i]
+	end
+	local vehicles = Workspace:WaitForChild("Vehicles")
 	local crates, raiders, lines = {}, {}, {}
 	for i = 1, 5 do
 		crates[i] = dot(15, Kit.Color.amber, "🎁")
@@ -94,6 +108,47 @@ function Minimap.start()
 		Kit.new("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 2 }),
 	})
 
+	local hint = Kit.label({
+		Text = if Kit.touch then "Tap to close" else "M to close",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -10),
+		Size = UDim2.fromOffset(200, 20),
+		TextSize = 14,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 9,
+		Visible = false,
+		Parent = window,
+	})
+	local side = SIZE
+	local function layout()
+		local camera = Workspace.CurrentCamera
+		local view = if camera then camera.ViewportSize else Vector2.new(1280, 720)
+		local scale = window:FindFirstChildOfClass("UIScale")
+		-- fits any screen, whatever the interface scale
+		side = if big then math.min(BIG, (math.min(view.X, view.Y) - 40) / (if scale then scale.Scale else 1)) else SIZE
+		window.Size = UDim2.fromOffset(side, side)
+		window.AnchorPoint = if big then Vector2.new(0.5, 0.5) else corner.AnchorPoint
+		window.Position = if big then UDim2.fromScale(0.5, 0.5) else corner.Position
+		zoom.Scale = if big then side / (EXTENT * 2 * SCALE) else 1
+		hint.Visible = big
+		gui.DisplayOrder = if big then 30 else 9
+	end
+	local function toggle()
+		big = not big
+		Audio.play("Click")
+		layout()
+	end
+	Kit.new("TextButton", { Name = "Toggle", Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 10, Parent = window }).Activated
+		:Connect(toggle)
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if not processed and (input.KeyCode == Enum.KeyCode.M or input.KeyCode == Enum.KeyCode.ButtonSelect) then
+			toggle()
+		end
+	end)
+	Kit.onResize(function()
+		task.defer(layout) -- after the window's own scale has changed
+	end)
+
 	RunService.RenderStepped:Connect(function()
 		local character = Players.LocalPlayer.Character
 		local root = character and character.PrimaryPart
@@ -101,7 +156,13 @@ function Minimap.start()
 			return
 		end
 		local p, look = root.Position, root.CFrame.LookVector
-		world.Position = UDim2.fromOffset(SIZE / 2 - (p.X + EXTENT) * SCALE, SIZE / 2 - (p.Z + EXTENT) * SCALE)
+		if big then
+			world.Position = UDim2.fromOffset(0, 0)
+			me.Position = UDim2.fromScale((p.X + EXTENT) / (EXTENT * 2), (p.Z + EXTENT) / (EXTENT * 2))
+		else
+			world.Position = UDim2.fromOffset(SIZE / 2 - (p.X + EXTENT) * SCALE, SIZE / 2 - (p.Z + EXTENT) * SCALE)
+			me.Position = UDim2.fromScale(0.5, 0.5)
+		end
 		me.Rotation = math.deg(math.atan2(look.X, -look.Z))
 
 		local t = Navigator.target
@@ -109,7 +170,7 @@ function Minimap.start()
 		if t then
 			target.BackgroundColor3 = t.color
 			-- pin distant targets to the edge of the map so there is always a direction to follow
-			local limit = (SIZE / 2 - 12) / SCALE
+			local limit = if big then math.huge else (SIZE / 2 - 12) / SCALE
 			target.Position = place(p.X + math.clamp(t.x - p.X, -limit, limit), p.Z + math.clamp(t.z - p.Z, -limit, limit))
 		end
 		local route = Navigator.route
@@ -128,6 +189,17 @@ function Minimap.start()
 			if crate then
 				d.Position = place(crate.x, crate.z)
 			end
+		end
+		local used = 0
+		for _, model in vehicles:GetChildren() do
+			if used < #others and model:GetAttribute("Owner") ~= Players.LocalPlayer.UserId then
+				local at = (model :: Model):GetPivot().Position
+				used += 1
+				others[used].Position = place(at.X, at.Z)
+			end
+		end
+		for i, d in others do
+			d.Visible = i <= used
 		end
 		local chasing = Raiders.mine()
 		for i, d in raiders do

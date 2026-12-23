@@ -68,6 +68,10 @@ Other commands in place of `cash 100000`: `time 900` (jump to dusk), `fresh` (ne
 - [ ] The big wheel turns with level cabins, and the lighthouse sweeps at night.
 - [ ] A crash shakes the camera and makes a sound. Output shows no "failed to load sound" lines; if it does, change that `fallback` in `SoundConfig.luau`.
 - [ ] Start a Rush Shift from the Jobs tab. The timer runs and a medal is paid at the end.
+- [ ] **Pace meter:** collect a parcel and drive fast, then slowly. The needle should follow without twitching, and the receipt should be close to the bonus shown.
+- [ ] Stop in the white middle of the ring for "Perfect stop!".
+- [ ] Press **M** for the full map.
+- [ ] `workspace:SetAttribute("Dev", "time 22")`: windows light up, and none is too bright.
 - [ ] Drive past a landmark (a **?** on the minimap). It pays once and the **?** becomes its icon.
 - [ ] Level 3 or above: Jobs, City Sprint, **Race**. Follow the purple route to the finish. Note your time against gold.
 - [ ] Holding **Shift** for nitro does not lock the mouse.

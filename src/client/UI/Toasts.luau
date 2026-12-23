@@ -3,6 +3,7 @@
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Customers = require(Shared.Customers)
 local DeliveryConfig = require(Shared.DeliveryConfig)
+local DepotConfig = require(Shared.DepotConfig)
 local Format = require(Shared.Format)
 local MonetizationConfig = require(Shared.MonetizationConfig)
 local RewardConfig = require(Shared.RewardConfig)
@@ -21,7 +22,17 @@ local stack: Frame
 local receiptHolder: Frame
 local order = 0
 
+local MOST = 3 -- on screen at once; the rest wait their turn
+local showing, waiting = 0, {} :: { { any } }
+
 function Toasts.notice(title: string, body: string?, tone: string?)
+	if showing >= MOST then
+		if #waiting < 6 then
+			table.insert(waiting, { title, body or false, tone or false })
+		end
+		return
+	end
+	showing += 1
 	order += 1
 	local color = if tone == "good" then C.accent elseif tone == "warn" then C.amber elseif tone == "bad" then C.red else C.blue
 	local toast = Kit.new("Frame", {
@@ -57,23 +68,16 @@ function Toasts.notice(title: string, body: string?, tone: string?)
 	end
 	local scale = Kit.new("UIScale", { Scale = 0.7, Parent = toast })
 	Kit.tween(scale, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
-	task.delay(3.4, function()
+	task.delay(if #waiting > 0 then 2 else 3.4, function()
 		Kit.tween(scale, 0.2, { Scale = 0 })
 		task.wait(0.2)
 		toast:Destroy()
-	end)
-	local toasts = {}
-	for _, child in stack:GetChildren() do
-		if child:IsA("Frame") then
-			table.insert(toasts, child)
+		showing -= 1
+		local after = table.remove(waiting, 1)
+		if after then
+			Toasts.notice(after[1], after[2] or nil, after[3] or nil)
 		end
-	end
-	if #toasts > 3 then
-		table.sort(toasts, function(a, b)
-			return a.LayoutOrder < b.LayoutOrder
-		end)
-		toasts[1]:Destroy()
-	end
+	end)
 end
 
 local function receipt(result: any)
@@ -254,6 +258,15 @@ function Toasts.start()
 			if t.minLevel == result.level then
 				Toasts.notice(`{t.icon} {t.name} unlocked`, t.blurb, "good")
 			end
+		end
+		if result.level == RewardConfig.Shift.MinLevel then
+			Toasts.notice("⏱️ Rush Shift unlocked", "Start one from the Jobs page", "good")
+		end
+		if result.level == SprintConfig.MinLevel then
+			Toasts.notice("🏁 City Sprint unlocked", "This week's race is on the Jobs page", "good")
+		end
+		if result.level == DepotConfig.MinLevel then
+			Toasts.notice("🏢 Your depot is open", "Hire couriers who earn while you drive", "good")
 		end
 	end)
 	Store.on("SprintResult", function(result)

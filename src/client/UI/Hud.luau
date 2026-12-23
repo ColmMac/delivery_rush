@@ -20,6 +20,7 @@ local Navigator = require(script.Parent.Parent.World.Navigator)
 local Net = require(script.Parent.Parent.Net)
 local Store = require(script.Parent.Parent.Store)
 local Kit = require(script.Parent.Kit)
+local PaceMeter = require(script.Parent.PaceMeter)
 local Phone = require(script.Parent.Phone)
 local C = Kit.Color
 
@@ -135,7 +136,7 @@ function Hud.start()
 		Size = UDim2.fromOffset(410, 72),
 		Visible = false,
 		Parent = gui,
-	}, { icon, heading, detail, timer, distance, timeBar, Kit.scale() })
+	}, { icon, heading, detail, timer, distance, timeBar, PaceMeter.build(), Kit.scale() })
 
 	-- town event -----------------------------------------------------------------------------
 	local eventLabel = Kit.label({
@@ -176,6 +177,7 @@ function Hud.start()
 	local raidText =
 		Kit.label({ Position = UDim2.fromOffset(16, 7), Size = UDim2.new(1, -32, 0, 18), TextSize = 15, TextXAlignment = Enum.TextXAlignment.Center })
 	local raidBar, raidFill = Kit.bar({ Position = UDim2.new(0, 16, 0, 30), Size = UDim2.new(1, -32, 0, 8) }, C.red)
+	local raidScale = Kit.scale()
 	local raidPill = pill({
 		Name = "Raid",
 		AnchorPoint = Vector2.new(0.5, 0),
@@ -183,7 +185,7 @@ function Hud.start()
 		Size = UDim2.fromOffset(330, 48),
 		Visible = false,
 		Parent = gui,
-	}, { raidText, raidBar, Kit.stroke(C.red, 2, 0.1), Kit.scale() })
+	}, { raidText, raidBar, Kit.stroke(C.red, 2, 0.1), raidScale })
 
 	-- speed + nitro ----------------------------------------------------------------------------
 	local speedText = Kit.label({
@@ -315,8 +317,12 @@ function Hud.start()
 	end)
 
 	local lastTick = 0
-	RunService.Heartbeat:Connect(function()
+	RunService.Heartbeat:Connect(function(dt)
 		local d = Store.get("Delivery")
+		local pacing = PaceMeter.update(d, dt)
+		card.Size = UDim2.fromOffset(410, if pacing then 72 + PaceMeter.Height else 72)
+		timeBar.Visible = not pacing -- the meter says more than a draining bar
+		raidPill.Position = UDim2.new(0.5, 0, 0, top + 82 + (if pacing then PaceMeter.Height * raidScale.Scale else 0))
 		if d then
 			if d.loading then
 				distance.Text = if d.stage == "ToPickup" then "Loading…" else "Unloading…"
@@ -428,7 +434,7 @@ function Hud.start()
 		elseif d and d.stage == "ToPickup" and novice then
 			text = "Follow the arrows and stop inside the ring to load up"
 		elseif d and novice then
-			text = "Beat the clock for a speed tip. Stop in the green ring"
+			text = "The faster you get there, the bigger the pace bonus"
 		elseif not d and novice then
 			text = if Kit.touch
 				then "Open 📱 <b>Jobs</b> and accept a delivery"
@@ -454,11 +460,20 @@ function Hud.start()
 	})
 	local missStroke = Kit.new("UIStroke", { Color = C.bg, Thickness = 3, Transparency = 1, Parent = miss })
 	Kit.scale().Parent = miss
-	Store.on("NearMiss", function(combo)
-		miss.Text = if combo > 1 then `Near miss x{combo}!` else "Near miss!"
+	local function callout(message: string, color: Color3)
+		miss.Text, miss.TextColor3 = message, color
 		miss.TextTransparency, missStroke.Transparency = 0, 0
 		Kit.tween(miss, 1.1, { TextTransparency = 1 })
 		Kit.tween(missStroke, 1.1, { Transparency = 1 })
+	end
+	Store.on("NearMiss", function(combo)
+		callout(if combo > 1 then `Near miss x{combo}!` else "Near miss!", C.blue)
+	end)
+	Store.on("Callout", function(message)
+		callout(message, C.amber)
+	end)
+	Store.on("PerfectStop", function()
+		callout("Perfect stop!", C.accent)
 	end)
 
 	Store.on("Raid", function(raid)

@@ -96,6 +96,7 @@ function EconomyService.pushProfile(player: Player)
 		upgrades = data.upgrades,
 		paints = data.paints,
 		glows = data.glows,
+		muted = data.muted == 1,
 		milestones = data.milestones,
 		passes = session(player).passes,
 		lostStreak = session(player).lostStreak,
@@ -283,6 +284,14 @@ function EconomyService.glow(player: Player, id: unknown, index: unknown): (bool
 	return true
 end
 
+Network.handle("SetMuted", 0.3, function(player, muted)
+	local data = DataService.get(player)
+	if data and type(muted) == "boolean" then
+		data.muted = if muted then 1 else 0
+		return true
+	end
+	return false
+end)
 Network.handle("BuyVehicle", 0.5, EconomyService.buy)
 Network.handle("BuyUpgrade", 0.15, EconomyService.upgrade)
 

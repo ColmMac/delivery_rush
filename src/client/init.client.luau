@@ -16,10 +16,12 @@ local Phone = require(script.UI.Phone)
 local Toasts = require(script.UI.Toasts)
 
 local DriveController = require(script.Drive.DriveController)
+local Drifts = require(script.Drive.Drifts)
 local FollowCamera = require(script.Drive.FollowCamera)
 local VehicleEffects = require(script.Drive.VehicleEffects)
 
 local Ambience = require(script.World.Ambience)
+local Celebrate = require(script.World.Celebrate)
 local CarFinder = require(script.World.CarFinder)
 local Crates = require(script.World.Crates)
 local DayNight = require(script.World.DayNight)
@@ -29,6 +31,7 @@ local Quality = require(script.World.Quality)
 local Raiders = require(script.World.Raiders)
 local Traffic = require(script.World.Traffic)
 local Weather = require(script.World.Weather)
+local Windows = require(script.World.Windows)
 
 Net.listen(Store.set)
 Store.on("Delivery", function(delivery)
@@ -51,6 +54,8 @@ Traffic.start()
 Weather.start()
 DayNight.start()
 Ambience.start()
+Windows.start()
+Celebrate.start()
 Pedestrians.start()
 Quality.start()
 
@@ -65,6 +70,7 @@ Kit.watchViewport()
 
 DriveController.start()
 FollowCamera.start()
+Drifts.start()
 task.spawn(VehicleEffects.start)
 
 -- anything sent before we were listening
