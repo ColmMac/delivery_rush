@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local DeliveryConfig = require(Shared.DeliveryConfig)
 local GameConfig = require(Shared.GameConfig)
 local PaintConfig = require(Shared.PaintConfig)
 local RoadNetwork = require(Shared.RoadNetwork)
@@ -42,6 +43,15 @@ local Assets = ReplicatedStorage:WaitForChild("Assets")
 
 function VehicleService.get(player: Player): Vehicle?
 	return vehicles[player]
+end
+
+-- Properly sideways and still moving forwards, not just turning
+function VehicleService.sliding(vehicle: Vehicle): boolean
+	if vehicle.chassis.Anchored then
+		return false
+	end
+	local cf, v = vehicle.chassis.CFrame, vehicle.chassis.AssemblyLinearVelocity
+	return math.abs(v:Dot(cf.RightVector)) > DeliveryConfig.Style.MinSide and v:Dot(cf.LookVector) > DeliveryConfig.Style.MinSpeed
 end
 
 function VehicleService.onSpawned(callback: (Player) -> ())

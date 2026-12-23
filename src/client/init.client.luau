@@ -23,6 +23,7 @@ local FollowCamera = require(script.Drive.FollowCamera)
 local VehicleEffects = require(script.Drive.VehicleEffects)
 
 local CarStyle = require(script.World.CarStyle)
+local Night = require(script.World.Night)
 local Crates = require(script.World.Crates)
 local Navigator = require(script.World.Navigator)
 local Raiders = require(script.World.Raiders)
@@ -69,6 +70,7 @@ DriveController.start()
 FollowCamera.start()
 task.spawn(VehicleEffects.start)
 task.spawn(CarStyle.start)
+task.spawn(Night.start)
 
 -- anything sent before we were listening
 while not Net.call("GetSnapshot") do

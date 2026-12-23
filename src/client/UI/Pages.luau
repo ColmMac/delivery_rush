@@ -80,7 +80,7 @@ function Pages.Jobs(container: Frame, phone: any)
 			local f = card(list, 44, 0)
 			f.BackgroundColor3 = Color3.fromRGB(66, 52, 22)
 			text(f, `{event.icon} {event.title}`, 12, 5, WIDTH - 24, 13, { TextColor3 = C.amber })
-			text(f, event.body, 12, 22, WIDTH - 24, 12, { Font = Kit.Medium })
+			text(f, `{event.body}  ·  goal {event.goal} {event.unit}`, 12, 22, WIDTH - 24, 11, { Font = Kit.Medium })
 		end
 		if delivery then
 			header(list, "Current delivery", 1)
@@ -110,7 +110,14 @@ function Pages.Jobs(container: Frame, phone: any)
 			act("RefreshJobs")
 		end)
 	end
-	live(container, { "Offers", "Delivery", "TownEvent" }, render)
+	-- event progress arrives every second; only a new event is worth a redraw
+	Store.on("TownEvent", function(event)
+		local id = if event then event.endsAt else 0
+		if Store.get("EventId") ~= id then
+			Store.set("EventId", id)
+		end
+	end)
+	live(container, { "Offers", "Delivery", "EventId" }, render)
 	RunService.Heartbeat:Connect(function()
 		if refresh and container.Visible then
 			local wait = refreshAt - Workspace:GetServerTimeNow()

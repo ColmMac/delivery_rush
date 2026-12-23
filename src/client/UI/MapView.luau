@@ -248,7 +248,12 @@ function MapView.create(parent: GuiObject, detailed: boolean): View
 
 		local event = Store.get("TownEvent")
 		for _, crate in event and event.crates or {} do
-			crates.take().Position = at(crate.x, crate.z)
+			local badge = crates.take()
+			badge.Position, badge.Text = at(crate.x, crate.z), "🎁"
+		end
+		for _, flag in event and event.points or {} do
+			local badge = crates.take()
+			badge.Position, badge.Text = at(flag.x, flag.z), "🚩"
 		end
 		crates.finish()
 		for _, raider in Raiders.mine() do

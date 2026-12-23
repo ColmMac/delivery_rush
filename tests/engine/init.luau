@@ -160,7 +160,7 @@ local function isA(class, base)
 end
 
 local EVENTS = {
-	Instance = { "ChildAdded", "ChildRemoved", "DescendantAdded", "AncestryChanged", "Changed", "Destroying", "AttributeChanged" },
+	Instance = { "ChildAdded", "ChildRemoved", "DescendantAdded", "DescendantRemoving", "AncestryChanged", "Changed", "Destroying", "AttributeChanged" },
 	BasePart = { "Touched", "TouchEnded" },
 	Players = { "PlayerAdded", "PlayerRemoving" },
 	Player = { "CharacterAdded", "CharacterRemoving" },
@@ -930,6 +930,12 @@ function RandomClass:NextNumber(a, b)
 	self.s = (self.s * 48271) % 2147483647
 	local u = self.s / 2147483647
 	return if a then a + (b - a) * u else u
+end
+function RandomClass:Shuffle(list)
+	for i = #list, 2, -1 do
+		local j = self:NextInteger(1, i)
+		list[i], list[j] = list[j], list[i]
+	end
 end
 function RandomClass:NextInteger(a, b)
 	assert(a % 1 == 0 and b % 1 == 0 and a <= b, "NextInteger needs an integer range")

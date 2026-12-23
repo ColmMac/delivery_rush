@@ -273,11 +273,8 @@ function DeliveryService.step(dt: number)
 				checkDamage(player, session, active, vehicle, v.Magnitude, dt)
 			end
 			local Style = DeliveryConfig.Style
-			if active.stage == "ToDropoff" and not vehicle.chassis.Anchored then
-				local cf = vehicle.chassis.CFrame
-				if math.abs(v:Dot(cf.RightVector)) > Style.MinSide and v:Dot(cf.LookVector) > Style.MinSpeed then
-					active.drift += dt
-				end
+			if active.stage == "ToDropoff" and VehicleService.sliding(vehicle) then
+				active.drift += dt
 			end
 			active.bullseye = inside and away <= Style.Bullseye
 			local before = active.dwell

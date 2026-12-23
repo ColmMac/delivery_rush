@@ -14,7 +14,7 @@ return function(options)
 			print(`  FAIL {name}  {tostring(info or "")}`)
 		end
 	end
-	Engine.loadPlace("build/DeliveryRush.rbxl")
+	Engine.loadPlace("build/DeliveryRush.rbxl", options.scenery)
 	local service = Engine.service
 	H.service = service
 	H.Shared = service("ReplicatedStorage").Shared

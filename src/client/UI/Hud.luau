@@ -7,6 +7,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CareerConfig = require(Shared.CareerConfig)
 local DeliveryConfig = require(Shared.DeliveryConfig)
+local EventConfig = require(Shared.EventConfig)
 local Format = require(Shared.Format)
 local GameConfig = require(Shared.GameConfig)
 local Goals = require(Shared.Goals)
@@ -96,11 +97,15 @@ function Hud.start()
 		{ icon, heading, detail, timer, distance, timeBar, Kit.scale() })
 
 	-- town event -----------------------------------------------------------------------------
-	local eventLabel = Kit.label({ Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -28, 1, 0), TextSize = 13, RichText = true, TextXAlignment = Enum.TextXAlignment.Center })
+	local eventLabel = Kit.label({ Position = UDim2.fromOffset(12, 7), Size = UDim2.new(1, -72, 0, 18), TextSize = 14, TextTruncate = Enum.TextTruncate.AtEnd })
+	local eventTime = Kit.label({ Name = "Time", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 7), Size = UDim2.fromOffset(60, 18), TextSize = 14, TextColor3 = C.amber, TextXAlignment = Enum.TextXAlignment.Right })
+	local eventBody = Kit.label({ Name = "Body", Position = UDim2.fromOffset(12, 26), Size = UDim2.new(1, -24, 0, 14), TextSize = 11, Font = Kit.Medium, TextColor3 = C.muted, TextTruncate = Enum.TextTruncate.AtEnd })
+	local eventGoal = Kit.label({ Name = "Progress", Position = UDim2.fromOffset(12, if Kit.touch then 25 else 43), Size = UDim2.new(1, -24, 0, 14), TextSize = 11 })
+	local eventBar, eventFill = Kit.bar({ Position = UDim2.new(0, 12, 0, if Kit.touch then 42 else 60), Size = UDim2.new(1, -24, 0, 5) }, C.amber)
 	local eventPill = pill({ Name = "TownEvent", AnchorPoint = Vector2.new(if Kit.touch then 1 else 0, 0),
 		-- on desktop this stays clear of Roblox's player list
-		Position = if Kit.touch then UDim2.new(1, -14, 0, top) else UDim2.fromOffset(14, top + 106), Size = UDim2.fromOffset(300, 34), Visible = false, Parent = gui },
-		{ eventLabel, Kit.stroke(C.amber, 1.5, 0.3), Kit.scale() })
+		Position = if Kit.touch then UDim2.new(1, -14, 0, top) else UDim2.fromOffset(14, top + 106), Size = UDim2.fromOffset(264, 72), Visible = false, Parent = gui },
+		{ eventLabel, eventTime, eventBody, eventGoal, eventBar, Kit.stroke(C.amber, 1.5, 0.3), Kit.scale() })
 
 	-- raid -----------------------------------------------------------------------------------
 	local raidText = Kit.label({ Position = UDim2.fromOffset(16, 7), Size = UDim2.new(1, -32, 0, 18), TextSize = 15, TextXAlignment = Enum.TextXAlignment.Center })
@@ -170,9 +175,27 @@ function Hud.start()
 		end
 
 		local event = Store.get("TownEvent")
-		eventPill.Visible = event and event.endsAt > now() or false
+		local coming = Store.get("NextEvent")
+		local learningNow = Store.get("Tutorial")
+		local running = event and event.endsAt > now()
+		local soon = not running and coming and coming.at - now() < EventConfig.Announce and coming.at > now()
+		-- one thing at a time: nothing here until the tutorial is done
+		eventPill.Visible = (running or soon) and not (learningNow and learningNow.step < TutorialConfig.Done) or false
 		if eventPill.Visible then
-			eventLabel.Text = `{event.icon} {event.body}  <font color="#F7BE48">{Format.time(event.endsAt - now())}</font>`
+			eventBody.Visible, eventGoal.Visible, eventBar.Visible = running and not Kit.touch, running, running
+			eventPill.Size = UDim2.fromOffset(264, if not running then 32 elseif Kit.touch then 52 else 72) -- phones leave out the explanation; it is on the Jobs page
+			if running then
+				local count = event.together or event.mine
+				eventLabel.Text = `{event.icon} {event.title}`
+				eventBody.Text = event.body
+				eventTime.Text = Format.time(event.endsAt - now())
+				eventGoal.Text = if event.won then "✅ Prize won!" else `{count} / {event.goal} {event.unit}` .. (if event.together then "  ·  as a town" else "")
+				eventGoal.TextColor3 = if event.won then C.accent else C.text
+				eventFill.Size = UDim2.fromScale(math.clamp(count / event.goal, 0, 1), 1)
+			else
+				eventLabel.Text = `Next: {coming.icon} {coming.title}`
+				eventTime.Text = Format.time(coming.at - now())
+			end
 		end
 
 		local raid = Store.get("Raid")

@@ -10,6 +10,7 @@ local CityData = require(Shared.CityData)
 local DeliveryConfig = require(Shared.DeliveryConfig)
 local Format = require(Shared.Format)
 local RoadNetwork = require(Shared.RoadNetwork)
+local TutorialConfig = require(Shared.TutorialConfig)
 
 local Store = require(script.Parent.Parent.Store)
 
@@ -95,13 +96,30 @@ function Navigator.toDealership()
 	override = { x = d.x, z = d.z, name = "Rush Motors", color = Color3.fromRGB(247, 201, 72), radius = 20 }
 end
 
+-- With no delivery on, lead the way to the closest crate or flag
+local function nearestSpot(): Target?
+	local event, p = Store.get("TownEvent"), Navigator.position()
+	local learning = Store.get("Tutorial")
+	if not event or not p or (learning and learning.step < TutorialConfig.Done) then
+		return nil
+	end
+	local best, bestDistance = nil, math.huge
+	for _, spot in event.crates or event.points or {} do
+		local d = (Vector2.new(p.X, p.Z) - Vector2.new(spot.x, spot.z)).Magnitude
+		if d < bestDistance then
+			best, bestDistance = spot, d
+		end
+	end
+	return best and { x = best.x, z = best.z, name = event.title, color = Color3.fromRGB(247, 201, 72), radius = 0 }
+end
+
 local function chooseTarget(): Target?
 	if override then
 		return override
 	end
 	local delivery = Store.get("Delivery")
 	if not delivery then
-		return nil
+		return nearestSpot()
 	end
 	local collecting = delivery.stage == "ToPickup"
 	local location = RoadNetwork.LocationById[delivery.target]

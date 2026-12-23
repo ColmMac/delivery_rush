@@ -5,6 +5,7 @@ local CareerConfig = require(Shared.CareerConfig)
 local DeliveryConfig = require(Shared.DeliveryConfig)
 local Format = require(Shared.Format)
 local MonetizationConfig = require(Shared.MonetizationConfig)
+local TutorialConfig = require(Shared.TutorialConfig)
 
 local Audio = require(script.Parent.Parent.Audio)
 local Purchases = require(script.Parent.Parent.Purchases)
@@ -153,6 +154,27 @@ function Toasts.start()
 				Toasts.notice(`{t.icon} {t.name} unlocked`, t.blurb, "good")
 			end
 		end
+	end)
+	local announced = 0
+	Store.on("TownEvent", function(event)
+		local learning = Store.get("Tutorial")
+		if event and event.endsAt ~= announced then
+			announced = event.endsAt
+			if not learning or learning.step >= TutorialConfig.Done then
+				Audio.play("Event")
+				Juice.shout(`{event.icon} {event.title}!`, C.amber, 38)
+			end
+		end
+	end)
+	Store.on("EventWon", function(result)
+		Audio.play("Fanfare")
+		Juice.confetti(1)
+		Juice.shout("Event won!", C.accent, 40)
+		Toasts.notice(`{result.icon} {result.title}`, `Prize: +{Format.money(result.cash)}`, "good")
+	end)
+	Store.on("Flag", function(result)
+		Audio.play("StepDone", 1, 0.8 + 0.05 * result.count) -- climbs with every flag
+		Juice.shout(`{result.count} / {result.goal}`, C.blue, 34)
 	end)
 	Store.on("Badge", function(result)
 		local badge = CareerConfig.BadgeById[result.id]
