@@ -14,6 +14,7 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local VehicleGeometry = require(ReplicatedStorage:WaitForChild("Shared").VehicleGeometry)
+local Store = require(script.Parent.Parent.Store)
 local DriveController = require(script.Parent.DriveController)
 
 local FollowCamera = {}
@@ -73,7 +74,7 @@ end
 local function update(dt: number)
 	local ride = DriveController.ride
 	local camera = Workspace.CurrentCamera
-	if not ride or not camera then
+	if not ride or not camera or Store.get("GarageOpen") then
 		return
 	end
 	dt = math.min(dt, 0.1)
@@ -97,9 +98,9 @@ local function update(dt: number)
 		orbitPitch -= orbitPitch * back
 	end
 
-	-- in a drift, look more along the direction of travel so the car hangs sideways in view
-	local slide = if telemetry.drift > 0 then math.clamp(telemetry.slideAngle, -0.7, 0.7) * telemetry.drift * 0.55 else 0
-	yaw = wrap(yaw + wrap(headingOf(cf) + slide - yaw) * ease(7, dt))
+	-- in a drift, follow the direction of travel, so the car hangs sideways in view with the exit of the corner ahead
+	local slide = if telemetry.drift > 0 then math.clamp(telemetry.slideAngle, -0.9, 0.9) * telemetry.drift * 0.8 else 0
+	yaw = wrap(yaw + wrap(headingOf(cf) + slide - yaw) * ease(7 - 1.8 * telemetry.drift, dt))
 	-- and turn a little into ordinary corners
 	look += (-DriveController.steer * 0.11 * math.min(1, math.abs(speed) / 60) * (1 - telemetry.drift) - look) * ease(3.5, dt)
 
@@ -172,7 +173,7 @@ function FollowCamera.start()
 		end
 	end)
 	UserInputService.InputChanged:Connect(function(input)
-		if not DriveController.ride then
+		if not DriveController.ride or Store.get("GarageOpen") then
 			return
 		end
 		if input.UserInputType == Enum.UserInputType.MouseMovement then

@@ -357,6 +357,11 @@ function DeliveryService.step(dt: number)
 	end
 end
 
+function DeliveryService.isBusy(player: Player): boolean
+	local session = sessions[player]
+	return session ~= nil and session.active ~= nil
+end
+
 function DeliveryService.hasCargo(player: Player): boolean
 	local session = sessions[player]
 	return session ~= nil and session.active ~= nil and session.active.stage == "ToDropoff"

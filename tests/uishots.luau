@@ -56,9 +56,45 @@ local function value(v)
 	end
 	return nil
 end
-local KEYS = { "Name", "Position", "Size", "AnchorPoint", "BackgroundColor3", "BackgroundTransparency", "Visible", "Text", "TextSize", "TextColor3", "TextTransparency", "TextXAlignment", "TextYAlignment",
-	"TextWrapped", "TextTruncate", "Font", "RichText", "Rotation", "ZIndex", "LayoutOrder", "ClipsDescendants", "CornerRadius", "Color", "Thickness", "Transparency", "Padding", "FillDirection", "HorizontalAlignment", "Scale", "PaddingLeft",
-	"PaddingRight", "PaddingTop", "PaddingBottom", "DisplayOrder", "MaxTextSize", "Enabled", "ApplyStrokeMode" }
+local KEYS = {
+	"Name",
+	"Position",
+	"Size",
+	"AnchorPoint",
+	"BackgroundColor3",
+	"BackgroundTransparency",
+	"Visible",
+	"Text",
+	"TextSize",
+	"TextColor3",
+	"TextTransparency",
+	"TextXAlignment",
+	"TextYAlignment",
+	"TextWrapped",
+	"TextTruncate",
+	"Font",
+	"RichText",
+	"Rotation",
+	"ZIndex",
+	"LayoutOrder",
+	"ClipsDescendants",
+	"CornerRadius",
+	"Color",
+	"Thickness",
+	"Transparency",
+	"Padding",
+	"FillDirection",
+	"HorizontalAlignment",
+	"Scale",
+	"PaddingLeft",
+	"PaddingRight",
+	"PaddingTop",
+	"PaddingBottom",
+	"DisplayOrder",
+	"MaxTextSize",
+	"Enabled",
+	"ApplyStrokeMode",
+}
 local function dump(i)
 	local out = { class = i.ClassName, props = {}, children = {} }
 	for _, k in KEYS do
@@ -100,9 +136,36 @@ data.styles.Hatchback = { paint = "60b8ec" }
 S("EconomyService").pushProfile(player)
 S("QuestService").progress(player, "deliveries", 4)
 S("QuestService").push(player)
-UI("Phone").open("Garage")
+local function press(gui, name)
+	Engine.fire(player.PlayerGui[gui]:FindFirstChild(name, true), "Activated")
+	Engine.run(0.6)
+end
+UI("Garage").open()
 Engine.run(1)
 shot("garage")
+press("Garage", "HomeCars")
+press("Garage", "SportsSedan")
+shot("garage_cars")
+press("Garage", "Back")
+press("Garage", "HomePerformance")
+shot("garage_performance")
+press("Garage", "Back")
+press("Garage", "HomeLooks")
+shot("garage_looks")
+press("Garage", "Mix")
+shot("garage_mix")
+press("Garage", "Back")
+press("Garage", "HomeBody")
+shot("garage_body")
+UI("Garage").close()
+UI("DailyRewards").open()
+Engine.run(1)
+shot("daily")
+UI("DailyRewards").close()
+UI("MapScreen").open()
+Engine.run(1)
+shot("map")
+UI("MapScreen").close()
 data.depot.couriers, data.depot.banked = 3, 2140
 S("DepotService").push(player)
 UI("Phone").open("Depot")
@@ -119,10 +182,6 @@ Engine.run(0.5)
 shot("shop")
 UI("Phone").close()
 Engine.run(0.5)
-UI("Dealership").open()
-Engine.run(0.5)
-shot("dealership")
-UI("Dealership").close()
 -- driving with a delivery, an event and a raid
 S("EventService").begin("RushHour")
 S("VehicleService").seat(player)
@@ -142,8 +201,14 @@ S("EventService").begin("Rain")
 local J = S("JobGenerator")
 local V = sEnv.require(Shared.VehicleConfig)
 service("ReplicatedStorage").Remotes.State:FireClient(player, "Completed", {
-	job = offers[1], xp = 32, streak = 5, timeLeft = 12,
-	payout = J.payout(offers[1], { vehicle = V.ById.DeliveryVan, timeLeft = 12, streak = 4, raid = "escaped", multipliers = { { label = "Rush hour", factor = 1.5 } } }),
+	job = offers[1],
+	xp = 32,
+	streak = 5,
+	timeLeft = 12,
+	payout = J.payout(
+		offers[1],
+		{ vehicle = V.ById.DeliveryVan, timeLeft = 12, streak = 4, raid = "escaped", multipliers = { { label = "Rush hour", factor = 1.5 } } }
+	),
 })
 Engine.run(3)
 shot("receipt")

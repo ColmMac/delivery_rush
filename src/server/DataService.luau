@@ -17,6 +17,7 @@ local DeliveryConfig = require(Shared.DeliveryConfig)
 local DepotConfig = require(Shared.DepotConfig)
 local GameConfig = require(Shared.GameConfig)
 local RankConfig = require(Shared.RankConfig)
+local RewardConfig = require(Shared.RewardConfig)
 local StyleConfig = require(Shared.StyleConfig)
 local TutorialConfig = require(Shared.TutorialConfig)
 local UnlockConfig = require(Shared.UnlockConfig)
@@ -55,6 +56,7 @@ export type SaveData = {
 	stars: number, -- courier stars already paid
 	book: { visits: { [string]: number }, paid: { [string]: boolean }, regular: number }, -- regular: UTC day last served
 	season: { id: number, points: number, tier: number, day: number, today: number }, -- today: deliveries counted that day
+	speedway: { week: number, best: number, medal: number }, -- best lap in hundredths of a second, this week's medal
 	lastDay: number, -- UTC day last seen, and how many different days they have played
 	daysPlayed: number,
 	receipts: { string }, -- recent PurchaseIds, so a purchase is granted exactly once
@@ -79,7 +81,7 @@ end
 
 local function default(): SaveData
 	return {
-		version = 1,
+		version = 2,
 		cash = GameConfig.StartingCash,
 		xp = 0,
 		deliveries = 0,
@@ -109,6 +111,7 @@ local function default(): SaveData
 		stars = 0,
 		book = { visits = {}, paid = {}, regular = 0 },
 		season = { id = 0, points = 0, tier = 0, day = 0, today = 0 },
+		speedway = { week = 0, best = 0, medal = 0 },
 		lastDay = 0,
 		daysPlayed = 0,
 		receipts = {},
@@ -142,11 +145,15 @@ function DataService.reconcile(raw: any): SaveData
 	if equipped and (data.owned[raw.equipped] or equipped.pass) then -- a pass is checked again before the car is used
 		data.equipped = raw.equipped
 	end
+	local version = if type(raw.version) == "number" then raw.version else 1
+	data.version = default().version
 	for id, levels in if type(raw.upgrades) == "table" then raw.upgrades else {} do
 		if VehicleConfig.ById[id] and type(levels) == "table" then
 			data.upgrades[id] = {}
 			for _, part in VehicleStats.UpgradeOrder do
-				data.upgrades[id][part] = whole(levels[part], VehicleStats.MaxUpgrade)
+				local level = whole(levels[part], 5)
+				-- version 1 counted five small levels; parts now come in three stages
+				data.upgrades[id][part] = if version < 2 then VehicleStats.fromLevels(level) else math.min(level, VehicleStats.MaxUpgrade)
 			end
 		end
 	end
@@ -163,7 +170,7 @@ function DataService.reconcile(raw: any): SaveData
 		end
 	end
 	if type(raw.daily) == "table" then
-		data.daily = { day = whole(raw.daily.day, 1e6), index = whole(raw.daily.index, 7) }
+		data.daily = { day = whole(raw.daily.day, 1e6), index = whole(raw.daily.index, #RewardConfig.Daily) }
 	end
 	if type(raw.playtime) == "table" then
 		data.playtime.day = whole(raw.playtime.day, 1e6)
@@ -205,6 +212,8 @@ function DataService.reconcile(raw: any): SaveData
 		day = whole(season.day, 1e6),
 		today = whole(season.today, 1e6),
 	}
+	local speedway = group(raw.speedway)
+	data.speedway = { week = whole(speedway.week, 1e6), best = whole(speedway.best, 1e6), medal = whole(speedway.medal, 3) }
 	data.book.regular = whole(book.regular, 1e6)
 	for id, visits in group(book.visits) do
 		if BookConfig.IsDoor[id] then

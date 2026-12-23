@@ -169,7 +169,7 @@ local EVENTS = {
 	UnreliableRemoteEvent = { "OnServerEvent", "OnClientEvent" },
 	ProximityPrompt = { "Triggered", "TriggerEnded", "PromptShown", "PromptHidden" },
 	GuiButton = { "Activated", "MouseButton1Click", "MouseButton1Down", "MouseButton1Up" },
-	GuiObject = { "InputBegan", "InputEnded", "InputChanged", "MouseEnter", "MouseLeave" },
+	GuiObject = { "InputBegan", "InputEnded", "InputChanged", "MouseEnter", "MouseLeave", "TouchPinch" },
 	UserInputService = { "InputBegan", "InputEnded", "InputChanged", "JumpRequest", "LastInputTypeChanged" },
 	Humanoid = { "Died", "Seated", "StateChanged" },
 	MarketplaceService = { "PromptGamePassPurchaseFinished", "PromptProductPurchaseFinished", "PromptPurchaseFinished" },
@@ -178,13 +178,26 @@ local EVENTS = {
 }
 -- properties that exist at runtime but are absent from, or not readable in, the serialisation database
 local RUNTIME = {
-	Players = { "LocalPlayer" }, Player = { "Character", "UserId", "DisplayName" }, Humanoid = { "SeatPart", "Sit", "Health", "MoveDirection" },
-	Seat = { "Occupant" }, Workspace = { "CurrentCamera" }, DataModel = { "JobId", "PlaceId", "GameId" }, Camera = { "ViewportSize" },
+	Players = { "LocalPlayer" },
+	Player = { "Character", "UserId", "DisplayName" },
+	Humanoid = { "SeatPart", "Sit", "Health", "MoveDirection" },
+	Seat = { "Occupant" },
+	Workspace = { "CurrentCamera" },
+	DataModel = { "JobId", "PlaceId", "GameId" },
+	Camera = { "ViewportSize" },
 	BasePart = { "AssemblyMass", "AssemblyCenterOfMass", "AssemblyLinearVelocity", "AssemblyAngularVelocity", "Position", "Orientation", "Mass" },
 	UserInputService = { "TouchEnabled", "MouseEnabled", "GamepadEnabled", "KeyboardEnabled", "MouseBehavior", "PreferredInput" },
-	TextLabel = { "Font" }, TextButton = { "Font" }, RemoteFunction = { "OnServerInvoke", "OnClientInvoke" }, MarketplaceService = { "ProcessReceipt" },
-	GuiObject = { "AbsoluteSize", "AbsolutePosition" }, ScrollingFrame = { "AbsoluteCanvasSize" }, ViewportFrame = { "CurrentCamera" }, Part = { "Shape" },
-	GuiService = { "TopbarInset" }, PVInstance = { "WorldPivot" }, Attachment = { "WorldPosition" },
+	TextLabel = { "Font" },
+	TextButton = { "Font" },
+	RemoteFunction = { "OnServerInvoke", "OnClientInvoke" },
+	MarketplaceService = { "ProcessReceipt" },
+	GuiObject = { "AbsoluteSize", "AbsolutePosition" },
+	ScrollingFrame = { "AbsoluteCanvasSize" },
+	ViewportFrame = { "CurrentCamera" },
+	Part = { "Shape" },
+	GuiService = { "TopbarInset" },
+	PVInstance = { "WorldPivot" },
+	Attachment = { "WorldPosition" },
 }
 local function lookup(tbl, class, name)
 	for _, c in chain(class) do
@@ -624,7 +637,7 @@ function Engine.assemblyRoot(part)
 	return part
 end
 
--- world queries: ground parts are axis-aligned boxes
+-- world queries: ground parts are upright boxes and discs, turned any way round
 local groundBoxes, cell = {}, 120
 local function cellKey(x, z)
 	return math.floor(x / cell) * 10000 + math.floor(z / cell)
@@ -638,7 +651,14 @@ function Engine.indexGround(ground)
 			if vertical then
 				hx, hy, hz = s.Y / 2, s.X / 2, s.Z / 2
 			end
-			local box = { c.X - hx, c.X + hx, c.Z - hz, c.Z + hz, c.Y + hy }
+			local r = p.CFrame.RightVector
+			local co, si = r.X, r.Z -- how far the box is turned about the vertical
+			local disc = vertical and hx * hx
+			if vertical then
+				co, si = 1, 0
+			end
+			local ex, ez = math.abs(co) * hx + math.abs(si) * hz, math.abs(si) * hx + math.abs(co) * hz
+			local box = { c.X - ex, c.X + ex, c.Z - ez, c.Z + ez, c.Y + hy, c.X, c.Z, co, si, hx, hz, disc }
 			for gx = math.floor(box[1] / cell), math.floor(box[2] / cell) do
 				for gz = math.floor(box[3] / cell), math.floor(box[4] / cell) do
 					local k = gx * 10000 + gz
@@ -653,7 +673,16 @@ function Engine.groundY(x, z)
 	local best = -1e9
 	for _, b in groundBoxes[cellKey(x, z)] or {} do
 		if x >= b[1] and x <= b[2] and z >= b[3] and z <= b[4] and b[5] > best then
-			best = b[5]
+			local dx, dz = x - b[6], z - b[7]
+			local inside
+			if b[12] then
+				inside = dx * dx + dz * dz <= b[12]
+			else
+				inside = math.abs(dx * b[8] + dz * b[9]) <= b[10] and math.abs(dz * b[8] - dx * b[9]) <= b[11]
+			end
+			if inside then
+				best = b[5]
+			end
 		end
 	end
 	return best
@@ -796,6 +825,17 @@ method("Model", "GetExtentsSize", function(self)
 		end
 	end
 	return half * 2
+end)
+method("Model", "GetBoundingBox", function(self)
+	local pivot, low, high = pivotOf(self), Vector3.one * math.huge, Vector3.one * -math.huge
+	for _, part in self:GetDescendants() do
+		if part:IsA("BasePart") then
+			local p, s = pivot:PointToObjectSpace(part.Position), part.Size / 2
+			low = Vector3.new(math.min(low.X, p.X - s.X), math.min(low.Y, p.Y - s.Y), math.min(low.Z, p.Z - s.Z))
+			high = Vector3.new(math.max(high.X, p.X + s.X), math.max(high.Y, p.Y + s.Y), math.max(high.Z, p.Z + s.Z))
+		end
+	end
+	return pivot * CFrame.new((low + high) / 2), high - low
 end)
 method("RunService", "BindToRenderStep", function(_, _name, priority, f)
 	assert(type(priority) == "number")
@@ -960,17 +1000,29 @@ function Engine.environment(cache)
 		return entry[1]
 	end
 	env = {
-		game = game, workspace = Engine.service("Workspace"), Instance = { new = instanceNew }, Enum = roblox.Enum, task = task, require = requireModule,
+		game = game,
+		workspace = Engine.service("Workspace"),
+		Instance = { new = instanceNew },
+		Enum = roblox.Enum,
+		task = task,
+		require = requireModule,
 		Random = { new = newRandom },
-		TweenInfo = { new = function(t, style, dir)
-			return { Time = t or 1, EasingStyle = style, EasingDirection = dir }
-		end },
-		RaycastParams = { new = function()
-			return { isRaycastParams = true, FilterType = nil, FilterDescendantsInstances = {} }
-		end },
-		os = { clock = Engine.now, time = function()
-			return math.floor(1.8e9 + clock) + (Engine.dayOffset or 0) * 86400
-		end },
+		TweenInfo = {
+			new = function(t, style, dir)
+				return { Time = t or 1, EasingStyle = style, EasingDirection = dir }
+			end,
+		},
+		RaycastParams = {
+			new = function()
+				return { isRaycastParams = true, FilterType = nil, FilterDescendantsInstances = {} }
+			end,
+		},
+		os = {
+			clock = Engine.now,
+			time = function()
+				return math.floor(1.8e9 + clock) + (Engine.dayOffset or 0) * 86400
+			end,
+		},
 		typeof = typeName,
 		warn = function(...)
 			local parts = {}
@@ -980,7 +1032,26 @@ function Engine.environment(cache)
 			table.insert(Engine.warnings, table.concat(parts, " "))
 		end,
 	}
-	for _, k in { "Vector3", "Vector2", "CFrame", "Color3", "UDim", "UDim2", "Font", "NumberRange", "NumberSequence", "ColorSequence", "ColorSequenceKeypoint", "NumberSequenceKeypoint", "PhysicalProperties", "Rect", "BrickColor", "Content" } do
+	for _, k in
+		{
+			"Vector3",
+			"Vector2",
+			"CFrame",
+			"Color3",
+			"UDim",
+			"UDim2",
+			"Font",
+			"NumberRange",
+			"NumberSequence",
+			"ColorSequence",
+			"ColorSequenceKeypoint",
+			"NumberSequenceKeypoint",
+			"PhysicalProperties",
+			"Rect",
+			"BrickColor",
+			"Content",
+		}
+	do
 		env[k] = (roblox :: any)[k]
 	end
 	return env
@@ -1058,7 +1129,8 @@ function Engine.addPlayer(name, userId, isLocal)
 	local ps = make("PlayerScripts", "PlayerScripts")
 	ps.Parent = p
 	local pm = make("ModuleScript", "PlayerModule")
-	raw[pm].props.Source = "local C = { enabled = true } function C:Enable() self.enabled = true end function C:Disable() self.enabled = false end return { GetControls = function() return C end }"
+	raw[pm].props.Source =
+		"local C = { enabled = true } function C:Enable() self.enabled = true end function C:Disable() self.enabled = false end return { GetControls = function() return C end }"
 	pm.Parent = ps
 	if isLocal then
 		raw[Engine.service("Players")].props.LocalPlayer = p

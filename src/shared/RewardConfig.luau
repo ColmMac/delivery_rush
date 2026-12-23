@@ -1,18 +1,20 @@
 --!strict
 -- Free rewards: daily calendar, playtime milestones, quests and level-ups.
-export type Reward = { cash: number?, boost: number? } -- boost = minutes of 2x delivery cash
+export type Reward = { name: string?, icon: string?, big: boolean?, cash: number?, boost: number?, car: string?, orCash: number? }
+-- boost = minutes of 2x delivery cash; car = a vehicle id, with orCash paid as well to anyone who already owns it
 export type Quest = { id: string, stat: string, text: string, goal: number, cash: number, xp: number, minLevel: number }
 
 return {
 	-- However long someone stays away, they carry on from the next day of the calendar.
 	Daily = {
-		{ cash = 250 },
-		{ cash = 400 },
-		{ boost = 10 },
-		{ cash = 750 },
-		{ cash = 1000 },
-		{ boost = 20 },
-		{ cash = 3000 },
+		{ name = "Pocket money", icon = "coin", cash = 250 },
+		{ name = "Gold stash", icon = "gold", big = true, cash = 1000, boost = 10 },
+		{ name = "Cash bundle", icon = "cash", cash = 500 },
+		{ name = "Double cash", icon = "rocket", boost = 15 },
+		{ name = "Fat parcel", icon = "gift", cash = 750 },
+		{ name = "Full safe", icon = "safe", cash = 1000 },
+		{ name = "Double cash", icon = "rocket", boost = 25 },
+		{ name = "Ladybird 63", icon = "car", big = true, car = "Ladybird", cash = 3000, orCash = 4000 },
 	} :: { Reward },
 
 	-- minutes played today -> reward; ends after an hour on purpose

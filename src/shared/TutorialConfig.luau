@@ -16,7 +16,6 @@ export type Step = {
 export type State = {
 	driving: boolean,
 	nearCar: boolean,
-	shopping: boolean, -- on foot at the showroom
 	deliveries: number,
 	stage: string?, -- "ToPickup" | "ToDropoff" while on a delivery
 	loading: boolean,
@@ -30,7 +29,6 @@ export type State = {
 	canUpgrade: boolean, -- has never upgraded, and can pay for one
 	canClaim: boolean, -- the daily gift is waiting and has never been claimed
 	canBuyCar: boolean, -- still on the starter car, and can pay for the next one
-	guiding: boolean, -- already following the arrows to the showroom
 	learned: { [string]: boolean },
 }
 
@@ -70,7 +68,9 @@ function TutorialConfig.pick(s: State): Step?
 	-- with the menu open, only ever point at the button that matters on that page
 	if s.page then
 		if s.page == "Garage" and s.canUpgrade then
-			return { id = "upgrade", text = "Pick one!", icon = "wrench", point = { "Upgrade" } }
+			return { id = "upgrade", text = "Make it faster!", icon = "wrench", point = { "Upgrade", "Buy" } }
+		elseif s.page == "Garage" and s.canBuyCar then
+			return { id = "pick", text = "Pick a new car!", icon = "car", point = { "Cars", "Buy" } }
 		elseif s.page == "Rewards" and s.canClaim then
 			return { id = "claim", text = "Tap to open!", icon = "gift", point = { "Claim" } }
 		end
@@ -78,9 +78,7 @@ function TutorialConfig.pick(s: State): Step?
 	end
 
 	if not s.driving then
-		if s.shopping then
-			return if s.canBuyCar then { id = "pick", text = "Pick a new car!", icon = "car" } else nil
-		elseif not new then
+		if not new then
 			return nil
 		elseif s.nearCar then
 			return { id = "enter", text = "Get in!", icon = "car", action = "enter" }
@@ -100,10 +98,8 @@ function TutorialConfig.pick(s: State): Step?
 			return { id = "garage", text = "Make your car faster!", icon = "wrench", point = { "Garage" } }
 		elseif s.deliveries >= TutorialConfig.MenuAfter.Rewards and s.canClaim then
 			return { id = "gift", text = "You got a gift!", icon = "gift", point = { "Rewards" } }
-		elseif s.guiding then
-			return { id = "showroom", text = "Follow the arrows!", icon = "car" }
 		elseif s.canBuyCar then
-			return { id = "newcar", text = "Time for a new car!", icon = "cash", point = { "Goal" } }
+			return { id = "newcar", text = "Time for a new car!", icon = "cash", point = { "Goal", "Garage" } }
 		elseif s.hasOffer and s.deliveries < 3 then
 			return { id = "job", text = if s.deliveries == 0 then "Get a job!" else "Get another job!", icon = "box", action = "job", point = { "NextJob" } }
 		end

@@ -7,6 +7,7 @@
 	The server uses `clean` on whatever a client sends, then `apply` on the car. Previews use `apply` too.
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local KitFits = require(script.Parent.KitFits)
 local PaintConfig = require(script.Parent.PaintConfig)
 local VehicleGeometry = require(script.Parent.VehicleGeometry)
 
@@ -71,6 +72,58 @@ StyleConfig.Slots = {
 		},
 	},
 	{ key = "glow", name = "Underglow", cost = 1500, kind = "color" },
+	-- body kits: `model` is a template in ReplicatedStorage.Assets.Parts, made by tools/parts
+	{
+		key = "spoiler",
+		name = "Spoiler",
+		cost = 800,
+		kind = "choice",
+		choices = {
+			{ name = "Lip", model = "SpoilerLip", cost = 400 },
+			{ name = "Ducktail", model = "SpoilerDucktail", cost = 900 },
+			{ name = "Street wing", model = "SpoilerStreet", cost = 1600 },
+			{ name = "GT wing", model = "SpoilerGT", cost = 3500 },
+			{ name = "Swan neck", model = "SpoilerSwan", cost = 6000 },
+		},
+	},
+	{
+		key = "bumper",
+		name = "Bumper",
+		cost = 800,
+		kind = "choice",
+		choices = {
+			{ name = "Street lip", model = "BumperStreet", cost = 700 },
+			{ name = "Race splitter", model = "BumperRace", cost = 1800 },
+			{ name = "Time attack", model = "BumperAttack", cost = 4000 },
+		},
+	},
+	{
+		key = "skirts",
+		name = "Skirts",
+		cost = 800,
+		kind = "choice",
+		choices = {
+			{ name = "Street", model = "SkirtsStreet", cost = 600 },
+			{ name = "Race", model = "SkirtsRace", cost = 1500 },
+			{ name = "Vented", model = "SkirtsVented", cost = 3200 },
+		},
+	},
+	{
+		key = "topper",
+		name = "Hats",
+		cost = 800,
+		kind = "choice",
+		choices = {
+			{ name = "Traffic cone", model = "TopperCone", cost = 300 },
+			{ name = "Taxi sign", model = "TopperTaxi", cost = 600 },
+			{ name = "Party hat", model = "TopperParty", cost = 900 },
+			{ name = "Cat ears", model = "TopperCat", cost = 1400 },
+			{ name = "Propeller cap", model = "TopperPropeller", cost = 2200 },
+			{ name = "Rubber duck", model = "TopperDuck", cost = 3500 },
+			{ name = "Halo", model = "TopperHalo", cost = 7500 },
+			{ name = "Crown", model = "TopperCrown", cost = 15000 },
+		},
+	},
 } :: { Slot }
 
 StyleConfig.ByKey = {} :: { [string]: Slot }
@@ -121,22 +174,37 @@ function StyleConfig.cleanAll(raw: unknown): Style
 	return out
 end
 
+-- What one value of a slot costs. Taking something off is free.
+function StyleConfig.cost(key: string, value: (string | number)?): number
+	local slot = StyleConfig.ByKey[key]
+	if not value or value == "" then
+		return 0
+	end
+	local option = if type(value) == "number" and slot.choices then slot.choices[value] else nil
+	return if option and option.cost then option.cost else slot.cost
+end
+
 -- What changing `current` into `wanted` costs, and the slots that differ
 function StyleConfig.price(current: Style, wanted: Style): (number, { string })
 	local cost, changed = 0, {}
 	for _, slot in StyleConfig.Slots do
 		if (current[slot.key] or "") ~= (wanted[slot.key] or "") then
 			table.insert(changed, slot.key)
-			if wanted[slot.key] then -- removing something is free
-				cost += slot.cost
-			end
+			cost += StyleConfig.cost(slot.key, wanted[slot.key])
 		end
 	end
 	return cost, changed
 end
 
 function StyleConfig.has(id: string, key: string): boolean
-	return key ~= "accent" or VehicleGeometry[id].accent
+	if key == "accent" then
+		return VehicleGeometry[id].accent
+	elseif key == "spoiler" then
+		return not KitFits[id].wing -- some cars leave the factory with one
+	elseif key == "topper" then
+		return not VehicleGeometry[id].open -- needs a roof to sit on
+	end
+	return true
 end
 
 function StyleConfig.fromPaintIndex(index: unknown): string?
@@ -259,6 +327,70 @@ local function fitGlow(model: Model, id: string, tone: Color3?)
 	folder.Parent = model
 end
 
+-- Where a kit goes on this car, as frames relative to the model's pivot, and how it is stretched to fit
+local function kitPlaces(id: string, key: string): ({ CFrame }, Vector3)
+	local g, fit = VehicleGeometry[id], KitFits[id]
+	if key == "spoiler" then
+		return { CFrame.new(fit.tail) }, Vector3.new(g.width * 0.84, 1, 1)
+	elseif key == "bumper" then
+		return { CFrame.new(0, g.clearance - 0.02, g.front - 0.12) }, Vector3.new(fit.nose, 1, 1)
+	elseif key == "skirts" then
+		local from, to = g.axles[1] + g.wheel / 2 + 0.35, g.axles[2] - g.wheel / 2 - 0.35
+		local x, y, z = g.width / 2 - 0.45, g.clearance, (from + to) / 2
+		return { CFrame.new(x, y, z), CFrame.new(-x, y, z) * CFrame.Angles(0, math.pi, 0) }, Vector3.new(1, 1, to - from)
+	end
+	return { CFrame.new(0, fit.roof.Y - 0.06, math.min(fit.roof.Z, 2)) }, Vector3.one * (g.width / 7)
+end
+
+-- Bolts a spoiler, bumper, skirts or hat on, in the car's own colours
+local function fitKit(model: Model, id: string, key: string, option: any)
+	local label = `Kit_{key}`
+	local old = model:FindFirstChild(label)
+	if old and (not option or old:GetAttribute("Design") ~= option.model) then
+		old:Destroy()
+		old = nil
+	end
+	local chassis = model:FindFirstChild("Chassis") :: BasePart?
+	local body = model:FindFirstChild("Body")
+	local templates = ReplicatedStorage:WaitForChild("Assets"):FindFirstChild("Parts")
+	local source = option and templates and templates:FindFirstChild(option.model)
+	if not option or not chassis or not body or not source then
+		return
+	end
+	local kit = old
+	if not kit then
+		local folder = Instance.new("Model")
+		folder.Name = label
+		folder:SetAttribute("Design", option.model)
+		local places, scale = kitPlaces(id, key)
+		local pivot = model:GetPivot()
+		for _, place in places do
+			for _, piece in source:GetChildren() do
+				if piece:IsA("BasePart") then
+					local part = piece:Clone()
+					part.Size = piece.Size * scale
+					part.CFrame = pivot * place * CFrame.new(piece.Position * scale)
+					part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.Massless = false, false, false, false, true
+					local weld = Instance.new("WeldConstraint")
+					weld.Part0, weld.Part1 = chassis, part
+					weld.Parent = part
+					part.Parent = folder
+				end
+			end
+		end
+		folder.Parent = model
+		kit = folder
+	end
+	local paint = body:FindFirstChild("Paint") :: BasePart?
+	local accent = (body:FindFirstChild("Accent") or paint) :: BasePart?
+	for _, part in (kit :: Instance):GetChildren() do
+		local like = if part.Name == "Paint" then paint elseif part.Name == "Accent" then accent else nil
+		if like and part:IsA("BasePart") then
+			part.Color, part.Material, part.Reflectance = like.Color, like.Material, like.Reflectance
+		end
+	end
+end
+
 -- Dresses a model cloned from the templates. Calling it again with a changed style is fine.
 function StyleConfig.apply(model: Model, id: string, style: Style?)
 	local s: Style = style or {}
@@ -293,6 +425,24 @@ function StyleConfig.apply(model: Model, id: string, style: Style?)
 		end
 	end
 	fitGlow(model, id, color(s.glow))
+	local function kits()
+		for _, key in { "spoiler", "bumper", "skirts", "topper" } do
+			fitKit(model, id, key, if StyleConfig.has(id, key) then choice(key, s[key]) else nil)
+		end
+	end
+	local templates = ReplicatedStorage:WaitForChild("Assets"):FindFirstChild("Parts")
+	local wanted = s.spoiler or s.bumper or s.skirts or s.topper
+	if wanted and templates and not templates:GetAttribute("Kits") then
+		-- the server has only just started and is still making these shapes
+		task.spawn(function()
+			templates:GetAttributeChangedSignal("Kits"):Wait()
+			if model.Parent then
+				kits()
+			end
+		end)
+	else
+		kits()
+	end
 end
 
 return StyleConfig

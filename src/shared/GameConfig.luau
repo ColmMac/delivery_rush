@@ -30,8 +30,4 @@ return {
 		SpawnClearance = 20, -- studs between vehicles when choosing a kerb spot
 		VoidY = -8, -- below this the car has gone for a swim
 	},
-
-	Dealership = {
-		BuyRadius = 95, -- must be this close to the dealership to purchase
-	},
 }

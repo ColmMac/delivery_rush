@@ -17,8 +17,8 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 
 # ------------------------------------------------- one palette texture for everything
-COLORS = sorted({tuple(p["rgb"]) for a in list(DATA["assets"].values()) + [DATA["ground"]] for p in a["prims"]})
-GRID, CELL = 8, 16
+COLORS = sorted({tuple(p["rgb"]) for a in list(DATA["assets"].values()) + [DATA["ground"], DATA["backdrop"]] for p in a["prims"]})
+GRID, CELL = 12, 16
 assert len(COLORS) <= GRID * GRID
 SLOT = {c: i for i, c in enumerate(COLORS)}
 img = bpy.data.images.new("DeliveryRushPalette", GRID * CELL, GRID * CELL)
@@ -307,7 +307,7 @@ if "vehicles" in args or "previews" in args:
     if "previews" in args:
         sheet(["RestaurantDiner", "RestaurantPizza", "RestaurantCafe", "ShopConvenience", "ShopBakery"], P + "shops.jpg", 54, (60, 190, 62), (0, 0, 8))
         sheet(["HouseCottageCream", "HouseTownBrick", "HouseModernWhite", "HouseCottageBlue", "HouseTownMint"], P + "houses.jpg", 48, (60, 170, 58), (0, 0, 8))
-        sheet(["OfficeTower", "WarehouseBlue", "Dealership", "DispatchHQ", "OfficeCobalt"], P + "landmarks.jpg", 105, (90, 370, 130), (0, 0, 22))
+        sheet(["OfficeTower", "WarehouseBlue", "HarbourOffice", "DispatchHQ", "OfficeCobalt"], P + "landmarks.jpg", 105, (90, 370, 130), (0, 0, 22))
         sheet(["TreeOak", "TreeBirch", "TreePine", "TreeBlossom", "StreetLamp", "Bench", "SignSpeed30", "ParkingBarrier", "BusShelter", "CafeTable", "PostBox", "DeliveryBox", "ContainerRed", "ParkedCoral", "ParkedVan"],
               P + "props.jpg", 14, (30, 150, 45), (0, 0, 6), ry=25)
 
@@ -329,12 +329,13 @@ if "city" in args:
         inst(p["asset"], (p["x"], p["y"], p["z"]), p["ry"], p.get("sign"))
     P = ROOT + "/assets/previews/"
     S = 12
-    render(P + "city_aerial.jpg", (-1150, -1250, 760), (0, 40, 0), 38, samples=S)
-    render(P + "city_dealer.jpg", (-230, -330, 58), (-120, -190, 4), 26, samples=S)
-    render(P + "city_highstreet.jpg", (-330, 300, 62), (-120, 215, 0), 28, samples=S)
-    render(P + "city_hq.jpg", (330, -330, 60), (100, -190, 5), 26, samples=S)
-    render(P + "city_homes.jpg", (-700, 520, 55), (-560, 400, 0), 28, samples=S)
-    render(P + "city_industrial.jpg", (330, -300, 80), (520, -470, 0), 28, samples=S)
+    link(build_asset(DATA["backdrop"]))
+    scene.view_settings.exposure = -0.2
+    for name, eye, target, lens in (("city_aerial", (-300, 3300, 3400), (0, 0, -100), 30), ("city_town", (-620, 620, 330), (0, 0, 0), 28), ("city_docks", (1300, 560, 190), (1850, -60, 10), 28),
+                                    ("city_factory", (1560, -1060, 120), (1700, -650, 20), 28), ("city_speedway", (-560, -1330, 170), (120, -1700, 0), 28), ("city_farm", (-1400, 60, 120), (-1750, -300, 0), 28),
+                                    ("city_suburb", (180, 1130, 150), (520, 1620, 0), 28), ("city_motorway", (900, 700, 50), (1070, 250, 5), 28), ("city_crossing", (-30, 330, 24), (10, 230, 8), 30)):
+        if args == ["city"] or not {a for a in args if a in ("aerial", "town", "docks", "factory", "speedway", "farm", "suburb", "motorway", "crossing")} or name.split("_")[1] in args:
+            render(P + name + ".jpg", (eye[0], -eye[1], eye[2]), (target[0], -target[1], target[2]), lens, samples=S, far=12000)
 
 if "thumbs" in args:      # car thumbnails for tests/uishots.js, same angle as src/client/UI/Preview.luau
     for name, a in DATA["assets"].items():

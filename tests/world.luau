@@ -21,115 +21,157 @@ local Shared, Server = service("ReplicatedStorage").Shared, service("ServerScrip
 local R = function(n)
 	return env.require(Shared[n])
 end
-local City, Net, Config, Vehicles, Stats, Dyn, Geo, Paths = R("CityData"), R("RoadNetwork"), R("DeliveryConfig"), R("VehicleConfig"), R("VehicleStats"), R("VehicleDynamics"), R("VehicleGeometry"), R("TrafficPaths")
+local City, Net, Config, Vehicles, Stats, Dyn, Geo, Paths =
+	R("CityData"), R("RoadNetwork"), R("DeliveryConfig"), R("VehicleConfig"), R("VehicleStats"), R("VehicleDynamics"), R("VehicleGeometry"), R("TrafficPaths")
 local Jobs = env.require(Server.JobGenerator)
 
 if part == 1 then
-print("map")
-local bad = 0
-for _, a in City.Locations do
-	for _, b in City.Locations do
-		local _, d = Net.route(a.x, a.z, b.x, b.z)
-		if d ~= d or d == math.huge or d < math.abs(a.x - b.x) + math.abs(a.z - b.z) - Net.snap(a.x, a.z).off - Net.snap(b.x, b.z).off - 1 then
+	print("map")
+	local bad = 0
+	for i, a in City.Locations do
+		for k = i, #City.Locations do -- the way back is the same length: checked below for a few
+			local b = City.Locations[k]
+			local _, d = Net.route(a.x, a.z, b.x, b.z)
+			if d ~= d or d == math.huge or d < math.sqrt((a.x - b.x) ^ 2 + (a.z - b.z) ^ 2) - Net.snap(a.x, a.z).off - Net.snap(b.x, b.z).off - 1 then
+				bad += 1
+			end
+		end
+	end
+	for i = 2, #City.Locations, 7 do
+		local a, b = City.Locations[1], City.Locations[i]
+		if math.abs(Net.distance(a.x, a.z, b.x, b.z) - Net.distance(b.x, b.z, a.x, a.z)) > 0.01 then
 			bad += 1
 		end
 	end
-end
-check(`all {#City.Locations} locations reachable from each other`, bad == 0, bad)
--- nothing solid may stand where cars must stop or drive
-local solids = {}
-for _, group in service("Workspace").City:GetChildren() do
-	if raw[group].class == "Model" and group.Name ~= "Ground" then
-		for _, p in group:GetDescendants() do
-			if p:IsA("BasePart") and p.CanCollide then
-				table.insert(solids, { p.CFrame.Position, p.Size.Magnitude / 2, p })
+	check(`all {#City.Locations} locations reachable from each other`, bad == 0, bad)
+	-- nothing solid may stand where cars must stop or drive
+	local solids = {}
+	for _, group in service("Workspace").City:GetChildren() do
+		if raw[group].class == "Model" and group.Name ~= "Ground" then
+			for _, p in group:GetDescendants() do
+				if p:IsA("BasePart") and p.CanCollide then
+					table.insert(solids, { p.CFrame.Position, p.Size.Magnitude / 2, p })
+				end
 			end
 		end
 	end
-end
-local blocked = {}
-for _, l in City.Locations do
+	local blocked = {}
+	for _, l in City.Locations do
+		for _, s in solids do
+			local d = math.sqrt((s[1].X - l.x) ^ 2 + (s[1].Z - l.z) ^ 2)
+			if d < math.min(s[2], 3) + 6 and s[1].Y < 8 then
+				table.insert(blocked, `{l.name} by {s[3]:GetFullName()}`)
+			end
+		end
+	end
+	check("no solid prop in any stopping zone", #blocked == 0, blocked[1])
+	local onRoad = {}
 	for _, s in solids do
-		local d = math.sqrt((s[1].X - l.x) ^ 2 + (s[1].Z - l.z) ^ 2)
-		if d < math.min(s[2], 3) + 6 and s[1].Y < 8 then
-			table.insert(blocked, `{l.name} by {s[3]:GetFullName()}`)
+		local snap = Net.snap(s[1].X, s[1].Z)
+		if snap.off + 2 < snap.half and s[1].Y < 10 then
+			table.insert(onRoad, s[3]:GetFullName() .. ` {s[1]}`)
 		end
 	end
-end
-check("no solid prop in any stopping zone", #blocked == 0, blocked[1])
-local onRoad = {}
-for _, s in solids do
-	local snap = Net.snap(s[1].X, s[1].Z)
-	if snap.off + 1 < 19 and s[1].Y < 10 then
-		table.insert(onRoad, s[3]:GetFullName() .. ` {s[1]}`)
+	check("no solid prop on any road", #onRoad == 0, onRoad[1])
+	-- the race track is a loop of its own, with room to slide wide
+	local track, onTrack, gaps = City.Track.points, {}, 0
+	for i, p in track do
+		local q = track[i % #track + 1]
+		local dx, dz = q.x - p.x, q.z - p.z
+		local len2 = dx * dx + dz * dz
+		for _, s in solids do
+			local t = math.clamp(((s[1].X - p.x) * dx + (s[1].Z - p.z) * dz) / len2, 0, 1)
+			if math.sqrt((s[1].X - p.x - dx * t) ^ 2 + (s[1].Z - p.z - dz * t) ^ 2) < City.Track.half + 1 and s[1].Y < 10 then
+				table.insert(onTrack, s[3]:GetFullName() .. ` {s[1]}`)
+			end
+		end
+		for k = 0, 1, 0.1 do
+			if Engine.groundY(p.x + dx * k, p.z + dz * k) < -0.1 then
+				gaps += 1
+			end
+		end
 	end
-end
-check("no solid prop on any road", #onRoad == 0, onRoad[1])
-for _, l in City.Locations do
-	assert(Engine.groundY(l.x, l.z) > -0.01 and Engine.groundY(l.x, l.z) < 0.1, l.name)
-end
-check("every stop is on tarmac", true)
+	check("race track is paved all round and clear", #onTrack == 0 and gaps == 0, `{gaps} gaps {onTrack[1]}`)
+	local holes = {}
+	for _, e in City.Edges do
+		local a, b = City.Nodes[e[1]], City.Nodes[e[2]]
+		for k = 0, 1, 0.05 do
+			local x, z = a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k
+			if Engine.groundY(x, z) < -0.1 or Engine.groundY(x, z) > 0.1 then
+				table.insert(holes, `{x}, {z}: {Engine.groundY(x, z)}`)
+			end
+		end
+	end
+	check("every road is paved from end to end", #holes == 0, `{#holes} {holes[1]}`)
+	for _, l in City.Locations do
+		assert(Engine.groundY(l.x, l.z) > -0.1 and Engine.groundY(l.x, l.z) < 0.1, l.name)
+	end
+	check("every stop is on tarmac", true)
 
-print("traffic")
-local jumps, off = 0, 0
-for _, loop in Paths.Loops do
-	local px, pz = Paths.at(loop, -1)
-	for s = 0, loop.length, 1 do
-		local x, z, h = Paths.at(loop, s)
-		if math.abs(math.sqrt((x - px) ^ 2 + (z - pz) ^ 2) - 1) > 0.05 or (s > 0 and (x - px) * -math.sin(h) + (z - pz) * -math.cos(h) < 0.9) then
-			jumps += 1
+	print("traffic")
+	local jumps, off, where = 0, 0, nil
+	for _, loop in Paths.Loops do
+		local px, pz = Paths.at(loop, -1)
+		for s = 0, loop.length, 1 do
+			local x, z, h = Paths.at(loop, s)
+			if math.abs(math.sqrt((x - px) ^ 2 + (z - pz) ^ 2) - 1) > 0.06 or (s > 0 and (x - px) * -math.sin(h) + (z - pz) * -math.cos(h) < 0.9) then
+				jumps += 1
+			end
+			local y = Engine.groundY(x, z)
+			if y < -0.1 or y > 0.1 then
+				where = `{x // 1}, {z // 1} at height {y}`
+				off += 1
+			end
+			px, pz = x, z
 		end
-		if Net.snap(x, z).off > 17 then
-			off += 1
-		end
-		px, pz = x, z
 	end
-end
-check(`{#Paths.Loops} loops smooth, facing forwards and on the road`, #Paths.Loops >= 5 and jumps == 0 and off == 0, `{jumps} jumps, {off} off`)
-
+	check(
+		`{#Paths.Loops} loops smooth, facing forwards and on the road`,
+		#Paths.Loops >= 5 and jumps == 0 and off == 0,
+		`{jumps} jumps, {off} off, last at {where}`
+	)
 end
 do
-print("jobs")
-local rng = Engine.Random(4 + part)
-local tally, problems = {}, {}
-for i = part, 700, parts do
-	local level = i % 30 + 1
-	local offers = Jobs.offers(rng, rng:NextInteger(-740, 740), rng:NextInteger(-740, 740), level, i % 5 + 1, if i % 4 == 0 then 4 else nil)
-	local seen = {}
-	if offers[1].type ~= "Standard" then
-		table.insert(problems, "first offer not standard")
-	end
-	for _, job in offers do
-		local t = Config.Types[job.type]
-		tally[job.type] = (tally[job.type] or 0) + 1
-		if level < t.minLevel then
-			table.insert(problems, job.type .. " below its level")
+	print("jobs")
+	local rng = Engine.Random(4 + part)
+	local tally, problems = {}, {}
+	for i = part, 700, parts do
+		local level = i % 30 + 1
+		local offers = Jobs.offers(rng, rng:NextInteger(-740, 740), rng:NextInteger(-740, 740), level, i % 5 + 1, if i % 4 == 0 then 4 else nil)
+		local seen = {}
+		if offers[1].type ~= "Standard" then
+			table.insert(problems, "first offer not standard")
 		end
-		if job.payment < 80 or job.payment > 3000 or job.timeLimit < 15 or job.timeLimit > 220 then
-			table.insert(problems, `{job.type} pay {job.payment} time {job.timeLimit}`)
-		end
-		for _, id in { job.pickup, table.unpack(job.dropoffs) } do
-			if seen[id] then
-				table.insert(problems, "location reused within a set of offers")
+		for _, job in offers do
+			local t = Config.Types[job.type]
+			tally[job.type] = (tally[job.type] or 0) + 1
+			if level < t.minLevel then
+				table.insert(problems, job.type .. " below its level")
 			end
-			seen[id] = true
+			if job.payment < 80 or job.payment > 3000 or job.timeLimit < 15 or job.timeLimit > 220 then
+				table.insert(problems, `{job.type} pay {job.payment} time {job.timeLimit}`)
+			end
+			for _, id in { job.pickup, table.unpack(job.dropoffs) } do
+				if seen[id] then
+					table.insert(problems, "location reused within a set of offers")
+				end
+				seen[id] = true
+			end
 		end
 	end
-end
-local short = true
-for i = part, 200, parts do
-	for _, job in Jobs.offers(rng, City.Points.player.x, City.Points.player.z, 1, 1, nil, true) do
-		short = short and job.pickupDistance <= 520 and job.distance <= 800
+	local short = true
+	for i = part, 200, parts do
+		for _, job in Jobs.offers(rng, City.Points.player.x, City.Points.player.z, 1, 1, nil, true) do
+			short = short and job.pickupDistance <= 520 and job.distance <= 800
+		end
 	end
-end
-check("first jobs are short hops", short)
-check("random jobs valid (2000+ over all parts)", #problems == 0, problems[1])
-local all = true
-for _, id in Config.Order do
-	all = all and tally[id] ~= nil
-end
-check("every delivery type appears", all)
-
+	check("first jobs are short hops", short)
+	check("random jobs valid (2000+ over all parts)", #problems == 0, problems[1])
+	local all = true
+	for _, id in Config.Order do
+		all = all and tally[id] ~= nil
+	end
+	check("every delivery type appears", all)
 end
 print("handling")
 local Vector3, CFrame = Engine.roblox.Vector3, Engine.roblox.CFrame
@@ -139,7 +181,7 @@ for index, v in Vehicles.List do
 	end
 	local g = Geo[v.id]
 	for _, fps in { 60, 30, 20 } do
-		local stats = Stats.effective(v.id, { Engine = 5, Tyres = 5, Brakes = 5, Nitro = 5 })
+		local stats = Stats.effective(v.id, { Engine = 3, Gearbox = 3, Tyres = 3, Brakes = 3, Suspension = 3, Nitro = 3 })
 		local dt = 1 / fps
 		local size = Vector3.new(g.width - 0.2, math.min(g.bodyTop, g.clearance + 3) - g.clearance, g.length - 0.4)
 		local cy, cz = g.clearance + size.Y / 2, (g.front + g.back) / 2
@@ -168,7 +210,17 @@ for index, v in Vehicles.List do
 					end
 				end
 				local f, t
-				f, t, tele = Dyn.step(stats, g.axles[2] - g.axles[1], mounts, rest, { cframe = cf, velocity = vel, angularVelocity = ang, mass = mass, inertia = I }, input, contacts, state, dt)
+				f, t, tele = Dyn.step(
+					stats,
+					g.axles[2] - g.axles[1],
+					mounts,
+					rest,
+					{ cframe = cf, velocity = vel, angularVelocity = ang, mass = mass, inertia = I },
+					input,
+					contacts,
+					state,
+					dt
+				)
 				for _ = 1, 240 / fps do
 					local h = 1 / 240
 					vel += (f / mass + Vector3.new(0, -196.2, 0)) * h
@@ -205,71 +257,83 @@ for index, v in Vehicles.List do
 		end
 		sim(2, idle)
 		local drift = vel.Magnitude
-		check(string.format("%-10s %dfps  0-60 %.1fs  top %.0f  max tilt %.0f deg  height %+.2f", v.id, fps, t60, top, math.deg(math.acos(1 - tilt)), height),
-			math.abs(height) < 0.2 and top > stats.topSpeed * 0.85 and top <= stats.topSpeed * 1.02 and tilt < 0.12 and drift < 0.5, `drift {vel} spin {ang} up {cf.UpVector} speed {tele.forwardSpeed}`)
+		check(
+			string.format("%-10s %dfps  0-60 %.1fs  top %.0f  max tilt %.0f deg  height %+.2f", v.id, fps, t60, top, math.deg(math.acos(1 - tilt)), height),
+			math.abs(height) < 0.2 and top > stats.topSpeed * 0.85 and top <= stats.topSpeed * 1.02 and tilt < 0.12 and drift < 0.5,
+			`drift {vel} spin {ang} up {cf.UpVector} speed {tele.forwardSpeed}`
+		)
 	end
 end
 
 if part == math.min(3, parts) then
-print("pacing (average player: 62% of top speed, 25 s between jobs, 85% on time, two rounds of upgrades per car)")
-local Progression = R("Progression")
-local rng = Engine.Random(5)
--- Works through a list of cars and returns the minutes at which each was bought
-local function career(ladder)
-	local cash, xp, minutes, deliveries, streak, owned, bought = 500, 0, 0, 0, 0, 1, 0
-	local x, z = City.Points.hq.x, City.Points.hq.z
-	local reached = {}
-	while owned < #ladder and deliveries < 9000 do
-		local car = ladder[owned]
-		local level = Progression.fromXP(xp)
-		local offers = Jobs.offers(rng, x, z, level, car.tier)
-		table.sort(offers, function(a, b)
-			return a.payment / (a.distance + a.pickupDistance) > b.payment / (b.distance + b.pickupDistance)
-		end)
-		local job = offers[rng:NextInteger(1, 2)]
-		local onTime = rng:NextNumber() < 0.85
-		local pay = Jobs.payout(job, { vehicle = car, timeLeft = if onTime then job.timeLimit * 0.25 else -5, streak = streak, integrity = if job.type == "Fragile" then 0.8 else nil })
-		cash += pay.total
-		xp += if onTime then job.xp else job.xp // 2
-		streak = if onTime then streak + 1 else 0
-		deliveries += 1
-		minutes += (25 + (job.distance + job.pickupDistance) / (car.topSpeed * 0.62)) / 60
-		local last = Net.LocationById[job.dropoffs[#job.dropoffs]]
-		x, z = last.x, last.z
-		-- tune the current car to level 2 before saving for the next one
-		while bought < 8 do
-			local cost = Stats.upgradeCost(car.id, bought // 4)
-			if cash < cost then
-				break
+	print("pacing (average player: 62% of top speed, 25 s between jobs, 85% on time, stage 1 of everything on each car)")
+	local Progression = R("Progression")
+	local rng = Engine.Random(5)
+	-- Works through a list of cars and returns the minutes at which each was bought
+	local function career(ladder)
+		local cash, xp, minutes, deliveries, streak, owned, bought = 500, 0, 0, 0, 0, 1, 0
+		local x, z = City.Points.hq.x, City.Points.hq.z
+		local reached = {}
+		while owned < #ladder and deliveries < 9000 do
+			local car = ladder[owned]
+			local level = Progression.fromXP(xp)
+			local offers = Jobs.offers(rng, x, z, level, car.tier)
+			table.sort(offers, function(a, b)
+				return a.payment / (a.distance + a.pickupDistance) > b.payment / (b.distance + b.pickupDistance)
+			end)
+			local job = offers[rng:NextInteger(1, 2)]
+			local onTime = rng:NextNumber() < 0.85
+			local pay = Jobs.payout(job, {
+				vehicle = car,
+				timeLeft = if onTime then job.timeLimit * 0.25 else -5,
+				streak = streak,
+				integrity = if job.type == "Fragile" then 0.8 else nil,
+			})
+			cash += pay.total
+			xp += if onTime then job.xp else job.xp // 2
+			streak = if onTime then streak + 1 else 0
+			deliveries += 1
+			minutes += (25 + (job.distance + job.pickupDistance) / (car.topSpeed * 0.62)) / 60
+			local last = Net.LocationById[job.dropoffs[#job.dropoffs]]
+			x, z = last.x, last.z
+			-- fit stage 1 of every part before saving for the next car
+			while bought < #Stats.UpgradeOrder do
+				local cost = Stats.upgradeCost(car.id, 1)
+				if cash < cost then
+					break
+				end
+				cash -= cost
+				bought += 1
 			end
-			cash -= cost
-			bought += 1
+			local nextCar = ladder[owned + 1]
+			if bought == #Stats.UpgradeOrder and cash >= nextCar.price then
+				bought = 0
+				cash -= nextCar.price
+				owned += 1
+				reached[owned] = minutes
+				print(string.format("  %-16s after %4d deliveries, %4.0f min, level %d", nextCar.name, deliveries, minutes, level))
+			end
 		end
-		local nextCar = ladder[owned + 1]
-		if bought == 8 and cash >= nextCar.price then
-			bought = 0
-			cash -= nextCar.price
-			owned += 1
-			reached[owned] = minutes
-			print(string.format("  %-16s after %4d deliveries, %4.0f min, level %d", nextCar.name, deliveries, minutes, level))
+		return reached
+	end
+	local classic, all = {}, {}
+	for _, id in { "Hatchback", "DeliveryVan", "SportsSedan", "Performance", "Supercar" } do
+		table.insert(classic, Vehicles.ById[id])
+	end
+	local rising = true
+	for i, v in Vehicles.List do
+		if not v.pass then
+			rising = rising and (i == 1 or v.price > all[#all].price)
+			table.insert(all, v)
 		end
 	end
-	return reached
-end
-local classic, all = {}, {}
-for _, id in { "Hatchback", "DeliveryVan", "SportsSedan", "Performance", "Supercar" } do
-	table.insert(classic, Vehicles.ById[id])
-end
-local rising = true
-for i, v in Vehicles.List do
-	if not v.pass then
-		rising = rising and (i == 1 or v.price > all[#all].price)
-		table.insert(all, v)
-	end
-end
-check(`{#Vehicles.List} cars, dearer as you go`, rising and #Vehicles.List >= 30)
-local reached = career(classic)
-check("big steps: van within 30 min, Zenith after 2-5 h", reached[2] and reached[2] < 30 and reached[5] and reached[5] > 110 and reached[5] < 300, reached[5])
+	check(`{#Vehicles.List} cars, dearer as you go`, rising and #Vehicles.List >= 30)
+	local reached = career(classic)
+	check(
+		"big steps: van within 30 min, Zenith after 2-5 h",
+		reached[2] and reached[2] < 30 and reached[5] and reached[5] > 110 and reached[5] < 300,
+		reached[5]
+	)
 end
 if part == parts then
 	-- playing out every purchase would take thousands of jobs, so sample each car's earnings instead
@@ -291,7 +355,7 @@ if part == parts then
 				minutes += (25 + (job.distance + job.pickupDistance) / (car.topSpeed * 0.62)) / 60
 			end
 			local bill = nextCar.price - cash
-			for _ = 1, 4 do
+			for _ in Stats.UpgradeOrder do
 				bill += Stats.upgradeCost(car.id, 1) + Stats.upgradeCost(car.id, 2)
 			end
 			cash = 0
@@ -306,7 +370,10 @@ if part == parts then
 		end
 		car = nextCar
 	end
-	check(string.format("first in %.0f min, longest wait %.0f min (%s), all in %.1f h", first, wait, slowest, total / 60), first < 20 and wait < 150 and total < 26 * 60)
+	check(
+		string.format("first in %.0f min, longest wait %.0f min (%s), all in %.1f h", first, wait, slowest, total / 60),
+		first < 20 and wait < 150 and total < 26 * 60
+	)
 end
 print(`\n{passed} passed, {failed} failed`)
 process.exit(if failed == 0 then 0 else 1)

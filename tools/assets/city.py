@@ -1,6 +1,8 @@
-"""Deterministic town layout: roads, blocks, buildings, delivery locations and the GPS road graph."""
+"""Deterministic map: the town (this file) and everything around it (outskirts.py), with the GPS road graph."""
 import math, random
+import outskirts
 from dsl import Asset
+from outskirts import dist
 
 LINES = [-720, -480, -240, 0, 240, 480, 720]
 RING, AVENUE, STREET = 26, 26, 20          # road half widths
@@ -12,10 +14,12 @@ STREETS_Z = ["North Parade", "Orchard Street", "Market Street", "High Street", "
 PLAN = ["RrPPrR",
         "RHhOHr",
         "rHOOhR",
-        "RhDGHr",
-        "PrHRWw",
-        "rRhWWW"]
+        "RhOGHr",
+        "PrHOHr",
+        "rRhRPP"]
 REMOVED = [("v", 3, 0), ("v", 5, 5), ("h", 1, 4)]   # road segments swallowed by merged blocks
+GATES = {(0, -1): (-480, 0), (0, 1): (0, 480), (-1, 0): (-480, 0), (1, 0): (0, 480)}    # where roads leave town, per side
+SIGNALS = (-240, 0, 240)                            # crossings with traffic lights: these lines, both ways
 
 
 # repaints so that neighbours never match: (wall, upper wall, roof, door) per kind of house
@@ -40,43 +44,6 @@ SHOP_PAINT = {
 
 def half(i):
     return RING if i in (0, 6) else AVENUE if i == 3 else STREET
-
-
-def backdrop(a, fx):
-    """Scenery beyond the reach of any car: islands, a far shore with a city, boats. All soft, all cheap."""
-    def island(x, z, s, trees=0):
-        a.ell(x, -4, z, s * 1.5, 9, s * 1.1, "sand", "Sand", shadow=False)
-        a.ell(x, -6, z, s * 1.25, s * 0.34, s * 0.9, "hillnear", "Grass", shadow=False)
-        a.ell(x + s * 0.24, -6, z + s * 0.06, s * 0.7, s * 0.56, s * 0.6, "leaf", "Grass", shadow=False)
-        a.ell(x - s * 0.28, -6, z - s * 0.05, s * 0.62, s * 0.42, s * 0.55, "lawn", "Grass", shadow=False)
-    for x, z, s in ((-1500, -1300, 420), (1150, -1500, 460), (1640, 160, 420), (1400, 1350, 400), (-1650, 420, 440), (-700, 1620, 400)):
-        island(x, z, s)
-    for k in range(22):                                          # two hazy ranges all the way round
-        an, near = k * math.pi / 11 + fx.uniform(-0.08, 0.08), k % 2
-        d = 2350 if near else 2900
-        w = fx.uniform(850, 1250)
-        a.ell(math.sin(an) * d, -20, math.cos(an) * d, w, fx.uniform(230, 340) if near else fx.uniform(420, 620), w * 0.8, "hillmid" if near else "hillfar", shadow=False)
-    for k in range(16):                                          # the big city across the water
-        x, h = -520 + k * 66 + fx.uniform(-14, 14), fx.uniform(90, 200) + 130 * math.exp(-((k - 8) / 3.0) ** 2)
-        w = fx.uniform(34, 56)
-        if k % 4 == 1:
-            a.cyl(x, -5, -2050, w, h, "skyline", shadow=False, collide=False)
-        else:
-            a.box(x, -5, -2050 + fx.uniform(-40, 40), w, h, w, "skyline", shadow=False, collide=False)
-            if k % 4 == 2:
-                a.box(x, h - 5, -2050, w * 0.6, h * 0.16, w * 0.6, "skyline", shadow=False, collide=False)
-    a.ell(0, -6, -2050, 1500, 26, 300, "hillmid", shadow=False)
-    # lighthouse on its own rock
-    x, z = 1180, -620
-    a.ell(x, -4, z, 90, 26, 70, "stonedark", "Slate", shadow=False)
-    for k in range(4):
-        a.cyl(x, 8 + k * 14, z, 17 - k * 2, 14, "white" if k % 2 == 0 else "red", shadow=False, collide=False)
-    a.cyl(x, 64, z, 14, 1.6, "charcoal", shadow=False, collide=False); a.cyl(x, 65, z, 8, 6, "warm", "Neon", glow=True, collide=False); a.ell(x, 71, z, 10, 9, 10, "red", shadow=False)
-    for x, z, ry, c in ((-1080, -300, 20, "coral"), (-1180, 250, -40, "petalyellow"), (420, 1120, 70, "sky"), (-240, -1130, 200, "white"), (1090, 420, 110, "coral"), (640, -1180, 10, "petalyellow")):
-        b = Asset("boat")                                        # sailing boats
-        b.ell(0, 0, 0, 9, 7, 28, "white", shadow=False); b.cyl(0, 2, 0, 0.7, 34, "wood", shadow=False, collide=False)
-        b.wedge(0, 6, -5.2, 0.5, 27, 9.5, c, "Fabric", shadow=False, collide=False); b.wedge(0, 6, 6.6, 0.5, 23, 12, "white", "Fabric", ry=180, shadow=False, collide=False)
-        a.add(b, x, -3, z, ry)
 
 
 def build(lib, vehicles):
@@ -112,34 +79,6 @@ def build(lib, vehicles):
     def local(cx, cz, ry, dx, dz):
         s = {0: 1, 180: -1}[ry]
         return cx + dx * s, cz + dz * s
-
-    # ---------------------------------------------------------------- island
-    g.box(0, -12, 0, 1720, 11.6, 1720, "grass", "Grass", name="Grass")
-    lo, hi, edge, foot = -5.0, -0.45, 857, 937                 # beach slopes from the grass into the sea
-    mid, run = (edge + foot) / 2, foot - edge
-    for sx, sz, ry in ((0, -1, 0), (0, 1, 180), (-1, 0, 90), (1, 0, -90)):
-        g.wedge(sx * mid, lo, sz * mid, 2 * edge, hi - lo, run, "sand", "Sand", ry=ry, name="Beach")
-        for off, col, w in ((901.5, "foam", 1.6), (909, "foam", 0.8), (935, "shallow", 66)):
-            L, y = 2 * off, -3.0 - (0.4 if w > 9 else 0) - (0 if sz else 0.02)
-            h = 0.45 if w > 9 else 0.09
-            g.box(sx * off, y, sz * off, L if sz else w, h, w if sz else L, col, collide=False, name="Shore")
-    for sx, sz, ry in ((-1, -1, -90), (1, -1, 180), (1, 1, 90), (-1, 1, 0)):
-        g.corner(sx * mid, lo, sz * mid, run, hi - lo, run, "sand", "Sand", ry=ry, name="Beach")
-    for sx, sz in ((0, -1), (0, 1), (-1, 0), (1, 0)):          # dunes and sandbars break up the straight edges
-        for k in range(7):
-            t = -760 + k * 253 + fx.uniform(-70, 70)
-            for off, wide, deep, tall, y, col, mat in ((858, 150, 34, 2.6, -0.9, "lawn", "Grass"), (900, 170, 38, 3.4, -4.0, "wetsand", "Sand"), (962, 210, 60, 1.6, -3.55, "shallow", "SmoothPlastic")):
-                q = t + fx.uniform(-60, 60)
-                w, d = wide * fx.uniform(0.7, 1.2), deep * fx.uniform(0.7, 1.2)
-                g.ell(sx * off if sx else q, y, sz * off if sz else q, w if sz else d, tall, d if sz else w, col, mat, name="Shore", shadow=False)
-        g.box(sx * 827, -0.5, sz * 827, 1662 if sz else 8, 0.25, 8 if sz else 1646, "woodlight", "WoodPlanks", name="Path")      # promenade
-    for ix in (-3, -1, 1, 3):
-        for iz in (-3, -1, 1, 3):
-            t = g if abs(ix) == abs(iz) == 1 else far
-            t.box(ix * 1000, -7, iz * 1000, 2000, 4, 2000, "sea", "SmoothPlastic", collide=False, shadow=False, name="Sea")
-    for sx, sz, w, d in ((0, -1, 1680, 4), (0, 1, 1680, 4), (-1, 0, 4, 1680), (1, 0, 4, 1680)):
-        g.box(sx * 840, -4, sz * 840, w, 90, d, "white", transp=1, name="Boundary")
-    backdrop(far, fx)
 
     # ----------------------------------------------------------------- roads
     TOP = 0.0
@@ -181,13 +120,23 @@ def build(lib, vehicles):
                 g.cyl(lane if kind == "v" else at, TOP, at if kind == "v" else lane, 3, 0.045, "grate", "DiamondPlate", collide=False, name="Detail")
         for j, q in enumerate(LINES):
             g.box(p, TOP - 0.5, q, half(i) * 2, 0.5, half(j) * 2, "tarmac", "Asphalt", name="Road")
-    # continuous outer kerb + pavement around the ring road
+    # outer kerb + pavement around the ring road, open where the main roads leave town
     o = 720 + RING
-    for sx, sz in ((0, -1), (0, 1), (-1, 0), (1, 0)):
-        L = 2 * o + 12
-        w, d = (L, 6) if sz else (6, 2 * o)
-        g.box(sx * (o + 3), -0.4, sz * (o + 3), w, SLAB + 0.4, d, "pavement", "Pavement", name="Pavement")
-        g.box(sx * (o + 0.35), -0.4, sz * (o + 0.35), 2 * o if sz else 0.8, SLAB + 0.45, 0.8 if sz else 2 * o, "kerb", "Concrete", name="Kerb")
+    for (sx, sz), gates in GATES.items():
+        ends = [-o - (6 if sz else 0)] + [v for q in gates for v in (q - 34, q + 34)] + [o + (6 if sz else 0)]
+        for p, q in zip(ends[::2], ends[1::2]):
+            m, L = (p + q) / 2, q - p
+            if sz:
+                g.box(m, -0.4, sz * (o + 3), L, SLAB + 0.4, 6, "pavement", "Pavement", name="Pavement"); g.box(m, -0.4, sz * (o + 0.35), L, SLAB + 0.45, 0.8, "kerb", "Concrete", name="Kerb")
+            else:
+                g.box(sx * (o + 3), -0.4, m, 6, SLAB + 0.4, L, "pavement", "Pavement", name="Pavement"); g.box(sx * (o + 0.35), -0.4, m, 0.8, SLAB + 0.45, L, "kerb", "Concrete", name="Kerb")
+    # traffic lights on mast arms, one facing each way in
+    for x in SIGNALS:
+        for z in SIGNALS:
+            hx, hz = half(LINES.index(x)), half(LINES.index(z))
+            for dx, dz, ry in ((0, 1, 0), (1, 0, 90), (0, -1, 180), (-1, 0, 270)):
+                mine, other = (hx, hz) if dz else (hz, hx)
+                put("Signal", x + dx * (other + 4) + dz * (mine + 4), z + dz * (other + 4) - dx * (mine + 4), ry)
 
     # ---------------------------------------------------------------- blocks
     done = set()
@@ -212,13 +161,11 @@ def build(lib, vehicles):
              ("ShopFlorist", "THREADS", "Threads Clothing"), ("ShopElectronics", "FIX IT", "Fix It Tools")]
     offs = [("OfficeTower", "SKYLINE TOWER", "Skyline Tower"), ("OfficeCobalt", "COBALT WORKS", "Cobalt Works"),
             ("OfficeBlock", "MERIDIAN HOUSE", "Meridian House"), ("OfficeCobalt", "QUAYSIDE ONE", "Quayside One"),
-            ("OfficeTower", "ZENITH PLAZA", "Zenith Plaza"), ("OfficeBlock", "TOWN HALL", "Town Hall")]
-    whs = [("WarehouseBlue", "NORTHGATE", "Northgate Logistics"), ("WarehouseGrey", "UNIT 7", "Unit 7 Distribution"),
-           ("WarehouseSand", "HARBOURSIDE", "Harbourside Storage"), ("WarehouseBlue", "COLDCHAIN", "ColdChain Depot"),
-           ("WarehouseGrey", "BIG CRATE", "Big Crate Supplies"), ("WarehouseSand", "TIMBERLINE", "Timberline Yard"),
-           ("WarehouseBlue", "SWIFTSTORE", "SwiftStore")]
+            ("OfficeTower", "ZENITH PLAZA", "Zenith Plaza"), ("OfficeBlock", "TOWN HALL", "Town Hall"),
+            ("OfficeCobalt", "THE EXCHANGE", "The Exchange"), ("OfficeTower", "RUSH TOWER", "Rush Tower"),
+            ("OfficeBlock", "CITY LIBRARY", "City Library"), ("OfficeCobalt", "ORBIT HOUSE", "Orbit House")]
     trees = ["TreeOak", "TreeBirch", "TreeOak", "TreeBlossom", "TreePine"]
-    it = {k: iter(v) for k, v in dict(food=food, shops=shops, offs=offs, whs=whs).items()}
+    it = {k: iter(v) for k, v in dict(food=food, shops=shops, offs=offs).items()}
     counters = {}
     alternating = [0]
 
@@ -255,7 +202,7 @@ def build(lib, vehicles):
             cx, cz, W, D = (x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0
             kind = letter.upper()
             inner = {"R": ("grass", "Grass"), "P": ("grass", "Grass"), "H": ("flag", "Pavement"), "O": ("stone", "Pavement"),
-                     "W": ("9A9B99", "Concrete"), "D": ("stone", "Pavement"), "G": ("7C8086", "Asphalt")}[kind]
+                     "G": ("7C8086", "Asphalt")}[kind]
             # four pavement strips, a kerb lip and the block surface
             # (corners are rounded: tarmac shows where the square corner used to be)
             g.box(cx, TOP - 0.55, cz, W, 0.55, D, "tarmac", "Asphalt", name="Road")
@@ -392,7 +339,7 @@ def build(lib, vehicles):
                         g.box(cx, SLAB - 0.05, fz + side * 42, iw - 16, 0.16, 70, "grass", "Grass", name="Lawn")
                         put("Fountain", cx - 38, fz + side * 40)
                     else:
-                        put(v[0], cx - 38, fz + side * 38, ry, sign=v[1], paint=dict(accent=("teal", "blue", "terracotta", "B5764F", "purple", "roofteal")[nth("Office")]))
+                        put(v[0], cx - 38, fz + side * 38, ry, sign=v[1], paint=dict(accent=("teal", "blue", "terracotta", "B5764F", "purple", "roofteal")[nth("Office") % 6]))
                         location(v[2], "Office", cx - 38, side, line)
                     px = cx + 42
                     if side > 0:
@@ -404,34 +351,6 @@ def build(lib, vehicles):
                         put("TreeBlossom" if side > 0 else "TreeOak", px + dx, fz + side * dz)
                     for dx in (-16, 16):
                         put("Bench", px + dx, fz + side * 34, 90 if dx < 0 else -90)
-            elif kind == "W":
-                n = max(1, round(iw / 190))
-                deep = (z1 - z0) > 300
-                for ry, fz, line, side in rows:
-                    for k in range(n):
-                        px = ix0 + (k + 0.5) * iw / n
-                        v = next(it["whs"], None) if (k + (side < 0) + r) % 2 == 0 or deep or n > 1 else None
-                        if v:
-                            put(v[0], px - 24, fz + side * 48, ry, sign=v[1])
-                            location(v[2], "Warehouse", px - 24, side, line)
-                            put("ContainerRed", px + 44, fz + side * 52); put("ContainerTeal", px + 56, fz + side * 52)
-                            put("ContainerBlue", px + 50, fz + side * 52, 0, SLAB + 9.4)
-                            put("Pallet", px + 30, fz + side * 34, rnd.randrange(0, 90)); put("Pallet", px + 34, fz + side * 60, 20)
-                            put("ParkedVan", px + 44, fz + side * 22, ry)
-                        else:
-                            for q, cn in enumerate(("ContainerBlue", "ContainerRed", "ContainerTeal", "ContainerRed", "ContainerBlue")):
-                                put(cn, px - 50 + q * 22, fz + side * 40, 0)
-                                if q % 2:
-                                    put("ContainerTeal", px - 50 + q * 22, fz + side * 40, 0, SLAB + 9.4)
-                            for q in range(5):
-                                put("Pallet", px - 48 + q * 20, fz + side * 66, rnd.randrange(0, 90))
-                        g.box(px, SLAB - 0.05, fz + side * 11, min(iw, iw / n) - 6, 0.1, 18, "tarmacworn", "Asphalt", name="CarPark")
-                        for q in range(5):                      # painted keep-clear hatching and bay lines
-                            g.box(px - 62 + q * 6, SLAB, fz + side * 11, 0.7, 0.09, 13, "yellow", ry=35, collide=False, name="Marking")
-                        for q in range(4):
-                            g.box(px - 24 + q * 14, SLAB, fz + side * 11, 0.5, 0.09, 15, "marking", collide=False, name="Marking")
-                        for q in (-70, -64):
-                            put("TrafficCone", px + q, fz + side * 8)
             elif kind == "P":
                 for s in (-1, 1):
                     g.box(cx, SLAB - 0.05, cz + s * D * 0.22, iw, 0.12, 9, "flag", "Pavement", name="Path")
@@ -468,21 +387,6 @@ def build(lib, vehicles):
                 for s in (-1, 1):
                     for k in (-1, 1):
                         put("Bench", cx + k * iw * 0.12, cz + s * D * 0.22 + s * 7, 0 if s > 0 else 180)
-            elif kind == "D":
-                put("Dealership", cx, iz1 - 44, 180, sign="RUSH MOTORS")
-                for s in (-1, 1):
-                    lay(cx, iz0 + 24 + s * 17, iw - 8, 1.4, "stonedark", "Pavement", 0.04)
-                    put("Planter", cx + s * 50, iz1 - 9, 90); put("FlowerBed", cx + s * 74, iz1 - 30, 40)
-                g.box(cx, SLAB - 0.05, iz1 - 8.5, 90, 0.12, 17, "flag", "Pavement", name="Path")
-                spawns.append(dict(kind="dealer", x=cx, z=LINES[r2 + 1] - half(r2 + 1) + 9))
-                for k, vid in enumerate(("DeliveryVan", "SportsSedan", "Performance", "Supercar")):
-                    px = ix0 + 22 + k * (iw - 44) / 3
-                    g.cyl(px, SLAB - 0.05, iz0 + 24, 24, 0.7, "white", name="Plinth"); g.cyl(px, SLAB - 0.05, iz0 + 24, 25, 0.5, "accent", "Neon", glow=True, name="Plinth")
-                    placements.append(dict(asset=vid, x=px, y=SLAB + 0.65, z=iz0 + 24, ry=-25, sign=None, display=True))
-                for dx in (-24, 24):
-                    placements.append(dict(asset="Hatchback" if dx < 0 else "Supercar", x=cx + dx, y=SLAB + 1.8, z=iz1 - 36, ry=200, sign=None, display=True))
-                for dx in (-62, 62):
-                    put("TreeOak", cx + dx, iz1 - 16); put("Hedge", cx + dx, iz1 - 3)
             elif kind == "G":
                 put("DispatchHQ", cx, iz1 - 48, 180, sign="DELIVERY RUSH HQ")
                 g.box(cx, SLAB - 0.05, iz1 - 13, iw - 10, 0.13, 25, "tarmac", "Asphalt", name="CarPark")
@@ -502,13 +406,13 @@ def build(lib, vehicles):
             c += 1
 
     # greenery + billboards on the outer verge
-    for s in (-1, 1):
+    for sx, sz in GATES:
         for k in range(30):
-            t = -790 + k * 54.5 + rnd.uniform(-9, 9)
-            put(rnd.choice(["TreePine", "TreePine", "TreeOak", "TreeBirch"]), t, s * rnd.uniform(768, 812), 0, -0.4)
-            put(rnd.choice(["TreePine", "TreePine", "TreeOak", "TreeBirch"]), s * rnd.uniform(768, 812), t, 0, -0.4)
-        for t in (-360, 360):
-            put("Billboard", t, s * 764, 0 if s > 0 else 180, -0.4)
+            t, out = -790 + k * 54.5 + rnd.uniform(-9, 9), rnd.uniform(774, 830)
+            if all(abs(t - q) > 48 for q in GATES[sx, sz]):
+                put(rnd.choice(["TreePine", "TreePine", "TreeOak", "TreeBirch"]), sx * out if sx else t, sz * out if sz else t, 0, -0.4)
+        for t in (-240, 240):
+            put("Billboard", sx * 766 if sx else t, sz * 766 if sz else t, {(0, 1): 0, (0, -1): 180, (1, 0): 90, (-1, 0): 270}[sx, sz], -0.4)
     for i in (1, 2, 4, 5):
         put("SignSpeed30", LINES[i] - half(i) - 3, 700 - 9, 180)
         put("SignStop", LINES[i] + half(i) + 3, -700 + 9, 0)
@@ -519,9 +423,9 @@ def build(lib, vehicles):
     for r in range(7):
         for c in range(7):
             if c < 6 and ("h", r, c) not in removed:
-                edges.append((r * 7 + c + 1, r * 7 + c + 2))
+                edges.append((r * 7 + c + 1, r * 7 + c + 2, half(r)))
             if r < 6 and ("v", c, r) not in removed:
-                edges.append((r * 7 + c + 1, (r + 1) * 7 + c + 1))
+                edges.append((r * 7 + c + 1, (r + 1) * 7 + c + 1, half(c)))
     # houses vastly outnumber businesses: keep a well spread subset as customers
     keep, seen = [], 0
     for l in locations:
@@ -533,7 +437,47 @@ def build(lib, vehicles):
     for l in keep:       # snap onto the edge the stop belongs to
         row = l["line"]
         col = max(i for i in range(7) if LINES[i] <= l["x"])
-        assert (row * 7 + col + 1, row * 7 + col + 2) in edges, l
+        assert (row * 7 + col + 1, row * 7 + col + 2, half(row)) in edges, l
         l["edge"] = [row * 7 + col + 1, row * 7 + col + 2]
-    return dict(backdrop=far, ground=g, placements=placements, locations=keep, spawns=spawns, nodes=nodes, edges=edges,
-                roads=dict(lines=LINES, half=[half(i) for i in range(7)], removed=REMOVED))
+
+    region = outskirts.Region(g, far, put, nodes, edges, keep, HOUSE_PAINT)
+    outskirts.build(region)
+    signals = [region.index[(x, z)] for x in SIGNALS for z in SIGNALS]
+    return dict(backdrop=far, ground=g, placements=placements, locations=keep, spawns=spawns, nodes=nodes, edges=edges, signals=signals,
+                loops=traffic(region), map=outskirts.map_data(region))
+
+
+def traffic(region):
+    """Circular routes for the ambient traffic: a few places to pass, joined up along the shortest roads."""
+    links = {}
+    for a, b, _ in region.edges:
+        d = dist(region.at(a), region.at(b))
+        links.setdefault(a, []).append((b, d)); links.setdefault(b, []).append((a, d))
+
+    def path(a, b):
+        cost, came, todo = {a: 0}, {}, {a}
+        while todo:
+            n = min(todo, key=cost.get); todo.discard(n)
+            if n == b:
+                break
+            for m, d in links[n]:
+                if cost[n] + d < cost.get(m, 1e9) - 1e-6:
+                    cost[m], came[m] = cost[n] + d, n; todo.add(m)
+        out = [b]
+        while out[-1] != a:
+            out.append(came[out[-1]])
+        return out[::-1]
+
+    def loop(*places):
+        ids = [region.index[p] for p in places]
+        out = []
+        for a, b in zip(ids, ids[1:] + ids[:1]):
+            out += path(a, b)[:-1]
+        return out
+    ring = [region.index[(round(x), round(z))] for x, z in region.motorway]
+    return [ring, ring[::-1],
+            loop((-240, -240), (240, -240), (240, 240), (-240, 240)), loop((480, -480), (0, -480), (-480, -480), (-480, 0), (-480, 480), (0, 480), (480, 480), (480, 0)),
+            loop((-720, -720), (0, -720), (720, -720), (720, 0), (720, 720), (0, 720), (-720, 720), (-720, 0)),
+            loop((0, 0), (0, 480), (-720, 480), (-720, 0)), loop((720, 0), (0, 0), (0, -480), (240, -480), (240, -720), (720, -720)),
+            loop((1060, -480), (1500, -480), (1500, 0), (1060, 0)), loop((1500, -900), (1900, -900), (1900, -480), (1900, 0), (1900, 480), (1500, 480), (1500, 0), (1500, -480)),
+            loop((-1060, 0), (-1500, 0), (-1500, -480), (-1060, -480)), loop((0, 1060), (0, 1400), (480, 1400), (480, 1060))]

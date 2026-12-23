@@ -699,48 +699,7 @@ def warehouses():
 
 
 def specials():
-    # showroom: sweeping white roof on slim columns, curved glass ends, open centre
-    a = asset("Dealership", "Dealership")
-    w, d, h, r = 92, 54, 18, 9
-    f = -d / 2
-    a.box(0, 0, 0, w + 2, 1, d + 2, "stonedark", "Concrete")
-    a.box(0, 1, 18, w, h, d - 36, "white")
-    for s in (-1, 1):
-        a.box(s * (w / 2 - 1), 1, -4, 2, h, 26, "white")
-        a.cyl(s * (w / 2 - r), 1, f + r + 0.4, 2 * r, h, "pane", "Glass", glass=True, transp=0.5, **D)
-    a.box(0, 1, -9, w - 4, 0.15, 35, "white", "Marble")
-    for s in (-1, 1):
-        a.box(s * 24.5, 1, f + 0.6, 25, h, 0.5, "pane", "Glass", glass=True, transp=0.55)
-        for k in range(4):
-            a.box(s * (12.5 + k * 8.2), 1, f + 0.5, 0.6, h, 0.9, "charcoal", **D if k in (1, 2) else {})
-        for q in (45, 90):
-            an = math.radians(q)
-            a.cyl(s * (w / 2 - r + math.sin(an) * r), 1, f + r + 0.4 - math.cos(an) * r, 0.7, h, "charcoal", **D)
-    a.box(0, 13, f + 0.6, 24, h - 12, 0.5, "pane", "Glass", glass=True, transp=0.55, **D)
-    a.box(0, 12.4, f + 0.5, 25, 0.8, 1.2, "charcoal", **D)
-    a.rbox(0, h + 1, -2, w + 8, 2.4, d + 10, 12, "white")
-    a.rbox(0, h + 0.5, -2, w + 5, 0.5, d + 7, 11, "charcoal", **D)
-    fz = -2 - (d + 10) / 2
-    a.box(0, h + 1.9, fz, w + 8 - 24, 0.7, 0.4, "accent", "Neon", glow=True, **DS)
-    for s in (-1, 1):
-        a.cyl(s * ((w + 8) / 2 - 12), h + 1.9, fz + 12, 24.3, 0.7, "accent", "Neon", glow=True, **DS)
-        a.cyl(s * 34, 0.5, fz + 5, 1.5, h + 0.5, "white", **D)
-        a.cyl(s * 14, 0.5, fz + 5, 1.5, h + 0.5, "white", **D)
-        # turntables for the two cars on show
-        a.cyl(s * 24, 1.0, -8, 23, 0.5, "accent", "Neon", glow=True); a.cyl(s * 24, 1.1, -8, 22, 0.7, "white")
-        a.box(s * (w / 2 + 0.2), h - 4, 5, 0.4, 2, d * 0.7, "accent", **DS)
-        window(a, s * w / 2, 4, 17, 12, 7, side_ry(s), "charcoal", bars=2, sill=False)
-        pot(a, s * 17.5, f - 4.2, 3.4, 2.4, "charcoal", "leaf", "petalwhite")
-    a.rbox(0, h + 3.4, f - 0.6, 62, 1.2, 5, 2.4, "charcoal", corners="front", **D)
-    a.pill(0, h + 4.4, f - 1, 66, 8.2, 1.8, "white", **D); a.pill(0, h + 4.9, f - 1.6, 64, 7.2, 1.8, "accent", **D)
-    a.text(0, h + 5.5, f - 2.39, 55, 6, "RUSH MOTORS", "white", "accent")
-    a.cyl(-3, 1, 5, 4.4, 4, "woodlight", "WoodPlanks"); a.cyl(3, 1, 5, 4.4, 4, "woodlight", "WoodPlanks"); a.box(0, 1, 5, 6, 3.98, 4.4, "woodlight", "WoodPlanks")
-    a.box(0, 5, 5, 6, 0.4, 5, "white", **D); a.cyl(-3, 5, 5, 5, 0.4, "white", **D); a.cyl(3, 5, 5, 5, 0.4, "white", **D)
-    for x in (-24, 0, 24):
-        a.box(x, h - 0.2, -8, 12, 0.3, 1.2, "warm", "Neon", glow=True, **DS)
-    ac_unit(a, -20, h + 3.4, 12); ac_unit(a, 20, h + 3.4, 12)
-
-    a = asset("DispatchHQ", "Dealership")
+    a = asset("DispatchHQ", "Headquarters")
     w, d, h, r = 72, 44, 16, 7
     f = -d / 2
     a.box(0, 0, 0, w + 1.5, 1, d + 1.5, "stonedark", "Concrete")
@@ -941,6 +900,8 @@ def parked(name, color, van=False):
 
 
 def build():
+    import outskirts
+    outskirts.models()
     restaurants(); shops(); houses(); offices(); warehouses(); specials(); props()
     parked("ParkedCoral", "coral"); parked("ParkedNavy", "navy"); parked("ParkedCream", "cream"); parked("ParkedVan", "white", True)
     return LIB

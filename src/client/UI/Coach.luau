@@ -11,7 +11,6 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local CityData = require(Shared.CityData)
 local GoalConfig = require(Shared.GoalConfig)
 local TutorialConfig = require(Shared.TutorialConfig)
 local VehicleStats = require(Shared.VehicleStats)
@@ -22,6 +21,8 @@ local Net = require(script.Parent.Parent.Net)
 local Navigator = require(script.Parent.Parent.World.Navigator)
 local Store = require(script.Parent.Parent.Store)
 local Icons = require(script.Parent.Icons)
+local DailyRewards = require(script.Parent.DailyRewards)
+local Garage = require(script.Parent.Garage)
 local Kit = require(script.Parent.Kit)
 local Phone = require(script.Parent.Phone)
 local C = Kit.Color
@@ -42,8 +43,10 @@ local PLACES: { [string]: { string } } = {
 	Goal = { "Hud", "Goal" },
 	NextJob = { "Hud", "NextJob" },
 	Reset = { "Controls", "Reset" },
-	Upgrade = { "Phone", "UpgradeEngine" },
-	Claim = { "Phone", "ClaimDaily" },
+	Upgrade = { "Garage", "HomePerformance" },
+	Cars = { "Garage", "HomeCars" },
+	Buy = { "Garage", "Main" },
+	Claim = { "DailyRewards", "ClaimDaily" },
 	gas = { "Controls", "gas" },
 	left = { "Controls", "left" },
 	right = { "Controls", "right" },
@@ -99,19 +102,14 @@ local function cheapestUpgrade(car: string): number
 	return VehicleStats.upgradeCost(car, 1)
 end
 
-local function atShowroom(): boolean
-	local at, door = Navigator.position(), CityData.Points.dealer
-	return at ~= nil and (Vector2.new(at.X, at.Z) - Vector2.new(door.x, door.z)).Magnitude < 95
-end
-
 local still = 0
 local function look(): TutorialConfig.State?
 	local p = Store.get("Profile")
-	-- the showroom explains itself
-	if not p or Store.get("Cutscene") or (Kit.panelOpen() and not Phone.isOpen()) then
+	local garage, rewards = Garage.page(), DailyRewards.isOpen()
+	if not p or Store.get("Cutscene") or (Kit.panelOpen() and not Phone.isOpen() and not garage and not rewards) then
 		return nil
 	end
-	local d, raid, offers, rewards = Store.get("Delivery"), Store.get("Raid"), Store.get("Offers"), Store.get("Rewards")
+	local d, raid, offers, gifts = Store.get("Delivery"), Store.get("Raid"), Store.get("Offers"), Store.get("Rewards")
 	local ride, at = DriveController.ride, Navigator.position()
 	local car = if ride then nil else ownCar()
 	local gap = if car and at then (car:GetPivot().Position - at).Magnitude else math.huge
@@ -126,7 +124,6 @@ local function look(): TutorialConfig.State?
 	return {
 		driving = ride ~= nil,
 		nearCar = gap < 14,
-		shopping = atShowroom(),
 		deliveries = p.deliveries,
 		stage = if d then d.stage else nil,
 		loading = d and d.loading or false,
@@ -135,12 +132,11 @@ local function look(): TutorialConfig.State?
 		straight = straightAhead(),
 		stuck = still > STUCK,
 		chased = raid ~= nil and not raid.over and p.raidsEscaped == 0,
-		page = if Phone.isOpen() then Phone.page() else nil,
+		page = if garage then "Garage" elseif rewards then "Rewards" elseif Phone.isOpen() then Phone.page() else nil,
 		hasOffer = offers ~= nil and #offers.jobs > 0,
 		canUpgrade = not upgraded and p.cash >= cheapestUpgrade(p.equipped),
-		canClaim = rewards ~= nil and rewards.dailyClaimable and not p.dailyClaimed,
+		canClaim = gifts ~= nil and gifts.dailyClaimable and not p.dailyClaimed,
 		canBuyCar = (p.boughtCars or 1) <= 1 and nextCar ~= nil and p.cash >= nextCar.price,
-		guiding = Navigator.guiding(),
 		learned = learned,
 	}
 end

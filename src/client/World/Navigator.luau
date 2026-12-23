@@ -6,7 +6,6 @@ local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local CityData = require(Shared.CityData)
 local DeliveryConfig = require(Shared.DeliveryConfig)
 local Format = require(Shared.Format)
 local RoadNetwork = require(Shared.RoadNetwork)
@@ -78,14 +77,9 @@ local function build()
 	folder.Parent = Workspace
 end
 
--- Temporary destination such as the dealership; nil returns to the delivery
+-- Temporary destination such as the race track; nil returns to the delivery
 function Navigator.setOverride(target: Target?)
 	override = target
-end
-
-function Navigator.toDealership()
-	local d = CityData.Points.dealer
-	override = { x = d.x, z = d.z, name = "Rush Motors", color = Color3.fromRGB(247, 201, 72), radius = 20 }
 end
 
 -- Following the arrows somewhere other than a delivery

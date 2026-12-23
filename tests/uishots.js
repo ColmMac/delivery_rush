@@ -42,7 +42,7 @@ function node(n, inList) {
   const b = await chromium.launch(), only = process.argv.slice(2);
   const font = w => `@font-face{font-family:M;font-weight:${w};src:url(data:font/woff2;base64,${fs.readFileSync(path.join(process.env.FONT_DIR, `montserrat-latin-${w}-normal.woff2`)).toString('base64')})}`;
   const fonts = process.env.FONT_DIR ? [500, 700, 900].map(font).join('') : '';
-  const back = path.join(__dirname, '../assets/previews/city_dealer.jpg');
+  const back = path.join(__dirname, '../assets/previews/city_town.jpg');
   const bg = fs.existsSync(back) ? `url(data:image/jpeg;base64,${fs.readFileSync(back).toString('base64')}) center/cover` : '#7aa';
   await Promise.all(fs.readdirSync(dir).filter(f => f.endsWith('.json') && (!only.length || only.some(o => f.startsWith(o)))).map(async f => {
     const d = JSON.parse(fs.readFileSync(path.join(dir, f)));

@@ -9,6 +9,7 @@ local VehicleGeometry = require(ReplicatedStorage:WaitForChild("Shared").Vehicle
 
 local DriveController = require(script.Parent.Parent.Drive.DriveController)
 local Input = require(script.Parent.Parent.Drive.Input)
+local Store = require(script.Parent.Parent.Store)
 local Net = require(script.Parent.Parent.Net)
 local Kit = require(script.Parent.Kit)
 local Toasts = require(script.Parent.Toasts)
@@ -162,7 +163,7 @@ function Controls.start()
 		end
 	end)
 	UserInputService.InputBegan:Connect(function(input, processed)
-		if processed or not DriveController.ride then
+		if processed or not DriveController.ride or Store.get("GarageOpen") then
 			return
 		end
 		if input.KeyCode == Enum.KeyCode.F or input.KeyCode == Enum.KeyCode.ButtonB then

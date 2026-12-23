@@ -5,6 +5,9 @@
 
 	The wheels also look a little way ahead. Kerbs are taller than the ground clearance of the low cars,
 	so without that the bumper would hit them like a wall; instead the suspension starts to climb early.
+
+	Walls are forgiving. A car about to brush one is eased off it, and one that does touch keeps its speed
+	along the wall instead of stopping dead. Only a head-on hit is a real crash.
 ]]
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -29,6 +32,9 @@ local MINI_MIN, MINI_FULL = 0.5, 2.5 -- seconds of drifting for the smallest and
 
 local LOOKAHEAD = 0.085 -- seconds
 local STEP_MIN, STEP_MAX = 0.08, 1.05 -- rises the wheels climb by themselves; anything taller is a wall
+local GLANCE = 0.68 -- how square-on a wall may be (cosine) and still count as a brush, about 43 degrees
+local GLANCE_LOOK, GLANCE_PUSH = 0.42, 150 -- seconds ahead that walls are looked for, strongest sideways help
+local GLANCE_KEEP = 0.93 -- share of the speed along a wall that survives touching it
 local HOLD_TIME = 4 -- longest wait for missing ground to stream in
 
 local player = Players.LocalPlayer
@@ -319,6 +325,70 @@ local function boost(ride: Ride, input: Input.Reading, dt: number)
 	live.accel = stats.accel * math.max(1 + (NITRO_ACCEL - 1) * ride.boost, 1 + (MINI_ACCEL - 1) * ride.mini)
 end
 
+-- How far the car's box reaches in a flat direction from its centre
+local function reachOf(ride: Ride, cf: CFrame, way: Vector3): number
+	local s = ride.chassis.Size
+	return math.abs(cf.LookVector:Dot(way)) * s.Z / 2 + math.abs(cf.RightVector:Dot(way)) * s.X / 2
+end
+
+-- A push (acceleration) and a turn that steer clear of a wall the car would only brush. Zero for head-on hits,
+-- at low speed, and whenever there is room.
+local function avoid(ride: Ride, cf: CFrame, travel: Vector3): (Vector3, number)
+	local speed = travel.Magnitude
+	if speed < 26 then
+		return Vector3.zero, 0
+	end
+	local way = travel / speed
+	local from = cf.Position + Vector3.new(0, 0.6, 0)
+	local side = Vector3.new(-way.Z, 0, way.X) * (ride.chassis.Size.X / 2 + 0.6)
+	local length = ride.chassis.Size.Z / 2 + speed * GLANCE_LOOK
+	local push, turning = Vector3.zero, 0
+	for _, offset in { Vector3.zero, side, -side } do
+		local hit = Workspace:Raycast(from + offset, way * length, ride.params)
+		if hit and math.abs(hit.Normal.Y) < 0.4 then
+			local normal = Vector3.new(hit.Normal.X, 0, hit.Normal.Z).Unit
+			local facing = -way:Dot(normal)
+			if facing > 0.02 and facing < GLANCE then
+				local closing = speed * facing
+				local gap = math.max((from - hit.Position):Dot(normal) - reachOf(ride, cf, normal), 1.2)
+				local need = math.min(closing * closing / (2 * gap), GLANCE_PUSH)
+				if need > 18 and need > push.Magnitude then
+					push = normal * need
+					turning = math.sign(way:Cross(normal).Y) * need / GLANCE_PUSH
+				end
+			end
+		end
+	end
+	return push, turning
+end
+
+-- After touching a wall at an angle: carry on along it, nose first, with most of the speed
+local function deflect(ride: Ride, before: Vector3, after: Vector3): Vector3
+	local jolt = Vector3.new(after.X - before.X, 0, after.Z - before.Z)
+	local flat = Vector3.new(before.X, 0, before.Z)
+	if jolt.Magnitude < 5 or flat.Magnitude < 20 then
+		return after
+	end
+	local normal = jolt.Unit
+	local along = flat - normal * flat:Dot(normal)
+	if flat:Dot(normal) > 0 or along.Magnitude < flat.Magnitude * (1 - GLANCE ^ 2) ^ 0.5 then
+		return after -- pushed from behind, or square into it
+	end
+	local chassis = ride.chassis
+	local nose = chassis.CFrame.LookVector
+	local bend = nose:Cross(along.Unit).Y
+	chassis.AssemblyAngularVelocity = Vector3.new(0, math.clamp(bend * 5, -2.5, 2.5), 0)
+	local kept = along.Unit * math.max(along.Magnitude * GLANCE_KEEP, Vector3.new(after.X, 0, after.Z):Dot(along.Unit))
+	local out = kept + normal * 4 + Vector3.new(0, math.min(after.Y, 6), 0)
+	chassis.AssemblyLinearVelocity = out
+	return out
+end
+
+-- With the garage open nobody is at the wheel: roll to a stop and stay there
+local function parked(speed: number): Input.Reading
+	return { throttle = math.clamp(-speed / 6, -1, 1), steer = 0, handbrake = false, nitro = false, analog = false }
+end
+
 local mounts: { Vector3 } = {}
 local function simulate(ride: Ride, dt: number)
 	local chassis = ride.chassis
@@ -330,7 +400,7 @@ local function simulate(ride: Ride, dt: number)
 		return
 	end
 	dt = math.clamp(dt, 1 / 240, 1 / 20)
-	local input = Input.read()
+	local input = if Store.get("GarageOpen") then parked(DriveController.telemetry.forwardSpeed) else Input.read()
 	local cf = chassis.CFrame
 	local com = chassis.AssemblyCenterOfMass
 	local velocity = chassis.AssemblyLinearVelocity
@@ -344,6 +414,7 @@ local function simulate(ride: Ride, dt: number)
 		local jolt = (velocity - expected).Magnitude
 		if jolt > 9 then
 			DriveController.impact = math.max(DriveController.impact, math.clamp((jolt - 5) / 60, 0, 1))
+			velocity = deflect(ride, expected, velocity)
 		end
 	end
 
@@ -385,6 +456,11 @@ local function simulate(ride: Ride, dt: number)
 		mass = mass,
 		inertia = Vector3.new(s.Y ^ 2 + s.Z ^ 2, s.X ^ 2 + s.Z ^ 2, s.X ^ 2 + s.Y ^ 2) * (mass / 12),
 	}, input, contacts, ride.state, dt)
+	if telemetry.grounded >= 2 then
+		local push, turning = avoid(ride, cf, travel)
+		force += push * mass
+		torque += Vector3.new(0, turning * 16 * (s.X ^ 2 + s.Z ^ 2) * (mass / 12), 0)
+	end
 	ride.drive.Force = force
 	ride.turn.Torque = torque
 	ride.expected = velocity + (force / mass - Vector3.new(0, Workspace.Gravity, 0)) * dt

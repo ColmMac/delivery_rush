@@ -123,9 +123,14 @@ local function announce(player: Player, kind: string)
 	end
 end
 
--- Next calendar slot (1-7) and whether it can be claimed now
+-- Next calendar slot and whether it can be claimed now
 local function dailyState(data: DataService.SaveData): (number, boolean)
 	return data.daily.index % #RewardConfig.Daily + 1, QuestService.today() > data.daily.day
+end
+
+-- A car reward someone already has turns into extra cash
+local function dailyCash(data: DataService.SaveData, reward: RewardConfig.Reward): number
+	return (reward.cash or 0) + (if reward.car and data.owned[reward.car] then reward.orCash or 0 else 0)
 end
 
 function QuestService.push(player: Player)
@@ -137,7 +142,15 @@ function QuestService.push(player: Player)
 	local slot, claimable = dailyState(data)
 	local daily, playtime, quests = {}, {}, {}
 	for i, reward in RewardConfig.Daily do
-		daily[i] = { cash = EconomyService.scale(player, reward.cash), boost = reward.boost or 0, claimed = i < slot }
+		daily[i] = {
+			name = reward.name,
+			icon = reward.icon,
+			big = reward.big == true,
+			cash = EconomyService.scale(player, dailyCash(data, reward)),
+			boost = reward.boost or 0,
+			car = if reward.car and not data.owned[reward.car] then reward.car else nil,
+			claimed = i < slot,
+		}
 	end
 	for i, reward in RewardConfig.Playtime do
 		playtime[i] = {
@@ -169,7 +182,7 @@ function QuestService.push(player: Player)
 	local after = RewardConfig.Daily[if claimable then slot % #RewardConfig.Daily + 1 else slot]
 	Network.send(player, "Rewards", {
 		shift = { stamps = data.shift.stamps, today = data.shift.day == QuestService.today(), milestones = milestones },
-		tomorrow = { cash = EconomyService.scale(player, after.cash), boost = after.boost or 0 },
+		tomorrow = { name = after.name, cash = EconomyService.scale(player, dailyCash(data, after)), boost = after.boost or 0 },
 		daily = daily,
 		dailySlot = slot,
 		dailyClaimable = claimable,
@@ -255,7 +268,11 @@ function QuestService.claimDaily(player: Player): (boolean, string?)
 	end
 	data.daily = { day = QuestService.today(), index = slot }
 	local reward = RewardConfig.Daily[slot]
-	grant(player, data, EconomyService.scale(player, reward.cash), reward.boost or 0, 0)
+	local cash = EconomyService.scale(player, dailyCash(data, reward))
+	if reward.car then
+		data.owned[reward.car] = true
+	end
+	grant(player, data, cash, reward.boost or 0, 0)
 	return true
 end
 

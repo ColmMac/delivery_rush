@@ -15,17 +15,13 @@ local MonetizationConfig = require(Shared.MonetizationConfig)
 local RankConfig = require(Shared.RankConfig)
 local RoadNetwork = require(Shared.RoadNetwork)
 local UnlockConfig = require(Shared.UnlockConfig)
-local VehicleConfig = require(Shared.VehicleConfig)
-local VehicleStats = require(Shared.VehicleStats)
 
 local Audio = require(script.Parent.Parent.Audio)
-local Navigator = require(script.Parent.Parent.World.Navigator)
 local Net = require(script.Parent.Parent.Net)
 local Purchases = require(script.Parent.Parent.Purchases)
 local Store = require(script.Parent.Parent.Store)
+local DailyRewards = require(script.Parent.DailyRewards)
 local Kit = require(script.Parent.Kit)
-local Preview = require(script.Parent.Preview)
-local Stylist = require(script.Parent.Stylist)
 local Toasts = require(script.Parent.Toasts)
 local C = Kit.Color
 
@@ -228,168 +224,6 @@ function Pages.Jobs(container: Frame, phone: any)
 			refresh.BackgroundColor3 = if wait > 0 then C.raised else C.blue
 		end
 	end)
-end
-
--- Garage ------------------------------------------------------------------------------------------
-function Pages.Garage(container: Frame, phone: any)
-	local SIDE = 290
-	local list = Kit.scroller({ Parent = container, Size = UDim2.fromScale(1, 1) }, 10)
-	local selected: string? = nil
-	local styling = false
-	local arrived = false
-	-- with a car open, the car and its main button stay in view on the left while the options scroll on the right
-	local pinned = Kit.new("Frame", { Parent = container, Name = "Pinned", BackgroundTransparency = 1, Size = UDim2.new(0, SIDE, 1, 0), Visible = false })
-	local render: () -> ()
-	local function pin(on: boolean)
-		pinned.Visible = on
-		Kit.clear(pinned)
-		list.Position = UDim2.fromOffset(if on then SIDE + 7 else 0, 0)
-		list.Size = UDim2.new(1, if on then -SIDE - 7 else 0, 1, 0)
-	end
-
-	local function detail(p: any, id: string)
-		local stats = VehicleConfig.ById[id]
-		pin(true)
-		local f = card(pinned, SIDE, 218, 1, C.blue)
-		f.Position = UDim2.fromOffset(3, 3)
-		f.Size = UDim2.fromOffset(SIDE - 3, 215)
-		local preview = Preview.create(f, id, Stylist.draft(id, p.styles[id]), { Position = UDim2.fromOffset(4, 26), Size = UDim2.new(1, -8, 1, -62) })
-		text(f, stats.name, 0, 184, SIDE - 3, 22, { TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 3 })
-		Kit.button({
-			Parent = f,
-			Text = "< All cars",
-			Position = UDim2.fromOffset(8, 8),
-			Size = UDim2.fromOffset(104, 34),
-			BackgroundColor3 = C.orange,
-			TextSize = 16,
-			ZIndex = 3,
-		}, function()
-			selected = nil
-			list.CanvasPosition = Vector2.zero
-			render()
-		end)
-		for i, name in { "Upgrades", "Style" } do
-			local active = styling == (i == 2)
-			Kit.button({
-				Parent = pinned,
-				Icon = if i == 1 then "wrench" else "spray",
-				Text = name,
-				TextSize = 18,
-				Position = UDim2.fromOffset(3 + (i - 1) * 146, 230),
-				Size = UDim2.fromOffset(141, 44),
-				BackgroundColor3 = if active then C.amber else C.raised,
-			}, function()
-				styling = name == "Style"
-				list.CanvasPosition = Vector2.zero
-				render()
-			end)
-		end
-		if styling then
-			local buy =
-				Kit.new("Frame", { Parent = pinned, BackgroundTransparency = 1, Position = UDim2.fromOffset(3, 288), Size = UDim2.fromOffset(SIDE - 3, 52) })
-			Stylist.render(list, buy, preview, p, id, render)
-			return
-		end
-		Kit.tag(
-			text(pinned, `{Format.money(p.cash)} to spend`, 3, 288, SIDE - 3, 20, { TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = C.cash }),
-			"cash",
-			34
-		)
-		text(pinned, stats.tagline, 3, 318, SIDE - 3, 15, { TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = C.muted })
-		for i, part in VehicleStats.UpgradeOrder do
-			local info = VehicleStats.Upgrades[part]
-			local level = p.upgrades[id] and p.upgrades[id][part] or 0
-			local u = card(list, Stylist.Width, 78, 3 + i)
-			tile(u, info.icon, C.bg, 9, 9, 42)
-			text(u, info.name, 61, 6, 130, 18)
-			text(u, info.text, 61, 28, 136, 13, { TextColor3 = C.muted })
-			for k = 1, VehicleStats.MaxUpgrade do
-				Kit.new("Frame", {
-					Parent = u,
-					Position = UDim2.fromOffset(12 + (k - 1) * 37, 59),
-					Size = UDim2.fromOffset(32, 10),
-					BackgroundColor3 = if k <= level then C.accent else C.line,
-				}, { Kit.corner(5), Kit.stroke(C.ink, 2) })
-			end
-			local maxed = level >= VehicleStats.MaxUpgrade
-			local cost = if maxed then 0 else VehicleStats.upgradeCost(id, level + 1)
-			Kit.button({
-				Name = `Upgrade{part}`,
-				Parent = u,
-				Text = if maxed then "MAX" else Format.money(cost),
-				Position = UDim2.fromOffset(Stylist.Width - 98, 16),
-				Size = UDim2.fromOffset(88, 44),
-				TextSize = 18,
-				BackgroundColor3 = if maxed then C.amber elseif p.cash >= cost then C.accent else C.raised,
-			}, function()
-				if not maxed and act("BuyUpgrade", id, part) then
-					Audio.play("Purchase")
-				end
-			end)
-		end
-	end
-
-	render = function()
-		local p = Store.get("Profile")
-		if not p or Stylist.busy() then
-			return
-		end
-		if not arrived then
-			arrived = true
-			-- with only one car there is nothing to choose between
-			selected = if (p.boughtCars or 1) <= 1 then p.equipped else nil
-		end
-		local scrollTo = list.CanvasPosition
-		Kit.clear(list)
-		if selected and p.owned[selected] then
-			detail(p, selected)
-			list.CanvasPosition = scrollTo
-			return
-		end
-		pin(false)
-		local cell = pairsOf(list, 118, 1)
-		for _, stats in VehicleConfig.List do
-			if p.owned[stats.id] then
-				local driving = p.equipped == stats.id
-				local f = cell(if driving then C.accentDark else nil)
-				Preview.create(f, stats.id, p.styles[stats.id], { Position = UDim2.fromOffset(4, 10), Size = UDim2.fromOffset(134, 98) })
-				text(f, stats.name, 138, 8, 146, 18)
-				text(f, if driving then "In use" else stats.tagline, 138, 32, 146, 14, { TextColor3 = if driving then C.cash else C.muted })
-				Kit.button({ Parent = f, Text = "Drive", Position = UDim2.fromOffset(138, 62), Size = UDim2.fromOffset(70, 42), TextSize = 18 }, function()
-					if act("SpawnVehicle", stats.id) then
-						phone.close()
-					end
-				end)
-				Kit.button({
-					Parent = f,
-					Text = "Tune",
-					Position = UDim2.fromOffset(214, 62),
-					Size = UDim2.fromOffset(68, 42),
-					TextSize = 18,
-					BackgroundColor3 = C.orange,
-				}, function()
-					selected, styling = stats.id, false
-					list.CanvasPosition = Vector2.zero
-					render()
-				end)
-			end
-		end
-		local go = cell(C.purple)
-		text(go, "Want something faster?", 0, 14, HALF, 19, { TextXAlignment = Enum.TextXAlignment.Center })
-		Kit.button({
-			Parent = go,
-			Icon = "flag",
-			Text = "Guide me to Rush Motors",
-			Position = UDim2.fromOffset(14, 52),
-			Size = UDim2.fromOffset(HALF - 28, 50),
-			BackgroundColor3 = C.amber,
-			TextSize = 18,
-		}, function()
-			Navigator.toDealership()
-			phone.close()
-		end)
-	end
-	live(container, { "Profile" }, render)
 end
 
 -- Depot -------------------------------------------------------------------------------------------
@@ -742,41 +576,30 @@ function Pages.Rewards(container: Frame)
 		end
 		local scrollTo = list.CanvasPosition
 		Kit.clear(list)
-		header(list, "Daily reward", 1)
-		local d = card(list, WIDTH, 160, 2)
+		-- the calendar has a screen of its own; this is the way in
 		local center = { TextXAlignment = Enum.TextXAlignment.Center }
-		for i, reward in r.daily do
-			local today = i == r.dailySlot
-			local ready = today and r.dailyClaimable
-			local t = Kit.block({
-				Parent = d,
-				BackgroundColor3 = if reward.claimed then C.bg elseif ready then C.amber elseif i == #r.daily then C.purple else C.blue,
-				Position = UDim2.fromOffset(9 + (i - 1) * 82, 10),
-				Size = UDim2.fromOffset(77, 88),
-			}, 12)
-			text(t, `Day {i}`, 0, 3, 77, 15, center)
-			Kit.icon(t, if reward.claimed then "check" elseif i == #r.daily then "gift" elseif reward.boost > 0 then "rocket" else "cash", 15, 18, 47)
-			Kit.label({
-				Parent = t,
-				Text = rewardText(reward.cash, reward.boost),
-				Position = UDim2.fromOffset(2, 64),
-				Size = UDim2.fromOffset(73, 19),
-				TextSize = 15,
-				TextXAlignment = Enum.TextXAlignment.Center,
-			})
-		end
+		local d = card(list, WIDTH, 104, 2, if r.dailyClaimable then C.orange else C.card)
+		Kit.icon(d, "gift", 14, 8, 86)
+		text(d, `Daily rewards: day {r.dailySlot} of {#r.daily}`, 116, 16, 280, 24)
+		text(
+			d,
+			if r.dailyClaimable then "Today's is ready to open!" else `Tomorrow: {r.tomorrow.name or rewardText(r.tomorrow.cash, r.tomorrow.boost)}`,
+			116,
+			52,
+			280,
+			17,
+			{ TextColor3 = C.muted }
+		)
 		Kit.button({
-			Name = "ClaimDaily",
+			Name = "OpenDaily",
 			Parent = d,
-			Text = if r.dailyClaimable then "CLAIM TODAY'S REWARD" else `Tomorrow: {rewardText(r.tomorrow.cash, r.tomorrow.boost)}`,
-			Position = UDim2.fromOffset(130, 109),
-			Size = UDim2.fromOffset(WIDTH - 260, 42),
-			TextSize = 20,
+			Text = if r.dailyClaimable then "OPEN" else "Look",
+			Position = UDim2.fromOffset(WIDTH - 178, 24),
+			Size = UDim2.fromOffset(160, 56),
+			TextSize = 24,
 			BackgroundColor3 = if r.dailyClaimable then C.accent else C.raised,
 		}, function()
-			if act("ClaimDaily") then
-				Audio.play("Purchase")
-			end
+			DailyRewards.open()
 		end)
 
 		local duo = pairsOf(list, 134, 3)

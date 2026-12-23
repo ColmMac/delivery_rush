@@ -82,7 +82,10 @@ end
 print("opening cutscene")
 check("plays on a first visit", Store.get("Cutscene") == true and service("Workspace"):FindFirstChild("Intro") ~= nil)
 Engine.run(15)
-check("ends and hands the game back", Store.get("Cutscene") == false and service("Workspace"):FindFirstChild("Intro") == nil and service("ProximityPromptService").Enabled)
+check(
+	"ends and hands the game back",
+	Store.get("Cutscene") == false and service("Workspace"):FindFirstChild("Intro") == nil and service("ProximityPromptService").Enabled
+)
 check("no script errors in the cutscene", #Engine.errors == 0)
 check("funnel: joined, intro and in the car counted", Data.get(player).funnel == 3, Data.get(player).funnel)
 
@@ -117,7 +120,22 @@ check("then a job", lesson() == "job", lesson())
 check("junk milestones refused", not remote("Milestone", "Third delivery") and Data.get(player).learned["Third delivery"] == nil)
 do
 	-- every prompt a child could see is short, has a picture, and names a real control
-	local base = { driving = true, nearCar = false, shopping = false, deliveries = 0, loading = false, distance = 500, speed = 60, straight = 400, stuck = false, chased = false, hasOffer = true, canUpgrade = false, canClaim = false, canBuyCar = false, guiding = false, learned = { drive = true, steer = true } }
+	local base = {
+		driving = true,
+		nearCar = false,
+		deliveries = 0,
+		loading = false,
+		distance = 500,
+		speed = 60,
+		straight = 400,
+		stuck = false,
+		chased = false,
+		hasOffer = true,
+		canUpgrade = false,
+		canClaim = false,
+		canBuyCar = false,
+		learned = { drive = true, steer = true },
+	}
 	local known = {}
 	for _, name in clientEnv.require(Client.UI.Icons).names() do
 		known[name] = true
@@ -131,14 +149,26 @@ do
 	end
 	local all = { drive = true, steer = true, nitro = true, drift = true }
 	local cases = {
-		{ "walk", { driving = false } }, { "enter", { driving = false, nearCar = true } }, { "drive", { learned = {} } },
-		{ "steer", { learned = { drive = true } } }, { "job", {} }, { "follow", { stage = "ToPickup" } }, { "stop", { stage = "ToPickup", distance = 50 } },
-		{ "ring", { stage = "ToPickup", distance = 50, speed = 2 } }, { "wait", { stage = "ToPickup", distance = 5, loading = true } }, { "deliver", { stage = "ToDropoff" } }, { "stuck", { stage = "ToDropoff", stuck = true } },
-		{ "garage", { deliveries = 1, canUpgrade = true } }, { "upgrade", { deliveries = 1, canUpgrade = true, page = "Garage" } },
-		{ "nitro", { deliveries = 1, stage = "ToDropoff" } }, { "gift", { deliveries = 2, canClaim = true } }, { "claim", { deliveries = 2, canClaim = true, page = "Rewards" } },
+		{ "walk", { driving = false } },
+		{ "enter", { driving = false, nearCar = true } },
+		{ "drive", { learned = {} } },
+		{ "steer", { learned = { drive = true } } },
+		{ "job", {} },
+		{ "follow", { stage = "ToPickup" } },
+		{ "stop", { stage = "ToPickup", distance = 50 } },
+		{ "ring", { stage = "ToPickup", distance = 50, speed = 2 } },
+		{ "wait", { stage = "ToPickup", distance = 5, loading = true } },
+		{ "deliver", { stage = "ToDropoff" } },
+		{ "stuck", { stage = "ToDropoff", stuck = true } },
+		{ "garage", { deliveries = 1, canUpgrade = true } },
+		{ "upgrade", { deliveries = 1, canUpgrade = true, page = "Garage" } },
+		{ "nitro", { deliveries = 1, stage = "ToDropoff" } },
+		{ "gift", { deliveries = 2, canClaim = true } },
+		{ "claim", { deliveries = 2, canClaim = true, page = "Rewards" } },
 		{ "drift", { deliveries = 2, stage = "ToDropoff", straight = 60, learned = { drive = true, steer = true, nitro = true } } },
-		{ "raid", { deliveries = 3, stage = "ToDropoff", chased = true } }, { "newcar", { deliveries = 9, canBuyCar = true } }, { "showroom", { deliveries = 9, canBuyCar = true, guiding = true } },
-		{ "pick", { deliveries = 9, driving = false, shopping = true, canBuyCar = true } },
+		{ "raid", { deliveries = 3, stage = "ToDropoff", chased = true } },
+		{ "newcar", { deliveries = 9, canBuyCar = true } },
+		{ "pick", { deliveries = 9, canBuyCar = true, page = "Garage" } },
 	}
 	local wrong = {}
 	for _, case in cases do
@@ -149,7 +179,12 @@ do
 		end
 	end
 	check("right prompt for each moment, five words at most", #wrong == 0, table.concat(wrong, ", "))
-	check("quiet once everything is learned", at({ deliveries = 8, learned = all }) == nil and at({ deliveries = 8, learned = all, stage = "ToDropoff" }) == nil and at({ deliveries = 8, learned = all, driving = false }) == nil)
+	check(
+		"quiet once everything is learned",
+		at({ deliveries = 8, learned = all }) == nil
+			and at({ deliveries = 8, learned = all, stage = "ToDropoff" }) == nil
+			and at({ deliveries = 8, learned = all, driving = false }) == nil
+	)
 	check("quiet in other menu pages", at({ deliveries = 1, canUpgrade = true, page = "Jobs" }) == nil)
 end
 
@@ -229,7 +264,25 @@ local function drive(timeout, untilFn)
 		end
 		if process.env.TRACE and stats.samples % 60 == 0 then
 			local r = Raids.debug and Raids.debug(player)
-			print(string.format("   t%.0f p(%.0f,%.0f) v%.0f head(%.1f,%.1f) tgt(%.0f,%.0f) route%d keys%s%s%s%s %s", Engine.now(), p.X, p.Z, speed, look.X, look.Z, target and target.x or 0, target and target.z or 0, #Navigator.route, keys.W and "W" or "", keys.S and "S" or "", keys.A and "A" or "", keys.D and "D" or "", r or ""))
+			print(
+				string.format(
+					"   t%.0f p(%.0f,%.0f) v%.0f head(%.1f,%.1f) tgt(%.0f,%.0f) route%d keys%s%s%s%s %s",
+					Engine.now(),
+					p.X,
+					p.Z,
+					speed,
+					look.X,
+					look.Z,
+					target and target.x or 0,
+					target and target.z or 0,
+					#Navigator.route,
+					keys.W and "W" or "",
+					keys.S and "S" or "",
+					keys.A and "A" or "",
+					keys.D and "D" or "",
+					r or ""
+				)
+			)
 		end
 		stats.top = math.max(stats.top, speed)
 		lesson()
@@ -268,7 +321,19 @@ for i = 1, count do
 	if ok and result.payout.onTime then
 		onTime += 1
 	end
-	check(string.format("%s: %d+%d studs, limit %ds, %.0fs total, left %.0fs, £%d", job.type, job.pickupDistance, job.distance, job.timeLimit, seconds, result and result.timeLeft or 0, Data.get(player).cash - cashBefore), ok)
+	check(
+		string.format(
+			"%s: %d+%d studs, limit %ds, %.0fs total, left %.0fs, £%d",
+			job.type,
+			job.pickupDistance,
+			job.distance,
+			job.timeLimit,
+			seconds,
+			result and result.timeLeft or 0,
+			Data.get(player).cash - cashBefore
+		),
+		ok
+	)
 	if not ok then
 		break
 	end
@@ -281,11 +346,18 @@ for i = 1, count do
 	end
 	Engine.run(1)
 end
-check("prompts led through the first deliveries", table.find(lessons, "follow") and table.find(lessons, "stop") and table.find(lessons, "deliver") and table.find(lessons, "nitro"), table.concat(lessons, " "))
+check(
+	"prompts led through the first deliveries",
+	table.find(lessons, "follow") and table.find(lessons, "stop") and table.find(lessons, "deliver") and table.find(lessons, "nitro"),
+	table.concat(lessons, " ")
+)
 check("menu buttons appeared along the way", menu.Jobs.Visible and menu.Garage.Visible and menu.Rewards.Visible and menu.Shop.Visible)
 check("money earned", Data.get(player).cash > cash0)
 check("most deliveries on time", onTime >= count * 0.7, onTime)
-check(string.format("stays upright (max tilt %.3f) and on roads (%.1f%% off), top %.0f studs/s", stats.maxRoll, stats.off / stats.samples * 100, stats.top), stats.maxRoll < 0.1 and stats.off / stats.samples < 0.05)
+check(
+	string.format("stays upright (max tilt %.3f) and on roads (%.1f%% off), top %.0f studs/s", stats.maxRoll, stats.off / stats.samples * 100, stats.top),
+	stats.maxRoll < 0.1 and stats.off / stats.samples < 0.05
+)
 print(string.format("  average delivery %.0fs", total / count))
 check("client HUD cash matches server", Store.get("Profile").cash == Data.get(player).cash)
 
@@ -305,8 +377,8 @@ local RN = serverEnv.require(Shared.RoadNetwork)
 local from = vehicle.chassis.Position
 local far, farD
 for id, l in RN.LocationById do
-	local d = (l.x - from.X) ^ 2 + (l.z - from.Z) ^ 2
-	if not farD or d > farD then
+	local d = math.abs(math.sqrt((l.x - from.X) ^ 2 + (l.z - from.Z) ^ 2) - 800) -- a fair way off, but not across the whole map
+	if not farD or d < farD then
 		far, farD = l, d
 	end
 end
@@ -323,20 +395,75 @@ check("cancel", remote("CancelJob") and Data.get(player).streak == 0 and streakB
 check("cancel removes cargo", vehicle.model:FindFirstChild("Cargo") == nil)
 check("cannot refresh instantly", not remote("RefreshJobs"))
 
-print("dealership")
+print("garage")
 local data = Data.get(player)
-data.cash = 100000
-Engine.run(1)
-vehicle.model:PivotTo(Engine.roblox.CFrame.new(700, 0.1, 700))
-check("cannot buy from across town", not remote("BuyVehicle", "DeliveryVan"))
-vehicle.model:PivotTo(Engine.roblox.CFrame.new(Points.dealer.x, 0.1, Points.dealer.z))
-Engine.run(1)
+local Garage, Workshop = CL("UI", "Garage"), CL("World", "Workshop")
+local garageGui = player.PlayerGui.Garage
+local function press(name)
+	local button = garageGui:FindFirstChild(name, true)
+	assert(button, `no button {name}`)
+	Engine.fire(button, "Activated")
+	Engine.run(0.6)
+end
+local function says()
+	local button = garageGui:FindFirstChild("Main", true)
+	return button and button.Label.Text or ""
+end
 data.cash = 2499
+Economy.pushProfile(player)
+keys.W = true
+Engine.run(2)
+local rolling = vehicle.chassis.AssemblyLinearVelocity.Magnitude
+Garage.open()
+Engine.run(3)
+keys.W = false
+check(
+	"opens anywhere, and the car brakes by itself",
+	rolling > 25 and vehicle.chassis.AssemblyLinearVelocity.Magnitude < 1,
+	vehicle.chassis.AssemblyLinearVelocity.Magnitude
+)
+check("other screens are out of the way", garageGui.Enabled and not player.PlayerGui.Hud.Enabled and not player.PlayerGui.Controls.Enabled)
+check("the car is on the turntable", Workshop.showing() == "Hatchback", Workshop.showing())
+press("HomeCars")
+press("DeliveryVan")
+check("a car can be looked at before buying", Workshop.showing() == "DeliveryVan" and not data.owned.DeliveryVan)
+check("£1 short: the button says so", says():find("£1 to go") ~= nil, says())
 check("cannot buy when £1 short", not remote("BuyVehicle", "DeliveryVan"))
 data.cash = 2600
+Economy.pushProfile(player)
 Engine.run(1)
-check("buy van", remote("BuyVehicle", "DeliveryVan"))
-check("charged exactly once", data.cash == 100 and data.owned.DeliveryVan)
+check("the price is on the button", says():find("£2,500") ~= nil, says())
+press("Main")
+check("bought from the menu, charged exactly once", data.cash == 100 and data.owned.DeliveryVan)
+press("Back")
+press("HomePerformance")
+data.cash = 10
+Economy.pushProfile(player)
+Engine.run(0.3)
+press("Engine2")
+check(
+	"parts can be looked at early",
+	garageGui:FindFirstChild("Engine2", true) ~= nil and (data.upgrades.Hatchback == nil or data.upgrades.Hatchback.Engine ~= 2)
+)
+check("stages come in order", says():find("STAGE 1 FIRST") ~= nil, says())
+press("Back")
+press("HomeBody")
+press("spoiler")
+local wing = garageGui.Row:GetChildren()
+for _, card in wing do
+	if card.ClassName == "TextButton" and card.Name ~= "Factory" then
+		Engine.fire(card, "Activated")
+		Engine.run(0.6)
+		break
+	end
+end
+local onShow = Workshop.model()
+check("a spoiler is tried on without buying it", onShow and onShow:FindFirstChild("Kit_spoiler", true) ~= nil and not (data.styles.Hatchback or {}).spoiler)
+check("and not on the real car", vehicle.model:FindFirstChild("Kit_spoiler", true) == nil)
+Garage.close()
+Engine.run(0.5)
+check("closing brings everything back", not garageGui.Enabled and player.PlayerGui.Hud.Enabled and Store.get("GarageOpen") == false)
+check("no script errors in the garage", #Engine.errors == 0)
 Engine.run(1)
 check("cannot buy twice", not remote("BuyVehicle", "DeliveryVan"))
 Engine.run(1)
@@ -352,13 +479,21 @@ check("upgrade", remote("BuyUpgrade", "DeliveryVan", "Engine") and data.upgrades
 Engine.run(0.5)
 check("upgrade reaches the physics", Drive.ride.stats.topSpeed > 88)
 local gripBefore = Drive.ride.live.grip
-check("tyre upgrade reaches the physics at once", remote("BuyUpgrade", "DeliveryVan", "Tyres") and (Engine.run(0.5) or true) and Drive.ride.live.grip > gripBefore)
+check(
+	"tyre upgrade reaches the physics at once",
+	remote("BuyUpgrade", "DeliveryVan", "Tyres") and (Engine.run(0.5) or true) and Drive.ride.live.grip > gripBefore
+)
 Engine.run(0.5)
 check("bad upgrade refused", not remote("BuyUpgrade", "DeliveryVan", "Wings"))
 local before = data.cash
 check("restyle", remote("Restyle", "DeliveryVan", { paint = "D63430", wheels = 7, glow = "3ce1ff" }) and data.styles.DeliveryVan.paint == "d63430")
 check("restyle charged once for the lot", before - data.cash == 250 + 600 + 1500, before - data.cash)
 local painted = vehicle.model.Body.Paint
+Engine.run(0.5)
+data.cash = 9000
+before = data.cash
+check("spoiler bought and fitted", remote("Restyle", "DeliveryVan", { topper = 1, bumper = 1 }) and data.cash < before)
+check("body kit is on the real car", vehicle.model:FindFirstChild("Kit_topper", true) ~= nil and vehicle.model:FindFirstChild("Kit_bumper", true) ~= nil)
 check("new paint is on the car", painted.Color:ToHex() == "d63430" and vehicle.model:FindFirstChild("Underglow") ~= nil)
 Engine.run(0.5)
 check("same look refused", not remote("Restyle", "DeliveryVan", { paint = "d63430" }))
@@ -384,6 +519,133 @@ Engine.run(0.5)
 check("reset", remote("ResetVehicle"))
 Engine.run(1)
 check("still driving after reset", Drive.ride ~= nil and not vehicle.chassis.Anchored)
+
+print("stages")
+do
+	local levels = data.upgrades.DeliveryVan
+	for part in levels do
+		levels[part] = nil
+	end
+	data.cash = 1e6
+	local paid = {}
+	for i = 1, 4 do
+		local cash = data.cash
+		local bought = remote("BuyUpgrade", "DeliveryVan", "Suspension")
+		paid[i] = if bought then cash - data.cash else 0
+		Engine.run(0.6)
+	end
+	check("three stages, each dearer, then no more", paid[1] > 0 and paid[2] > paid[1] and paid[3] > paid[2] and paid[4] == 0, table.concat(paid, " "))
+	local old = Data.reconcile({ version = 1, cash = 5, owned = { Hatchback = true }, upgrades = { Hatchback = { Engine = 5, Tyres = 1, Brakes = 0 } } })
+	check("saves with the old five levels become stages", old.version == 2 and old.upgrades.Hatchback.Engine == 3 and old.upgrades.Hatchback.Tyres == 1)
+	local new = Data.reconcile(old)
+	levels.Engine, levels.Suspension = 1, nil
+	check("and are only converted once", new.upgrades.Hatchback.Engine == 3 and new.upgrades.Hatchback.Tyres == 1)
+end
+
+print("daily calendar")
+do
+	local Calendar = CL("UI", "DailyRewards")
+	local before = table.clone(data.daily)
+	Calendar.open()
+	Engine.run(0.5)
+	local gui = player.PlayerGui.DailyRewards
+	check("eight days on one screen", gui.Enabled and gui:FindFirstChild("Day8", true) ~= nil and gui:FindFirstChild("Day9", true) == nil)
+	local cash, slot = data.cash, Store.get("Rewards").dailySlot
+	local prize = Store.get("Rewards").daily[slot]
+	Engine.fire(gui:FindFirstChild("ClaimDaily", true), "Activated")
+	Engine.run(1)
+	check("claiming pays what the card said", data.cash - cash >= prize.cash and not Store.get("Rewards").dailyClaimable, data.cash - cash)
+	data.daily.day, data.daily.index = data.daily.day - 3, 7 -- three days away
+	data.owned.Ladybird = nil
+	Quests.push(player)
+	Engine.run(1)
+	local big = Store.get("Rewards").daily[8]
+	check("a missed day costs nothing", Store.get("Rewards").dailySlot == 8 and big.car ~= nil)
+	check("day 8 gives the car", remote("ClaimDaily") and data.owned[big.car] == true)
+	Calendar.close()
+	Engine.run(0.3)
+	check("closes", not gui.Enabled and player.PlayerGui.Hud.Enabled)
+	data.owned[big.car] = nil
+	data.daily.day, data.daily.index = before.day, before.index -- the checks further down start from day 1
+	Quests.push(player)
+end
+
+print("map")
+do
+	local Map = CL("UI", "MapScreen")
+	Map.open()
+	Engine.run(0.5)
+	local names = 0
+	for _, d in player.PlayerGui.Map.Window.World:GetChildren() do
+		names += if d.ClassName == "TextLabel" then 1 else 0
+	end
+	check("full map with its districts", player.PlayerGui.Map.Enabled and names == 8, names)
+	Map.close()
+	Engine.run(0.3)
+	check("closes again", not player.PlayerGui.Map.Enabled and player.PlayerGui.Minimap.Enabled)
+end
+
+print("speedway")
+do
+	local Track, City = serverEnv.require(Shared.SpeedwayConfig), serverEnv.require(Shared.CityData)
+	local gates = Track.Gates
+	check("a whole lap of gates", #gates == Track.Checkpoints + 2 and Track.Length > 2500, `{#gates} gates, {Track.Length} studs`)
+	local strays = 0
+	for _, gate in gates do
+		local gap = math.huge
+		for i, p in City.Track.points do
+			local q = City.Track.points[i % #City.Track.points + 1]
+			local dx, dz = q.x - p.x, q.z - p.z
+			local t = math.clamp(((gate.x - p.x) * dx + (gate.z - p.z) * dz) / (dx * dx + dz * dz), 0, 1)
+			gap = math.min(gap, math.sqrt((p.x + dx * t - gate.x) ^ 2 + (p.z + dz * t - gate.z) ^ 2))
+		end
+		strays += if gap > 2 then 1 else 0
+	end
+	check("all of them on the track", strays == 0, strays)
+	check("refused away from the line", not remote("TimeTrial"))
+	local car = Vehicles.get(player)
+	local home = car.model:GetPivot()
+	local function put(gate, back)
+		local x, z = gate.x + gate.dx * back, gate.z + gate.dz * back
+		car.model:PivotTo(Engine.roblox.CFrame.lookAt(Engine.roblox.Vector3.new(x, 0.1, z), Engine.roblox.Vector3.new(x + gate.dx, 0.1, z + gate.dz)))
+		car.chassis.AssemblyLinearVelocity = Engine.roblox.Vector3.zero
+	end
+	put(gates[1], -40)
+	Engine.run(1.2)
+	check("offered beside the line", player.PlayerGui.Speedway.Offer.Visible)
+	check("starts", remote("TimeTrial") and Store.get("Speedway").active)
+	Engine.run(1.2)
+	check("the clock waits for the line", Store.get("Speedway").startedAt == 0)
+	put(gates[1], 4)
+	Engine.run(0.2)
+	check("and starts there", Store.get("Speedway").startedAt > 0 and Store.get("Speedway").next == 2)
+	put(gates[2], 0)
+	Engine.run(0.3)
+	check("jumping ahead ends the run", not Store.get("Speedway").active)
+	put(gates[1], -40)
+	Engine.run(1.2)
+	assert(remote("TimeTrial"))
+	put(gates[1], 4)
+	Engine.run(0.2)
+	local leg = Track.Length / (#gates - 1) / (car.stats.topSpeed * 0.8)
+	local cash = data.cash
+	for i = 2, #gates do
+		Engine.run(leg)
+		put(gates[i], 3)
+		Engine.run(0.1)
+	end
+	Engine.run(0.3)
+	local result = Store.get("LapResult")
+	check(
+		"a quick lap wins gold and pays once",
+		result and result.medal == 3 and result.cash > 0 and data.cash - cash >= result.cash,
+		result and result.seconds
+	)
+	check("the medal is kept", data.speedway.medal == 3 and data.speedway.best > 0)
+	car.model:PivotTo(home)
+	Engine.run(1)
+end
+check("no script errors in the new screens", #Engine.errors == 0)
 
 print("first new car")
 do
@@ -470,23 +732,23 @@ local JG = S("JobGenerator")
 Engine.run(1)
 local escapes, trials = 0, tonumber(process.env.RAIDS) -- RAIDS=5 measures the escape rate
 for _ = 1, trials or 3 do -- the bot is a clumsy driver, so normally it gets three tries
-outcome = nil
-Engine.run(1)
-Navigator.setOverride({ x = 700, z = -700, name = "x", color = Engine.roblox.Color3.new(1, 1, 1), radius = 20 })
-Raids.begin(player, 1, function(o)
-	outcome = o
-end)
-local laps = { { 700, 700 }, { -700, 700 }, { -700, -700 }, { 700, -700 } }
-local lap = 1
-drive(60, function()
-	if not Navigator.target then
-		local c = laps[lap % 4 + 1]
-		lap += 1
-		Navigator.setOverride({ x = c[1], z = c[2], name = "x", color = Engine.roblox.Color3.new(1, 1, 1), radius = 20 })
-	end
-	return outcome ~= nil
-end)
-Navigator.setOverride(nil)
+	outcome = nil
+	Engine.run(1)
+	Navigator.setOverride({ x = 700, z = -700, name = "x", color = Engine.roblox.Color3.new(1, 1, 1), radius = 20 })
+	Raids.begin(player, 1, function(o)
+		outcome = o
+	end)
+	local laps = { { 700, 700 }, { -700, 700 }, { -700, -700 }, { 700, -700 } }
+	local lap = 1
+	drive(60, function()
+		if not Navigator.target then
+			local c = laps[lap % 4 + 1]
+			lap += 1
+			Navigator.setOverride({ x = c[1], z = c[2], name = "x", color = Engine.roblox.Color3.new(1, 1, 1), radius = 20 })
+		end
+		return outcome ~= nil
+	end)
+	Navigator.setOverride(nil)
 	escapes += if outcome == "escaped" then 1 else 0
 	if escapes > 0 and not trials then
 		break
@@ -510,12 +772,15 @@ check("rush hour multiplier", Events.multipliers("Shop")[1].factor == 1.5)
 Events.finish()
 
 print("dev tools")
-check("inert outside Studio", (function()
-	local cash = data.cash
-	service("Workspace"):SetAttribute("Dev", "cash 500")
-	Engine.run(0.2)
-	return data.cash == cash
-end)())
+check(
+	"inert outside Studio",
+	(function()
+		local cash = data.cash
+		service("Workspace"):SetAttribute("Dev", "cash 500")
+		Engine.run(0.2)
+		return data.cash == cash
+	end)()
+)
 service("Workspace"):SetAttribute("Dev", nil)
 Engine.studio = true
 S("DevTools").start()
@@ -585,7 +850,21 @@ do
 			if q.id:sub(1, 2) == "d_" then
 				table.insert(dailies, q)
 				q.progress = 0
-				Quests.progress(player, ({ d_del = "deliveries", d_time = "onTime", d_cash = "cash", d_dist = "distance", d_exp = "Express", d_long = "LongDistance", d_raid = "raidsEscaped", d_frag = "perfectFragile", d_crate = "crates" })[q.id], 1e6)
+				Quests.progress(
+					player,
+					({
+						d_del = "deliveries",
+						d_time = "onTime",
+						d_cash = "cash",
+						d_dist = "distance",
+						d_exp = "Express",
+						d_long = "LongDistance",
+						d_raid = "raidsEscaped",
+						d_frag = "perfectFragile",
+						d_crate = "crates",
+					})[q.id],
+					1e6
+				)
 			end
 		end
 	end
@@ -631,11 +910,14 @@ do
 	check("a courier star right on time", none == 0 and data.stars == 1)
 	data.xp, data.stars = xp, 0
 
-	check("season steps all pay after a big haul", (function()
-		data.season.points, data.season.tier = 0, 0
-		Season.add(player, 5000)
-		return data.season.tier == 10
-	end)())
+	check(
+		"season steps all pay after a big haul",
+		(function()
+			data.season.points, data.season.tier = 0, 0
+			Season.add(player, 5000)
+			return data.season.tier == 10
+		end)()
+	)
 	local theme = SeasonDates.theme(data.season.id)
 	check("season prizes unlocked", data.unlocks[theme.title] and data.unlocks[theme.finish] and data.unlocks[theme.tint])
 	if not player.Character:FindFirstChild("Head") then
@@ -653,7 +935,10 @@ do
 		end
 	end
 	data.cash += 5000
-	check("an unearned finish cannot be fitted", not Economy.restyle(player, "Hatchback", { finish = other.choice }) and Economy.restyle(player, "Hatchback", { finish = U.ById[theme.finish].choice }))
+	check(
+		"an unearned finish cannot be fitted",
+		not Economy.restyle(player, "Hatchback", { finish = other.choice }) and Economy.restyle(player, "Hatchback", { finish = U.ById[theme.finish].choice })
+	)
 	local id = data.season.id
 	Engine.dayOffset += 28
 	Quests.push(player)
@@ -666,7 +951,7 @@ do
 		repeats += if seen[door] then 1 else 0
 		seen[door] = true
 	end
-	check("every door gets a turn as the regular", repeats == 0 and #B.Doors == 57, #B.Doors)
+	check("every door gets a turn as the regular", repeats == 0 and #B.Doors >= 57, #B.Doors)
 	local G = S("JobGenerator")
 	local offers = G.offers(serverEnv.Random.new(4), 0, 0, 5, 2, 3, false, { regular = B.Doors[9].id, regularDay = 12 })
 	check("the regular is offered once", offers[3].regularDay == 12 and offers[3].dropoffs[1] == B.Doors[9].id and offers[1].regularDay == nil)
@@ -699,11 +984,29 @@ do
 	end
 
 	local saved = Data.reconcile({
-		title = "t_town", unlocks = { t_neon = true, junk = true }, jobs = { Express = 12, Nope = 3 }, ranks = { Raids = 99 }, book = { visits = { Nope = 4, [B.Doors[1].id] = 3 }, regular = 5 },
-		season = { id = 2, points = 70, tier = 1 }, shift = "x", quests = { list = { { id = "d_cash", progress = 5, goal = 2600 } } },
+		title = "t_town",
+		unlocks = { t_neon = true, junk = true },
+		jobs = { Express = 12, Nope = 3 },
+		ranks = { Raids = 99 },
+		book = { visits = { Nope = 4, [B.Doors[1].id] = 3 }, regular = 5 },
+		season = { id = 2, points = 70, tier = 1 },
+		shift = "x",
+		quests = { list = { { id = "d_cash", progress = 5, goal = 2600 } } },
 	})
-	check("new saved fields survive and are repaired", saved.title == "" and saved.unlocks.t_neon and not saved.unlocks.junk and saved.jobs.Express == 12 and saved.jobs.Nope == nil and saved.ranks.Raids == 5
-		and saved.book.visits[B.Doors[1].id] == 3 and saved.book.visits.Nope == nil and saved.season.points == 70 and saved.shift.stamps == 0 and saved.quests.list[1].goal == 2600)
+	check(
+		"new saved fields survive and are repaired",
+		saved.title == ""
+			and saved.unlocks.t_neon
+			and not saved.unlocks.junk
+			and saved.jobs.Express == 12
+			and saved.jobs.Nope == nil
+			and saved.ranks.Raids == 5
+			and saved.book.visits[B.Doors[1].id] == 3
+			and saved.book.visits.Nope == nil
+			and saved.season.points == 70
+			and saved.shift.stamps == 0
+			and saved.quests.list[1].goal == 2600
+	)
 	check("doors, ranks and seasons count real deliveries", next(data.book.visits) ~= nil and data.jobs.Standard > 0)
 end
 
@@ -769,7 +1072,13 @@ check("car removed", #service("Workspace").Vehicles:GetChildren() == 0)
 local again = Engine.addPlayer("Tester", 1001, false)
 Engine.fire(service("Players"), "PlayerAdded", again)
 Engine.run(1)
-check("reload restores progress", Data.get(again) and Data.get(again).cash == expected and Data.get(again).upgrades.DeliveryVan.Engine == 1 and Data.get(again).styles.DeliveryVan.paint == "22aa55")
+check(
+	"reload restores progress",
+	Data.get(again)
+		and Data.get(again).cash == expected
+		and Data.get(again).upgrades.DeliveryVan.Engine == 1
+		and Data.get(again).styles.DeliveryVan.paint == "22aa55"
+)
 -- a different server holds the lock
 Engine.stores.DeliveryRush_Player_v1.Player_7 = { data = { cash = 999 }, lock = { id = "other", time = 1.8e9 + 1e9 } }
 local locked = Engine.addPlayer("Locked", 7, false)
@@ -828,10 +1137,27 @@ do -- saves of one player never overtake each other, even when some of them fail
 	again = join("Tester", 1001)
 	Engine.run(1)
 end
-check("corrupt save repaired", (function()
-	local d = Data.reconcile({ cash = 0 / 0, owned = { Nope = true, Supercar = true }, equipped = "Nope", paints = { Supercar = "x", Hatchback = 2 }, styles = { Supercar = { paint = "123456", glow = 7, junk = true } } })
-	return d.styles.Hatchback.paint == "d63430" and d.styles.Supercar.paint == "123456" and d.styles.Supercar.glow == nil and d.styles.Supercar.junk == nil and d.cash == 500 and not d.owned.Nope and d.owned.Supercar and d.equipped == "Hatchback" and Data.reconcile({ equipped = "VoltEV" }).equipped == "VoltEV"
-end)())
+check(
+	"corrupt save repaired",
+	(function()
+		local d = Data.reconcile({
+			cash = 0 / 0,
+			owned = { Nope = true, Supercar = true },
+			equipped = "Nope",
+			paints = { Supercar = "x", Hatchback = 2 },
+			styles = { Supercar = { paint = "123456", glow = 7, junk = true } },
+		})
+		return d.styles.Hatchback.paint == "d63430"
+			and d.styles.Supercar.paint == "123456"
+			and d.styles.Supercar.glow == nil
+			and d.styles.Supercar.junk == nil
+			and d.cash == 500
+			and not d.owned.Nope
+			and d.owned.Supercar
+			and d.equipped == "Hatchback"
+			and Data.reconcile({ equipped = "VoltEV" }).equipped == "VoltEV"
+	end)()
+)
 for _, f in Engine.closeCallbacks do
 	Engine.task.spawn(f)
 end

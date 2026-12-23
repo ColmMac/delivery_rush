@@ -4,7 +4,7 @@
 
 	* Onboarding funnel: a new player's path from joining to buying a car. Logged once per player.
 	* Delivery funnel: every job, accepted -> collected -> delivered.
-	* Showroom funnel: every visit, opened -> could afford something -> bought.
+	* Garage funnel: every visit, opened -> could afford something -> bought.
 	* Starter goals funnel: how far along the opening goals each player gets.
 	* Returned event: days away, for anyone back after at least one day.
 	* ShiftDone, RankUp, Star, BookMilestone, SeasonTier, BigOrder: use of the long-term features.
@@ -45,11 +45,11 @@ for i, name in STEPS do
 	INDEX[name] = i
 end
 local DELIVERY_STEPS = { "Accepted", "Collected", "Delivered" }
-local SHOWROOM_STEPS = { "Opened", "Could afford a car", "Bought" }
+local GARAGE_STEPS = { "Opened", "Could afford a car", "Bought" }
 -- the only steps a client may report; everything else is seen by the server
 local CLIENT_STEPS = { Intro = "Finished intro", Phone = "Opened the phone" }
 
-type Session = { joined: number, doing: string, delivery: string?, showroom: string? }
+type Session = { joined: number, doing: string, delivery: string?, garage: string? }
 local sessions: { [Player]: Session } = {}
 
 local function fields(a: string?, b: string?, c: string?): { [string]: string }
@@ -157,17 +157,17 @@ function Analytics.cancelled(player: Player)
 	end
 end
 
-function Analytics.showroomOpened(player: Player)
+function Analytics.garageOpened(player: Player)
 	local session, data = sessions[player], DataService.get(player)
 	if not session or not data then
 		return
 	end
 	local id = HttpService:GenerateGUID(false)
-	session.showroom = id
-	funnel(player, "Showroom", id, 1, SHOWROOM_STEPS[1])
+	session.garage = id
+	funnel(player, "Garage", id, 1, GARAGE_STEPS[1])
 	for _, stats in VehicleConfig.List do
 		if not stats.pass and not data.owned[stats.id] and data.cash >= stats.price then
-			funnel(player, "Showroom", id, 2, SHOWROOM_STEPS[2])
+			funnel(player, "Garage", id, 2, GARAGE_STEPS[2])
 			break
 		end
 	end
@@ -175,9 +175,9 @@ end
 
 function Analytics.bought(player: Player, vehicleId: string)
 	local session = sessions[player]
-	if session and session.showroom then
-		funnel(player, "Showroom", session.showroom, 3, SHOWROOM_STEPS[3], `Vehicle - {vehicleId}`)
-		session.showroom = nil
+	if session and session.garage then
+		funnel(player, "Garage", session.garage, 3, GARAGE_STEPS[3], `Vehicle - {vehicleId}`)
+		session.garage = nil
 	end
 	Analytics.reached(player, "Bought a car")
 end
@@ -210,7 +210,7 @@ local function returned(player: Player)
 end
 
 function Analytics.addPlayer(player: Player)
-	sessions[player] = { joined = os.clock(), doing = "On foot", delivery = nil, showroom = nil }
+	sessions[player] = { joined = os.clock(), doing = "On foot", delivery = nil, garage = nil }
 	Analytics.reached(player, "Joined")
 	returned(player)
 end
@@ -243,6 +243,10 @@ function Analytics.start()
 				Analytics.custom(player, "Learned", data.deliveries, `Skill - {key}`)
 			end
 			return data ~= nil
+		end
+		if key == "Garage" then
+			Analytics.garageOpened(player)
+			return true
 		end
 		local name = if type(key) == "string" then CLIENT_STEPS[key] else nil
 		if not name then

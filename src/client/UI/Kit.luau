@@ -29,6 +29,10 @@ Kit.Color = {
 	pink = Color3.fromRGB(255, 96, 172),
 	purple = Color3.fromRGB(158, 98, 255),
 	orange = Color3.fromRGB(255, 138, 44),
+	-- the darker look of the full-screen garage, rewards and map
+	night = Color3.fromRGB(22, 24, 33),
+	slate = Color3.fromRGB(66, 72, 92),
+	steel = Color3.fromRGB(96, 104, 128),
 }
 Kit.Bold = Enum.Font.FredokaOne
 Kit.Black = Enum.Font.FredokaOne
@@ -50,11 +54,11 @@ function Kit.screen(name: string, order: number): ScreenGui
 	return gui
 end
 
--- Hides every layer except `keep`; returns a function that brings them back
-function Kit.hideScreens(keep: ScreenGui): () -> ()
+-- Hides every layer except `keep` and any named in `also`; returns a function that brings them back
+function Kit.hideScreens(keep: ScreenGui, also: { string }?): () -> ()
 	local hidden = {}
 	for _, gui in screens do
-		if gui ~= keep and gui.Enabled then
+		if gui ~= keep and gui.Enabled and not table.find(also or {}, gui.Name) then
 			gui.Enabled = false
 			table.insert(hidden, gui)
 		end
@@ -222,9 +226,16 @@ local function windowFactor(): number
 	return math.clamp(math.min((size.X - 60) / Kit.Window.X, (size.Y - 48) / Kit.Window.Y), 0.5, 1.15)
 end
 
+-- A screen that works out its own size says so here, so that Kit.pop settles on it
+local own: { [UIScale]: number } = {}
+function Kit.setRest(scale: UIScale, value: number)
+	own[scale] = value
+	scale.Scale = value
+end
+
 -- The size a UIScale should rest at
 local function resting(scale: UIScale): number
-	return if windows[scale] then windowFactor() elseif table.find(scaled, scale) then factor() else 1
+	return if own[scale] then own[scale] elseif windows[scale] then windowFactor() elseif table.find(scaled, scale) then factor() else 1
 end
 
 function Kit.scale(): UIScale
@@ -261,7 +272,7 @@ function Kit.watchViewport()
 	local function apply()
 		local f = factor()
 		for _, s in scaled do
-			s.Scale = f
+			s.Scale = own[s] or f
 		end
 		for s in windows do
 			s.Scale = windowFactor()

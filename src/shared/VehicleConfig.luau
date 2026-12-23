@@ -615,7 +615,7 @@ local Catalogue: { VehicleStats } = {
 }
 
 local ById: { [string]: VehicleStats } = {}
-local Best = { topSpeed = 0, accel = 0, brake = 0, grip = 0 } -- the longest bar in the showroom
+local Best = { topSpeed = 0, accel = 0, brake = 0, grip = 0 } -- the best of any car
 for _, stats in Catalogue do
 	ById[stats.id] = stats
 	for key, value in Best :: any do

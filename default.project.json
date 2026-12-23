@@ -10,6 +10,7 @@
         "Props": { "$path": "assets/roblox/Props.rbxm" },
         "Icons": { "$path": "assets/roblox/Icons.rbxm" },
         "Rims": { "$path": "assets/roblox/Rims.rbxm" },
+        "Parts": { "$path": "assets/roblox/Parts.rbxm" },
         "Nature": { "$path": "assets/roblox/Nature.rbxm" }
       },
       "Remotes": {
@@ -24,6 +25,7 @@
         "SpawnVehicle": { "$className": "RemoteFunction" },
         "BuyUpgrade": { "$className": "RemoteFunction" },
         "SetTitle": { "$className": "RemoteFunction" },
+        "TimeTrial": { "$className": "RemoteFunction" },
         "StartShift": { "$className": "RemoteFunction" },
         "Restyle": { "$className": "RemoteFunction" },
         "ClaimDaily": { "$className": "RemoteFunction" },
@@ -40,6 +42,7 @@
     "ServerStorage": {
       "MeshAssets": { "$className": "Folder", "$ignoreUnknownInstances": true },
       "CarMeshes": { "$path": "assets/roblox/CarMeshes.rbxm" },
+      "PartMeshes": { "$path": "assets/roblox/PartMeshes.rbxm" },
       "NatureMeshes": { "$path": "assets/roblox/NatureMeshes.rbxm" }
     },
     "StarterPlayer": {

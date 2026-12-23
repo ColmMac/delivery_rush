@@ -53,8 +53,8 @@ function BookConfig.doorsNeeded(doors: number): number
 	return math.min(doors, #BookConfig.Doors)
 end
 
--- Today's regular is the same for everyone, so players can talk about it. 23 shares no factor with 57,
--- so every door gets a turn before any repeats.
+-- Today's regular is the same for everyone, so players can talk about it. 23 must share no factor with the number
+-- of doors (119 now), so that every door gets a turn before any repeats; tests/integration checks.
 function BookConfig.regular(day: number): any
 	return BookConfig.Doors[day * 23 % #BookConfig.Doors + 1]
 end

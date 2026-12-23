@@ -1,7 +1,6 @@
 --!strict
 -- The only module that changes cash, XP or ownership.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
-local CityData = require(Shared.CityData)
 local GameConfig = require(Shared.GameConfig)
 local Progression = require(Shared.Progression)
 local RankConfig = require(Shared.RankConfig)
@@ -240,17 +239,6 @@ function EconomyService.breakStreak(player: Player)
 	end
 end
 
-local function nearDealership(player: Player): boolean
-	local character = player.Character
-	local root = character and character.PrimaryPart
-	if not root then
-		return false
-	end
-	local dealer = CityData.Points.dealer
-	local offset = Vector2.new(root.Position.X - dealer.x, root.Position.Z - dealer.z)
-	return offset.Magnitude <= GameConfig.Dealership.BuyRadius
-end
-
 function EconomyService.buy(player: Player, id: unknown): (boolean, string?)
 	local stats = if type(id) == "string" then VehicleConfig.ById[id] else nil
 	local data = DataService.get(player)
@@ -262,9 +250,6 @@ function EconomyService.buy(player: Player, id: unknown): (boolean, string?)
 	end
 	if stats.pass then
 		return false, "This one is a gamepass exclusive"
-	end
-	if not nearDealership(player) then
-		return false, "Visit Rush Motors to buy vehicles"
 	end
 	if data.cash < stats.price then
 		return false, "Not enough cash yet"
@@ -287,7 +272,7 @@ function EconomyService.upgrade(player: Player, id: unknown, part: unknown): (bo
 	local levels = data.upgrades[id] or {}
 	local level = levels[part] or 0
 	if level >= VehicleStats.MaxUpgrade then
-		return false, "Already maxed out"
+		return false, "That part is already the best there is"
 	end
 	local cost = VehicleStats.upgradeCost(id, level + 1)
 	if data.cash < cost then

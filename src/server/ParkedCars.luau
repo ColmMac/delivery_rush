@@ -1,5 +1,5 @@
 --!strict
--- Stands real car models on the city's "CarSpot" markers: kerbside parking and the showroom forecourt.
+-- Stands real car models on the city's "CarSpot" markers: driveways, kerbs and car parks.
 local Workspace = game:GetService("Workspace")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
@@ -14,7 +14,7 @@ local ParkedCars = {}
 local under = RaycastParams.new()
 under.FilterType = Enum.RaycastFilterType.Exclude
 
-local function stand(spot: BasePart)
+local function stand(spot: BasePart, number: number)
 	local wanted = spot:GetAttribute("Car") :: string
 	local id, style = wanted, {} :: { [string]: string | number }
 	if not VehicleConfig.ById[wanted] then
@@ -44,7 +44,10 @@ local function stand(spot: BasePart)
 	model:PivotTo(ground)
 	spot.Size = Vector3.new(g.width - 0.4, 4.6, g.length - 0.4)
 	spot.CFrame = ground * CFrame.new(0, 2.5, (g.front + g.back) / 2)
-	model.Name = "Parked"
+	-- so clients can pair the two up and let the car be pushed (ParkedBodies)
+	spot:SetAttribute("Number", number)
+	spot:SetAttribute("Vehicle", id)
+	model.Name = `Parked{number}`
 	model.Parent = spot.Parent
 end
 
@@ -57,7 +60,7 @@ function ParkedCars.start()
 	task.spawn(function()
 		for i, spot in folder:GetChildren() do
 			if spot:IsA("BasePart") then
-				stand(spot)
+				stand(spot, i)
 				if i % 4 == 0 then
 					task.wait()
 				end

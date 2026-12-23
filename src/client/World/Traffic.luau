@@ -1,7 +1,9 @@
 --!strict
 --[[
-	Ambient traffic, simulated only on this client. Hit a car and it is punted away while you lose
-	speed (which also hurts fragile parcels); skim past one quickly and you earn nitro.
+	Ambient traffic, simulated only on this client. Cars follow their loops, slow for corners, keep their distance,
+	stop at red lights and wait behind the player instead of driving through them. Hit one and it is a real
+	collision (see Bodies); once it has come to rest it finds its way back to the road. Skim past one quickly
+	without touching it and you earn nitro.
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -11,93 +13,174 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local StreetCars = require(Shared.StreetCars)
 local StyleConfig = require(Shared.StyleConfig)
 local TrafficPaths = require(Shared.TrafficPaths)
+local TrafficSignals = require(Shared.TrafficSignals)
 local VehicleGeometry = require(Shared.VehicleGeometry)
 local VehicleTemplates = require(Shared.VehicleTemplates)
-local Audio = require(script.Parent.Parent.Audio)
 local DriveController = require(script.Parent.Parent.Drive.DriveController)
 local Store = require(script.Parent.Parent.Store)
+local Bodies = require(script.Parent.Bodies)
+local Quality = require(script.Parent.Quality)
 
 local Traffic = {}
-local SPEED = 34
 local WHEELS_SEEN = 130 -- wheels only turn on cars nearer than this
-local DRAW, HIT_LONG, HIT_WIDE, MISS_WIDE = 520, 14, 6.6, 11
-local RESPAWN, KNOCKED = 7, 2.6 -- seconds until it rejoins traffic, and until the wreck is cleared
-local GRAVITY = 60
+local DRAW, SOLID = 560, 60 -- studs: seen from the camera, and given a body near the player
+local MISS_LONG, MISS_WIDE = 14, 11
+local ACCEL, BRAKE = 17, 46
+local GAP = 9 -- studs left behind whatever is in front
+local REST, LONGEST = 1.6, 8 -- seconds a struck car lies still, and is left loose at most
+local RETURN = 2.4 -- seconds it takes to pull back into its lane
+local PATIENCE = 5 -- seconds before a car squeezes past something that will not move
 
 type Car = {
 	model: Model,
 	wheels: { { model: Model, rest: CFrame } },
 	radius: number,
+	length: number,
+	body: Bodies.Body,
 	loop: TrafficPaths.Loop,
-	phase: number,
+	s: number, -- studs along the loop
+	speed: number,
+	waited: number,
+	turned: number, -- how far the wheels have rolled, radians
 	visible: boolean,
-	hitAt: number,
+	state: string, -- "drive", "loose" or "return"
+	since: number,
+	still: number,
+	pose: CFrame, -- of the model, as last shown
 	from: CFrame,
-	fling: Vector3,
-	hop: number,
-	spin: number,
 	near: boolean,
 	missAt: number,
+	hitAt: number,
 }
 local cars: { Car } = {}
 local combo, comboAt = 0, 0
 
-local function strike(car: Car, cf: CFrame, ride: DriveController.Ride)
-	local chassis = ride.chassis
-	local v = chassis.AssemblyLinearVelocity
-	car.hitAt, car.from = os.clock(), cf
-	-- off along the road, spinning flat, with a small hop
-	car.fling = Vector3.new(v.X, 0, v.Z) * 0.75
-	car.hop = 14 + v.Magnitude * 0.08
-	car.spin = (if cf.RightVector:Dot(v) > 0 then 1 else -1) * (2.5 + v.Magnitude * 0.03)
-	chassis.AssemblyLinearVelocity = Vector3.new(v.X * 0.6, v.Y, v.Z * 0.6)
-	combo = 0
-	Audio.play("Late")
+local function lane(car: Car, s: number): CFrame
+	local x, z, heading = TrafficPaths.at(car.loop, s)
+	return CFrame.new(x, 0, z) * CFrame.Angles(0, heading, 0)
 end
 
--- Where a struck car is after `t` seconds: two hops, a slide to a stop, never below the road
-local function knocked(car: Car, t: number): CFrame
-	local slide = (1 - math.exp(-2.4 * t)) / 2.4
-	local first = 2 * car.hop / GRAVITY
-	local height = if t < first then car.hop * t - GRAVITY / 2 * t * t else 0
-	if t >= first and t < first * 1.4 then
-		local u = t - first
-		height = math.max(0, car.hop * 0.4 * u - GRAVITY / 2 * u * u)
-	end
-	local lean = height * 0.05 -- tips over in the air but lands on its wheels
-	local flat = car.from.Position + car.fling * slide + Vector3.new(0, height, 0)
-	return CFrame.new(flat) * CFrame.Angles(0, car.spin * slide, 0) * car.from.Rotation * CFrame.Angles(lean, 0, -lean)
-end
-
-local function interact(car: Car, cf: CFrame)
-	local ride = DriveController.ride
-	if not ride or ride.chassis.Anchored then
-		return
-	end
-	local offset = cf:PointToObjectSpace(ride.chassis.Position)
+local function nearMiss(car: Car, cf: CFrame, chassis: BasePart)
+	local offset = cf:PointToObjectSpace(chassis.Position)
 	local along, wide = math.abs(offset.Z), math.abs(offset.X)
 	local speed = math.abs(DriveController.telemetry.forwardSpeed)
-	if along < HIT_LONG and wide < HIT_WIDE then
-		if speed > 12 then
-			strike(car, cf, ride)
-		end
-		car.near = false
-	elseif along < HIT_LONG and wide < MISS_WIDE and speed > 60 then
+	if along < MISS_LONG and wide < MISS_WIDE and speed > 60 then
 		car.near = true
-	elseif car.near and along > HIT_LONG then
+	elseif car.near and along > MISS_LONG then
 		car.near = false
-		if os.clock() - car.missAt > 3 then
-			car.missAt = os.clock()
-			combo = if os.clock() - comboAt < 6 then combo + 1 else 1
-			comboAt = os.clock()
+		local now = os.clock()
+		if now - car.missAt > 3 and now - car.hitAt > 3 then
+			car.missAt = now
+			combo = if now - comboAt < 6 then combo + 1 else 1
+			comboAt = now
 			DriveController.addNitro(0.1 + 0.03 * math.min(combo, 5))
 			Store.set("NearMiss", combo)
 		end
 	end
 end
 
+-- Studs of clear road ahead: other traffic, the player and red lights
+local function clearAhead(car: Car, index: number, cf: CFrame, chassis: BasePart?, now: number): number
+	local clear = math.huge
+	local nose = car.length / 2
+	local function block(at: Vector3, length: number)
+		local offset = cf:PointToObjectSpace(at)
+		if offset.Z < 0 and offset.Z > -70 and math.abs(offset.X) < 5.5 + math.min(3, -offset.Z * 0.03) then
+			clear = math.min(clear, -offset.Z - nose - length / 2 - GAP)
+		end
+	end
+	if car.waited < PATIENCE then
+		for i, other in cars do
+			if i ~= index and other.visible then
+				-- at a junction the lower number goes first, so two cars never wait for each other
+				local same = other.pose.LookVector:Dot(cf.LookVector) > 0.5
+				if same or i < index or other.state ~= "drive" then
+					block(other.pose.Position, other.length)
+				end
+			end
+		end
+		if chassis then
+			block(chassis.Position, chassis.Size.Z)
+		end
+	end
+	for _, stop in car.loop.stops do
+		local d = (stop.at - car.s) % car.loop.length
+		if d < 70 then
+			local light = TrafficSignals.state(stop.axis, now)
+			if light == "Red" or (light == "Amber" and d > car.speed * 0.6) then
+				clear = math.min(clear, d - 1)
+			end
+		end
+	end
+	return clear
+end
+
+local function drive(car: Car, index: number, dt: number, chassis: BasePart?, now: number)
+	local cf = lane(car, car.s)
+	local _, _, _, radius = TrafficPaths.at(car.loop, car.s + car.speed * 0.5)
+	local want = if radius > 0 then math.min(car.loop.speed, math.sqrt(26 * radius)) else car.loop.speed
+	local clear = clearAhead(car, index, cf, chassis, now)
+	if clear < 1 then
+		want = 0
+	elseif clear < 200 then
+		want = math.min(want, math.sqrt(2 * BRAKE * 0.7 * clear))
+	end
+	car.speed += math.clamp(want - car.speed, -BRAKE * dt, ACCEL * dt)
+	car.waited = if car.speed < 0.5 then car.waited + dt elseif car.speed > 12 then 0 else car.waited
+	car.s = (car.s + car.speed * dt) % car.loop.length
+end
+
+-- The spot on its loop closest to where a struck car ended up
+local function rejoin(car: Car): number
+	local best, nearest = car.s, math.huge
+	local at = car.pose.Position
+	for d = -120, 160, 8 do
+		local x, z = TrafficPaths.at(car.loop, car.s + d)
+		local away = (x - at.X) ^ 2 + (z - at.Z) ^ 2
+		if away < nearest then
+			best, nearest = car.s + d, away
+		end
+	end
+	return (best + 24) % car.loop.length
+end
+
+local function loosen(car: Car)
+	car.state, car.since, car.still, car.near, car.hitAt = "loose", 0, 0, false, os.clock()
+	combo = 0
+end
+
+-- Struck cars are moved by the engine; this only follows, and decides when they have had enough
+local function follow(car: Car, dt: number): CFrame
+	car.since += dt
+	local pose = Bodies.pose(car.body, dt)
+	car.still = if Bodies.resting(car.body) then car.still + dt else 0
+	if car.still > REST or car.since > LONGEST or pose.Position.Y < -20 then
+		Bodies.store(car.body)
+		car.speed, car.waited = 0, 0
+		if pose.UpVector.Y > 0.6 and pose.Position.Y > -3 then
+			car.pose = pose
+			car.s = rejoin(car)
+			car.state, car.since, car.from = "return", 0, pose
+		else -- on its roof or off the map: somebody tows it away
+			car.s = (car.s + car.loop.length / 2) % car.loop.length
+			car.state = "drive"
+			return lane(car, car.s)
+		end
+	end
+	return pose
+end
+
+local function pullBack(car: Car, dt: number): CFrame
+	car.since += dt
+	local t = math.min(1, car.since / RETURN)
+	if t >= 1 then
+		car.state = "drive"
+	end
+	return car.from:Lerp(lane(car, car.s), t * t * (3 - 2 * t))
+end
+
 -- A parked-looking car whose wheels can be turned; waits for the model if the server is still making it
-local function build(seed: number): (Model, { { model: Model, rest: CFrame } }, number)
+local function build(seed: number): (Model, { { model: Model, rest: CFrame } }, string)
 	local id, style = StreetCars.pick(seed, seed % 5 == 0)
 	local model = VehicleTemplates.clone(id)
 	StyleConfig.apply(model, id, style)
@@ -123,7 +206,53 @@ local function build(seed: number): (Model, { { model: Model, rest: CFrame } }, 
 		end
 	end
 	model.WorldPivot = CFrame.identity
-	return model, wheels, VehicleGeometry[id].wheel / 2
+	return model, wheels, id
+end
+
+local function update(car: Car, index: number, dt: number, eye: Vector3, chassis: BasePart?, now: number, folder: Folder, hidden: boolean)
+	if car.state == "drive" then
+		if car.visible then
+			drive(car, index, dt, chassis, now)
+		else
+			car.s = (car.s + car.loop.speed * 0.8 * dt) % car.loop.length
+		end
+	end
+	local pose = if car.state == "loose" then follow(car, dt) elseif car.state == "return" then pullBack(car, dt) else lane(car, car.s)
+	local show = not hidden and (pose.Position - eye).Magnitude < DRAW
+	if show ~= car.visible then
+		car.visible = show
+		car.model.Parent = if show then folder else nil
+	end
+	if not show then
+		if car.body.hull.Parent then
+			Bodies.store(car.body)
+			car.state = "drive"
+		end
+		return
+	end
+	-- a body only while it could matter
+	if car.state == "drive" then
+		if chassis and (chassis.Position - pose.Position).Magnitude < SOLID then
+			if Bodies.carry(car.body, pose, pose.LookVector * car.speed) then
+				loosen(car)
+			end
+			nearMiss(car, pose, chassis)
+		elseif car.body.hull.Parent then
+			Bodies.store(car.body)
+		end
+	end
+	local moved = pose ~= car.pose
+	car.pose = pose
+	if moved then
+		car.model:PivotTo(pose)
+		if car.state ~= "loose" and (pose.Position - eye).Magnitude < WHEELS_SEEN then
+			car.turned = (car.turned + car.speed * dt / car.radius) % (2 * math.pi)
+			local spin = CFrame.Angles(-car.turned, 0, 0)
+			for _, wheel in car.wheels do
+				wheel.model:PivotTo(pose * wheel.rest * spin)
+			end
+		end
+	end
 end
 
 function Traffic.start()
@@ -132,63 +261,53 @@ function Traffic.start()
 	folder.Parent = Workspace
 	task.spawn(function()
 		for i, loop in TrafficPaths.Loops do
-			local count = math.clamp(math.floor(loop.length / 900), 2, 5)
+			local count = math.clamp(math.floor(loop.length / 800), 2, 8)
 			for k = 1, count do
-				local model, wheels, radius = build(i * 100 + k)
+				if Quality.level > 1 and k > count / 2 then
+					break
+				end
+				local model, wheels, id = build(i * 100 + k)
 				task.wait()
+				local g = VehicleGeometry[id]
 				table.insert(cars, {
 					model = model,
 					wheels = wheels,
-					radius = radius,
+					radius = g.wheel / 2,
+					length = g.length,
+					body = Bodies.create(id),
 					loop = loop,
-					phase = loop.length * k / count,
+					s = loop.length * k / count,
+					speed = loop.speed * 0.8,
+					waited = 0,
+					turned = 0,
 					visible = false,
-					hitAt = -100,
+					state = "drive",
+					since = 0,
+					still = 0,
+					pose = CFrame.identity,
 					from = CFrame.identity,
-					fling = Vector3.zero,
-					hop = 0,
-					spin = 0,
 					near = false,
 					missAt = 0,
+					hitAt = 0,
 				})
 			end
 		end
 	end)
-	RunService.PreSimulation:Connect(function()
+	RunService.PreSimulation:Connect(function(dt)
 		local camera = Workspace.CurrentCamera
 		if not camera then
 			return
 		end
+		dt = math.min(dt, 0.1)
 		local eye = camera.CFrame.Position
-		local travelled = (Workspace:GetServerTimeNow() % 86400) * SPEED
-		local cutscene = Store.get("Cutscene") == true
-		for _, car in cars do
-			local x, z, heading = TrafficPaths.at(car.loop, travelled + car.phase)
-			local cf = CFrame.new(x, 0, z) * CFrame.Angles(0, heading, 0)
-			local since = os.clock() - car.hitAt
-			local show = (cf.Position - eye).Magnitude < DRAW and not cutscene
-			if since < RESPAWN then
-				show = since < KNOCKED and not cutscene
-				cf = knocked(car, since)
-			end
-			if show ~= car.visible then
-				car.visible = show
-				car.model.Parent = if show then folder else nil
-			end
-			if show then
-				car.model:PivotTo(cf)
-				if since >= RESPAWN and (cf.Position - eye).Magnitude < WHEELS_SEEN then
-					local spin = CFrame.Angles(-(travelled % (2 * math.pi * car.radius)) / car.radius, 0, 0)
-					for _, wheel in car.wheels do
-						wheel.model:PivotTo(cf * wheel.rest * spin)
-					end
-				end
-				if since >= RESPAWN then
-					interact(car, cf)
-				end
-			end
+		local ride = DriveController.ride
+		local chassis = if ride and not ride.chassis.Anchored then ride.chassis else nil
+		local now, hidden = Workspace:GetServerTimeNow(), Store.get("Cutscene") == true or Store.get("GarageOpen") == true
+		for i, car in cars do
+			update(car, i, dt, eye, chassis, now, folder, hidden)
 		end
 	end)
 end
 
+Traffic.cars = cars -- read by the tests
 return Traffic

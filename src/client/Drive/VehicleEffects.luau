@@ -11,6 +11,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local SoundConfig = require(Shared.SoundConfig)
 local VehicleConfig = require(Shared.VehicleConfig)
 local VehicleGeometry = require(Shared.VehicleGeometry)
 
@@ -34,8 +35,9 @@ type Rig = {
 	drops: { number },
 	brakes: { BasePart },
 	braking: boolean,
-	engine: Sound,
-	accelerate: Sound,
+	low: Sound,
+	high: Sound,
+	pitch: number,
 	skid: Sound,
 	spin: number,
 	steer: number,
@@ -71,6 +73,15 @@ local function switch(list: { Switch }, on: boolean)
 	end
 end
 
+-- Which recordings suit a car: electric cars hum, big engines growl, everything else buzzes along
+local ELECTRIC = { VoltEV = true, Ion = true }
+local function voiceOf(id: string): { string }
+	if ELECTRIC[id] then
+		return { "Electric", "Electric" }
+	end
+	return if VehicleConfig.ById[id].enginePitch[1] < 0.66 then { "BigLow", "BigHigh" } else { "SmallLow", "SmallHigh" }
+end
+
 local function build(model: Model): Rig?
 	local id = model:GetAttribute("VehicleId")
 	local chassis = model:FindFirstChild("Chassis") :: BasePart?
@@ -100,15 +111,15 @@ local function build(model: Model): Rig?
 			make("ParticleEmitter", contact, {
 				Texture = "rbxasset://textures/particles/smoke_main.dds",
 				Enabled = false,
-				Rate = 24,
-				Lifetime = NumberRange.new(0.5, 1),
+				Rate = 34,
+				Lifetime = NumberRange.new(0.7, 1.5),
 				Speed = NumberRange.new(2, 5),
 				SpreadAngle = Vector2.new(35, 35),
-				Color = ColorSequence.new(Color3.fromRGB(228, 230, 234)),
-				Transparency = NumberSequence.new(0.5, 1),
+				Color = ColorSequence.new(Color3.fromRGB(240, 241, 244)),
+				Transparency = NumberSequence.new(0.42, 1),
 				Drag = 2,
 				Acceleration = Vector3.new(0, 3, 0),
-				Size = NumberSequence.new(1.4 * g.tyre, 6),
+				Size = NumberSequence.new(1.6 * g.tyre, 9.5),
 				Rotation = NumberRange.new(0, 360),
 				RotSpeed = NumberRange.new(-40, 40),
 			})
@@ -130,7 +141,7 @@ local function build(model: Model): Rig?
 			})
 		)
 		-- a trail stretched across the tyre lies flat on the road; the engine recycles its segments
-		local half = Vector3.new(g.tyre * 0.42, 0, 0)
+		local half = Vector3.new(g.tyre * 0.52, 0, 0)
 		local inner = make("Attachment", chassis, { Name = "MarkInner", Position = at - half })
 		local outer = make("Attachment", chassis, { Name = "MarkOuter", Position = at + half })
 		table.insert(contacts, { contact, inner, outer })
@@ -141,12 +152,16 @@ local function build(model: Model): Rig?
 				Attachment1 = outer,
 				Enabled = false,
 				FaceCamera = false,
-				Lifetime = 4,
+				Lifetime = 11,
 				MinLength = 0.7,
 				LightInfluence = 1,
-				MaxLength = 160,
+				MaxLength = 420,
 				Color = ColorSequence.new(Color3.fromRGB(18, 18, 20)),
-				Transparency = NumberSequence.new(0.35, 1),
+				Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, 0.2),
+					NumberSequenceKeypoint.new(0.7, 0.45),
+					NumberSequenceKeypoint.new(1, 1),
+				}),
 			})
 		)
 	end
@@ -179,6 +194,7 @@ local function build(model: Model): Rig?
 			table.insert(brakes, part :: BasePart)
 		end
 	end
+	local voice = voiceOf(id)
 	local function loop(name: string): Sound
 		local sound = Audio.create(name, chassis :: BasePart)
 		sound.RollOffMaxDistance = 220
@@ -201,8 +217,9 @@ local function build(model: Model): Rig?
 		id = id,
 		spin = 0,
 		steer = 0,
-		engine = loop("Engine"),
-		accelerate = loop("Accelerate"),
+		low = loop(voice[1]),
+		high = loop(voice[2]),
+		pitch = 1,
 		skid = loop("Skid"),
 		contacts = contacts,
 		contactY = rest[3].Position.Y - g.wheel / 2 + 0.1,
@@ -349,10 +366,11 @@ local function animate(rig: Rig, dt: number, cameraPosition: Vector3): boolean
 	revs = math.max(revs * math.min(1, 0.3 + gear), 0.12)
 	local pitch = stats.enginePitch
 	local goal = pitch[1] + (pitch[2] - pitch[1]) * revs
-	rig.engine.PlaybackSpeed += (goal - rig.engine.PlaybackSpeed) * (1 - math.exp(-9 * dt))
-	rig.engine.Volume = if anchored then 0 else 0.18 + 0.2 * math.abs(throttle)
-	rig.accelerate.PlaybackSpeed = rig.engine.PlaybackSpeed
-	rig.accelerate.Volume = if not anchored and throttle > 0 then 0.22 * throttle else 0
+	rig.pitch += (goal - rig.pitch) * (1 - math.exp(-9 * dt))
+	rig.low.PlaybackSpeed, rig.high.PlaybackSpeed = rig.pitch, rig.pitch * 0.62
+	local loud = if anchored then 0 else 0.5 + 0.5 * math.abs(throttle)
+	rig.low.Volume = SoundConfig[rig.low.Name].volume * loud * (1 - 0.6 * revs)
+	rig.high.Volume = SoundConfig[rig.high.Name].volume * loud * math.clamp(revs * 1.3 - 0.3, 0, 1)
 	return true
 end
 

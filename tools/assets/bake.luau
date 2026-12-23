@@ -23,6 +23,15 @@ local CLASS = { wedge = "WedgePart", corner = "CornerWedgePart" }
 -- the server grows these (see the Plants group below)
 local PLANTS = { TreeOak = true, TreeBirch = true, TreeBlossom = true, TreePine = true, Bush = true, Hedge = true }
 
+-- cars knock these flying (src/client/World/Breakables.luau), so they never stop anyone
+local BREAKS = {}
+for _, name in {
+	"StreetLamp", "Signal", "SignSpeed30", "SignParking", "SignStop", "SignPost", "ChevronSign", "Bench", "Bin", "PostBox", "Mailbox", "Bollard", "TrafficCone", "CafeTable",
+	"Planter", "Fence", "RailFence", "ParkingBarrier", "Dumpster", "MarketStall", "Pallet", "BusShelter", "TyreWall", "HayBale", "FlowerBed",
+} do
+	BREAKS[name] = true
+end
+
 local function partFrom(p, base, sign, paint)
 	count += 1
 	local part = Instance.new(CLASS[p.shape] or "Part")
@@ -144,6 +153,12 @@ for _, place in data.city.placements do
 	model:SetAttribute("Asset", place.asset)
 	model.WorldPivot = base
 	fill(model, if place.look then data.assets[place.look] else asset, base, place.sign, place.paint)
+	if BREAKS[place.asset] then
+		model:SetAttribute("Break", true)
+		for _, part in model:GetChildren() do
+			part.CanCollide, part.CanTouch, part.CanQuery = false, false, false
+		end
+	end
 end
 local pad
 for _, p in data.city.spawns do

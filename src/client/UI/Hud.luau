@@ -20,6 +20,8 @@ local Net = require(script.Parent.Parent.Net)
 local Navigator = require(script.Parent.Parent.World.Navigator)
 local Store = require(script.Parent.Parent.Store)
 local Icons = require(script.Parent.Icons)
+local DailyRewards = require(script.Parent.DailyRewards)
+local Garage = require(script.Parent.Garage)
 local Kit = require(script.Parent.Kit)
 local Phone = require(script.Parent.Phone)
 local C = Kit.Color
@@ -243,7 +245,7 @@ function Hud.start()
 	local nextIcon = (nextButton :: any).Label.Picture :: ImageLabel
 	Kit.scale().Parent = nextButton
 	UserInputService.InputBegan:Connect(function(input, processed)
-		if not processed and (input.KeyCode == Enum.KeyCode.N or input.KeyCode == Enum.KeyCode.DPadRight) then
+		if not processed and not Store.get("GarageOpen") and (input.KeyCode == Enum.KeyCode.N or input.KeyCode == Enum.KeyCode.DPadRight) then
 			takeNext()
 		end
 	end)
@@ -258,13 +260,13 @@ function Hud.start()
 		{ Name = "Goal", Parent = gui, Size = UDim2.fromOffset(212, 66), BackgroundColor3 = C.card, Radius = 16, Visible = false },
 		function()
 			if goalAction == "upgrade" then
-				Phone.open("Garage")
+				Garage.open("Performance")
 			elseif goalAction == "daily" then
-				Phone.open("Rewards")
+				DailyRewards.open()
 			elseif goalAction == "rank" then
 				Phone.open("Progress")
-			elseif goalAction == "car" and not Store.get("Delivery") then
-				Navigator.toDealership()
+			elseif goalAction == "car" then
+				Garage.open("Cars")
 			end
 		end
 	)

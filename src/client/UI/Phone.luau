@@ -1,5 +1,9 @@
 --!strict
--- The menu: one big window with six tabs, and the row of icon buttons on the main screen that opens it.
+--[[
+	The menu: one big window with five tabs, and the row of icon buttons on the main screen that opens it.
+	The Garage button opens a screen of its own (UI/Garage), and Rewards shows the calendar first when there is
+	something to claim (UI/DailyRewards).
+]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
@@ -8,16 +12,18 @@ local TutorialConfig = require(ReplicatedStorage:WaitForChild("Shared").Tutorial
 local Audio = require(script.Parent.Parent.Audio)
 local Net = require(script.Parent.Parent.Net)
 local Store = require(script.Parent.Parent.Store)
+local DailyRewards = require(script.Parent.DailyRewards)
+local Garage = require(script.Parent.Garage)
 local Icons = require(script.Parent.Icons)
 local Kit = require(script.Parent.Kit)
 local Pages = require(script.Parent.Pages)
 local C = Kit.Color
 
 local Phone = {}
-type Tab = { name: string, icon: string, color: Color3, key: string? }
+type Tab = { name: string, icon: string, color: Color3, key: string?, screen: boolean? } -- screen: not a page of this window
 local TABS: { Tab } = {
 	{ name = "Jobs", icon = "box", color = C.blue, key = "Q" },
-	{ name = "Garage", icon = "car", color = C.orange, key = "G" },
+	{ name = "Garage", icon = "car", color = C.orange, key = "G", screen = true },
 	{ name = "Rewards", icon = "gift", color = C.pink },
 	{ name = "Progress", icon = "trophy", color = Color3.fromRGB(240, 164, 20) },
 	{ name = "Depot", icon = "depot", color = C.purple },
@@ -40,6 +46,9 @@ end
 function Phone.show(name: string)
 	current = name
 	for _, tab in TABS do
+		if tab.screen then
+			continue
+		end
 		local active = tab.name == name
 		pages[tab.name].Visible = active
 		tabs[tab.name].BackgroundColor3 = if active then C.amber else C.bg
@@ -54,9 +63,14 @@ function Phone.show(name: string)
 end
 
 function Phone.open(tab: string?)
+	if tab == "Garage" then
+		Phone.close()
+		Garage.open()
+		return
+	end
 	open = true
 	Kit.panel("Phone", true)
-	Store.set("PhoneOpen", true) -- the showroom closes itself
+	Store.set("PhoneOpen", true)
 	Phone.show(tab or current)
 	window.open()
 	if not reported then
@@ -77,8 +91,13 @@ end
 
 function Phone.toggle(tab: string?)
 	Audio.play("Click")
+	local gifts = Store.get("Rewards")
 	if open and (not tab or tab == current) then
 		Phone.close()
+	elseif tab == "Rewards" and gifts and gifts.dailyClaimable then
+		DailyRewards.open(function()
+			Phone.open("Rewards")
+		end)
 	else
 		Phone.open(tab)
 	end
@@ -129,19 +148,21 @@ function Phone.start()
 
 	for i, tab in TABS do
 		local name = tab.name
-		local page = Kit.new("Frame", { Name = name, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = false, Parent = window.body })
-		pages[name] = page
-		tabs[name] = Kit.button({
-			Name = name,
-			Parent = window.frame,
-			Radius = 12,
-			ZIndex = 5,
-			Position = UDim2.fromOffset(276 + (i - 1) * 53, 7),
-			Size = UDim2.fromOffset(48, 44),
-		}, function()
-			Phone.show(name)
-		end)
-		Kit.icon(tabs[name], tab.icon, 5, 1, 38, { ZIndex = 3 })
+		if not tab.screen then
+			local page = Kit.new("Frame", { Name = name, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = false, Parent = window.body })
+			pages[name] = page
+			tabs[name] = Kit.button({
+				Name = name,
+				Parent = window.frame,
+				Radius = 12,
+				ZIndex = 5,
+				Position = UDim2.fromOffset(276 + (i - 1) * 53, 7),
+				Size = UDim2.fromOffset(48, 44),
+			}, function()
+				Phone.show(name)
+			end)
+			Kit.icon(tabs[name], tab.icon, 5, 1, 38, { ZIndex = 3 })
+		end
 
 		local button = Kit.button({
 			Name = name,
@@ -186,7 +207,9 @@ function Phone.start()
 		if name == "Rewards" then
 			alerts = { alert(button, 24), alert(tabs[name], 20) }
 		end
-		(Pages :: any)[name](page, Phone)
+		if pages[name] then
+			(Pages :: any)[name](pages[name], Phone)
+		end
 	end
 
 	-- keeps the visible buttons together, and makes a new one jump out
@@ -203,7 +226,9 @@ function Phone.start()
 		for _, tab in TABS do
 			local button = rail:FindFirstChild(tab.name) :: TextButton
 			button.Visible = shown[tab.name] == true
-			tabs[tab.name].Visible = button.Visible
+			if tabs[tab.name] then
+				tabs[tab.name].Visible = button.Visible
+			end
 			if button.Visible then
 				local column = if Kit.touch then columns - count + n else n % columns
 				button.Position = UDim2.fromOffset(column * 76 + 4, if Kit.touch then 0 else n // columns * 76)
@@ -234,7 +259,7 @@ function Phone.start()
 	end)
 
 	UserInputService.InputBegan:Connect(function(input, processed)
-		if processed or Store.get("Cutscene") then
+		if processed or Store.get("Cutscene") or Store.get("GarageOpen") or DailyRewards.isOpen() then
 			return
 		end
 		if input.KeyCode == Enum.KeyCode.Q or input.KeyCode == Enum.KeyCode.ButtonY then
@@ -242,7 +267,7 @@ function Phone.start()
 				Phone.toggle(if open then nil else "Jobs")
 			end
 		elseif input.KeyCode == Enum.KeyCode.G and unlocked("Garage") then
-			Phone.toggle("Garage")
+			Phone.open("Garage")
 		end
 	end)
 end
