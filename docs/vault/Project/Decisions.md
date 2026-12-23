@@ -7,7 +7,12 @@ tags: [project]
 | Decision | Why |
 |---|---|
 | No dealership in town | Asked for. Cars are bought in the [[Garage]] |
-| Slight turns grip; a drift needs Space or a long held turn | After playing it, slides on every small turn were too much. See [[Driving]] |
+| Holding A or D drifts quickly; taps, slight turns and rocking between A and D grip | Slides on every small turn were too much, but waiting 0.75 s for one was too slow. See [[Driving]] |
+| N opens the job list | Being handed the next job took the choice away. See [[Jobs]] |
+| One look for every screen: dark glass, white, amber and green | From the reference pictures. See [[Interface]] |
+| Only one arrow on screen at a time | Two at once covered the cash and the goal |
+| Parcels load and drop at a roll | Stopping dead does not work with raiders pushing the car. See [[Jobs]] |
+| Flat white icons for menus, coloured pictures for jobs and rewards | The coloured car and crown looked cheap in the [[Garage]] |
 | Three stages for each part, each with a model | "Unlocked in stages", and you can see what you are buying |
 | Everything can be tried on free | Players should see a look before paying |
 | Town in the middle, then motorway, docks, factory and race track | From the reference map. See [[Map]] |

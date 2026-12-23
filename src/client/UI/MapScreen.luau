@@ -21,16 +21,14 @@ local C = Kit.Color
 local MapScreen = {}
 
 local ICONS: { [string]: string } = {
-	["Town Centre"] = "shoes",
-	Speedway = "flag",
-	Docks = "truck",
-	["Motor Works"] = "wrench",
-	Farmland = "grocery",
-	Southside = "heart",
-	["Forest Way"] = "hamper",
-	["North Ridge"] = "star",
+	["Town Centre"] = "@cart",
+	Speedway = "@flag",
+	Docks = "@truck",
+	["Motor Works"] = "@wrench",
+	Southside = "@heart",
+	["North Ridge"] = "@star",
 }
-local PIN = Color3.fromRGB(196, 92, 255)
+local PIN = C.purple
 local gui: ScreenGui
 local window: Frame
 local world: Frame
@@ -76,7 +74,7 @@ local function marker(size: number, icon: string?, color: Color3?): Frame
 		Kit.stroke(Color3.new(1, 1, 1), 2.5).Parent = spot
 	end
 	if icon then
-		Kit.icon(spot, icon, 0, 0, size, { ZIndex = 8 })
+		Kit.icon(spot, icon, 0, 0, size, { ZIndex = 8, ImageColor3 = C.amber })
 	end
 	return spot
 end
@@ -177,11 +175,11 @@ end
 local function legend(parent: Frame)
 	local rows: { { string | Color3 } } = {
 		{ "You", C.blue },
-		{ "Next stop", C.accent },
+		{ "Next stop", C.bright },
 		{ "Your pin", PIN },
-		{ "Road", Color3.fromRGB(250, 178, 72) },
-		{ "Motorway", Color3.fromRGB(240, 122, 48) },
-		{ "Race track", Color3.fromRGB(58, 62, 74) },
+		{ "Road", MapDraw.Road },
+		{ "Motorway", MapDraw.Motorway },
+		{ "Race track", MapDraw.Track },
 	}
 	for i, entry in rows do
 		local y = 14 + (i - 1) * 30
@@ -190,11 +188,11 @@ local function legend(parent: Frame)
 			Position = UDim2.fromOffset(14, y + 3),
 			Size = UDim2.fromOffset(if i > 3 then 26 else 18, if i > 3 then 9 else 18),
 			BackgroundColor3 = entry[2],
-		}, { Kit.corner(9), Kit.stroke(Color3.new(1, 1, 1), 1.5) })
+		}, { Kit.corner(9) })
 		Kit.label({ Parent = parent, Text = entry[1], Position = UDim2.fromOffset(50, y), Size = UDim2.new(1, -56, 0, 24), TextSize = 17 })
 	end
 	local crate = 14 + #rows * 30
-	Kit.icon(parent, "gift", 8, crate - 4, 32)
+	Kit.icon(parent, "@gift", 13, crate + 1, 22, { ImageColor3 = C.amber })
 	Kit.label({ Parent = parent, Text = "Supply crate", Position = UDim2.fromOffset(50, crate), Size = UDim2.new(1, -56, 0, 24), TextSize = 17 })
 end
 
@@ -216,8 +214,8 @@ function MapScreen.start()
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.new(1, -60, 1, -60),
-		BackgroundColor3 = Color3.fromRGB(58, 126, 190),
-	}, { Kit.corner(26) })
+		BackgroundColor3 = MapDraw.Water,
+	}, { Kit.corner(16) })
 	Kit.new("Frame", {
 		Name = "Rim",
 		Parent = gui,
@@ -226,8 +224,8 @@ function MapScreen.start()
 		Size = UDim2.new(1, -60, 1, -60),
 		BackgroundTransparency = 1,
 	}, {
-		Kit.corner(26),
-		Kit.stroke(C.ink, 5),
+		Kit.corner(16),
+		Kit.edge(0.5),
 	})
 	world = Kit.new("Frame", { Name = "World", Parent = window })
 	MapDraw.draw(world, 1.25, true)
@@ -236,21 +234,22 @@ function MapScreen.start()
 	end
 	for _, district in CityData.Districts do
 		local at = MapDraw.place(district.x, district.z)
-		sign(Kit.icon(world, ICONS[district.name] or "flag", 0, 0, 44, { AnchorPoint = Vector2.new(0.5, 1), Position = at, ZIndex = 7 }))
+		sign(Kit.icon(world, ICONS[district.name] or "@pin", 0, 0, 30, { AnchorPoint = Vector2.new(0.5, 1), Position = at, ZIndex = 7 }))
 		sign(Kit.label({
 			Parent = world,
 			Text = district.name,
 			AnchorPoint = Vector2.new(0.5, 0),
 			Position = at,
 			Size = UDim2.fromOffset(170, 24),
-			TextSize = 20,
+			TextSize = 19,
+			Outline = true,
 			TextXAlignment = Enum.TextXAlignment.Center,
 			ZIndex = 8,
 		}))
 	end
-	target = marker(20, nil, C.accent)
+	target = marker(20, nil, C.bright)
 	for i = 1, 5 do
-		crates[i] = marker(34, "gift")
+		crates[i] = marker(26, "@gift")
 	end
 	me = MapDraw.arrow(world, 30)
 	sign(me)
@@ -262,19 +261,22 @@ function MapScreen.start()
 		Position = UDim2.new(0, 48, 1, -48),
 		Size = UDim2.fromOffset(176, 232),
 		BackgroundColor3 = C.night,
-		BackgroundTransparency = 0.15,
+		BackgroundTransparency = Kit.Glass,
 		ZIndex = 3,
-	}, { Kit.corner(18), Kit.stroke(C.steel, 1.5), Kit.scale() })
+	}, { Kit.corner(12), Kit.edge(), Kit.scale() })
 	legend(key)
 	local title = Kit.label({
 		Parent = gui,
 		Name = "Title",
-		Text = "MAP",
-		Position = UDim2.fromOffset(56, 44),
-		Size = UDim2.fromOffset(300, 50),
-		TextSize = 40,
+		Text = "Map",
+		Font = Kit.Black,
+		Outline = true,
+		Position = UDim2.fromOffset(66, 44),
+		Size = UDim2.fromOffset(300, 44),
+		TextSize = 34,
 		ZIndex = 3,
 	})
+	Kit.marker(title, -14, 8, 28)
 	Kit.scale().Parent = title
 	local tip = Kit.label({
 		Parent = gui,
@@ -283,7 +285,9 @@ function MapScreen.start()
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -42),
 		Size = UDim2.fromOffset(520, 26),
-		TextSize = 19,
+		TextSize = 17,
+		TextColor3 = C.muted,
+		Outline = true,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		ZIndex = 3,
 	})
@@ -304,23 +308,17 @@ function MapScreen.start()
 			Text = mark,
 			Position = UDim2.fromOffset(0, (i - 1) * 66),
 			Size = UDim2.fromOffset(58, 58),
-			TextSize = 38,
-			Radius = 16,
+			TextSize = 30,
 			BackgroundColor3 = C.slate,
 		}, function()
 			zoomTo(zoom * (if i == 1 then 1.5 else 1 / 1.5))
 		end)
 	end
-	local close = Kit.button({
-		Name = "Close",
+	local close = Kit.close({
 		Parent = gui,
-		Text = "X",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -16, 0, 16),
-		Size = UDim2.fromOffset(58, 56),
-		BackgroundColor3 = C.red,
-		TextSize = 30,
-		Radius = 16,
+		Position = UDim2.new(1, -46, 0, 44),
+		Size = UDim2.fromOffset(48, 46),
 		ZIndex = 5,
 	}, MapScreen.close)
 	Kit.scale().Parent = close

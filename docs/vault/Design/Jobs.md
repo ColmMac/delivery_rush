@@ -4,9 +4,13 @@ tags: [design]
 
 # Jobs
 
-Three offers at a time. Pick one, drive to the shop, stop in the ring for a second, then race to the door.
+Three offers at a time, each a tall card with a picture of the parcel, the way, the time and the pay. **N** opens the list; it never takes a job for you. Pick one, drive to the shop, slow down in the ring, then race to the door.
 
 ![[Job list]]
+
+## In the ring
+
+The car does not have to stop. Anything up to a gentle roll (45 studs a second) counts, and it takes 0.6 seconds. A shove out of the ring only drains the progress slowly, so raiders cannot keep resetting it. Racing straight through does not count.
 
 ## What a job pays
 

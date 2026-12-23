@@ -28,7 +28,7 @@ local NITRO_SPEED, NITRO_ACCEL = 1.2, 1.7
 local NITRO_DRAIN, NITRO_REGEN, NITRO_DRIFT = 0.34, 0.035, 0.22
 -- letting go of a drift fires a short free boost; the longer the slide, the longer the boost
 local MINI_SPEED, MINI_ACCEL = 1.1, 2
-local MINI_MIN, MINI_FULL = 0.5, 2.5 -- seconds of drifting for the smallest and the biggest reward
+local MINI_MIN, MINI_FULL = 0.8, 2.5 -- seconds of drifting for the smallest and the biggest reward
 
 local LOOKAHEAD = 0.085 -- seconds
 local STEP_MIN, STEP_MAX = 0.08, 1.05 -- rises the wheels climb by themselves; anything taller is a wall

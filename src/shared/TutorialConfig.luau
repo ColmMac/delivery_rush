@@ -24,7 +24,7 @@ export type State = {
 	straight: number, -- studs of road ahead before the next turn
 	stuck: boolean,
 	chased: boolean, -- by raiders, and never escaped any before
-	page: string?, -- open menu page; the garage is "Garage", then "Showroom" (cars), "Parts" or "Style"
+	page: string?, -- open menu page such as "Jobs"; the garage is "Garage", then "Showroom" (cars), "Parts" or "Style"
 	hasOffer: boolean,
 	canUpgrade: boolean, -- has never upgraded, and can pay for one
 	canClaim: boolean, -- the daily gift is waiting and has never been claimed
@@ -53,7 +53,7 @@ TutorialConfig.Keys = {
 	steer = { keys = { "A", "D" }, pad = { "L" }, touch = { "left", "right" } },
 	stop = { keys = { "S" }, pad = { "LT" }, touch = { "brake" } },
 	nitro = { keys = { "SHIFT" }, pad = { "A" }, touch = { "nitro" } },
-	drift = { keys = { "SPACE" }, pad = { "X" }, touch = { "drift" } },
+	drift = { keys = { "A", "D" }, pad = { "L" }, touch = { "left", "right" } },
 	job = { keys = { "N" }, pad = { ">" } },
 	reset = { keys = { "R" }, pad = { "v" } },
 } :: { [string]: { keys: { string }, pad: { string }, touch: { string }? } }
@@ -74,7 +74,9 @@ function TutorialConfig.pick(s: State): Step?
 		elseif s.page == "Parts" and s.canUpgrade then
 			return { id = "upgrade", text = "Make it faster!", icon = "wrench", point = { "Buy" } }
 		elseif s.page == "Showroom" and s.canBuyCar then
-			return { id = "pick", text = "Pick a new car!", icon = "car", point = { "Buy" } }
+			return { id = "pick", text = "Pick a new car!", icon = "car", point = { "Buy", "NewCar" } }
+		elseif s.page == "Jobs" and not s.stage and s.hasOffer and s.deliveries < 3 then
+			return { id = "choose", text = "Pick a job you like!", icon = "jobs", point = { "Accept" } }
 		elseif s.page == "Rewards" and s.canClaim then
 			return { id = "claim", text = "Tap to open!", icon = "gift", point = { "Claim" } }
 		end
@@ -103,20 +105,20 @@ function TutorialConfig.pick(s: State): Step?
 		elseif s.deliveries >= TutorialConfig.MenuAfter.Rewards and s.canClaim then
 			return { id = "gift", text = "You got a gift!", icon = "gift", point = { "Rewards" } }
 		elseif s.canBuyCar then
-			return { id = "newcar", text = "Time for a new car!", icon = "cash", point = { "Goal", "Garage" } }
+			return { id = "newcar", text = "Time for a new car!", icon = "car", point = { "Goal", "Garage" } }
 		elseif s.hasOffer and s.deliveries < 3 then
-			return { id = "job", text = if s.deliveries == 0 then "Get a job!" else "Get another job!", icon = "box", action = "job", point = { "NextJob" } }
+			return { id = "job", text = if s.deliveries == 0 then "Get a job!" else "Get another job!", icon = "jobs", action = "job", point = { "NextJob" } }
 		end
 		return nil
 	end
 
 	if s.deliveries < 2 then
 		if s.loading then
-			return { id = "wait", text = "Wait there!", icon = "box" }
-		elseif s.distance < 80 and s.distance > 17 and s.speed < 12 then
+			return { id = "wait", text = "Got it!", icon = "box" }
+		elseif s.distance < 80 and s.distance > 24 and s.speed < 12 then
 			return { id = "ring", text = "Drive into the ring!", icon = "flag", action = "go" }
 		elseif s.distance < 80 then
-			return { id = "stop", text = "Stop in the ring!", icon = "flag", action = "stop" }
+			return { id = "stop", text = "Slow down in the ring!", icon = "flag", action = "stop" }
 		elseif s.deliveries == 0 then
 			return if s.stage == "ToPickup"
 				then { id = "follow", text = "Follow the arrows!", icon = "flag" }

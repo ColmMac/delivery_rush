@@ -1,7 +1,7 @@
 --!strict
 --[[
-	Teaches the game while it is being played: one short prompt at the bottom of the screen, an arrow bouncing on
-	the button to press, and a cheer when it has been done. What to say is decided in shared/TutorialConfig.
+	Teaches the game while it is being played: one short prompt at the bottom of the screen, a ring and an arrow
+	on the button to press, and a cheer when it has been done. What to say is decided in shared/TutorialConfig.
 	Nothing here ever stops the player from doing something else instead.
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -43,6 +43,7 @@ local PLACES: { [string]: { string } } = {
 	Rewards = { "Menu", "Rewards" },
 	Goal = { "Hud", "Goal" },
 	NextJob = { "Hud", "NextJob" },
+	Accept = { "Phone", "Accept" },
 	Reset = { "Controls", "Reset" },
 	Upgrade = { "Garage", "HomePerformance" },
 	Cars = { "Garage", "HomeCars" },
@@ -71,6 +72,11 @@ end
 
 local function find(name: string): GuiObject?
 	local place = PLACES[name]
+	if name == "NewCar" then -- the card of the next car they can afford, named after it
+		local p = Store.get("Profile")
+		local car = p and GoalConfig.nextCar(p)
+		place = if car then { "Garage", car.id } else nil
+	end
 	local screen = place and Players.LocalPlayer.PlayerGui:FindFirstChild(place[1])
 	local object = screen and screen:FindFirstChild(place[2], true)
 	return if object and object:IsA("GuiObject") and onScreen(object) then object else nil
@@ -153,20 +159,23 @@ local pointers: { { ring: Frame, arrow: Frame } } = {}
 local party: Frame -- confetti flies from here; inside the prompt it would stretch it
 local cheering = 0
 
--- A chunky arrowhead pointing down, the same shape as the arrows on the road
+-- A slim arrowhead pointing down, amber on a dark edge; turned to point the other ways
+local ARROW = 34
 local function newArrow(): Frame
-	local arrow = Kit.new("Frame", { Name = "Arrow", Parent = gui, BackgroundTransparency = 1, Size = UDim2.fromOffset(64, 54), Visible = false, ZIndex = 3 })
-	for layer = 1, 2 do -- outline first, colour on top
+	local arrow =
+		Kit.new("Frame", { Name = "Arrow", Parent = gui, BackgroundTransparency = 1, Size = UDim2.fromOffset(ARROW, ARROW), Visible = false, ZIndex = 3 })
+	for layer = 1, 2 do -- edge first, colour on top
+		local grow = if layer == 1 then 4 else 0
 		for side = -1, 1, 2 do
 			Kit.new("Frame", {
 				Parent = arrow,
 				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.new(0.5, side * 13, 0.5, 0),
-				Size = UDim2.fromOffset(if layer == 1 then 48 else 40, if layer == 1 then 24 else 15),
+				Position = UDim2.new(0.5, side * 6.4, 0.5, 0),
+				Size = UDim2.fromOffset(24 + grow, 6 + grow),
 				Rotation = -45 * side,
-				BackgroundColor3 = if layer == 1 then C.ink else C.amber,
+				BackgroundColor3 = if layer == 1 then C.line else C.amber,
 				ZIndex = layer,
-			}, { Kit.corner(12) })
+			}, { Kit.corner(5) })
 		end
 	end
 	return arrow
@@ -179,10 +188,12 @@ local function build()
 		Parent = gui,
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, if Kit.touch then -5 else -16),
-		Size = UDim2.fromOffset(0, 62),
+		Size = UDim2.fromOffset(0, 54),
 		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundColor3 = C.bg,
+		BackgroundTransparency = 0.08,
 		Visible = false,
-	}, 22)
+	}, 12)
 	content = Kit.new("Frame", {
 		Name = "Content",
 		Parent = bubble,
@@ -208,14 +219,14 @@ local function build()
 		Size = UDim2.fromOffset(10, 62),
 		ZIndex = 0,
 	})
-	picture = Kit.icon(content, "car", 0, 0, 52, { LayoutOrder = 1 })
+	picture = Kit.icon(content, "@car", 0, 0, 30, { LayoutOrder = 1, ImageColor3 = C.amber })
 	words = Kit.label({
 		Name = "Words",
 		Parent = content,
 		LayoutOrder = 2,
 		Size = UDim2.fromScale(0, 1),
 		AutomaticSize = Enum.AutomaticSize.X,
-		TextSize = 30,
+		TextSize = 24,
 	})
 	caps = Kit.new("Frame", {
 		Name = "Keys",
@@ -236,7 +247,7 @@ local function build()
 		local ring = Kit.new(
 			"Frame",
 			{ Name = "Ring", Parent = gui, BackgroundTransparency = 1, Visible = false, ZIndex = 2 },
-			{ Kit.corner(20), Kit.stroke(C.amber, 5) }
+			{ Kit.corner(12), Kit.stroke(C.amber, 2.5) }
 		)
 		pointers[i] = { ring = ring, arrow = newArrow() }
 	end
@@ -249,21 +260,19 @@ local function showKeys(action: string?)
 	local names = if not entry or Kit.touch then {} elseif UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then entry.pad else entry.keys
 	caps.Visible = #names > 0
 	for i, name in names do
-		local wide = math.max(46, 24 + #name * 15)
+		local wide = math.max(36, 20 + #name * 10)
 		local cap = Kit.new("Frame", {
 			Name = "Key",
 			Parent = caps,
 			LayoutOrder = i,
-			Size = UDim2.fromOffset(wide, 46),
-			BackgroundColor3 = C.text,
-		}, { Kit.corner(10), Kit.shade(0.12), Kit.stroke(C.ink, 3), Kit.new("UIScale", {}) })
+			Size = UDim2.fromOffset(wide, 36),
+			BackgroundColor3 = C.line,
+		}, { Kit.corner(8), Kit.stroke(C.text, 2), Kit.new("UIScale", {}) })
 		Kit.label({
 			Parent = cap,
 			Text = name,
-			Outline = false,
-			TextColor3 = C.ink,
-			TextSize = if #name > 1 then 22 else 28,
-			Size = UDim2.fromScale(1, 0.92),
+			TextSize = if #name > 1 then 16 else 20,
+			Size = UDim2.fromScale(1, 1),
 			TextXAlignment = Enum.TextXAlignment.Center,
 		})
 	end
@@ -279,9 +288,15 @@ local function settle()
 	end
 end
 
+local function paint(color: Color3)
+	local rim = bubble:FindFirstChildOfClass("UIStroke") :: UIStroke
+	rim.Color, rim.Transparency = color, 0.3
+	picture.ImageColor3 = color
+end
+
 local function show(step: TutorialConfig.Step)
-	bubble.BackgroundColor3 = if step.id == "raid" then C.red else C.bg
-	Icons.set(picture, step.icon)
+	paint(if step.id == "raid" then C.red else C.amber)
+	Icons.set(picture, `@{step.icon}`)
 	words.Text = step.text
 	showKeys(step.action)
 	bubble.Visible = true
@@ -291,8 +306,8 @@ end
 -- "Nice!" with a tick, for a moment
 local function cheer()
 	cheering = os.clock() + 1
-	bubble.BackgroundColor3 = C.accentDark
-	Icons.set(picture, "check")
+	paint(C.bright)
+	Icons.set(picture, "@check")
 	words.Text = TutorialConfig.Praise[math.random(#TutorialConfig.Praise)]
 	showKeys(nil)
 	bubble.Visible = true
@@ -307,12 +322,34 @@ local function targets(step: TutorialConfig.Step?): { GuiObject }
 		local entry = if step.action then TutorialConfig.Keys[step.action] else nil
 		for _, name in step.point or (if Kit.touch and entry then entry.touch else nil) or {} do
 			local object = find(name)
-			if object and #out < #pointers then
+			if object then
 				table.insert(out, object)
+				-- `point` lists places in order of preference; only steering needs two buttons at once
+				if step.point or #out == #pointers then
+					break
+				end
 			end
 		end
 	end
 	return out
+end
+
+-- Beside a button near the edge of the screen, so the arrow never lands on its neighbours; else above or below it
+local function placeArrow(arrow: Frame, at: Vector2, size: Vector2, away: number)
+	local middle, view = at + size / 2, gui.AbsoluteSize
+	local x, y, turn = middle.X, middle.Y, 0
+	local gap = 12 + ARROW / 2 + away
+	local row = size.X > size.Y * 1.6
+	if row and middle.X < view.X * 0.3 then
+		x, turn = at.X + size.X + gap, 90
+	elseif row and middle.X > view.X * 0.7 then
+		x, turn = at.X - gap, -90
+	elseif at.Y < 90 then
+		y, turn = at.Y + size.Y + gap, 180
+	else
+		y = at.Y - gap
+	end
+	arrow.Position, arrow.Rotation = UDim2.fromOffset(x - ARROW / 2, y - ARROW / 2), turn
 end
 
 local function drawPointers()
@@ -326,18 +363,14 @@ local function drawPointers()
 		if object then
 			local size = object.AbsoluteSize
 			local at = object.AbsolutePosition - gui.AbsolutePosition
-			local grow = 5 + 5 * (0.5 + 0.5 * math.sin(t * 6))
+			local grow = 3 + 3 * (0.5 + 0.5 * math.sin(t * 6))
 			local shape = object:FindFirstChildOfClass("UICorner")
 			local scale = if object.Size.Y.Offset > 0 then size.Y / object.Size.Y.Offset else 1
 			local corner = pointer.ring:FindFirstChildOfClass("UICorner") :: UICorner
 			corner.CornerRadius = UDim.new(0, (if shape then shape.CornerRadius.Offset * scale else 14) + grow)
 			pointer.ring.Position = UDim2.fromOffset(at.X - grow, at.Y - grow)
 			pointer.ring.Size = UDim2.fromOffset(size.X + grow * 2, size.Y + grow * 2)
-			-- from above, or from below when the button is near the top of the screen
-			local below = at.Y < 90
-			local y = if below then at.Y + size.Y + 14 + 14 * bounce else at.Y - 68 - 14 * bounce
-			pointer.arrow.Position = UDim2.fromOffset(at.X + size.X / 2 - 32, y)
-			pointer.arrow.Rotation = if below then 180 else 0
+			placeArrow(pointer.arrow, at, size, 8 * bounce)
 		end
 	end
 	for _, cap in caps:GetChildren() do

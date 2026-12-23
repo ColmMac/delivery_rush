@@ -2,7 +2,7 @@
 --[[
 	The garage: a full-screen menu over the 3D workshop (World/Workshop), with the car turning on its table.
 
-	Home > Change car, Performance, Looks, Body kit. Everything can be tried on the car first: picking a car, a part or
+	Home > Change car, Performance, Looks, Body kit. A car is driven from the moment it is bought. Everything can be tried on the car first: picking a car, a part or
 	a colour only changes what is on show, and the price is always on the button that buys it. The server checks
 	every purchase again (EconomyService).
 ]]
@@ -37,20 +37,20 @@ local Garage = {}
 type Page = "Home" | "Cars" | "Performance" | "Looks" | "Body"
 type Card = { button: TextButton, ring: UIStroke, line: TextLabel, picture: Frame, draw: (() -> ())?, update: (Card) -> (), pick: () -> () }
 
-local GOLD = Color3.fromRGB(255, 200, 60)
+local GOLD = C.amber
 local RARITY = {
-	{ name = "COMMON", color = Color3.fromRGB(126, 136, 156) },
-	{ name = "UNCOMMON", color = Color3.fromRGB(72, 184, 92) },
-	{ name = "RARE", color = Color3.fromRGB(58, 142, 246) },
-	{ name = "EPIC", color = Color3.fromRGB(162, 88, 246) },
-	{ name = "LEGENDARY", color = Color3.fromRGB(250, 170, 40) },
+	{ name = "Common", color = Color3.fromRGB(150, 160, 178) },
+	{ name = "Uncommon", color = Color3.fromRGB(72, 184, 92) },
+	{ name = "Rare", color = Color3.fromRGB(58, 142, 246) },
+	{ name = "Epic", color = Color3.fromRGB(162, 88, 246) },
+	{ name = "Legendary", color = Color3.fromRGB(250, 170, 40) },
 }
 local PAGES: { [string]: { title: string, slots: { string }? } } = {
-	Home = { title = "GARAGE" },
-	Cars = { title = "CHANGE CAR" },
-	Performance = { title = "PERFORMANCE" },
-	Looks = { title = "LOOKS", slots = { "paint", "finish", "accent", "wheels", "rim", "tint", "glow" } },
-	Body = { title = "BODY KIT", slots = { "spoiler", "bumper", "skirts", "topper" } },
+	Home = { title = "Garage" },
+	Cars = { title = "Change car" },
+	Performance = { title = "Performance" },
+	Looks = { title = "Looks", slots = { "paint", "finish", "accent", "wheels", "rim", "tint", "glow" } },
+	Body = { title = "Body kit", slots = { "spoiler", "bumper", "skirts", "topper" } },
 }
 -- which side of the car to show for each slot (radians, 0 is nose on), and whether to move in on the wheels
 local SIDE = { spoiler = 2.5, bumper = -0.45, skirts = 1.2, wheels = 1.25, rim = 1.25, tint = -0.8, topper = -0.6 }
@@ -68,7 +68,7 @@ local cards: { Card } = {}
 local chosen = 1 -- index of the highlighted card, for keys and controllers
 local restore: (() -> ())? = nil
 local busy = false
-local slide: ((number) -> ())? = nil -- the colour slider being held
+local slide: ((number) -> ())? = nil -- the colour slider or scroll bar being held
 
 local scales: { UIScale } = {}
 local top: Frame
@@ -76,6 +76,9 @@ local title: TextLabel
 local wallet: TextLabel
 local tabs: Frame
 local row: ScrollingFrame
+local scroll: Frame -- the bar under the cards
+local groove: TextButton
+local thumb: Frame
 local info: Frame
 local stats: Frame
 local barBox: Frame
@@ -83,6 +86,7 @@ local buttons: Frame
 local mixer: Frame
 local hints: TextLabel
 local width, factor = 1180, 1
+local rowTotal, rowShown = 0, 0 -- length of all the cards, and how much of it fits
 
 local render: () -> ()
 
@@ -112,7 +116,7 @@ end
 local function panel(props: { [string]: any }, radius: number?): Frame
 	props.BackgroundColor3 = props.BackgroundColor3 or C.night
 	props.BackgroundTransparency = props.BackgroundTransparency or 0.12
-	return Kit.new("Frame", props, { Kit.corner(radius or 16), Kit.stroke(C.steel, 1.5, 0.35) })
+	return Kit.new("Frame", props, { Kit.corner(radius or 12), Kit.edge() })
 end
 
 -- Cards ------------------------------------------------------------------------------------------------
@@ -120,18 +124,18 @@ type CardLook = { name: string, width: number, title: string, color: Color3, tag
 
 local function addCard(look: CardLook, update: (Card) -> (), pick: () -> ()): Card
 	local index = #cards + 1
-	local ring = Kit.stroke(look.color, 2.5)
+	local ring = Kit.stroke(look.color, 1, 0.5)
 	local button = Kit.new("TextButton", {
 		Name = look.name,
 		Parent = row,
 		LayoutOrder = index,
 		Size = UDim2.fromOffset(look.width, 142),
 		BackgroundColor3 = C.night,
-	}, { Kit.corner(16), ring }) :: TextButton
+	}, { Kit.corner(12), ring }) :: TextButton
 	Kit.new(
 		"Frame",
 		{ Parent = button, Name = "Tint", Size = UDim2.fromScale(1, 1), BackgroundColor3 = look.color, BackgroundTransparency = 0 },
-		{ Kit.corner(16), Kit.new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.9, 0.5) }) }
+		{ Kit.corner(12), Kit.new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.96, 0.8) }) }
 	)
 	local picture = Kit.new("Frame", {
 		Parent = button,
@@ -170,28 +174,13 @@ local function addCard(look: CardLook, update: (Card) -> (), pick: () -> ()): Ca
 			Text = look.tag,
 			Position = UDim2.fromOffset(10, 6),
 			Size = UDim2.new(1, -20, 0, 14),
-			TextSize = 11,
+			TextSize = 12,
 			TextColor3 = look.color,
 			ZIndex = 4,
 		})
 	end
 	if look.badge and not Kit.touch then
-		Kit.new(
-			"Frame",
-			{ Parent = button, Name = "Key", Position = UDim2.fromOffset(8, 8), Size = UDim2.fromOffset(26, 26), BackgroundColor3 = C.text, ZIndex = 4 },
-			{
-				Kit.corner(8),
-				Kit.label({
-					Text = look.badge,
-					Outline = false,
-					TextColor3 = C.night,
-					TextSize = 17,
-					Size = UDim2.fromScale(1, 1),
-					TextXAlignment = Enum.TextXAlignment.Center,
-					ZIndex = 5,
-				}),
-			}
-		)
+		Kit.key(button, look.badge, 24, { Position = UDim2.fromOffset(8, 8), ZIndex = 4 })
 	end
 	local drawIn = look.draw
 	local card: Card = {
@@ -226,14 +215,21 @@ end
 
 -- Marks a card as the one on show and writes its bottom line
 local function mark(card: Card, active: boolean, color: Color3, text: string, tone: Color3)
-	card.ring.Color, card.ring.Thickness = if active then C.text else color, if active then 4 else 2.5
+	card.ring.Color, card.ring.Thickness, card.ring.Transparency = if active then C.amber else color, if active then 2.5 else 1, if active then 0 else 0.5
 	card.line.Text, card.line.TextColor3 = text, tone
 end
 
 local function lock(card: Card, on: boolean)
 	local icon = card.button:FindFirstChild("Lock") :: GuiObject?
 	if on and not icon then
-		Kit.icon(card.button, "lock", 0, 0, 30, { Name = "Lock", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 6), ZIndex = 5 })
+		Kit.icon(
+			card.button,
+			"@lock",
+			0,
+			0,
+			24,
+			{ Name = "Lock", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8), ImageTransparency = 0.15, ZIndex = 5 }
+		)
 	elseif icon then
 		icon.Visible = on
 	end
@@ -254,6 +250,26 @@ local function drawVisible()
 	end
 end
 
+local function scrollRoom(): number
+	return math.max(0, rowTotal - rowShown) * factor
+end
+
+local function drawThumb()
+	local room = scrollRoom()
+	scroll.Visible = room > 0
+	if room > 0 then
+		local size = math.max(rowShown / rowTotal, 0.08)
+		thumb.Size = UDim2.fromScale(size, 1)
+		thumb.Position = UDim2.fromScale(math.clamp(row.CanvasPosition.X / room, 0, 1) * (1 - size), 0)
+	end
+end
+
+-- Most of a screenful of cards at a time
+local function pageCards(by: number)
+	local x = math.clamp(row.CanvasPosition.X + by * rowShown * 0.75 * factor, 0, scrollRoom())
+	Kit.tween(row, 0.35, { CanvasPosition = Vector2.new(x, 0) })
+end
+
 -- A model from the parts catalogue (or a wheel) as a still picture
 local function modelPicture(source: Instance?, frame: Frame, look: Vector3)
 	if not source then
@@ -265,7 +281,7 @@ local function modelPicture(source: Instance?, frame: Frame, look: Vector3)
 			local copy = piece:Clone()
 			copy.Anchored = true
 			if piece.Name == "Paint" then
-				copy.Color = C.red
+				copy.Color = Color3.fromRGB(214, 66, 70)
 			end
 			copy.Parent = model
 		end
@@ -319,12 +335,12 @@ do
 	end
 end
 local ROWS = {
-	{ key = "topSpeed", name = "TOP SPEED" },
-	{ key = "accel", name = "LAUNCH" },
-	{ key = "grip", name = "GRIP" },
-	{ key = "brake", name = "BRAKES" },
-	{ key = "steerHigh", name = "HANDLING" },
-	{ key = "nitroSize", name = "NITRO" },
+	{ key = "topSpeed", name = "Top speed" },
+	{ key = "accel", name = "Launch" },
+	{ key = "grip", name = "Grip" },
+	{ key = "brake", name = "Brakes" },
+	{ key = "steerHigh", name = "Handling" },
+	{ key = "nitroSize", name = "Nitro" },
 }
 local LETTERS = { "D", "C", "B", "A", "S" }
 
@@ -385,16 +401,23 @@ end
 -- Words and buttons ------------------------------------------------------------------------------------
 local function describe(name: string, line: string, tone: Color3?, tag: number?)
 	Kit.clear(info)
+	Kit.new("Frame", {
+		Parent = info,
+		BackgroundColor3 = C.bg,
+		BackgroundTransparency = Kit.Glass,
+		Position = UDim2.fromOffset(-14, if tag then -8 else 8),
+		Size = UDim2.new(1, 0, 0, if tag then 108 else 92),
+	}, { Kit.corner(12), Kit.edge() })
 	if tag then
 		Kit.label({ Parent = info, Text = RARITY[tag].name, Size = UDim2.new(1, 0, 0, 18), TextSize = 15, TextColor3 = RARITY[tag].color })
 	end
-	Kit.label({ Parent = info, Text = name, Position = UDim2.fromOffset(0, 16), Size = UDim2.new(1, 0, 0, 40), TextSize = 34 })
+	Kit.label({ Parent = info, Text = name, Position = UDim2.fromOffset(0, 16), Size = UDim2.new(1, -28, 0, 36), TextSize = 29 })
 	Kit.label({
 		Parent = info,
 		Text = line,
-		Position = UDim2.fromOffset(0, 55),
-		Size = UDim2.new(1, 0, 0, 40),
-		TextSize = 17,
+		Position = UDim2.fromOffset(0, 54),
+		Size = UDim2.new(1, -28, 0, 40),
+		TextSize = 16,
 		TextColor3 = tone or GOLD,
 		TextWrapped = true,
 		TextYAlignment = Enum.TextYAlignment.Top,
@@ -403,10 +426,10 @@ end
 
 local confirm: (() -> ())? = nil -- what Enter does
 -- The button that matters, bottom right
-local function action(text: string, color: Color3, onClick: (() -> ())?, dark: boolean?)
+local function action(text: string, color: Color3, onClick: (() -> ())?, name: string?)
 	confirm = onClick
 	Kit.button({
-		Name = "Main",
+		Name = name or "Main",
 		Parent = buttons,
 		Position = UDim2.fromOffset(0, 58),
 		Size = UDim2.new(1, 0, 0, 58),
@@ -414,7 +437,6 @@ local function action(text: string, color: Color3, onClick: (() -> ())?, dark: b
 		TextSize = 25,
 		Radius = 16,
 		BackgroundColor3 = color,
-		TextColor3 = if dark then C.night else C.text,
 	}, function()
 		if onClick then
 			onClick()
@@ -471,26 +493,26 @@ local function carButtons()
 	local pass = entry.pass and MonetizationConfig.ByKey[entry.pass]
 	if owned() then
 		if p.equipped == car then
-			action("BACK TO THE CAR", C.amber, Garage.close, true)
+			action("Back to the car", C.amber, Garage.close, "Leave")
 		else
-			action("DRIVE THIS ONE", C.accent, function()
+			action("Switch to this car", C.accent, function()
 				if call("SpawnVehicle", car) then
 					Garage.close()
 				end
 			end)
 		end
 	elseif pass then
-		action(`GET THE PASS  {Purchases.price(pass)}`, C.accent, function()
+		action(`Get the pass  {Purchases.price(pass)}`, C.accent, function()
 			Purchases.buy(pass)
 		end)
 	elseif p.cash >= entry.price then
-		action(`BUY  {Format.money(entry.price)}`, C.amber, function()
+		action(`Buy  {Format.money(entry.price)}`, C.amber, function()
 			local ok, name = call("BuyVehicle", car)
 			if ok then
 				celebrate()
-				Toasts.notice(`{name} is yours!`, "Press Drive this one to take it out", "good")
+				Toasts.notice(`{name} is yours!`, "You are driving it now", "good")
 			end
-		end, true)
+		end)
 	else
 		short(entry.price - p.cash)
 	end
@@ -499,13 +521,13 @@ end
 local function partButtons()
 	local p, level = profile(), levels()[tab] or 0
 	if not owned() then
-		action("BUY THE CAR FIRST", C.slate)
+		action("Buy the car first", C.slate)
 	elseif stage == level then
-		action("FITTED", C.slate)
+		action("Fitted", C.slate)
 	elseif stage < level then
-		action("YOURS HAS BETTER", C.slate)
+		action("Yours has better", C.slate)
 	elseif stage > level + 1 then
-		action(`FIT STAGE {level + 1} FIRST`, C.slate, function()
+		action(`Fit stage {level + 1} first`, C.slate, function()
 			stage = level + 1
 			chosen = stage + 1
 			render()
@@ -516,11 +538,11 @@ local function partButtons()
 			short(cost - p.cash)
 			return
 		end
-		action(`BUY STAGE {stage}  {Format.money(cost)}`, C.amber, function()
+		action(`Buy stage {stage}  {Format.money(cost)}`, C.amber, function()
 			if call("BuyUpgrade", car, tab) then
 				celebrate()
 			end
-		end, true)
+		end)
 	end
 end
 
@@ -528,21 +550,21 @@ local function lookButtons()
 	local p = profile()
 	local cost, changed = StyleConfig.price(saved(), draft)
 	if not owned() then
-		action("BUY THE CAR FIRST", C.slate)
+		action("Buy the car first", C.slate)
 		return
 	elseif #changed == 0 then
-		action("FITTED", C.slate)
+		action("Fitted", C.slate)
 		return
 	end
-	second("UNDO", C.red, function()
+	second("Undo", C.raised, function()
 		draft = table.clone(saved())
 		render()
 	end)
 	if p.cash < cost then
-		action(`{Format.money(cost - p.cash)} TO GO`, C.slate)
+		action(`{Format.money(cost - p.cash)} to go`, C.slate)
 		return
 	end
-	action(if cost == 0 then "TAKE IT OFF" else `BUY  {Format.money(cost)}`, C.amber, function()
+	action(if cost == 0 then "Take it off" else `Buy  {Format.money(cost)}`, C.amber, function()
 		local changes = {}
 		for _, key in changed do
 			changes[key] = draft[key] or ""
@@ -552,7 +574,7 @@ local function lookButtons()
 			celebrate()
 			render()
 		end
-	end, true)
+	end)
 end
 
 -- Rows of cards ----------------------------------------------------------------------------------------
@@ -564,7 +586,7 @@ local function go(to: Page)
 	draft = table.clone(saved())
 	page, mixing, chosen = to, false, 1
 	local slots = PAGES[to].slots
-	tab = if to == "Performance" then VehicleStats.UpgradeOrder[1] elseif slots then slots[1] else ""
+	tab = if to == "Performance" then VehicleStats.UpgradeOrder[1] elseif to == "Cars" then "all" elseif slots then slots[1] else ""
 	if to == "Performance" then
 		stage = math.min((levels()[tab] or 0) + 1, VehicleStats.MaxUpgrade)
 	end
@@ -584,24 +606,24 @@ local function homeCards()
 		fitted += levels()[part] or 0
 	end
 	local entries = {
-		{ "Cars", "CHANGE CAR", `{count} of {total} cars`, C.blue, "car" },
-		{ "Performance", "PERFORMANCE", `{fitted} of {#VehicleStats.UpgradeOrder * VehicleStats.MaxUpgrade} stages`, C.orange, "wrench" },
-		{ "Looks", "LOOKS", "Paint, wheels, glow", C.pink, "spray" },
-		{ "Body", "BODY KIT", "Spoilers, skirts, hats", C.purple, "crown" },
+		{ "Cars", "Change car", `{count} of {total} cars`, "@car" },
+		{ "Performance", "Performance", `{fitted} of {#VehicleStats.UpgradeOrder * VehicleStats.MaxUpgrade} stages`, "@wrench" },
+		{ "Looks", "Looks", "Paint, wheels, glow", "@spray" },
+		{ "Body", "Body kit", "Spoilers, skirts, hats", "@wing" },
 	}
 	for i, entry in entries do
-		local name, line = entry[1] :: string, entry[3] :: string
+		local name, line = entry[1], entry[3]
 		addCard({
 			name = `Home{name}`,
 			width = 196,
-			title = entry[2] :: string,
-			color = entry[4] :: Color3,
+			title = entry[2],
+			color = C.steel,
 			badge = tostring(i),
 			draw = function(frame)
-				Kit.icon(frame, entry[5] :: string, 0, 0, 80, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), ZIndex = 3 })
+				Kit.icon(frame, entry[4], 0, 0, 62, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), ZIndex = 3 })
 			end,
 		}, function(card)
-			mark(card, false, entry[4] :: Color3, line, C.muted)
+			mark(card, false, C.steel, line, C.muted)
 		end, function()
 			go(name :: Page)
 		end)
@@ -612,8 +634,8 @@ local function carCards()
 	local p = profile()
 	for _, entry in VehicleConfig.List do
 		local pass = entry.pass and MonetizationConfig.ByKey[entry.pass]
-		if not pass or pass.id > 0 or p.owned[entry.id] then
-			local look = if pass then { name = "EXCLUSIVE", color = C.pink } else RARITY[math.clamp(entry.tier, 1, 5)]
+		if (tab ~= "mine" or p.owned[entry.id]) and (not pass or pass.id > 0 or p.owned[entry.id]) then
+			local look = if pass then { name = "Exclusive", color = C.pink } else RARITY[math.clamp(entry.tier, 1, 5)]
 			if entry.id == car then
 				chosen = #cards + 1
 			end
@@ -634,7 +656,7 @@ local function carCards()
 					card,
 					entry.id == car,
 					look.color,
-					if now.equipped == entry.id then "DRIVING" elseif mine then "OWNED" elseif pass then Purchases.price(pass) else Format.money(entry.price),
+					if now.equipped == entry.id then "Driving" elseif mine then "Owned" elseif pass then Purchases.price(pass) else Format.money(entry.price),
 					if now.equipped == entry.id then GOLD elseif mine then C.muted elseif pass or now.cash >= entry.price then C.cash else C.text
 				)
 			end, function()
@@ -656,7 +678,7 @@ local function stageCards()
 			width = 190,
 			title = entry.name,
 			color = look.color,
-			tag = if level == 0 then "STOCK" else `STAGE {level}`,
+			tag = if level == 0 then "Stock" else `Stage {level}`,
 			draw = function(frame)
 				modelPicture(partSource(VehicleStats.model(tab, level)), frame, Vector3.new(-0.7, 0.45, -1))
 			end,
@@ -667,7 +689,7 @@ local function stageCards()
 				card,
 				stage == level,
 				look.color,
-				if level == have then "FITTED" elseif level < have then "OWNED" else Format.money(VehicleStats.upgradeCost(car, level)),
+				if level == have then "Fitted" elseif level < have then "Owned" else Format.money(VehicleStats.upgradeCost(car, level)),
 				if level == have then GOLD elseif level < have then C.muted elseif profile().cash >= VehicleStats.upgradeCost(car, level) then C.cash else C.text
 			)
 		end, function()
@@ -684,9 +706,9 @@ end
 
 local function lineFor(value: (string | number)?, cost: number): (string, Color3)
 	if (saved()[tab] or "") == (value or "") then
-		return "FITTED", GOLD
+		return "Fitted", GOLD
 	end
-	return if cost == 0 then "FREE" else Format.money(cost), if profile().cash >= cost then C.cash else C.text
+	return if cost == 0 then "Free" else Format.money(cost), if profile().cash >= cost then C.cash else C.text
 end
 
 local function lookCards()
@@ -697,7 +719,14 @@ local function lookCards()
 		title = if tab == "glow" or page == "Body" then "None" else "Factory",
 		color = RARITY[1].color,
 		draw = function(frame)
-			Kit.icon(frame, "cross", 0, 6, 64, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), ZIndex = 3 })
+			Kit.icon(
+				frame,
+				"@none",
+				0,
+				0,
+				52,
+				{ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), ImageColor3 = C.muted, ZIndex = 3 }
+			)
 		end,
 	}, function(card)
 		local text, tone = lineFor(nil, 0)
@@ -719,12 +748,12 @@ local function lookCards()
 			name = "Mix",
 			width = 128,
 			title = "Mix your own",
-			color = C.pink,
+			color = C.steel,
 			draw = function(frame)
-				Kit.icon(frame, "spray", 0, 0, 72, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6), ZIndex = 3 })
+				Kit.icon(frame, "@sliders", 0, 0, 54, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), ZIndex = 3 })
 			end,
 		}, function(card)
-			mark(card, mixing, C.pink, Format.money(slot.cost), if profile().cash >= slot.cost then C.cash else C.text)
+			mark(card, mixing, C.steel, Format.money(slot.cost), if profile().cash >= slot.cost then C.cash else C.text)
 		end, function()
 			mixing = not mixing
 			render()
@@ -799,7 +828,7 @@ local function lookCards()
 			local locked = needs ~= nil and not profile().unlocks[needs.id]
 			lock(card, locked)
 			local text, tone = lineFor(i, cost)
-			mark(card, draft[tab] == i, look.color, if locked then "SEASON REWARD" else text, if locked then C.muted else tone)
+			mark(card, draft[tab] == i, look.color, if locked then "Season reward" else text, if locked then C.muted else tone)
 		end, function()
 			if needs and not profile().unlocks[needs.id] then
 				Toasts.notice(`{option.name} is earned, not bought`, "Win it on the season track in Progress", "warn")
@@ -817,7 +846,7 @@ local function slider(y: number, value: number, gradient: ColorSequence, change:
 		BackgroundColor3 = Color3.new(1, 1, 1),
 		Position = UDim2.fromOffset(16, y),
 		Size = UDim2.new(1, -32, 0, 22),
-	}, { Kit.corner(11), Kit.stroke(C.ink, 2), Kit.new("UIGradient", { Color = gradient }) }) :: TextButton
+	}, { Kit.corner(11), Kit.edge(0.6), Kit.new("UIGradient", { Color = gradient }) }) :: TextButton
 	local knob = Kit.new("Frame", {
 		Parent = track,
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -825,7 +854,7 @@ local function slider(y: number, value: number, gradient: ColorSequence, change:
 		Size = UDim2.fromOffset(14, 32),
 		BackgroundColor3 = Color3.new(1, 1, 1),
 		ZIndex = 3,
-	}, { Kit.corner(7), Kit.stroke(C.ink, 2) })
+	}, { Kit.corner(7), Kit.edge(0.6) })
 	track.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 			local function follow(x: number)
@@ -843,6 +872,7 @@ local function drawMixer()
 	Kit.clear(mixer)
 	local slot = StyleConfig.ByKey[tab]
 	mixer.Visible = mixing and slot ~= nil and slot.kind == "color"
+	info.Visible = not mixer.Visible -- they share a corner in a short window
 	if not mixer.Visible then
 		return
 	end
@@ -875,7 +905,9 @@ end
 -- The whole screen -------------------------------------------------------------------------------------
 local function tabNames(): { { key: string, name: string } }
 	local out = {}
-	if page == "Performance" then
+	if page == "Cars" then
+		return { { key = "all", name = "All cars" }, { key = "mine", name = "My cars" } }
+	elseif page == "Performance" then
 		for _, part in VehicleStats.UpgradeOrder do
 			table.insert(out, { key = part, name = VehicleStats.Upgrades[part].name })
 		end
@@ -893,6 +925,9 @@ local function pickTab(key: string)
 	if page == "Performance" then
 		stage = math.min((levels()[tab] or 0) + 1, VehicleStats.MaxUpgrade)
 		chosen = stage + 1
+	elseif key == "mine" and not owned() then
+		car = profile().equipped
+		draft = table.clone(saved())
 	end
 	row.CanvasPosition = Vector2.zero
 	render()
@@ -901,19 +936,18 @@ end
 local function drawTabs()
 	Kit.clear(tabs)
 	local list = tabNames()
-	local w = if #list > 6 then 98 else 112
+	local w = if #list > 5 then 98 else 112
 	tabs.Size = UDim2.fromOffset(#list * (w + 6), 44)
 	for i, entry in list do
 		Kit.button({
 			Name = entry.key,
 			Parent = tabs,
-			Text = entry.name:upper(),
+			Text = entry.name,
 			TextSize = 15,
 			Radius = 12,
 			Position = UDim2.fromOffset((i - 1) * (w + 6), 0),
 			Size = UDim2.fromOffset(w, 42),
 			BackgroundColor3 = if entry.key == tab then C.amber else C.slate,
-			TextColor3 = if entry.key == tab then C.night else C.text,
 		}, function()
 			pickTab(entry.key)
 		end)
@@ -940,8 +974,10 @@ local function drawRow()
 		for _, card in cards do
 			total += card.button.Size.X.Offset + 10
 		end
-		row.Size = UDim2.fromOffset(math.min(total, width - 40), 158)
-		row.CanvasSize = UDim2.fromOffset(total - 10, 0)
+		rowTotal, rowShown = total - 10, math.min(total, width - 40)
+		row.Size = UDim2.fromOffset(rowShown, 150)
+		row.CanvasSize = UDim2.fromOffset(rowTotal, 0)
+		scroll.Size = UDim2.fromOffset(math.min(rowShown, 1100), 22)
 		if page == "Cars" then -- start with the car on show in view
 			row.CanvasPosition = Vector2.new(math.max(0, (chosen - 3) * 162) * factor, 0)
 		end
@@ -950,6 +986,7 @@ local function drawRow()
 		card.update(card)
 	end
 	drawVisible()
+	drawThumb()
 end
 
 local viewFor = ""
@@ -970,7 +1007,7 @@ render = function()
 	local tier = math.clamp(entry.tier, 1, 5)
 	if page == "Home" then
 		describe(entry.name, entry.tagline, nil, tier)
-		action("BACK TO THE CAR", C.amber, Garage.close, true)
+		action("Back to the car", C.amber, Garage.close)
 	elseif page == "Cars" then
 		describe(entry.name, entry.tagline, nil, tier)
 		carButtons()
@@ -1214,13 +1251,13 @@ local function build()
 	Kit.button({
 		Name = "Back",
 		Parent = top,
-		Text = "<",
+		Text = "‹",
 		TextSize = 30,
-		Size = UDim2.fromOffset(54, 50),
-		Radius = 14,
-		BackgroundColor3 = C.red,
+		Size = UDim2.fromOffset(46, 44),
+		BackgroundColor3 = C.slate,
 	}, back)
-	title = Kit.label({ Name = "Title", Parent = top, Position = UDim2.fromOffset(68, 0), Size = UDim2.new(1, -68, 0, 50), TextSize = 36 })
+	title = Kit.label({ Name = "Title", Parent = top, Position = UDim2.fromOffset(74, 0), Size = UDim2.new(1, -74, 0, 44), TextSize = 30, Font = Kit.Black })
+	Kit.marker(top, 60, 9, 26)
 
 	wallet = Kit.label({
 		Name = "Cash",
@@ -1228,11 +1265,11 @@ local function build()
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -24, 0, 18),
 		Size = UDim2.fromOffset(230, 46),
-		TextSize = 32,
+		TextSize = 28,
 		TextColor3 = C.cash,
 		TextXAlignment = Enum.TextXAlignment.Right,
 	})
-	Kit.tag(wallet, "cash", 44)
+	Kit.tag(wallet, "@cash", 30)
 	scaled().Parent = wallet
 
 	tabs = Kit.new(
@@ -1244,11 +1281,11 @@ local function build()
 		Name = "Row",
 		Parent = gui,
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -34),
-		Size = UDim2.fromOffset(600, 158),
+		Position = UDim2.new(0.5, 0, 1, -54),
+		Size = UDim2.fromOffset(600, 150),
 		BackgroundTransparency = 1,
-		ScrollBarThickness = 5,
-		ScrollBarImageColor3 = C.muted,
+		ScrollBarImageTransparency = 1,
+		ScrollBarThickness = 0, -- the bar below is easier to see and to grab
 		ScrollingDirection = Enum.ScrollingDirection.X,
 		CanvasSize = UDim2.new(),
 	}, {
@@ -1256,7 +1293,58 @@ local function build()
 		Kit.new("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingTop = UDim.new(0, 5) }),
 		scaled(),
 	})
-	row:GetPropertyChangedSignal("CanvasPosition"):Connect(drawVisible)
+	row:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+		drawVisible()
+		drawThumb()
+	end)
+
+	scroll = Kit.new("Frame", {
+		Name = "Scroll",
+		Parent = gui,
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 1),
+		Size = UDim2.fromOffset(600, 22),
+		Visible = false,
+	}, { scaled() })
+	for _, by in { -1, 1 } do
+		local arrow = Kit.new("TextButton", {
+			Name = if by < 0 then "Earlier" else "Later",
+			Parent = scroll,
+			AnchorPoint = Vector2.new(if by < 0 then 0 else 1, 0.5),
+			Position = UDim2.fromScale(if by < 0 then 0 else 1, 0.5),
+			Size = UDim2.fromOffset(44, 22),
+			BackgroundColor3 = C.slate,
+			Text = if by < 0 then "‹" else "›",
+			TextSize = 18,
+		}, { Kit.corner(8) }) :: TextButton
+		arrow.Activated:Connect(function()
+			Audio.play("Click")
+			pageCards(by)
+		end)
+	end
+	groove = Kit.new("TextButton", {
+		Name = "Track",
+		Parent = scroll,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.new(1, -104, 0, 14),
+		BackgroundColor3 = C.night,
+	}, { Kit.corner(7), Kit.edge() })
+	thumb = Kit.new("Frame", { Name = "Thumb", Parent = groove, BackgroundColor3 = C.amber, Size = UDim2.fromScale(0.3, 1) }, { Kit.corner(7) })
+	groove.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			-- keep hold of the same place on the thumb; a press beside it brings its middle there
+			local long = thumb.AbsoluteSize.X
+			local grip = input.Position.X - thumb.AbsolutePosition.X
+			grip = if grip >= 0 and grip <= long then grip else long / 2
+			local function follow(x: number)
+				local free = math.max(groove.AbsoluteSize.X - long, 1)
+				row.CanvasPosition = Vector2.new(math.clamp((x - grip - groove.AbsolutePosition.X) / free, 0, 1) * scrollRoom(), 0)
+			end
+			slide = follow
+			follow(input.Position.X)
+		end
+	end)
 
 	info = Kit.new("Frame", {
 		Name = "Info",
@@ -1318,7 +1406,7 @@ local function build()
 			BackgroundColor3 = C.steel,
 			BackgroundTransparency = 0.5,
 		}, { Kit.corner(4) })
-		local more = Kit.new("Frame", { Parent = track, BackgroundColor3 = C.accent, Size = UDim2.fromScale(0, 1) }, { Kit.corner(4) })
+		local more = Kit.new("Frame", { Parent = track, BackgroundColor3 = C.bright, Size = UDim2.fromScale(0, 1) }, { Kit.corner(4) })
 		local now = Kit.new("Frame", { Parent = track, BackgroundColor3 = GOLD, Size = UDim2.fromScale(0, 1), ZIndex = 2 }, { Kit.corner(4) })
 		bars[entry.key] = { now = now, more = more, value = value }
 	end
@@ -1348,15 +1436,16 @@ local function build()
 		wallet.Position = UDim2.new(1, -24, 0, y)
 		stats.Position = UDim2.new(1, -24, 0, y + 60 * scale)
 		mixer.Position = UDim2.new(0, 24, 0, y + 68 * scale)
-		row.Position = UDim2.new(0.5, 0, 1, -34 * scale)
-		tabs.Position = UDim2.new(0.5, 0, 1, -200 * scale)
-		info.Position = UDim2.new(0, 28, 1, -248 * scale)
-		buttons.Position = UDim2.new(1, -24, 1, -204 * scale)
+		scroll.Position = UDim2.new(0.5, 0, 1, -37 * scale)
+		row.Position = UDim2.new(0.5, 0, 1, -61 * scale)
+		tabs.Position = UDim2.new(0.5, 0, 1, -219 * scale)
+		info.Position = UDim2.new(0, 28, 1, -267 * scale)
+		buttons.Position = UDim2.new(1, -24, 1, -223 * scale)
 		-- a short screen has no room for the bars above the buttons, so only the rating stays
-		local compact = size.Y - y < (60 + 262 + 330) * scale
+		local compact = size.Y - y < (60 + 262 + 349) * scale
 		barBox.Visible = not compact
 		stats.Size = UDim2.fromOffset(280, if compact then 66 else 262)
-		Workshop.frame((y + 30 * scale) / size.Y, 1 - 248 * scale / size.Y)
+		Workshop.frame((y + 30 * scale) / size.Y, 1 - 267 * scale / size.Y)
 		if open then
 			rowFor = ""
 			render()

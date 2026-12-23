@@ -242,12 +242,18 @@ for index, v in Vehicles.List do
 		end
 		sim(9, { throttle = 1, steer = 0, handbrake = false })
 		local top = tele.forwardSpeed
-		-- a slight turn grips; only holding full lock through a long bend, or the handbrake, starts a slide
-		sim(0.5, { throttle = 1, steer = 1, handbrake = false })
-		local gripped = tele.drift == 0 and math.abs(tele.slideAngle) < math.rad(9)
+		-- a tap or a slight turn grips; holding the wheel over, or the handbrake, starts a slide straight away
+		sim(0.1, { throttle = 1, steer = 1, handbrake = false })
+		sim(0.2, { throttle = 1, steer = 0, handbrake = false })
+		local gripped = math.abs(tele.slideAngle) < math.rad(4)
+		sim(0.6, { throttle = 1, steer = 0, handbrake = false })
+		sim(1, { throttle = 1, steer = 0.5, handbrake = false })
+		gripped = gripped and tele.drift == 0 and math.abs(tele.slideAngle) < math.rad(9)
 		sim(1, { throttle = 1, steer = 0, handbrake = false })
-		sim(1.5, { throttle = 1, steer = 1, handbrake = false })
-		local slid = tele.drifting
+		sim(0.5, { throttle = 1, steer = 1, handbrake = false })
+		local slid = tele.drifting and math.abs(tele.slideAngle) > math.rad(12)
+		sim(1, { throttle = 1, steer = 1, handbrake = false })
+		slid = slid and tele.drifting
 		sim(1.5, { throttle = 1, steer = 0, handbrake = false })
 		sim(0.3, { throttle = 1, steer = 1, handbrake = true })
 		local yanked = tele.drifting

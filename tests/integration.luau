@@ -1,6 +1,7 @@
 --[[ lune run tests/integration   (needs build/DeliveryRush.rbxl: rojo build -o build/DeliveryRush.rbxl)
 	Boots the real server and client from the built place and drives real deliveries end to end.
 ]]
+local roblox = require("@lune/roblox")
 local Engine = require("./engine")
 local process = require("@lune/process")
 
@@ -188,7 +189,7 @@ do
 	for _, case in cases do
 		local step = at(case[2])
 		local words = step and select(2, step.text:gsub("%S+", "")) or 99
-		if not step or step.id ~= case[1] or words > 5 or not known[step.icon] or (step.action and not Tutorial.Keys[step.action]) then
+		if not step or step.id ~= case[1] or words > 5 or not known[`@{step.icon}`] or (step.action and not Tutorial.Keys[step.action]) then
 			table.insert(wrong, `{case[1]} -> {step and step.id}`)
 		end
 	end
@@ -199,7 +200,9 @@ do
 			and at({ deliveries = 8, learned = all, stage = "ToDropoff" }) == nil
 			and at({ deliveries = 8, learned = all, driving = false }) == nil
 	)
-	check("quiet in other menu pages", at({ deliveries = 1, canUpgrade = true, page = "Jobs" }) == nil)
+	check("quiet in other menu pages", at({ deliveries = 1, canUpgrade = true, page = "Depot" }) == nil)
+	local choose = at({ deliveries = 1, hasOffer = true, page = "Jobs" })
+	check("points at a job while the list is open", choose ~= nil and choose.id == "choose")
 end
 
 print("driving")
@@ -375,6 +378,37 @@ check(
 print(string.format("  average delivery %.0fs", total / count))
 check("client HUD cash matches server", Store.get("Profile").cash == Data.get(player).cash)
 
+print("job list")
+do
+	local phone = player.PlayerGui.Phone
+	local uis = service("UserInputService")
+	local function key(code)
+		Engine.fire(uis, "InputBegan", { KeyCode = code, UserInputType = roblox.Enum.UserInputType.Keyboard }, false)
+		Engine.run(0.6)
+	end
+	key(roblox.Enum.KeyCode.N)
+	local card = phone:FindFirstChild("Accept", true)
+	check("N opens the job list", Store.get("PhoneOpen") and card ~= nil)
+	check("and takes no job by itself", not Store.get("Delivery"))
+	key(roblox.Enum.KeyCode.N)
+	check("N again closes it", not Store.get("PhoneOpen") and not Store.get("Delivery"))
+	key(roblox.Enum.KeyCode.N)
+	Engine.fire(phone:FindFirstChild("Accept", true), "Activated")
+	Engine.run(0.6)
+	check("choosing a card takes that job", Store.get("Delivery") ~= nil and not Store.get("PhoneOpen"))
+	local arrows = 0
+	for _, item in player.PlayerGui.Coach:GetChildren() do
+		if item.Name == "Arrow" and item.Visible then
+			arrows += 1
+		end
+	end
+	check("never more than one arrow on a menu button", arrows <= 1, arrows)
+	local streak = Data.get(player).streak
+	remote("CancelJob")
+	Data.get(player).streak = streak -- cancelling is tested further on
+	Engine.run(1)
+end
+
 print("security")
 local ok = remote("AcceptJob", "J999999")
 check("unknown job refused", not ok)
@@ -401,13 +435,44 @@ vehicle.model:PivotTo(Engine.roblox.CFrame.new(far.x, 0.1, far.z))
 vehicle.chassis.AssemblyLinearVelocity = Engine.roblox.Vector3.zero
 Engine.run(3)
 check("teleporting does not load the parcel", Store.get("Delivery").stage == "ToPickup", Store.get("Delivery").stage)
+-- rolls along x past the middle of the ring, from one offset to the other
+local function roll(fromX, toX, speed)
+	local x = fromX
+	while x < toX do
+		x += speed / 60
+		vehicle.model:PivotTo(Engine.roblox.CFrame.new(far.x + x, 0.1, far.z) * Engine.roblox.CFrame.Angles(0, -math.pi / 2, 0))
+		vehicle.chassis.AssemblyLinearVelocity = Engine.roblox.Vector3.new(speed, 0, 0)
+		Engine.step(1 / 60)
+	end
+end
+vehicle.model:PivotTo(Engine.roblox.CFrame.new(far.x - 60, 0.1, far.z))
 Engine.run(14)
-check("loads once the time is plausible", Store.get("Delivery").stage == "ToDropoff", Store.get("Delivery").stage)
+roll(-60, 60, 90)
+check("racing through the ring does not load", Store.get("Delivery").stage == "ToPickup", Store.get("Delivery").stage)
+roll(-40, 40, 35)
+check("rolling through the ring loads without stopping", Store.get("Delivery").stage == "ToDropoff", Store.get("Delivery").stage)
 Engine.run(1)
 local streakBefore = Data.get(player).streak
 check("cancel", remote("CancelJob") and Data.get(player).streak == 0 and streakBefore > 0)
 check("cancel removes cargo", vehicle.model:FindFirstChild("Cargo") == nil)
 check("cannot refresh instantly", not remote("RefreshJobs"))
+Engine.run(1)
+roll(-60, -59, 30)
+offer = Store.get("Offers").jobs[1]
+offer.pickup = far.id
+check("accept again", remote("AcceptJob", offer.id))
+roll(-40, -13, 30) -- a third of a second inside
+local started = Store.get("Delivery").loading
+roll(-30, -26, 20) -- raiders shove it out for a moment
+local waiting = Store.get("Delivery").stage
+roll(-23, -10, 30) -- and it only needs the rest of the time
+check(
+	"a shove out of the ring does not start the loading again",
+	started and waiting == "ToPickup" and Store.get("Delivery").stage == "ToDropoff",
+	`{started} {waiting} {Store.get("Delivery").stage}`
+)
+Engine.run(1)
+remote("CancelJob")
 
 print("garage")
 local data = Data.get(player)
@@ -449,6 +514,28 @@ Engine.run(1)
 check("the price is on the button", says():find("£2,500") ~= nil, says())
 press("Main")
 check("bought from the menu, charged exactly once", data.cash == 100 and data.owned.DeliveryVan)
+Engine.run(1.5)
+vehicle = Vehicles.get(player)
+check(
+	"and driven at once, without leaving the garage",
+	vehicle.stats.id == "DeliveryVan" and Drive.ride and Drive.ride.id == "DeliveryVan" and Garage.page() == "Cars",
+	vehicle.stats.id
+)
+check("with the driving buttons still out of the way", not player.PlayerGui.Controls.Enabled)
+press("mine")
+check("my cars shows only those owned", garageGui.Row:FindFirstChild("Hatchback") ~= nil and garageGui.Row:FindFirstChild("Supercar") == nil)
+Engine.run(3)
+press("Hatchback")
+check("another owned car can be switched to", says():find("Switch to") ~= nil, says())
+press("Main")
+Engine.run(1.5)
+vehicle = Vehicles.get(player)
+check("and that switches the real car", vehicle.stats.id == "Hatchback" and Drive.ride and Drive.ride.id == "Hatchback" and not garageGui.Enabled)
+check("and the driving buttons are back", player.PlayerGui.Controls.Enabled)
+Garage.open()
+Engine.run(1)
+press("HomeCars")
+check("there is a scroll bar for the later cars", garageGui.Scroll.Visible and garageGui.Scroll.Track.Thumb.Size.X.Scale < 0.6)
 press("Back")
 press("HomePerformance")
 data.cash = 10
@@ -475,7 +562,7 @@ do
 	end
 	check("the part stands on its stand, not in it", math.abs(low - 1401.2) < 0.15, low)
 end
-check("stages come in order", says():find("STAGE 1 FIRST") ~= nil, says())
+check("stages come in order", says():find("stage 1 first") ~= nil, says())
 press("Back")
 press("HomeBody")
 press("spoiler")
@@ -687,7 +774,7 @@ do
 	local card = player.PlayerGui.Hud.Goal
 	local shown = false
 	for _, item in card:GetDescendants() do
-		shown = shown or (item.ClassName == "TextLabel" and item.Text == "YOU CAN AFFORD IT")
+		shown = shown or (item.ClassName == "TextLabel" and item.Text == "You can afford it")
 	end
 	check("the goal card offers it over any goal", shown)
 	d.owned, d.cash, d.goalsDone = owned, cash, goals

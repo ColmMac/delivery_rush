@@ -17,7 +17,7 @@ A Roblox driving game. Open the courier app, pick a job, collect, race the clock
 - [[Daily rewards]]: the eight-day calendar
 - [[Jobs]], [[Economy]], [[Events and raiders]], [[Progress]], [[Depot]]
 - [[Shop and fairness]]: what may be sold, and what never will be
-- [[Controls]], [[Learning to play]]
+- [[Controls]], [[Interface]], [[Learning to play]]
 
 ## The world
 

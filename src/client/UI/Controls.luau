@@ -58,8 +58,7 @@ local function hold(parent: Instance, field: string, label: string, x: number, y
 		BackgroundTransparency = 0.3,
 	}, {
 		Kit.corner(size),
-		Kit.shade(0.07),
-		Kit.stroke(C.ink, 3),
+		Kit.edge(0.55),
 		Kit.new("UIScale", {}),
 		Kit.label({
 			Text = label,
@@ -101,8 +100,8 @@ function Controls.start()
 			Position = UDim2.fromScale(0, 1),
 			Size = UDim2.fromOffset(300, 200),
 		}, { Kit.scale() })
-		hold(left, "left", "<", 92, 92, 126, C.blue)
-		hold(left, "right", ">", 232, 92, 126, C.blue)
+		hold(left, "left", "<", 92, 92, 126, C.bg)
+		hold(left, "right", ">", 232, 92, 126, C.bg)
 		local right = Kit.new("Frame", {
 			Name = "Pedals",
 			Parent = gui,
@@ -111,21 +110,21 @@ function Controls.start()
 			Position = UDim2.fromScale(1, 1),
 			Size = UDim2.fromOffset(300, 320),
 		}, { Kit.scale() })
-		hold(right, "gas", "GAS", 204, 196, 128, C.accent)
-		hold(right, "drift", "DRIFT", 216, 70, 104, C.purple) -- a thumb's roll from the gas
-		local nitro = hold(right, "nitro", "", 88, 112, 94, C.orange)
-		Kit.icon(nitro, "nitro", 21, 6, 52)
+		hold(right, "gas", "Gas", 204, 196, 128, C.accent)
+		hold(right, "drift", "Drift", 216, 70, 104, C.bg) -- a thumb's roll from the gas
+		local nitro = hold(right, "nitro", "", 88, 112, 94, C.bg)
+		Kit.icon(nitro, "@nitro", 28, 14, 38, { ImageColor3 = C.amber })
 		Kit.label({
 			Parent = nitro,
-			Text = "NITRO",
+			Text = "Nitro",
 			Position = UDim2.fromOffset(0, 58),
 			Size = UDim2.new(1, 0, 0, 20),
 			TextSize = 17,
 			TextXAlignment = Enum.TextXAlignment.Center,
 		})
-		hold(right, "brake", "BRAKE", 70, 234, 104, C.red)
+		hold(right, "brake", "Brake", 70, 234, 104, C.bg)
 	end
-	local tall, wide = if Kit.touch then 50 else 36, if Kit.touch then 104 else 96
+	local tall, wide = if Kit.touch then 50 else 36, if Kit.touch then 104 else 108
 	local row = Kit.new("Frame", {
 		Parent = gui,
 		Name = "Actions",
@@ -134,15 +133,17 @@ function Controls.start()
 		AnchorPoint = if Kit.touch then Vector2.new(0.5, 1) else Vector2.new(1, 1),
 	}, { Kit.list(8, true, Enum.HorizontalAlignment.Right), Kit.scale() })
 	Kit.onLayout(function(_, scale)
-		row.Position = if Kit.touch then UDim2.new(0.5, 0, 1, -10 - 68 * scale) else UDim2.new(1, -16, 1, -24 - 100 * scale)
+		row.Position = if Kit.touch then UDim2.new(0.5, 0, 1, -10 - 68 * scale) else UDim2.new(1, -16, 1, -22 - 100 * scale)
 	end)
 	Kit.button({
 		Parent = row,
 		LayoutOrder = 1,
 		Name = "Reset",
-		Text = if Kit.touch then "Reset" else "Reset  R",
+		Text = "Reset",
+		Key = "R",
 		Size = UDim2.fromOffset(wide, tall),
-		BackgroundColor3 = C.raised,
+		BackgroundColor3 = C.bg,
+		BackgroundTransparency = Kit.Glass,
 		TextSize = 16,
 	}, function()
 		request("ResetVehicle")
@@ -150,14 +151,21 @@ function Controls.start()
 	Kit.button({
 		Parent = row,
 		LayoutOrder = 2,
-		Text = if Kit.touch then "Get out" else "Get out  F",
+		Text = "Get out",
+		Key = "F",
 		Size = UDim2.fromOffset(wide, tall),
-		BackgroundColor3 = C.raised,
+		BackgroundColor3 = C.bg,
+		BackgroundTransparency = Kit.Glass,
 		TextSize = 16,
 	}, getOut)
 
-	DriveController.onChanged(function(ride)
-		gui.Enabled = ride ~= nil
+	-- a car can be bought, and so got into, while the garage covers the screen
+	local function show()
+		gui.Enabled = DriveController.ride ~= nil and not Store.get("GarageOpen")
+	end
+	Store.on("GarageOpen", show)
+	DriveController.onChanged(function()
+		show()
 		for field in Input.touch do
 			(Input.touch :: any)[field] = false
 		end

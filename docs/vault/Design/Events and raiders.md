@@ -4,7 +4,7 @@ tags: [design]
 
 # Events and raiders
 
-Something happens in town every few minutes.
+The first event comes after about 40 seconds, then a new one 25 to 50 seconds after the last one ends. `FirstEventAfter` and `Gap` in `EventConfig.luau` set this.
 
 | Event | For everyone in the server |
 |---|---|

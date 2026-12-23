@@ -58,14 +58,14 @@ function Speedway.start()
 	offer = Kit.button({
 		Name = "Offer",
 		Parent = gui,
-		Icon = "flag",
+		Icon = "@flag",
+		Key = "T",
 		Text = "",
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -150),
-		Size = UDim2.fromOffset(440, 62),
-		TextSize = 24,
-		Radius = 18,
-		BackgroundColor3 = C.orange,
+		Size = UDim2.fromOffset(330, 50),
+		TextSize = 21,
+		BackgroundColor3 = C.amber,
 		Visible = false,
 	}, toggle)
 	Kit.scale().Parent = offer
@@ -75,10 +75,10 @@ function Speedway.start()
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 70),
 		Size = UDim2.fromOffset(300, 92),
-		BackgroundColor3 = C.night,
-		BackgroundTransparency = 0.1,
+		BackgroundColor3 = C.bg,
+		BackgroundTransparency = Kit.Glass,
 		Visible = false,
-	}, { Kit.corner(20), Kit.stroke(C.amber, 3), Kit.scale() })
+	}, { Kit.corner(12), Kit.stroke(C.amber, 1.5, 0.2), Kit.scale() })
 	local time = Kit.label({
 		Parent = board,
 		Size = UDim2.new(1, 0, 0, 52),
@@ -139,7 +139,7 @@ function Speedway.start()
 					then `{SpeedwayConfig.Medals[reach].name} until {clock(SpeedwayConfig.goal(reach, ride.stats.topSpeed))}   {state.next - 1}/{#SpeedwayConfig.Gates - 1}`
 					else `Bring it home   {state.next - 1}/{#SpeedwayConfig.Gates - 1}`
 			else
-				time.Text, time.TextColor3 = "READY", C.text
+				time.Text, time.TextColor3 = "Ready", C.text
 				target.Text = "The clock starts at the line"
 			end
 		end
@@ -150,7 +150,7 @@ function Speedway.start()
 		end
 		if near and not offer.Visible then
 			local best = if state and state.best > 0 then `  Best {clock(state.best)}` else ""
-			offer.Text = `Time trial{if Kit.touch then "" else " (T)"}{best}`
+			offer.Text = `Time trial{best}`
 			offer.Visible = true
 			Kit.pop(offer, 0.7, 1, 0.35)
 		elseif not near then
