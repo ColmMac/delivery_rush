@@ -13,7 +13,13 @@ function Goals.next(profile: any): Goal
 		if not stats.pass and not profile.owned[stats.id] then
 			local ready = profile.cash >= stats.price
 			return {
-				icon = "🚗", text = if ready then `Buy the {stats.name}!` else stats.name, have = math.min(profile.cash, stats.price), need = stats.price, money = true, ready = ready, vehicle = stats.id,
+				icon = "🚗",
+				text = if ready then `Buy the {stats.name}!` else stats.name,
+				have = math.min(profile.cash, stats.price),
+				need = stats.price,
+				money = true,
+				ready = ready,
+				vehicle = stats.id,
 			}
 		end
 	end
@@ -33,7 +39,14 @@ function Goals.next(profile: any): Goal
 	end
 	local rank, following = CareerConfig.rank(profile.level)
 	if following then
-		return { icon = following.icon, text = `Reach {following.name}`, have = profile.level - rank.level, need = following.level - rank.level, money = false, ready = false }
+		return {
+			icon = following.icon,
+			text = `Reach {following.name}`,
+			have = profile.level - rank.level,
+			need = following.level - rank.level,
+			money = false,
+			ready = false,
+		}
 	end
 	return { icon = "👑", text = "Top of the town", have = 1, need = 1, money = false, ready = false }
 end

@@ -7,8 +7,17 @@
 return {
 	-- once per player, ever (Analytics > Funnels > Onboarding)
 	Onboarding = {
-		"Joined", "Game loaded", "Got in the car", "Started driving", "Opened the phone", "Accepted a job",
-		"Collected a parcel", "First delivery", "First upgrade", "Tutorial finished", "Second delivery",
+		"Joined",
+		"Game loaded",
+		"Got in the car",
+		"Started driving",
+		"Opened the phone",
+		"Accepted a job",
+		"Collected a parcel",
+		"First delivery",
+		"First upgrade",
+		"Tutorial finished",
+		"Second delivery",
 	},
 	-- a fresh run each time the first step happens
 	Funnels = {
@@ -26,7 +35,9 @@ return {
 	Reports = {
 		Ready = { "Touch", "Desktop", "Gamepad" },
 		Phone = { "Jobs", "Garage", "Depot", "Career", "Rewards", "Shop" },
-		Tune = true, Map = true, Dealer = true, -- true = any vehicle id or nothing
+		Tune = true,
+		Map = true,
+		Dealer = true, -- true = any vehicle id or nothing
 		Prompt = true,
 	} :: { [string]: { string } | boolean },
 }

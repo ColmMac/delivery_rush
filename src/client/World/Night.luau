@@ -15,13 +15,17 @@ local FADE = 6 -- seconds from day to night
 local LIT = 0.4 -- share of windows with someone home
 
 local NIGHT = {
-	Ambient = Color3.fromRGB(72, 80, 118), OutdoorAmbient = Color3.fromRGB(82, 94, 142), Brightness = 1.1, ColorShift_Top = Color3.fromRGB(10, 14, 40),
+	Ambient = Color3.fromRGB(72, 80, 118),
+	OutdoorAmbient = Color3.fromRGB(82, 94, 142),
+	Brightness = 1.1,
+	ColorShift_Top = Color3.fromRGB(10, 14, 40),
 }
 
 function Night.start()
 	local city = Workspace:WaitForChild("City")
 	local vehicles = Workspace:WaitForChild("Vehicles")
-	local day = { Ambient = Lighting.Ambient, OutdoorAmbient = Lighting.OutdoorAmbient, Brightness = Lighting.Brightness, ColorShift_Top = Lighting.ColorShift_Top }
+	local day =
+		{ Ambient = Lighting.Ambient, OutdoorAmbient = Lighting.OutdoorAmbient, Brightness = Lighting.Brightness, ColorShift_Top = Lighting.ColorShift_Top }
 	local dayTime = Lighting.ClockTime
 	local night = false
 
@@ -84,7 +88,9 @@ function Night.start()
 			if chassis and g and not beams[model] then
 				local at = Instance.new("Attachment")
 				at.Name = "Headlights"
-				at.CFrame = chassis.CFrame:ToObjectSpace((model :: Model):GetPivot() * CFrame.new(0, g.clearance + 1.4, g.front - 0.2) * CFrame.Angles(math.rad(-5), 0, 0))
+				at.CFrame = chassis.CFrame:ToObjectSpace(
+					(model :: Model):GetPivot() * CFrame.new(0, g.clearance + 1.4, g.front - 0.2) * CFrame.Angles(math.rad(-5), 0, 0)
+				)
 				local beam = Instance.new("SpotLight")
 				beam.Face = Enum.NormalId.Front
 				beam.Angle = 75

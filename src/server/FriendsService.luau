@@ -39,7 +39,11 @@ local function meet(player: Player)
 					pushFriends(player)
 					pushFriends(other)
 					for me, them in { [player] = other, [other] = player } do
-						Network.send(me, "Notice", { title = `{them.DisplayName} is here!`, body = `+{CareerConfig.FriendPay * 100}% pay while you play together`, tone = "good" })
+						Network.send(
+							me,
+							"Notice",
+							{ title = `{them.DisplayName} is here!`, body = `+{CareerConfig.FriendPay * 100}% pay while you play together`, tone = "good" }
+						)
 					end
 				end
 			end)

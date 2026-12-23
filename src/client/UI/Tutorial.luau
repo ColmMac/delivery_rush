@@ -72,8 +72,15 @@ local function drawExtras()
 	for i, extra in Config.Extras[stepId()] or {} do
 		local done = ticked[extra.id]
 		Kit.new("TextLabel", {
-			Name = extra.id, LayoutOrder = i, Text = (if done then "✓  " else "") .. (if Kit.touch then extra.touch else extra.text), TextSize = 12, BackgroundTransparency = 0,
-			BackgroundColor3 = if done then C.accentDark else C.raised, TextColor3 = if done then C.accent else C.text, Size = UDim2.fromOffset(if Kit.touch then 170 else 212, 26), Parent = extrasRow,
+			Name = extra.id,
+			LayoutOrder = i,
+			Text = (if done then "✓  " else "") .. (if Kit.touch then extra.touch else extra.text),
+			TextSize = 12,
+			BackgroundTransparency = 0,
+			BackgroundColor3 = if done then C.accentDark else C.raised,
+			TextColor3 = if done then C.accent else C.text,
+			Size = UDim2.fromOffset(if Kit.touch then 170 else 212, 26),
+			Parent = extrasRow,
 		}, { Kit.corner(13) })
 	end
 end
@@ -176,25 +183,93 @@ end
 local function build()
 	gui = Kit.screen("Tutorial", 24)
 	for i = 1, 4 do
-		shades[i] = Kit.new("Frame", { Name = "Shade", BackgroundColor3 = Color3.new(), BackgroundTransparency = 0.5, Visible = false, Active = false, Parent = gui })
+		shades[i] =
+			Kit.new("Frame", { Name = "Shade", BackgroundColor3 = Color3.new(), BackgroundTransparency = 0.5, Visible = false, Active = false, Parent = gui })
 	end
-	ring = Kit.new("Frame", { Name = "Ring", BackgroundTransparency = 1, Visible = false, ZIndex = 2, Parent = gui }, { Kit.corner(16), Kit.stroke(C.amber, 4) })
-	pointer = Kit.new("TextLabel", { Name = "Pointer", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(50, 50), Text = "👉", TextSize = 38, Visible = false, ZIndex = 3, Parent = gui })
+	ring = Kit.new(
+		"Frame",
+		{ Name = "Ring", BackgroundTransparency = 1, Visible = false, ZIndex = 2, Parent = gui },
+		{ Kit.corner(16), Kit.stroke(C.amber, 4) }
+	)
+	pointer = Kit.new(
+		"TextLabel",
+		{
+			Name = "Pointer",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Size = UDim2.fromOffset(50, 50),
+			Text = "👉",
+			TextSize = 38,
+			Visible = false,
+			ZIndex = 3,
+			Parent = gui,
+		}
+	)
 
 	card = Kit.new("Frame", {
-		Name = "Coach", Size = UDim2.fromOffset(500, 104), BackgroundColor3 = C.bg, BackgroundTransparency = 0.04, Visible = false, ZIndex = 4, Parent = gui,
+		Name = "Coach",
+		Size = UDim2.fromOffset(500, 104),
+		BackgroundColor3 = C.bg,
+		BackgroundTransparency = 0.04,
+		Visible = false,
+		ZIndex = 4,
+		Parent = gui,
 		AnchorPoint = if Kit.touch then Vector2.new(0.5, 0) else Vector2.new(0.5, 1),
 		Position = if Kit.touch then UDim2.new(0.5, 0, 0, 56 + Kit.topInset()) else UDim2.new(0.5, 0, 1, -26),
 	}, { Kit.corner(20), Kit.stroke(C.accent, 2, 0.15), Kit.scale() })
-	Kit.new("TextLabel", { Name = "Dot", Text = "👩‍💼", TextSize = 38, BackgroundTransparency = 0, BackgroundColor3 = C.accentDark, Position = UDim2.fromOffset(14, 16), Size = UDim2.fromOffset(64, 64), Parent = card }, { Kit.corner(32), Kit.stroke(C.accent, 2) })
-	title = Kit.label({ Name = "Title", Position = UDim2.fromOffset(94, 11), Size = UDim2.fromOffset(260, 20), TextSize = 17, Font = Kit.Black, TextColor3 = C.accent, Parent = card })
+	Kit.new(
+		"TextLabel",
+		{
+			Name = "Dot",
+			Text = "👩‍💼",
+			TextSize = 38,
+			BackgroundTransparency = 0,
+			BackgroundColor3 = C.accentDark,
+			Position = UDim2.fromOffset(14, 16),
+			Size = UDim2.fromOffset(64, 64),
+			Parent = card,
+		},
+		{ Kit.corner(32), Kit.stroke(C.accent, 2) }
+	)
+	title = Kit.label({
+		Name = "Title",
+		Position = UDim2.fromOffset(94, 11),
+		Size = UDim2.fromOffset(260, 20),
+		TextSize = 17,
+		Font = Kit.Black,
+		TextColor3 = C.accent,
+		Parent = card,
+	})
 	speech = Kit.label({
-		Name = "Speech", Position = UDim2.fromOffset(94, 34), Size = UDim2.fromOffset(392, 40), TextSize = 15, Font = Kit.Medium, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Parent = card,
+		Name = "Speech",
+		Position = UDim2.fromOffset(94, 34),
+		Size = UDim2.fromOffset(392, 40),
+		TextSize = 15,
+		Font = Kit.Medium,
+		TextWrapped = true,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		Parent = card,
 	})
 	for i in Config.Steps do
-		dots[i] = Kit.new("Frame", { Name = "Step", Position = UDim2.fromOffset(94 + (i - 1) * 26, 86), Size = UDim2.fromOffset(20, 5), BackgroundColor3 = C.line, Parent = card }, { Kit.corner(3) })
+		dots[i] = Kit.new(
+			"Frame",
+			{ Name = "Step", Position = UDim2.fromOffset(94 + (i - 1) * 26, 86), Size = UDim2.fromOffset(20, 5), BackgroundColor3 = C.line, Parent = card },
+			{ Kit.corner(3) }
+		)
 	end
-	local skip = Kit.new("TextButton", { Name = "Skip", Text = "Skip tutorial", TextSize = 12, TextColor3 = C.muted, BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 6), Size = UDim2.fromOffset(100, 28), Parent = card })
+	local skip = Kit.new(
+		"TextButton",
+		{
+			Name = "Skip",
+			Text = "Skip tutorial",
+			TextSize = 12,
+			TextColor3 = C.muted,
+			BackgroundTransparency = 1,
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -10, 0, 6),
+			Size = UDim2.fromOffset(100, 28),
+			Parent = card,
+		}
+	)
 	local sure = false
 	skip.Activated:Connect(function()
 		if sure then
@@ -212,10 +287,32 @@ local function build()
 	-- both rows sit just outside the card, on whichever side has room
 	local outside = if Kit.touch then UDim2.new(0.5, 0, 1, 8) else UDim2.new(0.5, 0, 0, -8)
 	local anchor = if Kit.touch then Vector2.new(0.5, 0) else Vector2.new(0.5, 1)
-	extrasRow = Kit.new("Frame", { Name = "Extras", BackgroundTransparency = 1, AnchorPoint = anchor, Position = outside, Size = UDim2.new(1, 0, 0, 26), Parent = card }, { Kit.list(8, true, Enum.HorizontalAlignment.Center) })
-	keyRow = Kit.new("Frame", { Name = "Keys", BackgroundTransparency = 1, AnchorPoint = anchor, Position = outside, Size = UDim2.new(1, 0, 0, 48), Visible = false, Parent = card }, { Kit.list(8, true, Enum.HorizontalAlignment.Center) })
+	extrasRow = Kit.new(
+		"Frame",
+		{ Name = "Extras", BackgroundTransparency = 1, AnchorPoint = anchor, Position = outside, Size = UDim2.new(1, 0, 0, 26), Parent = card },
+		{ Kit.list(8, true, Enum.HorizontalAlignment.Center) }
+	)
+	keyRow = Kit.new(
+		"Frame",
+		{ Name = "Keys", BackgroundTransparency = 1, AnchorPoint = anchor, Position = outside, Size = UDim2.new(1, 0, 0, 48), Visible = false, Parent = card },
+		{ Kit.list(8, true, Enum.HorizontalAlignment.Center) }
+	)
 	for i, name in { "A", "W", "S", "D" } do
-		keys[name] = Kit.new("TextLabel", { Name = name, LayoutOrder = i, Text = name, TextSize = 22, Font = Kit.Black, BackgroundTransparency = 0, BackgroundColor3 = C.bg, Size = UDim2.fromOffset(48, 48), Parent = keyRow }, { Kit.corner(10), Kit.stroke(C.text, 2, 0.4) })
+		keys[name] = Kit.new(
+			"TextLabel",
+			{
+				Name = name,
+				LayoutOrder = i,
+				Text = name,
+				TextSize = 22,
+				Font = Kit.Black,
+				BackgroundTransparency = 0,
+				BackgroundColor3 = C.bg,
+				Size = UDim2.fromOffset(48, 48),
+				Parent = keyRow,
+			},
+			{ Kit.corner(10), Kit.stroke(C.text, 2, 0.4) }
+		)
 	end
 
 	glow = Instance.new("Highlight")
@@ -230,7 +327,11 @@ local function build()
 	bubble.Size = UDim2.fromOffset(150, 70)
 	bubble.AlwaysOnTop = true
 	bubble.Enabled = false
-	Kit.new("TextLabel", { Text = "Your car\n⬇", TextSize = 20, Font = Kit.Black, Size = UDim2.fromScale(1, 1), Parent = bubble }, { Kit.new("UIStroke", { Color = C.bg, Thickness = 3 }) })
+	Kit.new(
+		"TextLabel",
+		{ Text = "Your car\n⬇", TextSize = 20, Font = Kit.Black, Size = UDim2.fromScale(1, 1), Parent = bubble },
+		{ Kit.new("UIStroke", { Color = C.bg, Thickness = 3 }) }
+	)
 	bubble.Parent = gui
 end
 
@@ -238,11 +339,48 @@ end
 local function farewell(cash: number)
 	Audio.play("Fanfare")
 	Juice.confetti(1.6)
-	local panel = Kit.new("Frame", { Name = "Farewell", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(430, 292), BackgroundColor3 = C.bg, Active = true, ZIndex = 6, Parent = gui }, { Kit.corner(24), Kit.stroke(C.accent, 3), Kit.scale() })
-	Kit.new("TextLabel", { Text = "You're a courier now!", TextSize = 27, Font = Kit.Black, Position = UDim2.fromOffset(0, 22), Size = UDim2.new(1, 0, 0, 32), Parent = panel })
-	Kit.new("TextLabel", { Text = `Dot chips in £{cash} to get you going.`, TextSize = 15, Font = Kit.Medium, TextColor3 = C.muted, Position = UDim2.fromOffset(0, 56), Size = UDim2.new(1, 0, 0, 20), Parent = panel })
-	for i, line in { { "⚡", "Express and multi-drop jobs pay more" }, { "🚐", "Save £2,500 for the Haulster van" }, { "🎁", "Claim today's free reward on your phone" } } do
-		local row = Kit.new("Frame", { Position = UDim2.fromOffset(24, 48 + i * 42), Size = UDim2.new(1, -48, 0, 36), BackgroundColor3 = C.card, Parent = panel }, { Kit.corner(10) })
+	local panel = Kit.new(
+		"Frame",
+		{
+			Name = "Farewell",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(430, 292),
+			BackgroundColor3 = C.bg,
+			Active = true,
+			ZIndex = 6,
+			Parent = gui,
+		},
+		{ Kit.corner(24), Kit.stroke(C.accent, 3), Kit.scale() }
+	)
+	Kit.new(
+		"TextLabel",
+		{ Text = "You're a courier now!", TextSize = 27, Font = Kit.Black, Position = UDim2.fromOffset(0, 22), Size = UDim2.new(1, 0, 0, 32), Parent = panel }
+	)
+	Kit.new(
+		"TextLabel",
+		{
+			Text = `Dot chips in £{cash} to get you going.`,
+			TextSize = 15,
+			Font = Kit.Medium,
+			TextColor3 = C.muted,
+			Position = UDim2.fromOffset(0, 56),
+			Size = UDim2.new(1, 0, 0, 20),
+			Parent = panel,
+		}
+	)
+	for i, line in
+		{
+			{ "⚡", "Express and multi-drop jobs pay more" },
+			{ "🚐", "Save £2,500 for the Haulster van" },
+			{ "🎁", "Claim today's free reward on your phone" },
+		}
+	do
+		local row = Kit.new(
+			"Frame",
+			{ Position = UDim2.fromOffset(24, 48 + i * 42), Size = UDim2.new(1, -48, 0, 36), BackgroundColor3 = C.card, Parent = panel },
+			{ Kit.corner(10) }
+		)
 		Kit.new("TextLabel", { Text = line[1], TextSize = 20, Size = UDim2.fromOffset(42, 36), Parent = row })
 		Kit.label({ Text = line[2], TextSize = 14, Position = UDim2.fromOffset(46, 0), Size = UDim2.new(1, -54, 1, 0), Parent = row })
 	end

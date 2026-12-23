@@ -24,6 +24,7 @@ rojo serve
 | Drift | Space | X | DRIFT |
 | Nitro | Shift | A | 🔥 |
 | Get in / out | E / F | prompt | prompt / Get out |
+| Horn | H | Left stick press | 📯 |
 | Reset car | R | | Reset |
 | Phone / garage | Q / G | | Jobs button |
 | Map | M, or click the minimap | D-pad left | tap the minimap |
@@ -31,10 +32,16 @@ rojo serve
 
 ## What is in it
 
-- **Jobs:** three offers at a time from seven kinds: standard, express, long haul, VIP, multi-drop, fragile and secure cargo. Pay depends on distance, type, level, car, time left and on-time streak.
+- **Tutorial:** seven steps you learn by doing, with a guide, spotlights and a practice delivery. Ends with cash and a first upgrade. Can be skipped.
+- **Jobs:** three offers at a time from seven kinds: standard, express, long haul, VIP, multi-drop, fragile and secure cargo. Pay depends on distance, type, level, car, time left and on-time streak. Drifting with a parcel and stopping dead centre earn tips.
 - **Cars:** Pip (free), Haulster (£2,500), Strada S (£8,000), Kestrel GT (£20,000), Zenith V12 (£60,000), plus two optional gamepass cars. Four upgrades and resprays for each.
 - **Map:** a live minimap and a zoomable full map with your route, every stop of the job, crates and raiders.
-- **Events:** AI raiders who chase you for your parcel, rush hour, surge pricing, supply drops, rain, traffic with near-miss nitro.
+- **Town events:** rush hour, surge pricing, downpour, night shift, supply drop, checkpoint dash, drift fever and a server-wide town challenge. Each has a goal and a prize, and the next one is always announced. Raiders may also chase you for your parcel.
+- **Career:** ranks to level 60, 18 badges in three tiers that you can wear as titles, mastery stars for each car, businesses that get to know you, and a next goal that is always on screen.
+- **Style:** underglow, trails and horns, bought with cash or earned with gold badges.
+- **Playing together:** 10% more pay with a friend in the server, and a weekly table of top drivers.
+- **Sound:** 37 original sounds, engines that follow the revs, and music that changes in a chase. Needs uploading once.
+- **Analytics:** funnels for the first session, deliveries, dealership, upgrades, shop, events and rewards.
 - **Reasons to return:** daily calendar, playtime rewards, daily and weekly quests, levels, streaks.
 - **Depot:** from level 5, hire couriers who earn a small income. The long-term use for cash.
 - **Shop:** gamepasses and products, all hidden until you add their IDs.
@@ -48,7 +55,7 @@ rojo serve
 | `src/client` | Driving, camera, navigation, UI, traffic, sound |
 | `assets/roblox` | Models used by the game, built from native Roblox parts |
 | `assets/blender`, `assets/fbx` | Blender sources and FBX exports of the same models (optional upgrade) |
-| `assets/audio` | Original sound effects, ready to upload |
+| `assets/audio` | Original sounds and music. `tools/audio/upload.py` uploads them |
 | `tools` | Scripts that generate the town, cars, FBX and audio |
 | `tests` | Automated checks |
 

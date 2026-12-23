@@ -83,7 +83,12 @@ local function tag(model: Model, chassis: BasePart, into: Dressed)
 	gui.Adornee = chassis
 	for i, line in { { owner.DisplayName, C.text, 17 }, { model:GetAttribute("Title") or "", C.amber, 13 } } do
 		Kit.new("TextLabel", {
-			Text = line[1], TextColor3 = line[2], TextSize = line[3], Position = UDim2.fromOffset(0, (i - 1) * 21), Size = UDim2.new(1, 0, 0, 20), Parent = gui,
+			Text = line[1],
+			TextColor3 = line[2],
+			TextSize = line[3],
+			Position = UDim2.fromOffset(0, (i - 1) * 21),
+			Size = UDim2.new(1, 0, 0, 20),
+			Parent = gui,
 		}, { Kit.new("UIStroke", { Color = C.bg, Thickness = 2 }) })
 	end
 	gui.Parent = model

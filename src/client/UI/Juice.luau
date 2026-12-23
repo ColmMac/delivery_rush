@@ -42,7 +42,13 @@ function Juice.confetti(power: number?)
 	local v, p = viewport(), power or 1
 	for i = 1, math.floor(34 * p) do
 		local left = i % 2 == 0
-		launch(if left then 0 else v.X, v.Y * 0.8, (if left then 1 else -1) * v.X * (0.15 + math.random() * 0.5), -v.Y * (0.8 + math.random() * 0.7), COLORS[math.random(1, #COLORS)])
+		launch(
+			if left then 0 else v.X,
+			v.Y * 0.8,
+			(if left then 1 else -1) * v.X * (0.15 + math.random() * 0.5),
+			-v.Y * (0.8 + math.random() * 0.7),
+			COLORS[math.random(1, #COLORS)]
+		)
 	end
 end
 
@@ -75,7 +81,15 @@ function Juice.shout(text: string, color: Color3, size: number?, low: boolean?)
 	local y = if not low then 0.3 elseif Kit.touch then 0.75 else 0.79
 	local fit = math.clamp(viewport().Y / 720, 0.6, 1.25)
 	local label = Kit.new("TextLabel", {
-		Name = "Shout", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, y), Size = UDim2.fromOffset(700, 60), Text = text, TextSize = (size or 40) * fit, Font = Kit.Black, TextColor3 = color, Parent = gui,
+		Name = "Shout",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, y),
+		Size = UDim2.fromOffset(700, 60),
+		Text = text,
+		TextSize = (size or 40) * fit,
+		Font = Kit.Black,
+		TextColor3 = color,
+		Parent = gui,
 	})
 	local stroke = Kit.new("UIStroke", { Color = C.bg, Thickness = 4, Parent = label })
 	local scale = Kit.new("UIScale", { Scale = 0.4, Parent = label })
@@ -116,12 +130,21 @@ function Juice.cash(count: number, land: () -> ())
 	for i = 1, count do
 		task.delay(0.05 * i, function()
 			local note = Kit.new("TextLabel", {
-				Name = "Note", Text = "💷", TextSize = 26, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(34, 34), Parent = gui,
+				Name = "Note",
+				Text = "💷",
+				TextSize = 26,
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Size = UDim2.fromOffset(34, 34),
+				Parent = gui,
 				Position = UDim2.fromOffset(v.X / 2 + math.random(-70, 70), v.Y * 0.45 + math.random(-40, 40)),
 			})
 			Kit.tween(note, 0.22, { Position = note.Position + UDim2.fromOffset(math.random(-50, 50), -math.random(20, 70)) })
 			task.wait(0.2)
-			local tween = TweenService:Create(note, TweenInfo.new(0.42, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.fromOffset(70, 40 + Kit.topInset()), TextSize = 16 })
+			local tween = TweenService:Create(
+				note,
+				TweenInfo.new(0.42, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+				{ Position = UDim2.fromOffset(70, 40 + Kit.topInset()), TextSize = 16 }
+			)
 			tween:Play()
 			task.wait(0.42)
 			note:Destroy()
@@ -135,8 +158,13 @@ function Juice.start()
 	gui = Kit.screen("Juice", 40)
 	for i = 1, 18 do
 		streaks[i] = {
-			frame = Kit.new("Frame", { Name = "Streak", AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.new(1, 1, 1), Visible = false, Parent = gui }) :: Frame,
-			angle = math.random() * 2 * math.pi, at = i / 18, speed = 2,
+			frame = Kit.new(
+				"Frame",
+				{ Name = "Streak", AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.new(1, 1, 1), Visible = false, Parent = gui }
+			) :: Frame,
+			angle = math.random() * 2 * math.pi,
+			at = i / 18,
+			speed = 2,
 		}
 	end
 	flash = Kit.new("Frame", { Name = "Flash", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = gui })

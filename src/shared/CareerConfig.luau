@@ -36,9 +36,15 @@ local Config = {
 	TierXP = { 40, 150, 500 },
 
 	Ranks = {
-		{ level = 1, name = "Rookie", icon = "🔰" }, { level = 5, name = "Runner", icon = "👟" }, { level = 10, name = "Courier", icon = "📬" },
-		{ level = 15, name = "Road Pro", icon = "🛞" }, { level = 20, name = "Express Ace", icon = "⚡" }, { level = 25, name = "Fleet Captain", icon = "🧭" },
-		{ level = 30, name = "City Legend", icon = "🌆" }, { level = 40, name = "Master Courier", icon = "🏅" }, { level = 50, name = "Grandmaster", icon = "🏆" },
+		{ level = 1, name = "Rookie", icon = "🔰" },
+		{ level = 5, name = "Runner", icon = "👟" },
+		{ level = 10, name = "Courier", icon = "📬" },
+		{ level = 15, name = "Road Pro", icon = "🛞" },
+		{ level = 20, name = "Express Ace", icon = "⚡" },
+		{ level = 25, name = "Fleet Captain", icon = "🧭" },
+		{ level = 30, name = "City Legend", icon = "🌆" },
+		{ level = 40, name = "Master Courier", icon = "🏅" },
+		{ level = 50, name = "Grandmaster", icon = "🏆" },
 		{ level = 60, name = "Rush Royalty", icon = "👑" },
 	},
 

@@ -41,7 +41,14 @@ function PageKit.act(name: string, ...: any): boolean
 end
 
 function PageKit.text(parent: Instance, content: string, x: number, y: number, w: number, size: number, props: { [string]: any }?): TextLabel
-	local p: { [string]: any } = { Parent = parent, Text = content, Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, size + 5), TextSize = size, TextTruncate = Enum.TextTruncate.AtEnd }
+	local p: { [string]: any } = {
+		Parent = parent,
+		Text = content,
+		Position = UDim2.fromOffset(x, y),
+		Size = UDim2.fromOffset(w, size + 5),
+		TextSize = size,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	}
 	for k, v in props or {} do
 		p[k] = v
 	end

@@ -95,6 +95,7 @@ local function win(player: Player, event: TownEvent, entry: Entry)
 	local cash = scaled(player, definition(event.kind).prize)
 	EconomyService.grant(player, cash, 60, "Event")
 	Network.send(player, "EventWon", { title = event.title, icon = event.icon, cash = cash })
+	QuestService.progress(player, "events", 1) -- also counts towards the badge
 	Moments.fire("EventWon", player, { kind = event.kind })
 end
 

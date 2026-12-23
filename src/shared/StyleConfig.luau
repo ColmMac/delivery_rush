@@ -1,6 +1,17 @@
 --!strict
 -- Looks and noises that change nothing about how a car drives. Bought with cash, or earned with a gold badge.
-export type Item = { id: string, slot: string, name: string, icon: string?, color: Color3?, price: number?, badge: string?, sound: string?, speed: number?, rainbow: boolean? }
+export type Item = {
+	id: string,
+	slot: string,
+	name: string,
+	icon: string?,
+	color: Color3?,
+	price: number?,
+	badge: string?,
+	sound: string?,
+	speed: number?,
+	rainbow: boolean?,
+}
 
 local List: { Item } = {
 	{ id = "GlowGreen", slot = "Glow", name = "Mint", color = Color3.fromRGB(40, 230, 150), price = 1500 },

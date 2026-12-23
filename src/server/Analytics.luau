@@ -48,7 +48,12 @@ local function fields(player: Player, extra: string?): { [string]: string }
 	local level = if data then (Progression.fromXP(data.xp)) else 1
 	return {
 		CustomField01 = if session then session.platform else "Unknown",
-		CustomField02 = if level < 3 then "Level 1-2" elseif level < 6 then "Level 3-5" elseif level < 11 then "Level 6-10" elseif level < 21 then "Level 11-20" else "Level 21+",
+		CustomField02 = if level < 3
+			then "Level 1-2"
+			elseif level < 6 then "Level 3-5"
+			elseif level < 11 then "Level 6-10"
+			elseif level < 21 then "Level 11-20"
+			else "Level 21+",
 		CustomField03 = extra or "None",
 	}
 end

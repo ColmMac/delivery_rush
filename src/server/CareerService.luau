@@ -17,8 +17,13 @@ function CareerService.push(player: Player)
 	local data = DataService.get(player)
 	if data then
 		Network.send(player, "Career", {
-			stats = data.stats, badges = data.badges, title = data.title, mastery = data.mastery, regulars = data.regulars,
-			cosmetics = data.cosmetics, style = data.style,
+			stats = data.stats,
+			badges = data.badges,
+			title = data.title,
+			mastery = data.mastery,
+			regulars = data.regulars,
+			cosmetics = data.cosmetics,
+			style = data.style,
 		})
 	end
 end
@@ -95,14 +100,32 @@ local function delivered(player: Player, info: any)
 	data.mastery[id] = (data.mastery[id] or 0) + 1
 	local after = CareerConfig.steps(CareerConfig.Mastery.Stars, data.mastery[id])
 	if after > before then
-		Network.send(player, "Notice", { title = `Car mastery {string.rep("★", after)}`, body = `+{math.floor(after * CareerConfig.Mastery.Pay * 100 + 0.5)}% pay in this car`, tone = "good", sound = "Streak" })
+		Network.send(
+			player,
+			"Notice",
+			{
+				title = `Car mastery {string.rep("★", after)}`,
+				body = `+{math.floor(after * CareerConfig.Mastery.Pay * 100 + 0.5)}% pay in this car`,
+				tone = "good",
+				sound = "Streak",
+			}
+		)
 	end
 	local hearts = CareerConfig.steps(CareerConfig.Regulars.Hearts, data.regulars[pickup] or 0)
 	data.regulars[pickup] = (data.regulars[pickup] or 0) + 1
 	local now = CareerConfig.steps(CareerConfig.Regulars.Hearts, data.regulars[pickup])
 	if now > hearts then
 		local name = RoadNetwork.LocationById[pickup].name
-		Network.send(player, "Notice", { title = `{name} {string.rep("♥", now)}`, body = `They ask for you by name: +{math.floor(now * CareerConfig.Regulars.Pay * 100 + 0.5)}% from here`, tone = "good", sound = "Streak" })
+		Network.send(
+			player,
+			"Notice",
+			{
+				title = `{name} {string.rep("♥", now)}`,
+				body = `They ask for you by name: +{math.floor(now * CareerConfig.Regulars.Pay * 100 + 0.5)}% from here`,
+				tone = "good",
+				sound = "Streak",
+			}
+		)
 		local known = 0
 		for _, count in data.regulars do
 			if (CareerConfig.steps(CareerConfig.Regulars.Hearts, count)) >= CareerConfig.Regulars.Known then
@@ -181,10 +204,7 @@ function CareerService.start()
 			CareerService.push(player)
 		end
 	end)
-	Moments.on("EventWon", function(player)
-		CareerService.add(player, "events", 1)
-		CareerService.push(player)
-	end)
+	Moments.on("EventWon", CareerService.push)
 	Moments.on("LevelUp", dress)
 	Moments.on("Joined", function(player)
 		-- badges earned before badges existed

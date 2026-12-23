@@ -9,14 +9,15 @@
 | Delivery | 1 to 3 min | Clock, tip, streak | In |
 | Session | 20 to 40 min | Quests, playtime rewards, next car | In |
 | Week | Days | Daily calendar, weekly quests | In |
-| Collection | Weeks | Five cars, upgrades, colours | In |
+| Collection | Weeks | Five cars, upgrades, styling, 54 badge tiers, car mastery | In |
+| Community | Weeks | Regulars, friends, weekly table, town challenge | In |
 | Depot | Weeks | Hire ten couriers for a steady income | In |
 
-An average driver is modelled to buy the first car after about 10 minutes and the last after a little over 2 hours. After that, the depot absorbs about £270,000. **The game still needs more new things to do at that stage**, not only more to buy.
+An average driver is modelled to buy the first car after about 10 minutes and the last after a little over 2 hours. After that, the depot absorbs about £270,000, and gold badges, mastery and ranks run to level 60. **New places and new kinds of driving are still the biggest gap at that stage.**
 
 ## Gameplay
 
-**In:** seven delivery kinds, raider chases, rush hour, surge pricing, supply drops, rain (less grip, more pay), courier depot, traffic and near misses, drifting that refills nitro.
+**In:** seven delivery kinds, raider chases, eight town events with goals and prizes, tips for drifting and perfect stops, courier depot, traffic and near misses, drifting that refills nitro.
 
 1. **Co-op convoy.** Two to four players move one big load; some drive the cargo, others block raiders. Gives friends a reason to join.
 2. **Weekly route race.** The same fixed route for everyone, with a leaderboard for each car class.
@@ -26,12 +27,11 @@ An average driver is modelled to buy the first car after about 10 minutes and th
 
 ## Coming back
 
-**In:** seven-day calendar that forgives short breaks, playtime rewards that end after an hour, daily and weekly quests, level-up cash.
+**In:** seven-day calendar that forgives short breaks, playtime rewards that end after an hour, daily and weekly quests, level-up cash, badges and titles, regular customers who tip more, 10% more with a friend, weekly top drivers.
 
-1. **Customer regulars.** Repeat customers remember you, tip more and tell a short story.
-2. **Collection book.** Badges for each delivery kind, landmark and perfect run.
-3. **Seasonal parcels.** Two-week themes with earnable paint and roof items.
-4. **Friend bonus.** +10% cash while a friend is in the server.
+1. **Stories from regulars.** At three hearts a customer starts a short run of special deliveries.
+2. **Seasonal parcels.** Two-week themes with earnable paint and roof items.
+3. **Landmark hunt.** Hidden spots around the town, each with a badge.
 
 ## Robux
 
@@ -46,7 +46,7 @@ An average driver is modelled to buy the first car after about 10 minutes and th
 | Raids are too tough | Armoured Cargo |
 | Wants to stand out | Volt EV, Big Stomper |
 
-**Next:** cosmetic items (horns, underglow, trails, number plates), then a season pass with a full free track. Cosmetics sell without affecting fairness.
+**Next:** premium styles beside the cash ones (number plates, special trails), then a season pass with a full free track. Cosmetics sell without affecting fairness.
 
 **House rules.** Many players are children, so:
 
@@ -58,6 +58,8 @@ An average driver is modelled to buy the first car after about 10 minutes and th
 These also protect the game: Roblox restricts paid random items, and players leave games that feel like a trap.
 
 ## What to measure once live
+
+The funnels for all of these are in place. [RESEARCH.md](RESEARCH.md) explains why these matter most.
 
 1. Share of new players who finish a first delivery. Below about 80% means the start is confusing.
 2. Players who return the next day.

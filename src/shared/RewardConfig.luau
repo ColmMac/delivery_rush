@@ -29,10 +29,14 @@ return {
 		{ id = "d_raid", stat = "raidsEscaped", text = "Escape 2 raider chases", goal = 2, cash = 800, xp = 100, minLevel = 4 },
 		{ id = "d_frag", stat = "perfectFragile", text = "Deliver a fragile parcel with no damage", goal = 1, cash = 600, xp = 80, minLevel = 3 },
 		{ id = "d_crate", stat = "crates", text = "Collect 2 supply crates", goal = 2, cash = 500, xp = 60, minLevel = 2 },
+		{ id = "d_drift", stat = "drift", text = "Drift for 15 seconds with a parcel", goal = 15, cash = 450, xp = 60, minLevel = 2 },
+		{ id = "d_stop", stat = "bullseye", text = "Make 3 perfect stops", goal = 3, cash = 450, xp = 60, minLevel = 1 },
+		{ id = "d_event", stat = "events", text = "Win a town event", goal = 1, cash = 600, xp = 80, minLevel = 2 },
 	} :: { Quest },
 	WeeklyQuests = {
 		{ id = "w_del", stat = "deliveries", text = "Complete 40 deliveries", goal = 40, cash = 4000, xp = 500, minLevel = 1 },
 		{ id = "w_cash", stat = "cash", text = "Earn £15,000 from deliveries", goal = 15000, cash = 4500, xp = 500, minLevel = 1 },
 		{ id = "w_time", stat = "onTime", text = "35 on-time deliveries", goal = 35, cash = 5000, xp = 600, minLevel = 1 },
+		{ id = "w_event", stat = "events", text = "Win 6 town events", goal = 6, cash = 4500, xp = 550, minLevel = 1 },
 	} :: { Quest },
 }

@@ -57,9 +57,19 @@ function Feel.start()
 	calm = GuiService.ReducedMotionEnabled
 	local gui = Kit.screen("Feel", 9)
 	local meter = Kit.new("Frame", {
-		Name = "Drift", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.7), Size = UDim2.fromOffset(220, 46), BackgroundTransparency = 1, Visible = false, Parent = gui,
+		Name = "Drift",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.7),
+		Size = UDim2.fromOffset(220, 46),
+		BackgroundTransparency = 1,
+		Visible = false,
+		Parent = gui,
 	}, { Kit.scale() })
-	local words = Kit.new("TextLabel", { Name = "Words", Size = UDim2.new(1, 0, 0, 30), TextSize = 24, Font = Kit.Black, Parent = meter }, { Kit.new("UIStroke", { Color = C.bg, Thickness = 3 }) })
+	local words = Kit.new(
+		"TextLabel",
+		{ Name = "Words", Size = UDim2.new(1, 0, 0, 30), TextSize = 24, Font = Kit.Black, Parent = meter },
+		{ Kit.new("UIStroke", { Color = C.bg, Thickness = 3 }) }
+	)
 	local bar, fill = Kit.bar({ Name = "Bar", Position = UDim2.new(0, 30, 0, 34), Size = UDim2.new(1, -60, 0, 6), Parent = meter }, C.blue)
 	bar.BackgroundTransparency = 0.3
 
