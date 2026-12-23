@@ -127,7 +127,7 @@ check("cannot buy when £1 short", not remote("BuyVehicle", "DeliveryVan"))
 data.cash = 2600
 Engine.run(1)
 check("buy van", remote("BuyVehicle", "DeliveryVan"))
-check("charged exactly once", data.cash == 100 and data.owned.DeliveryVan)
+check("charged exactly once (and paid £200 for the first Collector badge)", data.cash == 100 + 200 and data.owned.DeliveryVan)
 Engine.run(1)
 check("cannot buy twice", not remote("BuyVehicle", "DeliveryVan"))
 Engine.run(1)

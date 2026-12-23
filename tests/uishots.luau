@@ -124,6 +124,32 @@ Engine.run(1)
 shot("garage")
 data.depot.couriers, data.depot.banked = 3, 2140
 S("DepotService").push(player)
+Engine.fire(player.PlayerGui.Phone:FindFirstChild("Tune", true), "Activated")
+Engine.run(0.6)
+for _, c in player.PlayerGui.Phone.Phone.Garage.ScrollingFrame:GetChildren() do -- the picture cannot scroll, so take away the top
+	if c:IsA("GuiObject") and c.LayoutOrder < 20 then
+		c:Destroy()
+	end
+end
+shot("style")
+data.stats = { deliveries = 31, onTime = 27, bestStreak = 9, cash = 7200, distance = 26000, drift = 64, bullseye = 7, raidsEscaped = 3, Express = 6, crates = 1, quests = 4, upgrades = 3, cars = 1 }
+data.badges = { Parcels = 1, OnTime = 1, Streak = 1, Money = 1, Distance = 1, Drift = 1, Bullseye = 1, Raids = 1, Express = 1, Cars = 1 }
+data.title, data.mastery, data.week = "Drift", { Hatchback = 22, DeliveryVan = 9 }, { id = math.floor(1.8e9 / 604800), cash = 7200 }
+for i, l in sEnv.require(Shared.CityData).Locations do
+	if l.kind == "Restaurant" and #l.id > 0 then
+		data.regulars[l.id] = i % 13 + 1
+	end
+end
+S("CareerService").push(player)
+UI("Phone").open("Career")
+Engine.run(0.5)
+shot("career")
+for _, view in { "Badges", "Regulars", "Weekly" } do
+	service("ReplicatedStorage").Remotes.State:FireClient(player, "Board", { me = 1, mine = 7200, endsAt = 1.8e9 + 3 * 86400, rows = { { id = 5, name = "SpeedyParcel", cash = 48210 }, { id = 6, name = "VanLife22", cash = 31900 }, { id = 1, name = "Tester", cash = 7200 } } })
+	Engine.fire(player.PlayerGui.Phone.Phone.Career.Views[view], "Activated")
+	Engine.run(0.5)
+	shot(view:lower())
+end
 UI("Phone").open("Depot")
 Engine.run(1.5)
 shot("depot")

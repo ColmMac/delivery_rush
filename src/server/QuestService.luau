@@ -116,6 +116,7 @@ function QuestService.progress(player: Player, stat: string, amount: number)
 	if not data then
 		return
 	end
+	Moments.fire("Stat", player, { stat = stat, amount = amount }) -- lifetime totals, for badges
 	roll(player, data)
 	local changed = false
 	for _, quest in data.quests.list do

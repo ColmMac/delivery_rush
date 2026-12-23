@@ -1,6 +1,7 @@
 --!strict
 -- Short notices, the delivery receipt and level-up banner. Nothing here ever takes over the controls.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local CareerConfig = require(Shared.CareerConfig)
 local DeliveryConfig = require(Shared.DeliveryConfig)
 local Format = require(Shared.Format)
 local MonetizationConfig = require(Shared.MonetizationConfig)
@@ -152,6 +153,14 @@ function Toasts.start()
 				Toasts.notice(`{t.icon} {t.name} unlocked`, t.blurb, "good")
 			end
 		end
+	end)
+	Store.on("Badge", function(result)
+		local badge = CareerConfig.BadgeById[result.id]
+		task.delay(2.2, function() -- after the receipt and any level-up
+			Audio.play("Fanfare", 0.7, 0.9 + 0.1 * result.tier)
+			Juice.confetti(0.5 * result.tier)
+			Toasts.notice(`{badge.icon} {badge.name}: {CareerConfig.TierNames[result.tier]}`, `{badge.text}  ·  +{Format.money(result.cash)}`, "good")
+		end)
 	end)
 	Store.on("Purchased", function(item)
 		Audio.play("Purchase")

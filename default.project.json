@@ -13,6 +13,8 @@
         "$className": "Folder",
         "State": { "$className": "RemoteEvent" },
         "Horn": { "$className": "RemoteFunction" },
+        "SetStyle": { "$className": "RemoteFunction" },
+        "SetTitle": { "$className": "RemoteFunction" },
         "SetSetting": { "$className": "RemoteFunction" },
         "SkipTutorial": { "$className": "RemoteFunction" },
         "Report": { "$className": "RemoteFunction" },

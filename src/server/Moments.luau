@@ -10,6 +10,7 @@
 	Cash { amount, balance, kind, sku }   (amount < 0 = spent)  LevelUp { level }
 	BoughtCar { id }               BoughtUpgrade { id, part, level }   Painted { id }
 	EventBegan { kind }            EventJoined { kind }         EventWon { kind }
+	Stat { stat, amount }          Badge { id, tier }           BoughtStyle { id, slot }
 	RobuxBought { key }            Claimed { kind }
 ]]
 local Moments = {}

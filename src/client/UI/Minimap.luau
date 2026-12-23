@@ -16,7 +16,7 @@ function Minimap.start()
 	local window = Kit.new("Frame", {
 		Name = "Map", Size = UDim2.fromOffset(SIZE, SIZE), BackgroundTransparency = 1, Parent = gui,
 		AnchorPoint = if Kit.touch then Vector2.zero else Vector2.new(0, 1),
-		Position = if Kit.touch then UDim2.fromOffset(17, 66 + Kit.topInset()) else UDim2.new(0, 17, 1, -17),
+		Position = if Kit.touch then UDim2.fromOffset(17, 74 + Kit.topInset()) else UDim2.new(0, 17, 1, -17),
 	}, { Kit.scale() })
 	local clip = Kit.new("Frame", { Name = "Clip", Size = UDim2.fromScale(1, 1), BackgroundColor3 = MapView.Sea, ClipsDescendants = true, Parent = window })
 	local view = MapView.create(clip, false)

@@ -67,7 +67,7 @@ end
 function EconomyService.createLeaderstats(player: Player)
 	local folder = Instance.new("Folder")
 	folder.Name = "leaderstats"
-	for _, name in { "Cash", "Deliveries" } do
+	for _, name in { "Cash", "Level", "Deliveries" } do
 		local value = Instance.new("IntValue")
 		value.Name = name
 		value.Parent = folder
@@ -86,6 +86,9 @@ function EconomyService.pushProfile(player: Player)
 		(stats:FindFirstChild("Deliveries") :: IntValue).Value = data.deliveries
 	end
 	local level, into, needed = Progression.fromXP(data.xp)
+	if stats then
+		(stats:FindFirstChild("Level") :: IntValue).Value = level
+	end
 	Network.send(player, "Profile", {
 		cash = data.cash,
 		level = level,

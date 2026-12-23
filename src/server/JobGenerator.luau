@@ -106,7 +106,7 @@ function JobGenerator.create(rng: Random, x: number, z: number, level: number, t
 
 	local timeFactor = math.max(C.MinTimeFactor, 1 - C.LevelTimeCut * (level - 1))
 	local timeLimit = math.ceil((distance / t.refSpeed + t.grace + 5 * (#dropoffs - 1)) * timeFactor)
-	local levelBonus = 1 + C.LevelPayBonus * (level - 1)
+	local levelBonus = 1 + C.LevelPayBonus * (math.min(level, C.LevelPayCap) - 1)
 	local payment = (t.basePay + distance * t.payPerStud + pickupDistance * C.PickupLegPay) * levelBonus
 	local difficulty = t.difficulty + (if distance > 1600 then 1 else 0) + (if timeFactor < 0.88 then 1 else 0)
 
@@ -153,6 +153,7 @@ export type PayoutContext = {
 	streak: number, -- before this delivery
 	integrity: number?, -- fragile cargo, 0-1
 	raid: string?, -- "escaped" | "stolen"
+	extras: { { label: string, share: number } }?, -- mastery and regulars, as shares of the basic pay
 	drift: number?, -- seconds spent sliding with the parcel on board
 	bullseye: boolean?, -- stopped in the middle of the ring
 	multipliers: { { label: string, factor: number } }?, -- events, boosts, gamepasses
@@ -174,6 +175,9 @@ function JobGenerator.payout(job: Job, ctx: PayoutContext): Payout
 	add("Delivery fee", job.payment)
 	local vehicle = ctx.vehicle
 	add(`{vehicle.name} bonus`, job.payment * (vehicle.payBonus - 1 + (if vehicle.bonusFor == job.type then vehicle.bonusAmount else 0)))
+	for _, extra in ctx.extras or {} do
+		add(extra.label, job.payment * extra.share)
+	end
 	local core = total
 	if ctx.integrity and ctx.integrity < 1 then
 		add("Damage", -core * (1 - (C.FragileFloor + (1 - C.FragileFloor) * ctx.integrity)))

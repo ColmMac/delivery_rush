@@ -72,7 +72,7 @@ end
 
 -- Big words that rise and fade: "Great drift!" above the car, or `low` on the screen, clear of the receipt
 function Juice.shout(text: string, color: Color3, size: number?, low: boolean?)
-	local y = if low then 0.79 else 0.3
+	local y = if not low then 0.3 elseif Kit.touch then 0.75 else 0.79
 	local fit = math.clamp(viewport().Y / 720, 0.6, 1.25)
 	local label = Kit.new("TextLabel", {
 		Name = "Shout", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, y), Size = UDim2.fromOffset(700, 60), Text = text, TextSize = (size or 40) * fit, Font = Kit.Black, TextColor3 = color, Parent = gui,

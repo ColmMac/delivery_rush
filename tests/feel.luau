@@ -100,7 +100,7 @@ end
 check("server pays for the perfect stop", perfect and Store.get("Completed").bullseye == true)
 
 print("horn and settings")
-check("horn", remote("Horn") and rig.model:GetAttribute("Horn") == 1)
+check("horn", remote("Horn") and rig.model:GetAttribute("Honk") == 1)
 check("horn cannot be spammed", not remote("Horn"))
 check("music can be turned off and is remembered", remote("SetSetting", "music", false) and data.settings.music == false)
 Engine.run(0.3)

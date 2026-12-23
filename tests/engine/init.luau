@@ -874,6 +874,47 @@ method("DataStoreService", "GetDataStore", function(_, name)
 	return store
 end)
 
+method("DataStoreService", "GetOrderedDataStore", function(_, name)
+	Engine.stores[name] = Engine.stores[name] or {}
+	local data = Engine.stores[name]
+	local store = {}
+	function store:SetAsync(key, value)
+		assert(type(key) == "string" and value % 1 == 0 and value >= 0, "ordered stores hold whole numbers")
+		task.wait(0.05)
+		data[key] = value
+	end
+	function store:GetSortedAsync(ascending, size)
+		assert(size <= 100)
+		task.wait(0.05)
+		local rows = {}
+		for key, value in data do
+			table.insert(rows, { key = key, value = value })
+		end
+		table.sort(rows, function(a, b)
+			return if ascending then a.value < b.value else a.value > b.value
+		end)
+		return { GetCurrentPage = function()
+			return table.move(rows, 1, math.min(size, #rows), 1, {})
+		end }
+	end
+	return store
+end)
+Engine.friends = {}
+method("Player", "IsFriendsWithAsync", function(self, id)
+	task.wait(0.05)
+	return Engine.friends[`{self.UserId}:{id}`] == true or Engine.friends[`{id}:{self.UserId}`] == true
+end)
+method("Players", "GetNameFromUserIdAsync", function(_, id)
+	task.wait(0.05)
+	return `User{id}`
+end)
+method("SocialService", "CanSendGameInviteAsync", function()
+	return true
+end)
+method("SocialService", "PromptGameInvite", function()
+	Engine.invited = true
+end)
+
 -- script environments -----------------------------------------------------------------------------
 local RandomClass = {}
 RandomClass.__index = RandomClass
@@ -1006,6 +1047,7 @@ end
 function Engine.addPlayer(name, userId, isLocal)
 	local p = make("Player", name)
 	raw[p].props.UserId = userId
+	raw[p].props.DisplayName = name
 	make("PlayerGui", "PlayerGui").Parent = p
 	local ps = make("PlayerScripts", "PlayerScripts")
 	ps.Parent = p

@@ -371,7 +371,7 @@ function VehicleService.start()
 	Network.handle("Horn", 0.45, function(player)
 		local vehicle = vehicles[player]
 		if vehicle and vehicle.seat.Occupant then
-			vehicle.model:SetAttribute("Horn", (vehicle.model:GetAttribute("Horn") or 0) :: number + 1) -- every client hears it
+			vehicle.model:SetAttribute("Honk", (vehicle.model:GetAttribute("Honk") or 0) :: number + 1) -- every client hears it
 			return true
 		end
 		return false

@@ -13,7 +13,7 @@ return {
 		-- XP needed to go from level n to n + 1 = Base + Step * (n - 1)
 		BaseXP = 100,
 		StepXP = 60,
-		MaxLevel = 30,
+		MaxLevel = 60,
 	},
 
 	Data = {

@@ -80,7 +80,8 @@ return {
 	DwellTime = 1.0, -- seconds stationary in the zone
 
 	PickupLegPay = 0.03, -- per stud driven empty
-	LevelPayBonus = 0.02, -- per level above 1
+	LevelPayBonus = 0.02, -- per level above 1 ...
+	LevelPayCap = 30, -- ... up to this level; after that, ranks are for pride
 	LevelTimeCut = 0.012, -- time limits tighten per level ...
 	MinTimeFactor = 0.8, -- ... but never below this
 	SpeedTip = 0.35, -- max tip, scaled by time left

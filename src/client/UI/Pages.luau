@@ -1,10 +1,11 @@
 --!strict
--- The four phone pages. Each is build(container) and re-renders from Store topics.
+-- The phone pages (Career has its own file). Each is build(container) and re-renders from Store topics.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local CareerConfig = require(Shared.CareerConfig)
 local DepotConfig = require(Shared.DepotConfig)
 local DeliveryConfig = require(Shared.DeliveryConfig)
 local Format = require(Shared.Format)
@@ -12,6 +13,7 @@ local GameConfig = require(Shared.GameConfig)
 local MonetizationConfig = require(Shared.MonetizationConfig)
 local PaintConfig = require(Shared.PaintConfig)
 local RoadNetwork = require(Shared.RoadNetwork)
+local StyleConfig = require(Shared.StyleConfig)
 local VehicleConfig = require(Shared.VehicleConfig)
 local VehicleStats = require(Shared.VehicleStats)
 
@@ -21,58 +23,13 @@ local Net = require(script.Parent.Parent.Net)
 local Purchases = require(script.Parent.Parent.Purchases)
 local Store = require(script.Parent.Parent.Store)
 local Kit = require(script.Parent.Kit)
+local PageKit = require(script.Parent.PageKit)
 local Preview = require(script.Parent.Preview)
-local Toasts = require(script.Parent.Toasts)
 local C = Kit.Color
 
-local Pages = {}
-local WIDTH = 296
-
--- Re-render on store changes, but only while the page is actually on screen
-local function live(container: Frame, topics: { string }, render: () -> ())
-	local dirty = true
-	local function update()
-		if container.Visible then
-			dirty = false
-			render()
-		else
-			dirty = true
-		end
-	end
-	for _, topic in topics do
-		Store.on(topic, update)
-	end
-	container:GetPropertyChangedSignal("Visible"):Connect(function()
-		if container.Visible and dirty then
-			update()
-		end
-	end)
-end
-
--- Run a remote and surface its refusal message
-local function act(name: string, ...: any): boolean
-	local ok, message = Net.call(name, ...)
-	if not ok and message then
-		Toasts.notice(tostring(message), nil, "warn")
-	end
-	return ok
-end
-
-local function text(parent: Instance, content: string, x: number, y: number, w: number, size: number, props: { [string]: any }?): TextLabel
-	local p: { [string]: any } = { Parent = parent, Text = content, Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, size + 5), TextSize = size, TextTruncate = Enum.TextTruncate.AtEnd }
-	for k, v in props or {} do
-		p[k] = v
-	end
-	return Kit.label(p)
-end
-
-local function card(parent: Instance, height: number, order: number): Frame
-	return Kit.new("Frame", { Parent = parent, LayoutOrder = order, Size = UDim2.fromOffset(WIDTH, height), BackgroundColor3 = C.card }, { Kit.corner(14) })
-end
-
-local function header(parent: Instance, content: string, order: number)
-	Kit.label({ Parent = parent, LayoutOrder = order, Text = content, Size = UDim2.fromOffset(WIDTH, 20), TextSize = 13, TextColor3 = C.muted })
-end
+local Pages = { Career = require(script.Parent.CareerPage) }
+local WIDTH = PageKit.WIDTH
+local live, act, text, card, header = PageKit.live, PageKit.act, PageKit.text, PageKit.card, PageKit.header
 
 local function stars(n: number): string
 	return string.rep("★", n) .. string.rep("☆", 5 - n)
@@ -99,7 +56,9 @@ local function jobCard(parent: Instance, job: any, order: number, onAccept: (() 
 	Kit.new("TextLabel", { Parent = f, BackgroundTransparency = 0, BackgroundColor3 = t.color, Text = `{t.icon} {t.name}`, Position = UDim2.fromOffset(12, 11), Size = UDim2.fromOffset(118, 22), TextSize = 12 }, { Kit.corner(7) })
 	text(f, Format.money(job.payment), WIDTH - 122, 7, 110, 22, { TextXAlignment = Enum.TextXAlignment.Right, Font = Kit.Black, TextColor3 = C.accent })
 	text(f, job.item, 12, 39, WIDTH - 24, 15)
-	text(f, `<font color="#4A9EF0">●</font> {from.name}`, 12, 60, WIDTH - 24, 12, { Font = Kit.Medium, TextColor3 = C.muted, RichText = true })
+	local career = Store.get("Career")
+	local hearts = CareerConfig.steps(CareerConfig.Regulars.Hearts, career and career.regulars[job.pickup] or 0)
+	text(f, `<font color="#4A9EF0">●</font> {from.name}  <font color="#EB5750">{string.rep("♥", hearts)}</font>`, 12, 60, WIDTH - 24, 12, { Font = Kit.Medium, TextColor3 = C.muted, RichText = true })
 	text(f, `<font color="#19C37D">●</font> {to}`, 12, 77, WIDTH - 24, 12, { Font = Kit.Medium, TextColor3 = C.muted, RichText = true })
 	if onAccept then
 		text(f, `{Format.distance(job.distance)}  ·  {Format.time(job.timeLimit)}`, 12, 99, 140, 12, {})
@@ -207,6 +166,43 @@ function Pages.Garage(container: Frame, phone: any)
 				act("Respray", id, i)
 			end)
 		end
+		local career = Store.get("Career")
+		if not career then
+			return
+		end
+		for k, slot in StyleConfig.Slots do
+			header(list, `{StyleConfig.SlotNames[slot]}  ·  shows on all your cars`, 20 + k * 2)
+			local items = { { id = "", name = "None", icon = "🚫" } :: any }
+			for _, item in StyleConfig.List do
+				if item.slot == slot then
+					table.insert(items, item)
+				end
+			end
+			local box = card(list, 14 + math.ceil(#items / 4) * 62, 21 + k * 2)
+			box.Name = slot
+			for i, item in items do
+				local on = career.style[slot] == item.id
+				local got = item.id == "" or career.cosmetics[item.id] or (item.badge and (career.badges[item.badge] or 0) >= 3)
+				local chip = Kit.new("TextButton", {
+					Name = if item.id == "" then "None" else item.id, Parent = box, Text = "", BackgroundColor3 = C.raised, Position = UDim2.fromOffset(9 + (i - 1) % 4 * 70, 9 + (i - 1) // 4 * 62), Size = UDim2.fromOffset(66, 56),
+				}, { Kit.corner(10), Kit.stroke(if on then C.accent else C.line, if on then 3 else 1) }) :: TextButton
+				Kit.new("TextLabel", {
+					Parent = chip, BackgroundTransparency = if item.color then 0 else 1, BackgroundColor3 = item.color or C.raised, Text = item.icon or (if item.rainbow then "🌈" else ""), TextSize = 18,
+					Position = UDim2.new(0.5, -14, 0, 5), Size = UDim2.fromOffset(28, 20),
+				}, { Kit.corner(7) })
+				Kit.new("TextLabel", { Parent = chip, Text = item.name, TextSize = 10, Position = UDim2.fromOffset(0, 27), Size = UDim2.new(1, 0, 0, 12) })
+				Kit.new("TextLabel", {
+					Parent = chip, TextSize = 10, Position = UDim2.fromOffset(0, 40), Size = UDim2.new(1, 0, 0, 12), TextColor3 = if got then C.accent elseif item.badge then C.amber else C.muted,
+					Text = if on then "On" elseif got then "Yours" elseif item.badge then `🔒 {CareerConfig.BadgeById[item.badge].icon} gold` else Format.money(item.price),
+				})
+				chip.Activated:Connect(function()
+					Audio.play("Click")
+					if act("SetStyle", slot, item.id) and not got then
+						Audio.play("Purchase")
+					end
+				end)
+			end
+		end
 	end
 
 	render = function()
@@ -247,7 +243,7 @@ function Pages.Garage(container: Frame, phone: any)
 			phone.close()
 		end)
 	end
-	live(container, { "Profile" }, render)
+	live(container, { "Profile", "Career" }, render)
 end
 
 -- Depot -------------------------------------------------------------------------------------------

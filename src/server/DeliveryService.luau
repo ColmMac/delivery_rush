@@ -10,14 +10,17 @@
 local RunService = game:GetService("RunService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local CareerConfig = require(Shared.CareerConfig)
 local CityData = require(Shared.CityData)
 local DeliveryConfig = require(Shared.DeliveryConfig)
 local MonetizationConfig = require(Shared.MonetizationConfig)
 local RoadNetwork = require(Shared.RoadNetwork)
 
+local CareerService = require(script.Parent.CareerService)
 local DataService = require(script.Parent.DataService)
 local EconomyService = require(script.Parent.EconomyService)
 local EventService = require(script.Parent.EventService)
+local FriendsService = require(script.Parent.FriendsService)
 local JobGenerator = require(script.Parent.JobGenerator)
 local Moments = require(script.Parent.Moments)
 local Network = require(script.Parent.Network)
@@ -175,13 +178,16 @@ local function complete(player: Player, session: Session, active: Active, vehicl
 	if EconomyService.hasPass(player, "CourierPlus") then
 		table.insert(multipliers, { label = "Courier+", factor = 1 + MonetizationConfig.CourierPlusBonus })
 	end
+	if FriendsService.withFriend(player) then
+		table.insert(multipliers, { label = "Playing with friends", factor = 1 + CareerConfig.FriendPay })
+	end
 	if data.boostLeft > 0 then
 		table.insert(multipliers, { label = "2x cash boost", factor = 2 })
 	end
 	local fragile = DeliveryConfig.Types[job.type].fragile
 	local payout = JobGenerator.payout(job, {
 		vehicle = vehicle.stats, timeLeft = timeLeft, streak = data.streak, raid = active.raid, multipliers = multipliers,
-		drift = active.drift, bullseye = active.bullseye,
+		drift = active.drift, bullseye = active.bullseye, extras = CareerService.extras(player, vehicle.stats.id, job.pickup),
 		integrity = if fragile then active.integrity else nil,
 	})
 	local xp = if payout.onTime then job.xp else job.xp // 2

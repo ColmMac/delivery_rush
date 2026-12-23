@@ -12,9 +12,12 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local CareerConfig = require(Shared.CareerConfig)
 local DepotConfig = require(Shared.DepotConfig)
 local GameConfig = require(Shared.GameConfig)
 local PaintConfig = require(Shared.PaintConfig)
+local RoadNetwork = require(Shared.RoadNetwork)
+local StyleConfig = require(Shared.StyleConfig)
 local TutorialConfig = require(Shared.TutorialConfig)
 local VehicleConfig = require(Shared.VehicleConfig)
 local VehicleStats = require(Shared.VehicleStats)
@@ -40,6 +43,14 @@ export type SaveData = {
 	depot: { couriers: number, banked: number, seen: number },
 	tutorial: number, -- current step in TutorialConfig; Done when finished or skipped
 	onboarding: number, -- furthest onboarding step already sent to analytics
+	stats: { [string]: number }, -- lifetime totals behind the badges
+	badges: { [string]: number }, -- tier already paid out, 1-3
+	title: string, -- badge worn as a title, or ""
+	mastery: { [string]: number }, -- deliveries with each car
+	regulars: { [string]: number }, -- pickups from each business
+	cosmetics: { [string]: boolean },
+	style: { [string]: string }, -- what is worn in each slot, "" for nothing
+	week: { id: number, cash: number },
 	settings: { [string]: boolean },
 	receipts: { string }, -- recent PurchaseIds, so a purchase is granted exactly once
 }
@@ -82,6 +93,14 @@ local function default(): SaveData
 		depot = { couriers = 0, banked = 0, seen = 0 },
 		tutorial = 1,
 		onboarding = 0,
+		stats = {},
+		badges = {},
+		title = "",
+		mastery = {},
+		regulars = {},
+		cosmetics = {},
+		style = { Glow = "", Trail = "", Horn = "" },
+		week = { id = 0, cash = 0 },
 		settings = { music = true },
 		receipts = {},
 	}
@@ -153,6 +172,52 @@ function DataService.reconcile(raw: any): SaveData
 		data.depot = {
 			couriers = whole(raw.depot.couriers, DepotConfig.MaxCouriers), banked = whole(raw.depot.banked, 1e6), seen = whole(raw.depot.seen, 1e11),
 		}
+	end
+	local function counts(name: string, known: { [string]: any }, max: number)
+		for id, value in if type(raw[name]) == "table" then raw[name] else {} do
+			local n = whole(value, max)
+			if known[id] and n > 0 then
+				(data :: any)[name][id] = n
+			end
+		end
+	end
+	counts("badges", CareerConfig.BadgeById, 3)
+	counts("mastery", VehicleConfig.ById, 1e9)
+	counts("regulars", RoadNetwork.LocationById, 1e9)
+	if type(raw.stats) == "table" then
+		for _, badge in CareerConfig.Badges do
+			local value = raw.stats[badge.stat]
+			if type(value) == "number" and value == value and value > 0 and value < 1e15 then
+				data.stats[badge.stat] = value
+			end
+		end
+	else -- a save from before badges: count what it already knows
+		data.stats = { deliveries = data.deliveries, onTime = data.onTime, cash = data.earned, bestStreak = data.bestStreak, cars = -1 }
+		for _ in data.owned do
+			data.stats.cars += 1
+		end
+		for _, levels in data.upgrades do
+			for _, level in levels do
+				data.stats.upgrades = (data.stats.upgrades or 0) + level
+			end
+		end
+	end
+	if type(raw.title) == "string" and data.badges[raw.title] then
+		data.title = raw.title
+	end
+	for id, has in if type(raw.cosmetics) == "table" then raw.cosmetics else {} do
+		if has == true and StyleConfig.ById[id] then
+			data.cosmetics[id] = true
+		end
+	end
+	for slot in data.style do
+		local item = if type(raw.style) == "table" then StyleConfig.ById[raw.style[slot]] else nil
+		if item and item.slot == slot and (data.cosmetics[item.id] or (item.badge and (data.badges[item.badge] or 0) >= 3)) then
+			data.style[slot] = item.id
+		end
+	end
+	if type(raw.week) == "table" then
+		data.week = { id = whole(raw.week.id, 1e6), cash = whole(raw.week.cash, 1e12) }
 	end
 	for name in data.settings do
 		if type(raw.settings) == "table" and type(raw.settings[name]) == "boolean" then

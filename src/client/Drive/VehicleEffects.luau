@@ -6,6 +6,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local SoundConfig = require(Shared.SoundConfig)
+local StyleConfig = require(Shared.StyleConfig)
 local VehicleConfig = require(Shared.VehicleConfig)
 local VehicleGeometry = require(Shared.VehicleGeometry)
 
@@ -113,7 +114,7 @@ local function build(model: Model): Rig?
 	return {
 		model = model, chassis = chassis, hubs = hubs, rest = rest, brakes = brakes, id = id, spin = 0, steer = 0,
 		low = low, high = high, tone = tone, skid = loop("Skid"), wind = loop("Wind"), jet = loop("Nitro"), flame = flame, smoke = smoke,
-		revs = 0.12, gear = 0, load = 0, horn = model:GetAttribute("Horn") or 0,
+		revs = 0.12, gear = 0, load = 0, horn = model:GetAttribute("Honk") or 0,
 	}
 end
 
@@ -200,10 +201,15 @@ local function animate(rig: Rig, dt: number, cameraPosition: Vector3)
 	rig.wind.PlaybackSpeed = 0.8 + 0.5 * fraction
 	rig.jet.Volume = if mine and DriveController.nitroActive then SoundConfig.Nitro.volume else math.max(0, rig.jet.Volume - dt * 2)
 
-	local honks = rig.model:GetAttribute("Horn")
+	local honks = rig.model:GetAttribute("Honk")
 	if type(honks) == "number" and honks ~= rig.horn then
 		rig.horn = honks
-		Audio.playAt(if stats.voice == "Big" then "HornBig" else "Horn", chassis, 1, 0.8 + 0.2 * tone)
+		local fitted = StyleConfig.ById[rig.model:GetAttribute("Horn") or ""]
+		if fitted then
+			Audio.playAt(fitted.sound :: string, chassis, 1, fitted.speed)
+		else
+			Audio.playAt(if stats.voice == "Big" then "HornBig" else "Horn", chassis, 1, 0.8 + 0.2 * tone)
+		end
 	end
 end
 

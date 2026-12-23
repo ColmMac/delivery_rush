@@ -5,9 +5,11 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local CareerConfig = require(Shared.CareerConfig)
 local DeliveryConfig = require(Shared.DeliveryConfig)
 local Format = require(Shared.Format)
 local GameConfig = require(Shared.GameConfig)
+local Goals = require(Shared.Goals)
 local RoadNetwork = require(Shared.RoadNetwork)
 local TutorialConfig = require(Shared.TutorialConfig)
 
@@ -42,7 +44,9 @@ function Hud.start()
 	local streak = Kit.label({ Text = "", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 37), Size = UDim2.new(0.4, 0, 0, 14), TextSize = 12, TextColor3 = C.amber, TextXAlignment = Enum.TextXAlignment.Right })
 	local xpBar, xpFill = Kit.bar({ Position = UDim2.new(0, 16, 0, 56), Size = UDim2.new(1, -30, 0, 5) }, C.accent)
 	local boost = Kit.label({ Text = "", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 14), Size = UDim2.fromOffset(90, 16), TextSize = 13, TextColor3 = C.blue, TextXAlignment = Enum.TextXAlignment.Right })
-	pill({ Name = "Wallet", Position = UDim2.fromOffset(14, top), Size = UDim2.fromOffset(196, 70), Parent = gui }, { cash, level, streak, boost, xpBar, Kit.scale() })
+	local goalText = Kit.label({ Name = "Goal", Text = "", Position = UDim2.fromOffset(16, 66), Size = UDim2.new(1, -30, 0, 14), TextSize = 11, RichText = true, TextTruncate = Enum.TextTruncate.AtEnd })
+	local goalBar, goalFill = Kit.bar({ Position = UDim2.new(0, 16, 0, 84), Size = UDim2.new(1, -30, 0, 4) }, C.amber)
+	pill({ Name = "Wallet", Position = UDim2.fromOffset(14, top), Size = UDim2.fromOffset(196, 96), Parent = gui }, { cash, level, streak, boost, xpBar, goalText, goalBar, Kit.scale() })
 
 	local boostEnds = 0
 	Store.on("Rewards", function(rewards)
@@ -57,8 +61,17 @@ function Hud.start()
 	end)
 
 	local shown = 0
+	local wasReady: boolean? = nil
 	Store.on("Profile", function(p)
-		level.Text = `Level {p.level}`
+		level.Text = `{CareerConfig.rank(p.level).icon} Level {p.level}`
+		local goal = Goals.next(p)
+		goalText.Text = if goal.ready then `<font color="#F7BE48">{goal.icon} {goal.text}</font>` elseif goal.money then `{goal.icon} {goal.text}  <font color="#9CA7BA">{Format.money(goal.need - goal.have)} to go</font>` else `{goal.icon} {goal.text}`
+		Kit.tween(goalFill, 0.6, { Size = UDim2.fromScale(math.clamp(goal.have / goal.need, 0, 1), 1) })
+		if goal.ready and wasReady == false then
+			Audio.play("StepDone")
+			require(script.Parent.Toasts).notice(`{goal.icon} {goal.text}`, "You have saved enough. Visit Rush Motors", "good")
+		end
+		wasReady = goal.ready
 		streak.Text = if p.streak > 0 then `🔥 {p.streak}` else ""
 		Kit.tween(xpFill, 0.5, { Size = UDim2.fromScale(math.clamp(p.xpInto / p.xpNeeded, 0, 1), 1) })
 		local from = shown
@@ -86,7 +99,7 @@ function Hud.start()
 	local eventLabel = Kit.label({ Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -28, 1, 0), TextSize = 13, RichText = true, TextXAlignment = Enum.TextXAlignment.Center })
 	local eventPill = pill({ Name = "TownEvent", AnchorPoint = Vector2.new(if Kit.touch then 1 else 0, 0),
 		-- on desktop this stays clear of Roblox's player list
-		Position = if Kit.touch then UDim2.new(1, -14, 0, top) else UDim2.fromOffset(14, top + 80), Size = UDim2.fromOffset(300, 34), Visible = false, Parent = gui },
+		Position = if Kit.touch then UDim2.new(1, -14, 0, top) else UDim2.fromOffset(14, top + 106), Size = UDim2.fromOffset(300, 34), Visible = false, Parent = gui },
 		{ eventLabel, Kit.stroke(C.amber, 1.5, 0.3), Kit.scale() })
 
 	-- raid -----------------------------------------------------------------------------------

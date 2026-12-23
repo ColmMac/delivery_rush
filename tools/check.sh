@@ -9,7 +9,7 @@ stylua --check src || status=1
 selene src || status=1
 # independent parts, so they run side by side; each writes build/<part>.log
 pids=""
-for t in "world map" "world handling" "world jobs" integration journey feel driving raids; do
+for t in "world map" "world handling" "world jobs" integration journey feel career driving raids; do
 	lune run tests/$t > "build/test-${t/ /-}.log" 2>&1 &
 	pids="$pids $!"
 done
