@@ -121,15 +121,15 @@ local Types: { [string]: DeliveryType } = {
 	},
 	Fragile = {
 		id = "Fragile",
-		blurb = "Every crash costs you",
+		blurb = "Every crash costs you money",
 		name = "Fragile",
 		icon = "fragile",
 		color = Color3.fromRGB(242, 128, 170),
-		minLevel = 3,
+		minLevel = 2,
 		minTier = 1,
-		weight = 5,
+		weight = 6,
 		distance = { 500, 1500 },
-		basePay = 170,
+		basePay = 185,
 		payPerStud = 0.19,
 		refSpeed = 27,
 		grace = 18,
@@ -148,7 +148,7 @@ local Types: { [string]: DeliveryType } = {
 		minLevel = 4,
 		minTier = 1,
 		weight = 4,
-		distance = { 900, 2200 },
+		distance = { 1700, 3600 }, -- room for a proper chase
 		basePay = 260,
 		payPerStud = 0.24,
 		refSpeed = 34,
@@ -201,10 +201,13 @@ return {
 	LatePay = 0.5, -- late parcels still earn something
 
 	-- Fragile cargo: sudden speed loss beyond what the brakes can do counts as a crash
-	CrashThreshold = 26,
-	DamagePerStud = 0.006,
-	MaxDamagePerHit = 0.35,
-	FragileFloor = 0.35, -- a wrecked parcel still pays this share
+	CrashThreshold = 20,
+	DamagePerStud = 0.007,
+	MinDamagePerHit = 0.12,
+	MaxDamagePerHit = 0.4,
+	CrashPause = 0.9, -- seconds in which one crash is only counted once
+	FragileFloor = 0.1, -- a wrecked parcel still pays this share
+	PerfectBonus = 0.25, -- not a scratch on it
 
 	-- Anti-exploit: a leg finished faster than straightLine / (topSpeed * this) is held back
 	MaxSpeedTolerance = 1.6, -- covers nitro and engine upgrades

@@ -1,5 +1,5 @@
 --!strict
--- Town-wide events at a steady pace: rush hour, surge pricing, rain, supply crates and big orders.
+-- Town-wide events at a steady pace: rush hour, surge pricing, rain, supply crates, big orders and, rarely, saucers.
 local Players = game:GetService("Players")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
@@ -57,8 +57,24 @@ local function dropCrates(event: TownEvent, id: string)
 	for _, crate in list do
 		first = math.max(first, crate.id)
 	end
+	local spots: { { x: number, z: number } } = {}
 	for i = 1, def.crates do
-		local p = RoadNetwork.laneSpot(base.x + rng:NextInteger(-base.reach, base.reach), base.z + rng:NextInteger(-base.reach, base.reach), 0)
+		-- the first try that is far enough from the others, otherwise the furthest of them all
+		local p, room = nil :: any, -1
+		for _ = 1, 40 do
+			local try = RoadNetwork.laneSpot(base.x + rng:NextInteger(-base.reach, base.reach), base.z + rng:NextInteger(-base.reach, base.reach), 0)
+			local nearest = math.huge
+			for _, other in spots do
+				nearest = math.min(nearest, math.sqrt((try.x - other.x) ^ 2 + (try.z - other.z) ^ 2))
+			end
+			if nearest > room then
+				p, room = try, nearest
+			end
+			if room >= base.reach * def.apart then
+				break
+			end
+		end
+		spots[i] = p
 		table.insert(list, { id = first + i, map = id, x = p.x, z = p.z, cash = rng:NextInteger(def.cash[1], def.cash[2]) * map.pay })
 	end
 end
@@ -75,6 +91,10 @@ local function broadcast()
 	for _, player in Players:GetPlayers() do
 		EventService.push(player)
 	end
+end
+
+function EventService.current(): TownEvent?
+	return current
 end
 
 -- Pay multipliers that apply to a job collected from `pickupKind`

@@ -132,8 +132,8 @@ function Toasts.start()
 		Parent = gui,
 	}, { Kit.list(8, false, Enum.HorizontalAlignment.Center), Kit.scale() })
 	Kit.onLayout(function(inset, scale)
-		-- below the delivery track and the raid meter, or at the very top while a window is open
-		stack.Position = UDim2.new(0.5, 0, 0, if Kit.panelOpen() then 8 elseif Kit.touch then inset + 12 + 160 * scale else 172 * scale)
+		-- below the delivery track and the status strip, or at the very top while a window is open
+		stack.Position = UDim2.new(0.5, 0, 0, if Kit.panelOpen() then 8 elseif Kit.touch then inset + 12 + 180 * scale else 20 + 176 * scale)
 	end)
 	Results.onClose(pump)
 	Store.on("Cutscene", pump)
@@ -155,6 +155,12 @@ function Toasts.start()
 		if event and event.goal and event.done > 0 and event.done < event.goal then
 			Toasts.notice(event.title, `{event.done} of {event.goal} delivered`, "good", event.icon)
 		end
+	end)
+	-- Something big that has just happened to this player alone, told like a town event
+	Store.on("Moment", function(m)
+		Audio.play("Alarm")
+		table.insert(waiting, 1, m)
+		pump()
 	end)
 	Store.on("Notice", function(n)
 		Audio.play(n.sound or "Notify")

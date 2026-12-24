@@ -1,7 +1,8 @@
 --[[ lune run tests/integration   (needs build/DeliveryRush.rbxl: rojo build -o build/DeliveryRush.rbxl)
 	Boots the real server and client from the built place and drives real deliveries end to end.
 	Driving takes most of the time, so it can be shared out: "integration drive" makes the four deliveries and stops,
-	"integration raids" makes one and is robbed, "integration rest" makes one and runs everything else.
+	"integration raids" makes one and is robbed, "integration events" plays what can
+	happen on the way, "integration rest" makes one and runs everything else.
 ]]
 local roblox = require("@lune/roblox")
 local Engine = require("./engine")
@@ -226,6 +227,7 @@ check("does not creep when idle", vehicle.chassis.AssemblyLinearVelocity.Magnitu
 -- a simple human-ish driver: follow the GPS line on the left, brake for corners and stops
 local keys = Engine.keys
 local stats = { maxRoll = 0, off = 0, samples = 0, top = 0 }
+local brisk = false -- rounds corners like somebody in a hurry
 local function drive(timeout, untilFn)
 	local start = Engine.now()
 	while Engine.now() - start < timeout do
@@ -272,12 +274,12 @@ local function drive(timeout, untilFn)
 			keys.D, keys.A = steer > 0.05, steer < -0.05
 			local left = math.sqrt((target.x - p.X) ^ 2 + (target.z - p.Z) ^ 2)
 			local wanted = 200
-			wanted = math.min(wanted, math.sqrt(30 ^ 2 + 2 * 45 * math.max(0, corner - 22)))
+			wanted = math.min(wanted, math.sqrt((if brisk then 40 else 30) ^ 2 + 2 * 45 * math.max(0, corner - 22)))
 			if math.min(left, walked) < 150 then
 				wanted = math.min(wanted, math.sqrt(2 * 45 * math.max(0, left - 6)))
 			end
-			if math.abs(bearing) > 0.7 then
-				wanted = math.min(wanted, 16)
+			if math.abs(bearing) > (if brisk then 1 else 0.7) then
+				wanted = math.min(wanted, if brisk then 26 else 16)
 			end
 			if left < 11 then
 				wanted = 0
@@ -334,7 +336,7 @@ end
 
 print("deliveries")
 local half = process.args[1]
-local count = if half == "rest" or half == "raids" then 1 else tonumber(half) or 4
+local count = if half == "rest" or half == "raids" or half == "events" then 1 else tonumber(half) or 4
 local cash0 = Data.get(player).cash
 local total, onTime = 0, 0
 for i = 1, count do
@@ -391,23 +393,31 @@ check("client HUD cash matches server", Store.get("Profile").cash == Data.get(pl
 local function raids()
 	print("raids")
 	local data = Data.get(player)
+	-- for tuning: RAIDCFG="Damage=0.03 Reload=6" tries other numbers
+	for key, value in (process.env.RAIDCFG or ""):gmatch("(%a+)=([%d%.]+)") do
+		serverEnv.require(Shared.EventConfig).Raid[key] = tonumber(value)
+	end
 	data.deliveries, data.xp = 10, 5000
 	Economy.pushProfile(player)
-	local outcome, taken = nil, 0
-	Raids.begin(player, 2, function(o, lost)
-		outcome, taken = o, lost
+	local outcome = nil
+	Raids.begin(player, 2, function(o)
+		outcome = o
 	end)
 	Engine.run(5.5)
 	check("raiders drawn on the client", #CL("World", "Raiders").mine() == 2)
-	local robbedAfter = 0
-	while not outcome and robbedAfter < 40 do
+	local bar = player.PlayerGui.Hud.Status:FindFirstChild("Health", true)
+	check("the health bar is up", player.PlayerGui.Hud.Status.Visible and bar.Visible and bar.Text == "Car health 100%", bar.Text)
+	local robbedAfter, seen = 0, 1
+	while not outcome and robbedAfter < 60 do
 		Engine.run(1)
 		robbedAfter += 1
+		seen = math.min(seen, Store.get("Raid").health or 1)
 	end
-	check(`sitting still for {robbedAfter} s costs {taken * 100}% of the pay`, outcome == "stolen" and taken == 0.9 and robbedAfter < 30, outcome)
+	check(`sitting still loses the parcel after {robbedAfter} s`, outcome == "stolen" and robbedAfter > 12 and robbedAfter < 45, outcome)
+	check("the bar went down on the way", seen < 0.3, seen)
 	outcome = nil
-	Raids.begin(player, 1, function(o, lost)
-		outcome, taken = o, lost
+	Raids.begin(player, 1, function(o)
+		outcome = o
 	end)
 	local most = 0
 	for _ = 1, 60 do
@@ -417,22 +427,22 @@ local function raids()
 			break
 		end
 	end
-	check("a second car joins in when you stop", most == 2, most)
+	check("more cars join in when you stop, three at most", most >= 2 and most <= 3, most)
 	outcome = nil
-	-- run away along the ring road
-	local JG = S("JobGenerator")
+	-- run away along the ring road. How each kind of driver fares is measured in tests/raids.
 	Engine.run(1)
-	local escapes, trials = 0, tonumber(process.env.RAIDS) -- RAIDS=5 measures the escape rate
-	for _ = 1, trials or 3 do -- the bot is a clumsy driver, so normally it gets three tries
+	for _ = 1, tonumber(process.env.RAIDS) or 1 do
 		outcome = nil
 		Engine.run(1)
 		Navigator.setOverride({ x = 700, z = -700, name = "x", color = Engine.roblox.Color3.new(1, 1, 1), radius = 20 })
-		Raids.begin(player, 1, function(o)
+		local began = Engine.now()
+		Raids.begin(player, 2, function(o)
 			outcome = o
 		end)
 		local laps = { { 700, 700 }, { -700, 700 }, { -700, -700 }, { 700, -700 } }
-		local lap = 1
-		drive(60, function()
+		local lap, least = 1, 1
+		drive(115, function()
+			least = math.min(least, (Store.get("Raid") or {}).health or 1)
 			if not Navigator.target then
 				local c = laps[lap % 4 + 1]
 				lap += 1
@@ -441,18 +451,229 @@ local function raids()
 			return outcome ~= nil
 		end)
 		Navigator.setOverride(nil)
-		escapes += if outcome == "escaped" then 1 else 0
-		if escapes > 0 and not trials then
+		local lasted = Engine.now() - began
+		check(string.format("a clumsy driver gets away with %d%% health after %.0f s", least * 100, lasted), outcome == "escaped" and lasted > 95)
+	end
+end
+
+-- The things that can happen on the way: next minute deliveries, fragile parcels, breakdowns and saucers
+local function moments()
+	print("moments")
+	local data = Data.get(player)
+	local V3, CF = Engine.roblox.Vector3, Engine.roblox.CFrame
+	local config = serverEnv.require(Shared.EventConfig)
+	data.deliveries, data.xp, data.raidsEscaped = 10, 5000, 1
+	Economy.pushProfile(player)
+	local function now()
+		return service("Workspace"):GetServerTimeNow()
+	end
+	local function goTo(x, z)
+		local v = Vehicles.get(player)
+		v.model:PivotTo(CF.new(x, 0.2, z))
+		v.chassis.AssemblyLinearVelocity = V3.zero
+	end
+	-- takes a job of this kind and loads the parcel, with `next` waiting to happen
+	local function load(kind, next)
+		Engine.run(1)
+		Delivery.offer(player, kind)
+		Engine.run(0.2)
+		local job = Store.get("Offers").jobs[1]
+		assert(job.type == kind)
+		local planned = job.distance
+		assert(remote("AcceptJob", job.id))
+		Delivery.forceNext = next
+		drive(200, function()
+			local d = Store.get("Delivery")
+			return d and d.stage == "ToDropoff"
+		end)
+		return Store.get("Delivery"), planned
+	end
+
+	local d = load("Standard", "rush")
+	check("next minute: a minute on the clock", d.job.rush and math.abs(d.deadline - now() - 60) < 1.5, d.deadline - now())
+	brisk = true
+	local done, seconds = drive(120, function()
+		return not Store.get("Delivery")
+	end)
+	brisk = false
+	local payout = Store.get("Completed").payout
+	local double = false
+	for _, line in payout.lines do
+		double = double or line.label == "Next minute"
+	end
+	check(string.format("a bot in a hurry needs %.0f s (%d studs)", seconds, d.job.distance), done and seconds < 66 and seconds > 38)
+	check("and is paid double only within the minute", double == payout.onTime)
+
+	d = load("Fragile", "none")
+	check("fragile parcels start whole", d.integrity == 1)
+	local function crash(speed)
+		local v = Vehicles.get(player)
+		v.chassis.AssemblyLinearVelocity = v.chassis.CFrame.LookVector * speed
+		Engine.run(0.25)
+		v.chassis.AssemblyLinearVelocity = V3.zero
+		Engine.run(1.2)
+		return Store.get("Delivery").integrity
+	end
+	local first = crash(60)
+	check("a crash costs some of it", first < 0.9 and first > 0.5, first)
+	local after = first
+	for _ = 1, 12 do
+		after = crash(70)
+	end
+	check("and it can be ruined", after >= 0 and after < 0.05, after)
+	drive(200, function()
+		return not Store.get("Delivery")
+	end)
+	payout = Store.get("Completed").payout
+	check("a ruined parcel still pays a little", payout.total > 0 and payout.total < d.job.payment * 0.5, `{payout.total} of {d.job.payment}`)
+
+	local b
+	for _ = 1, 4 do -- a short trip has no room for one
+		d = load("LongDistance", "breakdown")
+		b = Store.get("Breakdown")
+		if b then
+			break
+		end
+		remote("CancelJob")
+	end
+	check("somebody has broken down", b ~= nil and b ~= false)
+	if b then
+		local snap = serverEnv.require(Shared.RoadNetwork).snap(b.x, b.z)
+		check("beside the road, not on it", snap.off > snap.half and snap.off < snap.half + 12, snap.off - snap.half)
+		check("no help from afar", not remote("HelpBreakdown"))
+		check("no pay without helping", not remote("BreakdownDone", true))
+		goTo(b.x, b.z)
+		Engine.run(1)
+		check("the offer comes up", player.PlayerGui.Repair.Help.Visible)
+		local deadline, before = Store.get("Delivery").deadline, data.cash
+		check("helping opens the repair", remote("HelpBreakdown") and Store.get("Repairing") and player.PlayerGui.Repair.Panel.Visible)
+		check("and stops the clock", Store.get("Delivery").pausedAt ~= nil)
+		Engine.run(0.5)
+		check("no instant repair", not remote("BreakdownDone", true) and data.cash == before)
+		Engine.run(8)
+		check("fixing it pays", remote("BreakdownDone", true) and data.cash > before, data.cash - before)
+		before = data.cash
+		Engine.run(0.5)
+		check("only once", not remote("BreakdownDone", true) and not remote("HelpBreakdown") and data.cash == before)
+		local waited = Store.get("Delivery").deadline - deadline
+		check("the clock got its time back", waited > 8 and waited < 12, waited)
+		check("and the window is closed", not Store.get("Repairing") and not player.PlayerGui.Repair.Panel.Visible)
+	end
+	remote("CancelJob")
+
+	-- robbed of the parcel for real
+	d = load("Standard", "raid")
+	check("a chased parcel goes across town", d.stage == "ToDropoff" and Raids.isActive(player))
+	local cash, streak, deliveries = data.cash, data.streak, data.deliveries
+	for _ = 1, 70 do
+		Engine.run(1)
+		if not Store.get("Delivery") then
 			break
 		end
 	end
-	check(`driving hard shakes them off ({escapes} of {trials or "up to 3"})`, escapes >= (trials or 1) * 0.6, outcome)
+	check("out of health, the delivery is over", Store.get("Delivery") == false and not Raids.isActive(player))
+	check("nothing else is lost", data.cash == cash and data.streak == streak and data.deliveries == deliveries)
+	check("and there are new jobs", #Store.get("Offers").jobs == 3, #Store.get("Offers").jobs)
+
+	-- something happens every 5 to 7 deliveries, whatever they are
+	local Moments = S("Moments")
+	local since, gaps = 0, {}
+	data.eventIn = 5
+	for i = 1, 26 do
+		local kind = ({ "Standard", "Express", "MultiDrop", "LongDistance" })[i % 4 + 1]
+		Engine.run(0.5)
+		Delivery.offer(player, kind)
+		Engine.run(0.2)
+		local job = Store.get("Offers").jobs[1]
+		assert(remote("AcceptJob", job.id))
+		local at = serverEnv.require(Shared.RoadNetwork).LocationById[job.pickup]
+		Engine.skip(60) -- long enough to have driven there
+		goTo(at.x, at.z)
+		for _ = 1, 20 do
+			Engine.run(0.2)
+			local now_ = Store.get("Delivery")
+			if now_ and now_.stage == "ToDropoff" then
+				break
+			end
+		end
+		since += 1
+		if Moments.current(player) then
+			table.insert(gaps, since)
+			since = 0
+		end
+		Engine.run(1)
+		remote("CancelJob")
+	end
+	local good = #gaps >= 3
+	for _, gap in gaps do
+		good = good and gap >= 5 and gap <= 7
+	end
+	check(`something happens after {table.concat(gaps, ", ")} deliveries`, good)
+	local drawn = { raid = 0, rush = 0, breakdown = 0 }
+	for _ = 1, 2000 do
+		local order = Delivery.drawEvents()
+		assert(#order == 3)
+		drawn[order[1]] += 1
+	end
+	check(
+		`mostly raiders: {drawn.raid} of 2000, {drawn.rush} next minute, {drawn.breakdown} breakdowns`,
+		drawn.raid > 1200 and drawn.raid < 1600 and drawn.rush > 150 and drawn.breakdown > 150
+	)
+
+	Engine.run(1)
+	Events.begin("Invasion")
+	local caught, dodged, highest, tilt = 0, 0, 0, 0
+	Store.on("Beam", function(m)
+		caught += if m.caught then 1 else 0
+		dodged = m.dodged or dodged
+	end)
+	goTo(0, -711)
+	-- holding the same speed whatever the ring says
+	for _ = 1, 26 * 60 do
+		local chassis = Vehicles.get(player).chassis
+		if chassis.Position.Y < 4 and math.abs(chassis.Position.X) > 600 then
+			goTo(-560, -711)
+			Engine.run(0.1)
+		end
+		highest, tilt = math.max(highest, chassis.Position.Y), math.max(tilt, 1 - chassis.CFrame.UpVector.Y)
+		if chassis.Position.Y < 4 then
+			chassis.AssemblyLinearVelocity = chassis.CFrame.LookVector * 30
+		end
+		Engine.step(1 / 60)
+	end
+	check(`driving straight on is caught ({caught}) and lifted {math.floor(highest)} studs`, caught >= 1 and highest > 10 and highest < 25)
+	check("level enough up there", tilt < 0.2, tilt)
+	Engine.run(4)
+	local v = Vehicles.get(player)
+	check("and set down again", v.chassis.Position.Y < 5 and v.chassis.CFrame.UpVector.Y > 0.98, v.chassis.Position.Y)
+	local before = data.cash
+	caught = 0
+	-- now stop dead whenever the ring shows
+	local start = Engine.now()
+	while Engine.now() - start < 30 do
+		local flee = (Store.get("BeamAt") or 0) > now()
+		local car = Vehicles.get(player)
+		if flee then
+			car.chassis.AssemblyLinearVelocity = car.chassis.CFrame.LookVector * -25
+		else
+			car.chassis.AssemblyLinearVelocity = car.chassis.CFrame.LookVector * 40
+		end
+		Engine.step(1 / 60)
+	end
+	check(`braking dodges them ({dodged}, caught {caught})`, dodged >= 1 and caught == 0)
+	Engine.run(1)
+	Events.finish()
+	Engine.run(0.5)
+	check("dodging pays", data.cash > before, data.cash - before)
+	check("no script errors on the way", #Engine.errors == 0, #Engine.errors)
 end
 
 if half == "raids" then
 	raids()
+elseif half == "events" then
+	moments()
 end
-if half == "drive" or half == "raids" then
+if half == "drive" or half == "raids" or half == "events" then
 	print(`{passed} passed, {failed} failed`)
 	process.exit(if failed == 0 then 0 else 1)
 end
@@ -988,8 +1209,7 @@ do
 	check("and never again", d.cash == before)
 	check("HUD shows the goal", Store.get("Profile").goalsDone == d.goalsDone)
 	Engine.skip(160) -- past the cooldown
-	Raids.maybeStart(player, "Standard", function() end)
-	check("first chase is guaranteed", Raids.isActive(player))
+	check("first chase is guaranteed, and gentle", Raids.firstDue(player) and Raids.send(player, function() end) and Raids.isActive(player))
 	Raids.stop(player)
 	d.raidsEscaped = 1
 end
@@ -1054,12 +1274,31 @@ data.deliveries, data.xp = 10, 5000
 Economy.pushProfile(player)
 if not half then
 	raids()
+	moments()
 end
 
 print("events")
 Events.begin("CrateDrop")
 Engine.run(0.3)
 local crate = Store.get("TownEvent").crates[1]
+do
+	local closest = math.huge
+	for _ = 1, 20 do
+		Events.finish()
+		Events.begin("CrateDrop")
+		local list = Events.current().crates
+		for i, a in list do
+			for k = i + 1, #list do
+				if a.map == list[k].map then
+					closest = math.min(closest, math.sqrt((a.x - list[k].x) ^ 2 + (a.z - list[k].z) ^ 2))
+				end
+			end
+		end
+	end
+	check(string.format("crates are spread out: never closer than %.0f studs", closest), closest > 380)
+	Engine.run(0.3)
+	crate = Store.get("TownEvent").crates[1]
+end
 check("crates announced", crate ~= nil)
 vehicle = Vehicles.get(player)
 vehicle.model:PivotTo(Engine.roblox.CFrame.new(crate.x, 0.1, crate.z))

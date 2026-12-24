@@ -38,6 +38,8 @@
         "SwapQuests": { "$className": "RemoteFunction" },
         "HireCourier": { "$className": "RemoteFunction" },
         "CollectDepot": { "$className": "RemoteFunction" },
+        "HelpBreakdown": { "$className": "RemoteFunction" },
+        "BreakdownDone": { "$className": "RemoteFunction" },
         "Raiders": { "$className": "UnreliableRemoteEvent" },
         "ResetVehicle": { "$className": "RemoteFunction" }
       }

@@ -8,6 +8,7 @@ tags: [project]
 
 - [ ] Play it on a real mid-range phone, and check it stays smooth
 - [ ] Play with a second person and check each sees the other's car
+- [ ] Upload `Icons.png` again: the UFO icon is not in the uploaded one yet
 - [ ] Upload the sounds and music ([[Sound and music]])
 - [ ] Upload the new cars, part and body kit models, and the new trees ([[Publishing]])
 - [ ] Check the new town on a phone: it has 15% more parts than the old one, plus terrain and tall grass ([[Map]])

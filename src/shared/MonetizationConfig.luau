@@ -24,7 +24,7 @@ local Passes: { Item } = {
 	{ key = "CourierPlus", id = 0, robux = 299, name = "Courier+", icon = "star", text = "+25% cash from every delivery, forever" },
 	{ key = "PriorityDispatch", id = 0, robux = 149, name = "Priority Dispatch", icon = "phone", text = "A 4th job offer and instant refreshes" },
 	{ key = "Overdrive", id = 0, robux = 199, name = "Overdrive", icon = "nitro", text = "Nitro recharges twice as fast" },
-	{ key = "ArmouredCargo", id = 0, robux = 149, name = "Armoured Cargo", icon = "shield", text = "Raiders take twice as long to grab your parcel" },
+	{ key = "ArmouredCargo", id = 0, robux = 149, name = "Armoured Cargo", icon = "shield", text = "Raiders do half the damage to your car" },
 	{ key = "VoltEV", id = 0, robux = 449, name = "Volt EV", icon = "ev", text = "Exclusive electric coupe with savage acceleration", vehicle = "VoltEV" },
 	{ key = "BigRig", id = 0, robux = 599, name = "Big Stomper", icon = "monster", text = "Exclusive monster truck. Huge pay bonus", vehicle = "BigStomper" },
 }

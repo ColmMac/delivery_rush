@@ -69,11 +69,16 @@ local STAND_IN: { [string]: string } = {
 	grocery = "🛒",
 	hamper = "🎁",
 	shoes = "👟",
+	ufo = "🛸",
 }
 
 type Sheet = { value: string, id: number, height: number, channels: number, places: { [string]: Vector2 }, content: Content?, failed: boolean }
 local coloured: Sheet = { value = "Icons", id = SHEET_ID, height = 1024, channels = 4, places = {}, content = nil, failed = false }
 local flat: Sheet = { value = "Glyphs", id = GLYPHS_ID, height = 768, channels = 1, places = {}, content = nil, failed = false }
+-- Drawn since Icons.png was last uploaded, so these come from the copy in the place file. After uploading it again and
+-- putting the new id in SHEET_ID, empty this list.
+local LATER: { [string]: boolean } = { ufo = true }
+local later: Sheet = { value = "Icons", id = 0, height = 1024, channels = 4, places = {}, content = nil, failed = false }
 local waiting: { [ImageLabel]: boolean } = {}
 
 -- True once the picture is as good as it is going to get
@@ -87,6 +92,8 @@ local function apply(image: ImageLabel): boolean
 	if name:sub(1, 1) == "@" then
 		name = name:sub(2)
 		sheet = if flat.failed then coloured else flat
+	elseif SHEET_ID > 0 and LATER[name] then
+		sheet = later
 	end
 	if sheet.failed then
 		local symbol = Instance.new("TextLabel")
@@ -205,6 +212,9 @@ end
 function Icons.start()
 	task.spawn(load, coloured)
 	task.spawn(load, flat)
+	if SHEET_ID > 0 and next(LATER) then
+		task.spawn(load, later)
+	end
 end
 
 return Icons

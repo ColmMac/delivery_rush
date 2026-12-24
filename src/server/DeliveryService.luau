@@ -13,17 +13,22 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local BookConfig = require(Shared.BookConfig)
 local DeliveryConfig = require(Shared.DeliveryConfig)
 local EventConfig = require(Shared.EventConfig)
+local Format = require(Shared.Format)
 local MapConfig = require(Shared.MapConfig)
 local MonetizationConfig = require(Shared.MonetizationConfig)
 local RoadNetwork = require(Shared.RoadNetwork)
+local RoutePlan = require(Shared.RoutePlan)
 local TutorialConfig = require(Shared.TutorialConfig)
+local VehicleStats = require(Shared.VehicleStats)
 
 local Analytics = require(script.Parent.Analytics)
+local BreakdownService = require(script.Parent.BreakdownService)
 local DataService = require(script.Parent.DataService)
 local EconomyService = require(script.Parent.EconomyService)
 local EventService = require(script.Parent.EventService)
 local FriendService = require(script.Parent.FriendService)
 local JobGenerator = require(script.Parent.JobGenerator)
+local Moments = require(script.Parent.Moments)
 local Network = require(script.Parent.Network)
 local QuestService = require(script.Parent.QuestService)
 local RaidService = require(script.Parent.RaidService)
@@ -39,12 +44,14 @@ type Active = {
 	stop: number, -- index into job.dropoffs
 	integrity: number, -- fragile cargo condition
 	lastSpeed: number,
-	raid: string?, -- "escaped" | "stolen"
-	stolen: number?, -- share of the pay the raiders took
+	hitAt: number, -- when the parcel last took a knock
+	pausedAt: number?, -- the clock is waiting while the player helps somebody
+	raid: string?, -- "escaped"
 }
 type Session = { offers: { JobGenerator.Job }, refreshAt: number, active: Active? }
 
 local DeliveryService = {}
+DeliveryService.forceNext = nil :: string? -- set by DevTools and the tests: "raid", "rush", "breakdown" or "none"
 local sessions: { [Player]: Session } = {}
 local rng = Random.new()
 
@@ -79,6 +86,7 @@ local function pushActive(player: Player, session: Session)
 				job = active.job,
 				stage = active.stage,
 				deadline = active.deadline,
+				pausedAt = active.pausedAt,
 				loading = active.dwell > 0,
 				target = targetId(active),
 				stop = active.stop,
@@ -132,6 +140,15 @@ local function newOffers(player: Player, session: Session)
 	pushOffers(player, session)
 end
 
+-- One more offer, of a chosen kind (DevTools and the tests)
+function DeliveryService.offer(player: Player, kind: string)
+	local session, p = sessions[player], position(player)
+	if session and not session.active then
+		table.insert(session.offers, 1, JobGenerator.create(rng, p.X, p.Z, EconomyService.level(player), 1, kind, {}, {}))
+		pushOffers(player, session)
+	end
+end
+
 function DeliveryService.pushAll(player: Player)
 	local session = sessions[player]
 	if session then
@@ -178,6 +195,7 @@ function DeliveryService.accept(player: Player, id: unknown): (boolean, string?)
 				stop = 1,
 				integrity = 1,
 				lastSpeed = 0,
+				hitAt = 0,
 				raid = nil,
 			}
 			local data = DataService.get(player)
@@ -201,6 +219,8 @@ function DeliveryService.cancel(player: Player): (boolean, string?)
 	end
 	session.active = nil
 	RaidService.stop(player)
+	BreakdownService.stop(player)
+	Moments.finish(player, "Rush")
 	VehicleService.setCargo(player, false)
 	EconomyService.breakStreak(player)
 	Analytics.cancelled(player)
@@ -223,8 +243,10 @@ end
 
 local function complete(player: Player, session: Session, active: Active, vehicle: VehicleService.Vehicle)
 	if RaidService.isActive(player) then
-		RaidService.stop(player, "escaped") -- made it to the door with raiders still chasing; they keep what they have already grabbed
+		RaidService.stop(player, "escaped") -- made it to the door with raiders still chasing; that counts
 	end
+	BreakdownService.stop(player)
+	Moments.finish(player, "Rush")
 	session.active = nil -- cleared before paying: a job can never be rewarded twice
 	local data = DataService.get(player)
 	if not data then
@@ -255,7 +277,6 @@ local function complete(player: Player, session: Session, active: Active, vehicl
 		timeLeft = timeLeft,
 		streak = data.streak,
 		raid = active.raid,
-		stolen = active.stolen,
 		multipliers = multipliers,
 		integrity = if fragile then active.integrity else nil,
 	})
@@ -287,23 +308,150 @@ local function complete(player: Player, session: Session, active: Active, vehicl
 	newOffers(player, session)
 end
 
-local function startRaid(player: Player, session: Session, active: Active)
-	RaidService.maybeStart(player, active.job.type, function(outcome, stolen)
+-- Sends the parcel somewhere else, about `goal` seconds away for this player's car. Further away pays more.
+local function reroute(player: Player, active: Active, vehicle: VehicleService.Vehicle, goal: number): number?
+	local data, job = DataService.get(player), active.job
+	local stats = VehicleStats.effective(vehicle.stats.id, data and data.upgrades[vehicle.stats.id])
+	local plan = RoutePlan.find(rng, job.pickup, stats, goal)
+	if not plan then
+		return nil
+	end
+	local further = math.max(0, plan.distance - job.distance)
+	local bonus = 1 + DeliveryConfig.LevelPayBonus * (EconomyService.level(player) - 1)
+	job.dropoffs, job.distance = plan.stops, math.floor(plan.distance)
+	job.payment += math.floor(further * DeliveryConfig.Types[job.type].payPerStud * bonus / 5 + 0.5) * 5
+	return plan.seconds
+end
+
+-- Raiders are on their way. The drop-off moves across town, so there is a chase worth the name.
+local function startRaid(player: Player, session: Session, active: Active, vehicle: VehicleService.Vehicle): boolean
+	local data = DataService.get(player)
+	local first = RaidService.send(player, function(outcome)
+		if session.active ~= active then
+			return
+		elseif outcome == "stolen" then
+			-- the parcel and its pay are gone, and that is all: the streak and the cash stay
+			session.active = nil
+			VehicleService.setCargo(player, false)
+			Analytics.cancelled(player)
+			pushActive(player, session)
+			newOffers(player, session)
+			return
+		end
+		active.raid = outcome
+		if data then
+			data.raidsEscaped += 1
+		end
+		QuestService.progress(player, "raidsEscaped", 1)
+		EconomyService.pushProfile(player)
+		pushActive(player, session)
+	end)
+	local config, job = EventConfig.Raid, active.job
+	local stats = VehicleStats.effective(vehicle.stats.id, data and data.upgrades[vehicle.stats.id])
+	local goal = if first then config.FirstDrive else config.Drive
+	local seconds = RoutePlan.trip(job.pickup, job.dropoffs, stats)
+	if seconds < goal * 0.85 then
+		seconds = reroute(player, active, vehicle, goal) or seconds
+		Network.send(
+			player,
+			"Notice",
+			{ icon = "raider", title = "Raiders know the address!", body = "New drop-off across town. Shake them off!", tone = "warn" }
+		)
+	end
+	job.timeLimit = math.max(job.timeLimit, math.ceil(seconds * config.TimeSlack + config.TimeExtra))
+	return true
+end
+
+-- The customer calls: this one has to be there within the minute
+local function startRush(player: Player, _session: Session, active: Active, vehicle: VehicleService.Vehicle): boolean
+	local config, job = EventConfig.NextMinute, active.job
+	if not reroute(player, active, vehicle, config.Drive) then
+		return false
+	end
+	job.rush, job.timeLimit = true, config.Time
+	Moments.begin(player, "Rush")
+	Network.send(player, "Moment", {
+		title = "Next minute delivery!",
+		body = `{if #job.dropoffs > 1 then (if #job.dropoffs == 2 then "Reach both doors" else `Reach all {#job.dropoffs} doors`) else "Get there"} in {config.Time} seconds for {config.Pay}x pay`,
+		icon = "express",
+		endsAt = now() + config.Time,
+	})
+	return true
+end
+
+-- Somebody is stranded beside the way; the delivery clock waits while the player helps
+local function startBreakdown(player: Player, session: Session, active: Active): boolean
+	return BreakdownService.begin(player, active.job.pickup, active.job.dropoffs[1], function(at)
 		if session.active ~= active then
 			return
 		end
-		active.raid, active.stolen = outcome, stolen
-		local cleanedOut = stolen >= EventConfig.Raid.Bites[#EventConfig.Raid.Bites]
-		if not cleanedOut then -- getting away with some of the load still counts as shaking them off
-			local data = DataService.get(player)
-			if data then
-				data.raidsEscaped += 1
-			end
-			QuestService.progress(player, "raidsEscaped", 1)
-			EconomyService.pushProfile(player)
+		if at then
+			active.pausedAt = at
+		elseif active.pausedAt then
+			local waited = math.min(now() - active.pausedAt, EventConfig.Breakdown.MostPaused)
+			active.deadline = (active.deadline or now()) + waited
+			active.pausedAt = nil
 		end
 		pushActive(player, session)
 	end)
+end
+
+type Start = (Player, Session, Active, VehicleService.Vehicle) -> boolean
+local STARTS: { [string]: Start } = { raid = startRaid, rush = startRush, breakdown = startBreakdown }
+
+-- What is due, by weight, followed by the others in case there is no room for it on this trip
+function DeliveryService.drawEvents(): { string }
+	local weights = table.clone(EventConfig.Personal.Weights) :: { [string]: number }
+	local order: { string } = {}
+	while next(weights) do
+		local total = 0
+		for _, weight in weights do
+			total += weight
+		end
+		local roll, pick = rng:NextNumber() * total, nil :: string?
+		for kind, weight in weights do
+			pick = kind
+			roll -= weight
+			if roll <= 0 then
+				break
+			end
+		end
+		table.insert(order, pick :: string)
+		weights[pick :: string] = nil
+	end
+	return order
+end
+
+--[[
+	What happens on the way, decided when the parcel is loaded. Something does every 5 to 7 deliveries, whatever kind they
+	are. Secure cargo is always chased, and that counts as the one. A regular's own order goes to their own door in peace
+	and fragile parcels are exciting enough: what was due then waits for the next delivery.
+]]
+local function surprise(player: Player, session: Session, active: Active, vehicle: VehicleService.Vehicle)
+	local job, data = active.job, DataService.get(player)
+	local forced = DeliveryService.forceNext
+	DeliveryService.forceNext = nil
+	if not data then
+		return
+	end
+	data.eventIn = math.max(0, data.eventIn - 1)
+	local kinds: { string } = {}
+	if forced then
+		kinds = { forced }
+	elseif job.regularDay or DeliveryConfig.Types[job.type].fragile then
+		return
+	elseif EventConfig.Raid.Always[job.type] or RaidService.firstDue(player) then
+		kinds = { "raid" }
+	elseif data.eventIn == 0 then
+		kinds = DeliveryService.drawEvents()
+	end
+	for _, kind in kinds do
+		local start = STARTS[kind]
+		if start and start(player, session, active, vehicle) then
+			data.eventIn = rng:NextInteger(EventConfig.Personal.Every[1], EventConfig.Personal.Every[2])
+			return
+		end
+	end
 end
 
 -- Sudden stops that the brakes cannot explain are crashes
@@ -314,11 +462,20 @@ local function checkDamage(player: Player, session: Session, active: Active, veh
 	end
 	local lost = active.lastSpeed - speed - vehicle.stats.brake * 1.6 * dt
 	active.lastSpeed = speed
-	if lost > DeliveryConfig.CrashThreshold and active.integrity > 0 then
-		local damage = math.min(DeliveryConfig.MaxDamagePerHit, lost * DeliveryConfig.DamagePerStud)
-		active.integrity = math.max(0, active.integrity - damage)
+	if lost > DeliveryConfig.CrashThreshold and active.integrity > 0 and now() - active.hitAt > DeliveryConfig.CrashPause then
+		local damage =
+			math.min(math.clamp(lost * DeliveryConfig.DamagePerStud, DeliveryConfig.MinDamagePerHit, DeliveryConfig.MaxDamagePerHit), active.integrity)
+		active.integrity -= damage
+		active.hitAt = now()
 		pushActive(player, session)
-		Network.send(player, "Notice", { title = "Careful!", body = `Parcel condition {math.floor(active.integrity * 100)}%`, tone = "warn" })
+		local cost = active.job.payment * active.job.mapPay * (1 - DeliveryConfig.FragileFloor) * damage
+		Network.send(player, "Notice", {
+			icon = "fragile",
+			title = `Crack! -{Format.money(math.floor(cost + 0.5))}`,
+			body = `The parcel is {math.floor(active.integrity * 100 + 0.5)}% intact`,
+			tone = "bad",
+			sound = "Late",
+		})
 	end
 end
 
@@ -347,17 +504,20 @@ function DeliveryService.step(dt: number)
 			if active.stage == "ToDropoff" and DeliveryConfig.Types[active.job.type].fragile then
 				checkDamage(player, session, active, vehicle, v.Magnitude, dt)
 			end
+			if BreakdownService.isHelping(player) then
+				continue
+			end
 			local before = active.dwell
 			active.dwell = if inside then active.dwell + dt else math.max(0, active.dwell - dt * DeliveryConfig.DwellDrain)
 			if active.dwell >= DeliveryConfig.DwellTime then
 				if active.stage == "ToPickup" then
 					active.stage = "ToDropoff"
 					active.legStart, active.legFrom, active.dwell = now(), target, 0
+					surprise(player, session, active, vehicle) -- may change where it goes and how long there is
 					active.deadline = now() + active.job.timeLimit
 					VehicleService.setCargo(player, true)
 					Analytics.delivery(player, 2, active.job.type)
 					pushActive(player, session)
-					startRaid(player, session, active)
 				elseif active.stop < #active.job.dropoffs then
 					active.stop += 1
 					active.legStart, active.legFrom, active.dwell = now(), target, 0
@@ -380,6 +540,22 @@ end
 function DeliveryService.hasCargo(player: Player): boolean
 	local session = sessions[player]
 	return session ~= nil and session.active ~= nil and session.active.stage == "ToDropoff"
+end
+
+function DeliveryService.carriesFragile(player: Player): boolean
+	local session = sessions[player]
+	local active = session and session.active
+	return active ~= nil and active.stage == "ToDropoff" and DeliveryConfig.Types[active.job.type].fragile == true
+end
+
+-- Gives back time that was not the player's to lose
+function DeliveryService.forgive(player: Player, seconds: number)
+	local session = sessions[player]
+	local active = session and session.active
+	if active and active.deadline then
+		active.deadline += seconds
+		pushActive(player, session)
+	end
 end
 
 function DeliveryService.start()

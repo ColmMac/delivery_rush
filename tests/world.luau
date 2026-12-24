@@ -382,7 +382,7 @@ if part == parts then
 		end
 		if car then
 			local earned, minutes = 0, 0
-			for _ = 1, 6 do
+			for _ = 1, 60 do -- few enough jobs and one lucky run decides it
 				local spot = City.Locations[rng:NextInteger(1, 155)] -- all in Pinebrook
 				local job = Jobs.offers(rng, spot.x, spot.z, level, car.tier, 2)[2]
 				earned += 0.9 * Jobs.payout(job, { vehicle = car, timeLeft = job.timeLimit * 0.25, streak = 5 }).total

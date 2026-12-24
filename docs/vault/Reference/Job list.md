@@ -11,5 +11,5 @@ tags: [reference]
 | Long haul | 3 | 2 of 5 | £110 | £16 | 55 | Across town from the depots |
 | VIP | 5 | 4 of 5 | £240 | £27 | 90 | Picky clients, big tips |
 | Multi-drop | 2 | 2 of 5 | £130 | £15 | 55 | One pickup, several doors |
-| Fragile | 3 | 3 of 5 | £170 | £19 | 60 | Every crash costs you |
+| Fragile | 2 | 3 of 5 | £185 | £19 | 60 | Every crash costs you money |
 | Secure cargo | 4 | 5 of 5 | £260 | £24 | 100 | Raiders WILL come for this |

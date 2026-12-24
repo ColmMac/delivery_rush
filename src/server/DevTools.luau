@@ -4,7 +4,8 @@
 
 		workspace:SetAttribute("Dev", "cash 100000")
 
-	cash N | xp N | raid N | event RushHour|Surge|Rain|CrateDrop|BigOrder | car <VehicleId> | map <MapId>
+	cash N | xp N | raid N | event RushHour|Surge|Rain|CrateDrop|BigOrder|Invasion |
+	next raid|rush|breakdown|none (what happens at the next pickup) | offer <JobType> | car <VehicleId> | map <MapId>
 	(An attribute works where require() does not: the command bar gets its own copy of every module.)
 ]]
 local Players = game:GetService("Players")
@@ -12,6 +13,8 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local DataService = require(script.Parent.DataService)
+local DeliveryConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").DeliveryConfig)
+local DeliveryService = require(script.Parent.DeliveryService)
 local EconomyService = require(script.Parent.EconomyService)
 local EventConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").EventConfig)
 local EventService = require(script.Parent.EventService)
@@ -39,6 +42,10 @@ local function run(player: Player, command: string, argument: string): boolean
 	elseif command == "event" and EventConfig.Town[argument] then
 		EventService.finish()
 		EventService.begin(argument)
+	elseif command == "next" and (argument == "none" or argument == "raid" or argument == "rush" or argument == "breakdown") then
+		DeliveryService.forceNext = argument
+	elseif command == "offer" and DeliveryConfig.Types[argument] then
+		DeliveryService.offer(player, argument)
 	elseif command == "map" and MapConfig.ById[argument] then
 		data.maps[argument] = true
 		print("[Dev] travel:", TravelService.travel(player, argument))

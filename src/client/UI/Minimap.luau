@@ -1,11 +1,12 @@
 --!strict
--- North-up minimap: roads, GPS route, target, crates, raiders and you. Tap it for the road map.
+-- North-up minimap: roads, GPS route, target, crates, breakdowns, raiders and you. Tap it for the road map.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local Here = require(script.Parent.Parent.World.Here)
 local Navigator = require(script.Parent.Parent.World.Navigator)
 local Raiders = require(script.Parent.Parent.World.Raiders)
+local Stranded = require(script.Parent.Parent.World.Stranded)
 local Store = require(script.Parent.Parent.Store)
 local Kit = require(script.Parent.Plate)
 local MapDraw = require(script.Parent.MapDraw)
@@ -60,6 +61,7 @@ function Minimap.start()
 	end
 	local target = dot(13, Kit.Color.bright)
 	Kit.stroke(Color3.new(1, 1, 1), 2).Parent = target
+	local stranded = dot(22, Kit.Color.orange, "@wrench")
 	local crates, raiders, lines = {}, {}, {}
 	for i = 1, 5 do
 		crates[i] = dot(18, Kit.Color.amber, "@gift")
@@ -125,6 +127,11 @@ function Minimap.start()
 			if crate then
 				d.Position = MapDraw.place(map, crate.x, crate.z)
 			end
+		end
+		local breakdown = Stranded.at
+		stranded.Visible = breakdown ~= nil
+		if breakdown then
+			stranded.Position = MapDraw.place(map, breakdown.X, breakdown.Z)
 		end
 		local chasing = Raiders.mine()
 		for i, d in raiders do

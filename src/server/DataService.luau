@@ -15,6 +15,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local BookConfig = require(Shared.BookConfig)
 local DeliveryConfig = require(Shared.DeliveryConfig)
 local DepotConfig = require(Shared.DepotConfig)
+local EventConfig = require(Shared.EventConfig)
 local GameConfig = require(Shared.GameConfig)
 local MapConfig = require(Shared.MapConfig)
 local RankConfig = require(Shared.RankConfig)
@@ -50,6 +51,7 @@ export type SaveData = {
 	goalsDone: number, -- starter goals paid out (GoalConfig)
 	learned: { [string]: boolean }, -- driving skills done at least once (TutorialConfig)
 	raidsEscaped: number,
+	eventIn: number, -- deliveries until something happens on the way (EventConfig.Personal)
 	shift: { week: number, stamps: number, day: number }, -- weekly card, UTC day of the last stamp
 	unlocks: { [string]: boolean }, -- UnlockConfig ids
 	title: string, -- unlock id shown over the player's head, or ""
@@ -108,6 +110,7 @@ local function default(): SaveData
 		goalsDone = 0,
 		learned = {},
 		raidsEscaped = 0,
+		eventIn = EventConfig.Personal.Every[1],
 		shift = { week = 0, stamps = 0, day = 0 },
 		unlocks = {},
 		title = "",
