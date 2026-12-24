@@ -16,8 +16,11 @@ tags: [project]
 - [ ] Check that Manhaven stays unlocked after leaving and coming back, once published
 - [ ] Check the new cars and garage cards on a phone: they have more detail than before ([[Car look]])
 - [ ] Publish privately and check that saving works
+- [ ] Check on a phone, with several players in wraps, that every wrap shows. Phones have less room for pictures ([[Body kits and looks]])
 
 - [ ] Try the new menus on a real phone. They were only checked at phone size in Studio ([[Interface]])
+
+- [ ] Test [[Settings]]: run `lune run tests/settings`, then look at every page in Studio at computer and phone size, and add the test to `tools/check.sh`
 
 ## Feel
 

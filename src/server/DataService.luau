@@ -20,6 +20,7 @@ local GameConfig = require(Shared.GameConfig)
 local MapConfig = require(Shared.MapConfig)
 local RankConfig = require(Shared.RankConfig)
 local RewardConfig = require(Shared.RewardConfig)
+local SettingsConfig = require(Shared.SettingsConfig)
 local StyleConfig = require(Shared.StyleConfig)
 local TutorialConfig = require(Shared.TutorialConfig)
 local UnlockConfig = require(Shared.UnlockConfig)
@@ -40,6 +41,7 @@ export type SaveData = {
 	equipped: string,
 	upgrades: { [string]: { [string]: number } },
 	styles: { [string]: { [string]: string | number } }, -- per car, see StyleConfig
+	looks: { [string]: boolean }, -- every look ever bought, by StyleConfig.lookId
 	boostLeft: number, -- seconds of 2x cash, only spent while playing
 	daily: { day: number, index: number }, -- UTC day last claimed, calendar slot last claimed
 	playtime: { day: number, seconds: number, claimed: { boolean } },
@@ -59,12 +61,14 @@ export type SaveData = {
 	ranks: { [string]: number }, -- rank already paid, per RankConfig track
 	stars: number, -- courier stars already paid
 	book: { visits: { [string]: number }, paid: { [string]: boolean }, regular: number }, -- regular: UTC day last served
-	season: { id: number, points: number, tier: number, day: number, today: number }, -- today: deliveries counted that day
+	-- today: deliveries counted that day. pass: has the paid track, paid out up to passTier. spare: passes kept for later seasons
+	season: { id: number, points: number, tier: number, day: number, today: number, pass: boolean, passTier: number, spare: number },
 	speedway: { week: number, best: number, medal: number }, -- best lap in hundredths of a second, this week's medal
 	maps: { [string]: boolean }, -- MapConfig ids that were bought
 	map: string, -- the one the player is working in
 	lastDay: number, -- UTC day last seen, and how many different days they have played
 	daysPlayed: number,
+	settings: { [string]: any }, -- see SettingsConfig
 	receipts: { string }, -- recent PurchaseIds, so a purchase is granted exactly once
 }
 export type Profile = { data: SaveData, persistent: boolean }
@@ -99,6 +103,7 @@ local function default(): SaveData
 		equipped = GameConfig.StarterVehicle,
 		upgrades = {},
 		styles = {},
+		looks = {},
 		boostLeft = 0,
 		daily = { day = 0, index = 0 },
 		playtime = { day = 0, seconds = 0, claimed = {} },
@@ -118,12 +123,13 @@ local function default(): SaveData
 		ranks = {},
 		stars = 0,
 		book = { visits = {}, paid = {}, regular = 0 },
-		season = { id = 0, points = 0, tier = 0, day = 0, today = 0 },
+		season = { id = 0, points = 0, tier = 0, day = 0, today = 0, pass = false, passTier = 0, spare = 0 },
 		speedway = { week = 0, best = 0, medal = 0 },
 		maps = {},
 		map = MapConfig.Home.id,
 		lastDay = 0,
 		daysPlayed = 0,
+		settings = SettingsConfig.clean(nil),
 		receipts = {},
 	}
 end
@@ -155,6 +161,7 @@ function DataService.reconcile(raw: any): SaveData
 	if equipped and (data.owned[raw.equipped] or equipped.pass) then -- a pass is checked again before the car is used
 		data.equipped = raw.equipped
 	end
+	data.settings = SettingsConfig.clean(raw.settings)
 	local version = if type(raw.version) == "number" then raw.version else 1
 	data.version = default().version
 	for id, levels in if type(raw.upgrades) == "table" then raw.upgrades else {} do
@@ -178,6 +185,19 @@ function DataService.reconcile(raw: any): SaveData
 		if VehicleConfig.ById[id] then
 			data.styles[id] = StyleConfig.cleanAll(style)
 		end
+	end
+	for look in if type(raw.looks) == "table" then raw.looks else {} do
+		local key, value = tostring(look):match("^(%a+):(%w+)$")
+		local slot = key and StyleConfig.ByKey[key]
+		if slot then
+			local good = StyleConfig.clean(key, if slot.kind == "color" then value else tonumber(value))
+			if good then
+				StyleConfig.keep(data.looks, { [key] = good })
+			end
+		end
+	end
+	for _, style in data.styles do -- what a car wears was paid for
+		StyleConfig.keep(data.looks, style)
 	end
 	if type(raw.daily) == "table" then
 		data.daily = { day = whole(raw.daily.day, 1e6), index = whole(raw.daily.index, #RewardConfig.Daily) }
@@ -222,6 +242,9 @@ function DataService.reconcile(raw: any): SaveData
 		tier = whole(season.tier, 100),
 		day = whole(season.day, 1e6),
 		today = whole(season.today, 1e6),
+		pass = season.pass == true,
+		passTier = whole(season.passTier, 100),
+		spare = whole(season.spare, 100),
 	}
 	local speedway = group(raw.speedway)
 	data.speedway = { week = whole(speedway.week, 1e6), best = whole(speedway.best, 1e6), medal = whole(speedway.medal, 3) }

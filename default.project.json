@@ -12,6 +12,7 @@
         "Glyphs": { "$path": "assets/roblox/Glyphs.rbxm" },
         "MapPhotos": { "$path": "assets/roblox/MapPhotos.rbxm" },
         "Rims": { "$path": "assets/roblox/Rims.rbxm" },
+        "Wraps": { "$path": "assets/roblox/Wraps.rbxm" },
         "Parts": { "$path": "assets/roblox/Parts.rbxm" },
         "Nature": { "$path": "assets/roblox/Nature.rbxm" }
       },
@@ -41,7 +42,8 @@
         "HelpBreakdown": { "$className": "RemoteFunction" },
         "BreakdownDone": { "$className": "RemoteFunction" },
         "Raiders": { "$className": "UnreliableRemoteEvent" },
-        "ResetVehicle": { "$className": "RemoteFunction" }
+        "ResetVehicle": { "$className": "RemoteFunction" },
+        "SaveSettings": { "$className": "RemoteFunction" }
       }
     },
     "ServerScriptService": { "Server": { "$path": "src/server" } },

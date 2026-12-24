@@ -14,6 +14,8 @@ local Format = require(Shared.Format)
 local MonetizationConfig = require(Shared.MonetizationConfig)
 local RankConfig = require(Shared.RankConfig)
 local RoadNetwork = require(Shared.RoadNetwork)
+local SeasonConfig = require(Shared.SeasonConfig)
+local StyleConfig = require(Shared.StyleConfig)
 local UnlockConfig = require(Shared.UnlockConfig)
 
 local Audio = require(script.Parent.Parent.Audio)
@@ -22,7 +24,10 @@ local Purchases = require(script.Parent.Parent.Purchases)
 local Store = require(script.Parent.Parent.Store)
 local DailyRewards = require(script.Parent.DailyRewards)
 local Kit = require(script.Parent.Plate)
+local Garage = require(script.Parent.Garage)
 local Goals = require(script.Parent.Goals)
+local PackArt = require(script.Parent.PackArt)
+local Preview = require(script.Parent.Preview)
 local Toasts = require(script.Parent.Toasts)
 local C = Kit.Color
 
@@ -385,6 +390,165 @@ end
 local RANK_COLORS =
 	{ C.muted, Color3.fromRGB(214, 142, 92), Color3.fromRGB(190, 202, 222), C.amber, Color3.fromRGB(96, 208, 214), Color3.fromRGB(186, 156, 250) }
 
+local SIDE, CELL, STEP = 60, 130, 118 -- the FREE / PASS labels, one prize, and how tall a prize is
+local PICTURE = Vector2.new(CELL - 8, 82)
+
+-- Pictures of looks, kept between redraws of the page: each is a whole car, drawn several times over
+local pictures: { [string]: Frame } = {}
+
+local function keepPictures()
+	for _, picture in pictures do
+		picture.Parent = nil
+	end
+end
+
+local function dropPictures() -- the ones the page no longer shows
+	for key, picture in pictures do
+		if not picture.Parent then
+			picture:Destroy()
+			pictures[key] = nil
+		end
+	end
+end
+
+-- What these unlocks look like: a roof item or an effect by itself, anything else on the player's own car
+local function lookPicture(parent: Instance, looks: { any }, x: number, y: number, w: number, h: number)
+	local p = Store.get("Profile")
+	local wanted: any = {}
+	for _, unlock in looks do
+		wanted[unlock.slot] = unlock.choice
+	end
+	local id = Garage.carFor(wanted)
+	local style = table.clone(p.styles[id] or {})
+	local option = if #looks == 1 then StyleConfig.choice(looks[1].slot, looks[1].choice) else nil
+	local model = option and option.model
+	local effect = option ~= nil and (looks[1].slot == "smoke" or looks[1].slot == "flame")
+	local parts = { `{model or (if effect then option.name else id)} {w}` }
+	if not model and not effect then
+		for slot, choice in wanted do
+			style[slot] = choice
+		end
+		for _, slot in StyleConfig.Slots do
+			table.insert(parts, tostring(style[slot.key]))
+		end
+	end
+	local key = table.concat(parts, "/")
+	local picture = pictures[key]
+	if not picture then
+		picture = Kit.new("Frame", { Name = "Look", BackgroundTransparency = 1, Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h) })
+		pictures[key] = picture
+		picture.Parent = parent
+		if effect then
+			Preview.effect(picture, looks[1].slot, option)
+		elseif model then
+			local catalogue = ReplicatedStorage:WaitForChild("Assets"):FindFirstChild("Parts")
+			Preview.part(catalogue and catalogue:FindFirstChild(model), picture, Vector3.new(-0.7, 0.35, -1))
+		else
+			Preview.create(picture, id, style, { Size = UDim2.fromScale(1, 1), ZIndex = 2 })
+		end
+	end
+	picture.Parent = parent
+end
+
+-- Makes a plate open the garage with these looks on the player's car. Back leads here again
+local function tryOnClick(plate: Instance, name: string, looks: { any }, size: UDim2, back: string?)
+	local button = Kit.new("TextButton", { Name = name, Parent = plate, BackgroundTransparency = 1, Size = size, ZIndex = 6 })
+	button.Activated:Connect(function()
+		Audio.play("Click")
+		local wanted: any = {}
+		for _, unlock in looks do
+			wanted[unlock.slot] = unlock.choice
+		end
+		local Phone = require(script.Parent.Phone) :: any
+		Phone.close()
+		local function again()
+			Phone.open(back or "Goals")
+		end
+		if not Garage.tryOn(wanted, looks[1].slot, again) then
+			again()
+		end
+	end)
+end
+
+-- One prize on either track. `state` is "done", "locked" (needs the pass) or nil
+local function prize(row: Frame, tier: any, column: number, y: number, rim: Color3?, state: string?)
+	local unlock = tier.unlock and UnlockConfig.ById[tier.unlock]
+	local f = Kit.block({
+		Parent = row,
+		Position = UDim2.fromOffset(SIDE + 6 + (column - 1) * (CELL + 5), y),
+		Size = UDim2.fromOffset(CELL, STEP),
+		BackgroundColor3 = if state == "done" then C.accentDark else C.card,
+	}, { rim = rim, cut = 12 })
+	local look = unlock and unlock.kind == "style"
+	if look then
+		lookPicture(f, { unlock }, 4, 4, PICTURE.X, PICTURE.Y)
+		tryOnClick(f, unlock.id, { unlock }, UDim2.fromScale(1, 1))
+	else
+		local icon = if unlock then "tag" elseif tier.boost > 0 then "rocket" else "cash"
+		Kit.icon(f, if state == "done" then "check" else icon, CELL / 2 - 26, 18, 52)
+	end
+	if state == "locked" then
+		Kit.icon(f, "@lock", CELL - 26, 8, 16, { ImageColor3 = C.muted, ZIndex = 4 })
+	elseif look and state == "done" then
+		Kit.icon(f, "check", CELL - 29, 5, 22, { ZIndex = 4 })
+	end
+	Kit.label({
+		Parent = f,
+		Text = if unlock then unlock.name else rewardText(tier.cash, tier.boost),
+		Position = UDim2.fromOffset(4, 84),
+		Size = UDim2.fromOffset(CELL - 8, 32),
+		TextSize = 14,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 3,
+	})
+end
+
+local function passBanner(list: ScrollingFrame, season: any)
+	local item = MonetizationConfig.ByKey.SeasonPass
+	local theme = SeasonConfig.theme(season.id)
+	local f = Kit.block(
+		{ Name = "SeasonPass", Parent = list, LayoutOrder = 2, Size = UDim2.fromOffset(WIDTH, 120), BackgroundColor3 = C.card },
+		{ rim = C.amber }
+	)
+	local set, names = {}, {}
+	for _, id in { theme.pass.wrap, theme.pass.topper, theme.pass.tint, theme.pass.glow } do
+		table.insert(set, UnlockConfig.ById[id])
+	end
+	for _, id in { theme.pass.wrap, theme.pass.smoke, theme.pass.flame, theme.pass.topper } do
+		table.insert(names, UnlockConfig.ById[id].name)
+	end
+	lookPicture(f, set, 6, 6, 160, 108) -- the whole set on their own car
+	tryOnClick(f, "TryPass", set, UDim2.fromOffset(WIDTH - 176, 120))
+	text(f, "Season Pass", 176, 14, 330, 24, { Font = Kit.Black, TextColor3 = C.amber })
+	text(f, `{table.concat(names, ", ")} and more`, 176, 46, 396, 15, { TextWrapped = true })
+	text(
+		f,
+		if season.pass
+			then "Yours for this season. Every step pays on both tracks"
+			else `For this season only ({season.daysLeft} day{if season.daysLeft == 1 then "" else "s"} left). Steps you have reached pay at once`,
+		176,
+		84,
+		396,
+		14,
+		{ TextColor3 = C.muted }
+	)
+	Kit.button({
+		Name = "BuyPass",
+		Parent = f,
+		Text = if season.pass then "Yours" elseif item.id > 0 then Purchases.price(item) else "Not on sale",
+		Icon = if season.pass then "@check" else nil,
+		Position = UDim2.fromOffset(WIDTH - 162, 36),
+		Size = UDim2.fromOffset(146, 48),
+		TextSize = 21,
+		BackgroundColor3 = if season.pass or item.id <= 0 then C.raised else C.accent,
+	}, function()
+		if not season.pass then
+			Purchases.buy(item)
+		end
+	end)
+end
+
 local function seasonPage(list: ScrollingFrame)
 	local season = Store.get("Season")
 	if not season then
@@ -393,6 +557,7 @@ local function seasonPage(list: ScrollingFrame)
 	local top = card(list, WIDTH, 82, 1)
 	Kit.marker(top, 16, 14, 24)
 	text(top, season.name, 30, 10, 300, 24)
+	text(top, "Press a look to see it on your car", 30, 35, 380, 14, { TextColor3 = C.muted })
 	text(
 		top,
 		`{season.daysLeft} day{if season.daysLeft == 1 then "" else "s"} left` .. (if season.double then ", points count double!" else ""),
@@ -406,41 +571,49 @@ local function seasonPage(list: ScrollingFrame)
 	local _, fill = Kit.bar({ Parent = top, Position = UDim2.fromOffset(16, 58), Size = UDim2.fromOffset(WIDTH - 32, 10) }, C.amber)
 	fill.Size = UDim2.fromScale(math.clamp(season.points / last, 0, 1), 1)
 	text(top, `{math.min(season.points, last)} / {last} points`, WIDTH - 316, 33, 300, 16, { TextXAlignment = Enum.TextXAlignment.Right })
+	local both = season.pass or Purchases.passShown()
+	if both then
+		passBanner(list, season)
+	end
+	local tall = if both then 28 + STEP * 2 + 8 else 28 + STEP
 	for r = 0, 1 do
-		local row = Kit.new("Frame", { Parent = list, LayoutOrder = 2 + r, BackgroundTransparency = 1, Size = UDim2.fromOffset(WIDTH, 96) })
+		local row = Kit.new("Frame", { Parent = list, LayoutOrder = 3 + r, BackgroundTransparency = 1, Size = UDim2.fromOffset(WIDTH, tall) })
+		local side = { TextXAlignment = Enum.TextXAlignment.Center, Font = Kit.Black }
+		text(row, "FREE", 0, 28 + STEP / 2 - 11, SIDE, 18, side)
+		if both then
+			side.TextColor3 = C.amber
+			text(row, "PASS", 0, 36 + STEP * 1.5 - 11, SIDE, 18, side)
+		end
 		for i = 1, 5 do
 			local n = r * 5 + i
-			local tier = season.tiers[n]
-			local done = n <= season.tier
-			local unlock = tier.unlock and UnlockConfig.ById[tier.unlock]
-			local t = Kit.block({
-				Parent = row,
-				Position = UDim2.fromOffset((i - 1) * 148.5, 0),
-				Size = UDim2.fromOffset(142, 96),
-				BackgroundColor3 = if done then C.accentDark else C.card,
-			})
-			Kit.icon(
-				t,
-				if done then "check" elseif unlock then (if unlock.kind == "title" then "tag" else "spray") elseif tier.boost > 0 then "rocket" else "cash",
-				52,
-				5,
-				38
+			local reached = n <= season.tier
+			text(
+				row,
+				`{n}  -  {season.tiers[n].points} pts`,
+				SIDE + 6 + (i - 1) * (CELL + 5),
+				3,
+				CELL,
+				14,
+				{ TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = if reached then C.bright else C.muted }
 			)
-			Kit.label({
-				Parent = t,
-				Text = if unlock then unlock.name else rewardText(tier.cash, tier.boost),
-				Position = UDim2.fromOffset(4, 42),
-				Size = UDim2.fromOffset(134, 30),
-				TextSize = 14,
-				TextWrapped = true,
-				TextXAlignment = Enum.TextXAlignment.Center,
-			})
-			text(t, `{tier.points}`, 0, 74, 142, 13, { TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = C.muted })
+			prize(row, season.tiers[n], i, 28, nil, if reached then "done" else nil)
+			if both then
+				local state = if n <= season.passTier then "done" elseif not season.pass then "locked" else nil
+				prize(row, season.paid[n], i, 36 + STEP, C.amber, state)
+			end
 		end
 	end
-	local how = card(list, WIDTH, 62, 4)
-	text(how, `Points: daily goal 10, full shift 15, weekly goal 40, each delivery 1 ({season.deliveriesLeft} left today).`, 14, 8, WIDTH - 28, 15)
-	text(how, "Everything here is free, and every set comes back in a later season.", 14, 32, WIDTH - 28, 15, { TextColor3 = C.muted })
+	local how = card(list, WIDTH, 62, 5)
+	local P = SeasonConfig.Points
+	text(
+		how,
+		`Points: daily goal {P.quest}, full shift {P.shift}, weekly goal {P.weekly}, each delivery {P.delivery} ({season.deliveriesLeft} left today).`,
+		14,
+		8,
+		WIDTH - 28,
+		15
+	)
+	text(how, "The free track is for everyone. Every set comes back in a later season.", 14, 32, WIDTH - 28, 15, { TextColor3 = C.muted })
 end
 
 local function ranksPage(list: ScrollingFrame, p: any)
@@ -555,11 +728,19 @@ local function titlesPage(list: ScrollingFrame, p: any)
 	local sources = { t_courier = "Reach Master in any rank", t_regular = "Two hearts at every door", t_town = "Three hearts at every door" }
 	local cell = pairsOf(list, 74, 1)
 	for _, unlock in UnlockConfig.List do
-		if unlock.kind == "title" then
-			local owned, worn = p.unlocks[unlock.id] == true, p.title == unlock.id
+		local owned, worn = p.unlocks[unlock.id] == true, p.title == unlock.id
+		if unlock.kind == "title" and (owned or not unlock.pass or Purchases.passShown()) then
 			local f = cell(if worn then C.accentDark else nil)
 			text(f, unlock.name, 14, 11, 170, 20, { TextColor3 = if owned then C.amber else C.muted })
-			text(f, if owned then "Yours" else sources[unlock.id] or "From a season track", 14, 41, 180, 14, { TextColor3 = C.muted })
+			text(
+				f,
+				if owned then "Yours" else sources[unlock.id] or (if unlock.pass then "From a Season Pass" else "From a season track"),
+				14,
+				41,
+				180,
+				14,
+				{ TextColor3 = C.muted }
+			)
 			Kit.button({
 				Parent = f,
 				Icon = if owned then nil else "@lock",
@@ -577,6 +758,8 @@ local function titlesPage(list: ScrollingFrame, p: any)
 	end
 end
 
+local showGoals: ((number) -> ())? = nil -- picks a tab of the Goals page
+
 function Pages.Goals(container: Frame)
 	local names = { "Today", "Season", "Ranks", "Town book", "Titles" }
 	local icons = { "@flag", "@trophy", "@medal", "@book", "@tag" }
@@ -592,20 +775,23 @@ function Pages.Goals(container: Frame)
 			return
 		end
 		local scrollTo = list.CanvasPosition
+		keepPictures()
 		Kit.clear(list)
 		for i, button in buttons do
 			button.BackgroundColor3 = if i == shown then C.amber else C.slate
 		end
 		today.Visible, list.Visible = shown == 1, shown ~= 1
+		if shown == 2 then
+			seasonPage(list)
+		end
+		dropPictures()
 		if shown == 1 then
 			return
-		elseif shown == 2 then
-			seasonPage(list)
 		elseif shown == 3 then
 			ranksPage(list, p)
 		elseif shown == 4 then
 			bookPage(list)
-		else
+		elseif shown == 5 then
 			titlesPage(list, p)
 		end
 		task.defer(function()
@@ -614,6 +800,7 @@ function Pages.Goals(container: Frame)
 	end
 	for i, name in names do
 		buttons[i] = Kit.button({
+			Name = `{name:gsub(" ", "")}Tab`,
 			Parent = container,
 			Icon = icons[i],
 			Text = name,
@@ -625,6 +812,11 @@ function Pages.Goals(container: Frame)
 			list.CanvasPosition = Vector2.zero
 			render()
 		end)
+	end
+	showGoals = function(tab)
+		shown = tab
+		list.CanvasPosition = Vector2.zero
+		render()
 	end
 	live(container, { "Profile", "Season", "Book" }, render)
 end
@@ -773,6 +965,104 @@ function Pages.Rewards(container: Frame)
 end
 
 -- Shop --------------------------------------------------------------------------------------------
+local PACK_TALL, TILE = 336, Vector2.new(160, 92)
+local EFFECTS = { glowStyle = "Glow", smoke = "Tyre smoke", flame = "Nitro flames", marks = "Skid marks" }
+
+-- Two loud blocks next to each other, each showing everything that is in it. A press on an effect tries it on.
+local function packBlock(row: Frame, item: MonetizationConfig.Item, column: number, p: any)
+	local thunder = item.key == "ThunderPack"
+	local f = Kit.block({
+		Name = item.key,
+		Parent = row,
+		Position = UDim2.fromOffset(column * (HALF + GAP), 0),
+		Size = UDim2.fromOffset(HALF, PACK_TALL),
+		BackgroundColor3 = if thunder then Color3.fromRGB(24, 60, 160) else Color3.fromRGB(196, 60, 160),
+	}, { rim = if thunder then Color3.fromRGB(255, 232, 92) else Color3.new(1, 1, 1) })
+	PackArt.fill(f, if thunder then "Thunder" else "Rainbow")
+	text(f, item.name:upper(), 0, 6, HALF, 47, {
+		Font = Kit.Black,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextColor3 = if thunder then Color3.fromRGB(255, 232, 92) else Color3.new(1, 1, 1),
+		Outline = 4,
+		ZIndex = 5,
+	})
+
+	local have, missing, apart = 0, 0, 0
+	for i, key in item.gives :: { string } do
+		local single = MonetizationConfig.ByKey[key]
+		local slot, choice = StyleConfig.lookOf(key)
+		if not slot or not choice then
+			continue
+		end
+		local mine = p.passes[key] == true
+		apart += Purchases.robux(single)
+		have += if mine then 1 else 0
+		missing += if mine then 0 else Purchases.robux(single)
+		local plate = Kit.new("Frame", {
+			Name = slot,
+			Parent = f,
+			Position = UDim2.fromOffset(17 + (i - 1) % 2 * (TILE.X + 9), 62 + (i - 1) // 2 * (TILE.Y + 9)),
+			Size = UDim2.fromOffset(TILE.X, TILE.Y),
+			BackgroundColor3 = Color3.fromRGB(20, 22, 34),
+			BackgroundTransparency = 0.12,
+			ZIndex = 2,
+		}, { Kit.corner(14), Kit.stroke(C.black, 3) })
+		local picture = Kit.new("Frame", {
+			Name = "Look",
+			Parent = plate,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(0.5, 0, 0.5, -9),
+			Size = UDim2.fromOffset(TILE.X, 80),
+			BackgroundTransparency = 1,
+			ZIndex = 3,
+		}, { Kit.new("UIScale", { Scale = if slot == "glowStyle" or slot == "flame" then 1.05 else 0.98 }) })
+		Preview.effect(picture, slot, StyleConfig.choice(slot, choice))
+		text(plate, EFFECTS[slot], 0, TILE.Y - 25, TILE.X, 18, { TextXAlignment = Enum.TextXAlignment.Center, Outline = 2.5, ZIndex = 6 })
+		if mine then
+			Kit.icon(plate, "check", TILE.X - 28, 5, 22, { ZIndex = 6 })
+		end
+		tryOnClick(plate, `Try{key}`, { { slot = slot, choice = choice } }, UDim2.fromScale(1, 1), "Shop")
+	end
+
+	-- every figure here is worked out from the real prices, and nobody is sold a pack that costs more than what they lack
+	local price, all = Purchases.robux(item), missing == 0
+	local dearer = not all and missing <= price
+	local line = if all
+		then "All four are yours"
+		elseif dearer then `You have {have} of 4`
+		elseif apart > price then `Save R$ {apart - price}!`
+		else "All four in one"
+	local under = if all
+		then "Fit them in the garage"
+		elseif dearer then "One by one is cheaper"
+		elseif item.id <= 0 then "Not on sale yet"
+		else `R$ {apart} one by one`
+	text(f, line, 18, 268, 180, 23, { Font = Kit.Black, TextColor3 = Color3.fromRGB(255, 236, 110), Outline = 3, ZIndex = 5 })
+	text(f, under, 18, 297, 180, 15, { Outline = 2.5, ZIndex = 5 })
+	local sells = not all and not dearer
+	Kit.button({
+		Name = "Buy",
+		Parent = f,
+		Text = if all then "Yours" elseif dearer then "See them" else Purchases.price(item),
+		Icon = if all then "@check" else nil,
+		Position = UDim2.fromOffset(HALF - 161, 267),
+		Size = UDim2.fromOffset(144, 52),
+		TextSize = 25,
+		ZIndex = 5,
+		BackgroundColor3 = if sells and item.id > 0 then C.accent else C.raised,
+	}, function()
+		if sells and item.id > 0 then
+			Purchases.buy(item)
+		elseif sells then
+			Toasts.notice("Not on sale yet", nil, "warn")
+		else
+			local Phone = require(script.Parent.Phone) :: any
+			Phone.close()
+			Garage.open("Effects")
+		end
+	end)
+end
+
 function Pages.Shop(container: Frame)
 	local list = Kit.scroller({ Parent = container, Size = UDim2.fromScale(1, 1) }, 9)
 	local function render()
@@ -782,38 +1072,86 @@ function Pages.Shop(container: Frame)
 		end
 		Kit.clear(list)
 		local count = 0
-		for g, group in { MonetizationConfig.Passes, MonetizationConfig.Products } do
+		local pass, season = MonetizationConfig.ByKey.SeasonPass, Store.get("Season")
+		if pass.id > 0 and season then
+			count = 1
+			header(list, "Optional extras. Never needed to progress", 0)
+			local f = Kit.block({ Parent = list, LayoutOrder = 1, Size = UDim2.fromOffset(WIDTH, 84), BackgroundColor3 = C.card }, { rim = C.amber })
+			tile(f, pass.icon, C.amber, 14, 14, 56)
+			text(f, `{pass.name}: {season.name}`, 86, 15, 440, 21)
+			text(f, pass.text, 86, 45, 440, 15, { TextColor3 = C.muted })
+			Kit.button({
+				Name = "SeePass",
+				Parent = f,
+				Text = if season.pass then "Yours" else "See prizes",
+				Position = UDim2.fromOffset(WIDTH - 178, 20),
+				Size = UDim2.fromOffset(162, 44),
+				TextSize = 18,
+				BackgroundColor3 = if season.pass then C.raised else C.accent,
+			}, function()
+				require(script.Parent.Phone).show("Goals")
+				if showGoals then
+					showGoals(2)
+				end
+			end)
+		end
+		local groups: { { any } } = { {}, {}, {}, {} } -- packs, passes, looks, cash and boosts
+		for i, group in { MonetizationConfig.Passes, MonetizationConfig.Products } do
+			for _, item in group do
+				if Purchases.shown(item) and item.key ~= "StreakSaver" and not item.season then
+					local at = if i == 2 then 4 elseif item.gives then 1 elseif StyleConfig.lookOf(item.key) then 3 else 2
+					table.insert(groups[at], item)
+				end
+			end
+		end
+		for g, group in groups do
+			if #group == 0 then
+				continue
+			elseif count == 0 then
+				header(list, "Optional extras. Never needed to progress", 0)
+			end
+			count += #group
+			if g == 1 then
+				local row = Kit.new("Frame", {
+					Name = "Packs",
+					Parent = list,
+					LayoutOrder = 2,
+					BackgroundTransparency = 1,
+					Size = UDim2.fromOffset(WIDTH, PACK_TALL),
+				})
+				for i, item in group do
+					packBlock(row, item, i - 1, p)
+				end
+				continue
+			end
+			header(list, ({ "", "For good", "Looks", "Cash and boosts" })[g], g * 20 - 1)
 			local cell = pairsOf(list, 92, g * 20)
 			for _, item in group do
-				if item.id > 0 and item.key ~= "StreakSaver" then
-					if count == 0 then
-						header(list, "Optional extras. Never needed to progress", 0)
+				local owned = p.passes[item.key] == true
+				local f = cell()
+				tile(f, item.icon, C.amber, 13, 19, 54)
+				text(f, item.name, 81, 9, 270, 18)
+				text(f, item.text, 81, 33, 110, 13, {
+					TextColor3 = C.muted,
+					TextWrapped = true,
+					TextTruncate = Enum.TextTruncate.None,
+					Size = UDim2.fromOffset(168, 54),
+					TextYAlignment = Enum.TextYAlignment.Top,
+				})
+				Kit.button({
+					Parent = f,
+					Text = if owned then "Owned" else Purchases.price(item),
+					Position = UDim2.fromOffset(HALF - 104, 40),
+					Size = UDim2.fromOffset(92, 40),
+					TextSize = 17,
+					BackgroundColor3 = if owned or item.id <= 0 then C.raised else C.accent,
+				}, function()
+					if item.id <= 0 then
+						Toasts.notice("Not on sale yet", nil, "warn")
+					elseif not owned then
+						Purchases.buy(item)
 					end
-					count += 1
-					local owned = p.passes[item.key] == true
-					local f = cell()
-					tile(f, item.icon, C.amber, 13, 19, 54)
-					text(f, item.name, 81, 9, 270, 18)
-					text(f, item.text, 81, 33, 110, 13, {
-						TextColor3 = C.muted,
-						TextWrapped = true,
-						TextTruncate = Enum.TextTruncate.None,
-						Size = UDim2.fromOffset(168, 54),
-						TextYAlignment = Enum.TextYAlignment.Top,
-					})
-					Kit.button({
-						Parent = f,
-						Text = if owned then "Owned" else Purchases.price(item),
-						Position = UDim2.fromOffset(HALF - 104, 40),
-						Size = UDim2.fromOffset(92, 40),
-						TextSize = 17,
-						BackgroundColor3 = if owned then C.raised else C.accent,
-					}, function()
-						if not owned then
-							Purchases.buy(item)
-						end
-					end)
-				end
+				end)
 			end
 		end
 		if count == 0 then
@@ -823,7 +1161,7 @@ function Pages.Shop(container: Frame)
 			text(f, "Nothing for sale yet. Go and earn it!", 0, 110, WIDTH, 16, { TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = C.muted })
 		end
 	end
-	live(container, { "Profile" }, render)
+	live(container, { "Profile", "Season" }, render)
 end
 
 return Pages

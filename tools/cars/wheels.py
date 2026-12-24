@@ -94,13 +94,49 @@ def rim(style):
             spoke(c, th, 0.08, R - 0.03, 0.1, 0.1, 0.24, 0.36)
             c.box("Rim", (0.45, (R - 0.012) * math.cos(th), (R - 0.012) * math.sin(th)), (0.04, 0.03, 0.03), 0.008)
         hub(0.11, 0.3, 0.06)
+    elif style == "Star":      # one bold five-pointed star
+        lip()
+        for i in range(5):
+            spoke(c, k * i / 5, 0.07, R - 0.02, 0.17, 0.035, 0.39, 0.4)
+            spoke(c, k * (i + 0.5) / 5, 0.05, 0.16, 0.13, 0.05, 0.35, 0.33)
+        hub(0.07, 0.4, 0.03)
+    elif style == "Blade":     # six thin curved blades with a cut edge
+        lip()
+        for i in range(6):
+            spoke(c, k * i / 6, 0.05, R - 0.02, 0.045, 0.13, 0.3, 0.41, twist=0.15)
+            spoke(c, k * i / 6 + 0.16, 0.05, R - 0.02, 0.02, 0.03, 0.34, 0.41, 0.05, twist=0.13)
+        hub(0.075, 0.33, 0.05)
+    elif style == "Mesh":      # crossed spokes, like an old touring car
+        lip(0.2)
+        for i in range(12):
+            for d in (-1, 1):
+                spoke(c, k * i / 12, 0.07, R - 0.03, 0.024, 0.024, 0.33 + d * 0.006, 0.36 + d * 0.006, 0.05, twist=d * 0.085)
+        hub(0.09, 0.34, 0.05)
+    elif style == "Snowflake":
+        lip()
+        for i in range(6):
+            th = k * i / 6
+            spoke(c, th, 0.04, R - 0.02, 0.045, 0.04, 0.38, 0.4)
+            for at, long in ((0.15, 0.085), (0.24, 0.075)):      # side branches at 60 degrees
+                for d in (-1, 1):
+                    rows, (ct, st) = [], (math.cos(th), math.sin(th))
+                    y0, z0, y1, z1 = at, 0.0, at + long * 0.5, d * long * 0.866
+                    c.tube("Rim", [(0.36, y * ct - z * st, y * st + z * ct) for y, z in ((y0, z0), ((y0 + y1) / 2, z1 / 2), (y1, z1))], 0.016, 6)
+        hub(0.06, 0.38, 0.03)
+    elif style == "Sawblade":
+        c.lathe("Rim", [(R - 0.02, 0.36), (R - 0.03, 0.4), (0.24, 0.41), (0.24, 0.33)][::-1], (0, 0, 0), "x", SEG)
+        for i in range(14):
+            spoke(c, k * i / 14, R - 0.07, R + 0.012, 0.1, 0.02, 0.41, 0.44, 0.1, twist=0.07)
+        for i in range(5):
+            spoke(c, k * i / 5, 0.05, 0.26, 0.09, 0.12, 0.38, 0.4, twist=0.05)
+        hub(0.08, 0.4, 0.04)
     elif style == "Disc":      # racing cover
         c.lathe("Rim", [(R + 0.005, 0.42), (R - 0.02, 0.45), (0.2, 0.42), (0.1, 0.44), (0.001, 0.45)][::-1], (0, 0, 0), "x", SEG)
         hub(0.05, 0.45, 0.05)
     return c
 
 
-STYLES = ["Steel", "Five", "Multi", "Twin", "Dish", "Turbine", "Wire", "Rugged", "Disc"]
+STYLES = ["Steel", "Five", "Multi", "Twin", "Dish", "Turbine", "Wire", "Rugged", "Disc", "Star", "Blade", "Mesh", "Snowflake", "Sawblade"]
 
 
 def build():

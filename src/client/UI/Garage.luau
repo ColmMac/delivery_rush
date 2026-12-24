@@ -2,7 +2,7 @@
 --[[
 	The garage: a full-screen menu over the 3D workshop (World/Workshop), with the car turning on its table.
 
-	Home > Change car, Performance, Looks, Body kit. A car is driven from the moment it is bought. Everything can be tried on the car first: picking a car, a part or
+	Home > Change car, Performance, Paint and wraps, Wheels and body, Effects. A car is driven from the moment it is bought. Everything can be tried on the car first: picking a car, a part or
 	a colour only changes what is on show, and the price is always on the button that buys it. The server checks
 	every purchase again (EconomyService).
 ]]
@@ -25,6 +25,7 @@ local VehicleStats = require(Shared.VehicleStats)
 local Audio = require(script.Parent.Parent.Audio)
 local Net = require(script.Parent.Parent.Net)
 local Purchases = require(script.Parent.Parent.Purchases)
+local Settings = require(script.Parent.Parent.Settings)
 local Store = require(script.Parent.Parent.Store)
 local Workshop = require(script.Parent.Parent.World.Workshop)
 local Kit = require(script.Parent.Kit)
@@ -34,7 +35,7 @@ local C = Kit.Color
 
 local Garage = {}
 
-type Page = "Home" | "Cars" | "Performance" | "Looks" | "Body"
+type Page = "Home" | "Cars" | "Performance" | "Looks" | "Body" | "Effects"
 type Card = { button: TextButton, ring: UIStroke, line: TextLabel, picture: Frame, draw: (() -> ())?, update: (Card) -> (), pick: () -> () }
 
 local GOLD = C.amber
@@ -49,11 +50,27 @@ local PAGES: { [string]: { title: string, slots: { string }? } } = {
 	Home = { title = "Garage" },
 	Cars = { title = "Change car" },
 	Performance = { title = "Performance" },
-	Looks = { title = "Looks", slots = { "paint", "finish", "accent", "wheels", "rim", "tint", "glow" } },
-	Body = { title = "Body kit", slots = { "spoiler", "bumper", "skirts", "topper" } },
+	Looks = { title = "Paint and wraps", slots = { "paint", "wrap", "wrapTone", "accent", "tint" } },
+	Body = { title = "Wheels and body", slots = { "wheels", "rim", "spoiler", "bumper", "skirts", "topper" } },
+	Effects = { title = "Effects", slots = { "glow", "glowStyle", "smoke", "flame", "marks" } },
 }
 -- which side of the car to show for each slot (radians, 0 is nose on), and whether to move in on the wheels
-local SIDE = { spoiler = 2.5, bumper = -0.45, skirts = 1.2, wheels = 1.25, rim = 1.25, tint = -0.8, topper = -0.6 }
+local SIDE = {
+	wrap = -0.85,
+	wrapTone = -0.85,
+	glow = -0.7,
+	glowStyle = -0.7,
+	smoke = 2.2,
+	flame = 2.5,
+	marks = 2.6,
+	spoiler = 2.5,
+	bumper = -0.45,
+	skirts = 1.2,
+	wheels = 1.25,
+	rim = 1.25,
+	tint = -0.8,
+	topper = -0.6,
+}
 local GLOW_NAMES = { "Ice", "Ocean", "Violet", "Hot pink", "Red alert", "Ember", "Sunbeam", "Slime", "Mint", "White out" }
 
 local gui: ScreenGui
@@ -67,6 +84,7 @@ local draft: StyleConfig.Style = {}
 local cards: { Card } = {}
 local chosen = 1 -- index of the highlighted card, for keys and controllers
 local restore: (() -> ())? = nil
+local leave: (() -> ())? = nil -- where Back goes when a look was opened from another screen
 local busy = false
 local slide: ((number) -> ())? = nil -- the colour slider or scroll bar being held
 
@@ -110,7 +128,7 @@ local function levels(): { [string]: number }
 end
 
 local function rarity(cost: number): number
-	return if cost <= 450 then 1 elseif cost <= 1000 then 2 elseif cost <= 2500 then 3 elseif cost <= 5000 then 4 else 5
+	return if cost <= 700 then 1 elseif cost <= 2000 then 2 elseif cost <= 6000 then 3 elseif cost <= 18000 then 4 else 5
 end
 
 local function panel(props: { [string]: any }, radius: number?): Frame
@@ -271,40 +289,7 @@ local function pageCards(by: number)
 end
 
 -- A model from the parts catalogue (or a wheel) as a still picture
-local function modelPicture(source: Instance?, frame: Frame, look: Vector3)
-	if not source then
-		return
-	end
-	local model = Instance.new("Model")
-	for _, piece in if source:IsA("BasePart") then { source } else source:GetChildren() do
-		if piece:IsA("BasePart") then
-			local copy = piece:Clone()
-			copy.Anchored = true
-			if piece.Name == "Paint" then
-				copy.Color = Color3.fromRGB(214, 66, 70)
-			end
-			copy.Parent = model
-		end
-	end
-	-- kits are kept a stud wide or long until they are fitted, so stretch them for the picture
-	local stretch = if source.Name:match("^Spoiler") or source.Name:match("^Bumper")
-		then Vector3.new(6, 1, 1)
-		elseif source.Name:match("^Skirts") then Vector3.new(1, 1, 5)
-		else Vector3.one
-	for _, piece in model:GetChildren() do
-		if piece:IsA("BasePart") then
-			piece.Size *= stretch
-			piece.CFrame = piece.CFrame.Rotation + piece.Position * stretch
-		end
-	end
-	local box, size = model:GetBoundingBox()
-	Preview.picture(frame, { Size = UDim2.fromScale(1, 1), ZIndex = 2 }, function(camera)
-		camera.FieldOfView = 24
-		camera.CFrame = CFrame.lookAt(box.Position + look.Unit * size.Magnitude * 2.25, box.Position)
-	end, function()
-		return model
-	end)
-end
+local modelPicture = Preview.part
 
 local function partSource(name: string): Instance?
 	local parts = ReplicatedStorage:WaitForChild("Assets"):FindFirstChild("Parts")
@@ -372,7 +357,7 @@ local function showStats(now: any, after: any)
 		Kit.tween(bar.now, 0.3, { Size = UDim2.fromScale(math.clamp(math.min(a, b), 0.03, 1), 1) })
 		Kit.tween(bar.more, 0.3, { Size = UDim2.fromScale(math.clamp(b, 0.03, 1), 1) })
 		bar.value.Text = if entry.key == "topSpeed"
-			then `{math.floor(after.topSpeed * GameConfig.SpeedDisplayFactor + 0.5)} mph`
+			then table.concat({ Settings.speed(after.topSpeed) } :: { any }, " "):lower()
 			else `{math.floor(b * 100 + 0.5)}`
 		bar.value.TextColor3 = if b > a + 0.002 then C.cash else C.text
 	end
@@ -537,9 +522,37 @@ local function partButtons()
 	end
 end
 
-local function lookButtons()
+-- Something tried on that cash can not buy: true, and the button that says how to get it
+local function lookLocked(key: string): (boolean, (() -> ())?)
 	local p = profile()
-	local cost, changed = StyleConfig.price(saved(), draft)
+	local needs = UnlockConfig.needed(key, draft[key])
+	if needs and not p.unlocks[needs.id] then -- free to try on, but it has to be won
+		return true, function()
+			action(if needs.pass then "In the Season Pass" else "Season reward", C.slate)
+		end
+	end
+	local pass = StyleConfig.passFor(key, draft[key])
+	if pass and not p.passes[pass] then
+		local item = MonetizationConfig.ByKey[pass]
+		return true,
+			function()
+				if item.id > 0 then
+					action(`Buy  {Purchases.price(item)}`, C.accent, function()
+						Purchases.buy(item)
+					end)
+				else
+					action(`Not on sale yet  {Purchases.price(item)}`, C.slate)
+				end
+			end
+	end
+	return false, nil
+end
+
+-- What is tried on in other tabs never stands in the way of the look in this one: anything that can not be bought is left out
+-- (it stays on the car to look at), and when the lot is too dear, the button is for this look alone.
+local function lookButtons()
+	local p, now = profile(), saved()
+	local _, changed = StyleConfig.price(now, draft, p.looks)
 	if not owned() then
 		action("Buy the car first", C.slate)
 		return
@@ -551,19 +564,50 @@ local function lookButtons()
 		draft = table.clone(saved())
 		render()
 	end)
+	local ready = {}
+	for _, key in changed do
+		local locked, show = lookLocked(key)
+		if locked and show and key == tab then
+			show()
+			return
+		elseif not locked then
+			table.insert(ready, key)
+		end
+	end
+	if #ready == 0 then -- only things from other tabs are left
+		action("Fitted", C.slate)
+		return
+	end
+	local function total(keys: { string }): number
+		local wanted = table.clone(now)
+		for _, key in keys do
+			wanted[key] = draft[key]
+		end
+		return (StyleConfig.price(now, wanted, p.looks))
+	end
+	local cost = total(ready)
+	if cost > p.cash and table.find(ready, tab) then
+		ready = { tab }
+		cost = total(ready)
+	end
 	if p.cash < cost then
 		action(`{Format.money(cost - p.cash)} to go`, C.slate)
 		return
 	end
-	action(if cost == 0 then "Take it off" else `Buy  {Format.money(cost)}`, C.amber, function()
+	local fitting, paid = false, 0
+	for _, key in ready do
+		fitting = fitting or draft[key] ~= nil
+		paid += if total({ key }) > 0 then 1 else 0
+	end
+	local text = if cost > 0 then `Buy {if paid > 1 then `all {paid}` else ""}  {Format.money(cost)}` elseif fitting then "Fit it" else "Take it off"
+	action(text, C.amber, function()
 		local changes = {}
-		for _, key in changed do
+		for _, key in ready do
 			changes[key] = draft[key] or ""
 		end
 		if call("Restyle", car, changes) then
-			draft = table.clone(saved())
 			celebrate()
-			render()
+			render() -- whatever was left out is still tried on
 		end
 	end)
 end
@@ -599,8 +643,9 @@ local function homeCards()
 	local entries = {
 		{ "Cars", "Change car", `{count} of {total} cars`, "@car" },
 		{ "Performance", "Performance", `{fitted} of {#VehicleStats.UpgradeOrder * VehicleStats.MaxUpgrade} stages`, "@wrench" },
-		{ "Looks", "Looks", "Paint, wheels, glow", "@spray" },
-		{ "Body", "Body kit", "Spoilers, skirts, hats", "@wing" },
+		{ "Looks", "Paint and wraps", "Colours, wraps, windows", "@spray" },
+		{ "Body", "Wheels and body", "Rims, spoilers, hats", "@wing" },
+		{ "Effects", "Effects", "Glow, smoke, flames", "@flame" },
 	}
 	for i, entry in entries do
 		local name, line = entry[1], entry[3]
@@ -699,6 +744,9 @@ local function lineFor(value: (string | number)?, cost: number): (string, Color3
 	if (saved()[tab] or "") == (value or "") then
 		return "Fitted", GOLD
 	end
+	if cost > 0 and StyleConfig.owns(profile().looks, tab, value) then
+		return "Owned", C.bright
+	end
 	return if cost == 0 then "Free" else Format.money(cost), if profile().cash >= cost then C.cash else C.text
 end
 
@@ -707,7 +755,13 @@ local function lookCards()
 	addCard({
 		name = "Factory",
 		width = 128,
-		title = if tab == "glow" or page == "Body" then "None" else "Factory",
+		title = if tab == "smoke"
+				or tab == "flame"
+				or tab == "marks"
+			then "Standard"
+			elseif tab == "wrapTone" then "Its own"
+			elseif tab == "wheels" or tab == "rim" or tab == "paint" or tab == "accent" or tab == "tint" then "Factory"
+			else "None",
 		color = RARITY[1].color,
 		draw = function(frame)
 			Kit.icon(
@@ -781,9 +835,25 @@ local function lookCards()
 		local cost = StyleConfig.cost(tab, i)
 		local look = RARITY[rarity(cost)]
 		local needs = UnlockConfig.needed(tab, i)
+		local pass = if option.pass then MonetizationConfig.ByKey[option.pass] else nil
+		if pass and not profile().passes[pass.key] and not Purchases.shown(pass) then
+			continue
+		end
+		if needs and needs.pass then
+			if not profile().unlocks[needs.id] and not Purchases.passShown() then
+				continue
+			end
+			look = { name = "Season Pass", color = C.amber }
+		elseif needs then
+			look = { name = "Season", color = C.bright }
+		elseif option.glow then
+			look = { name = "Animated", color = C.pink }
+		elseif option.pass then
+			look = { name = "Exclusive", color = C.pink }
+		end
 		addCard({
 			name = option.name,
-			width = 140,
+			width = if tab == "wrap" then 178 else 140,
 			title = option.name,
 			color = look.color,
 			tag = look.name,
@@ -791,6 +861,19 @@ local function lookCards()
 				if option.model then
 					local back = tab == "spoiler"
 					modelPicture(partSource(option.model), frame, Vector3.new(-0.7, 0.5, if back then 1 else -1))
+				elseif tab == "wrap" then
+					local style = table.clone(saved())
+					style.wrap, style.wrapTone = i, nil
+					Preview.create(frame, car, style, { Size = UDim2.fromScale(1, 1), ZIndex = 2 })
+				elseif option.colors or option.ramp then
+					Preview.effect(frame, tab, option)
+				elseif option.moves then
+					local tone = draft.glow
+					Preview.effect(
+						frame,
+						tab,
+						{ colors = { if type(tone) == "string" then Color3.fromHex(tone) else StyleConfig.GlowColors[1], Color3.fromRGB(24, 26, 34) } }
+					)
 				elseif tab == "wheels" then
 					local rims = ReplicatedStorage:WaitForChild("Assets"):FindFirstChild("Rims")
 					modelPicture(rims and rims:FindFirstChild(option.name), frame, Vector3.new(1, 0.25, -0.45))
@@ -800,16 +883,15 @@ local function lookCards()
 						AnchorPoint = Vector2.new(0.5, 0.5),
 						Position = UDim2.fromScale(0.5, 0.56),
 						Size = UDim2.fromOffset(84, 58),
-						BackgroundColor3 = option.color or Color3.fromRGB(196, 202, 214),
+						BackgroundColor3 = option.color,
 						ZIndex = 3,
 					}, { Kit.corner(14), Kit.stroke(C.night, 3) })
-					local shine = math.clamp((option.reflect or 0.1) * 2.2, 0.05, 0.9)
 					Kit.new("UIGradient", {
 						Parent = swatch,
 						Rotation = 35,
 						Color = ColorSequence.new({
 							ColorSequenceKeypoint.new(0, Color3.new(0.72, 0.72, 0.72)),
-							ColorSequenceKeypoint.new(0.5, Color3.new(1, 1, 1):Lerp(Color3.new(0.72, 0.72, 0.72), 1 - shine)),
+							ColorSequenceKeypoint.new(0.5, Color3.new(0.78, 0.78, 0.78)),
 							ColorSequenceKeypoint.new(1, Color3.new(0.6, 0.6, 0.6)),
 						}),
 					})
@@ -819,12 +901,18 @@ local function lookCards()
 			local locked = needs ~= nil and not profile().unlocks[needs.id]
 			lock(card, locked)
 			local text, tone = lineFor(i, cost)
-			mark(card, draft[tab] == i, look.color, if locked then "Season reward" else text, if locked then C.muted else tone)
-		end, function()
-			if needs and not profile().unlocks[needs.id] then
-				Toasts.notice(`{option.name} is earned, not bought`, "Win it on the season track in Progress", "warn")
-				return
+			if pass and saved()[tab] ~= i then
+				local mine = profile().passes[pass.key]
+				text, tone = if mine then "Owned" else Purchases.price(pass), if mine then C.bright else GOLD
 			end
+			mark(
+				card,
+				draft[tab] == i,
+				look.color,
+				if locked then (if needs.pass then "Season Pass" else "Season reward") else text,
+				if locked then C.muted else tone
+			)
+		end, function()
 			try(i)
 		end)
 	end
@@ -904,7 +992,7 @@ local function tabNames(): { { key: string, name: string } }
 		end
 	end
 	for _, key in PAGES[page].slots or {} do
-		if StyleConfig.has(car, key) then
+		if StyleConfig.has(car, key) and (key ~= "wrapTone" or draft.wrap) then
 			table.insert(out, { key = key, name = StyleConfig.ByKey[key].name })
 		end
 	end
@@ -927,7 +1015,7 @@ end
 local function drawTabs()
 	Kit.clear(tabs)
 	local list = tabNames()
-	local w = if #list > 5 then 98 else 112
+	local w = if #list > 5 then 104 else 112
 	tabs.Size = UDim2.fromOffset(#list * (w + 6), 44)
 	for i, entry in list do
 		Kit.button({
@@ -986,6 +1074,9 @@ render = function()
 	if not open or not p then
 		return
 	end
+	if tab == "wrapTone" and not draft.wrap then -- the wrap it was for has gone
+		tab = "wrap"
+	end
 	title.Text = PAGES[page].title
 	drawTabs()
 	drawRow()
@@ -1020,9 +1111,20 @@ render = function()
 			end
 		end
 		local new = (saved()[tab] or "") ~= (value or "")
+		local needs = UnlockConfig.needed(tab, value)
+		local won = needs ~= nil and p.unlocks[needs.id] == true
+		local pass = StyleConfig.passFor(tab, value)
+		local pack = if pass and not p.passes[pass] then MonetizationConfig.packWith(pass) else nil
+		local bought = value ~= nil and needs == nil and StyleConfig.owns(p.looks, tab, value) and (pass == nil or p.passes[pass] == true)
 		describe(
 			name,
-			if new then "Not yours yet. Look all you like, it is free to try." else `{slot.name}: this is what the car has now.`,
+			if new and won
+				then "You have won this one. It is free to fit."
+				elseif new and bought then "Yours already, for all your cars. It is free to fit."
+				elseif new and value == nil then "Taking it off is free."
+				elseif new and pack then `Not yours yet, but free to try. Also in the {pack.name}, in the shop.`
+				elseif new then "Not yours yet. Look all you like, it is free to try."
+				else `{slot.name}: this is what the car has now.`,
 			if new then GOLD else C.muted
 		)
 		lookButtons()
@@ -1040,10 +1142,15 @@ render = function()
 	end
 	Workshop.part(if page == "Performance" then VehicleStats.model(tab, stage) else nil)
 	Workshop.show(car, draft)
+	Workshop.effect(if tab == "smoke" or tab == "flame" or tab == "marks" then tab else nil)
 end
 
 local function back()
-	if page == "Home" then
+	local elsewhere = leave
+	if elsewhere then
+		Garage.close()
+		elsewhere()
+	elseif page == "Home" then
 		Garage.close()
 	else
 		car = profile().equipped
@@ -1061,16 +1168,21 @@ local function moveTab(by: number)
 	end
 end
 
-local function moveCard(by: number)
-	if #cards == 0 then
-		return
-	end
-	chosen = (chosen - 1 + by) % #cards + 1
+-- Scrolls the chosen card to the middle
+local function reveal()
 	local x = 0
 	for i = 1, chosen - 1 do
 		x += cards[i].button.Size.X.Offset + 10
 	end
 	row.CanvasPosition = Vector2.new(math.clamp(x - width / 2 + 90, 0, math.max(0, row.CanvasSize.X.Offset - row.Size.X.Offset)) * factor, 0)
+end
+
+local function moveCard(by: number)
+	if #cards == 0 then
+		return
+	end
+	chosen = (chosen - 1 + by) % #cards + 1
+	reveal()
 	if page == "Home" then
 		for i, card in cards do
 			card.ring.Thickness = if i == chosen then 4 else 2.5
@@ -1123,14 +1235,15 @@ function Garage.page(): string?
 	return if open then page else nil
 end
 
-function Garage.open(to: string?)
+-- Says whether it opened
+function Garage.open(to: string?): boolean
 	local p = profile()
 	local raid = Store.get("Raid")
 	if open or not p or Store.get("Cutscene") then
-		return
+		return false
 	elseif raid and not raid.over then
 		Toasts.notice("Shake off the raiders first", nil, "warn")
-		return
+		return false
 	end
 	open = true
 	Store.set("GarageOpen", true) -- the car brakes by itself, traffic hides, other keys go quiet
@@ -1152,13 +1265,61 @@ function Garage.open(to: string?)
 	go((to or "Home") :: Page)
 	Audio.play("Whoosh")
 	task.spawn(Net.call, "Milestone", "Garage")
+	return true
+end
+
+-- The car a look is shown on: the one being driven, or another of theirs if it does not fit that one (no roof for a hat)
+function Garage.carFor(looks: StyleConfig.Style): string
+	local p = profile()
+	local function fits(id: string): boolean
+		for slot in looks :: any do
+			if not StyleConfig.has(id, slot) then
+				return false
+			end
+		end
+		return true
+	end
+	if not fits(p.equipped) then
+		for _, entry in VehicleConfig.List do
+			if p.owned[entry.id] and fits(entry.id) then
+				return entry.id
+			end
+		end
+	end
+	return p.equipped
+end
+
+-- Opens the garage with these looks tried on, at the cards for `slot`. Back runs `done` instead of going to the menu.
+function Garage.tryOn(looks: StyleConfig.Style, slot: string, done: () -> ()): boolean
+	if not Garage.open() then
+		return false
+	end
+	leave = done
+	car = Garage.carFor(looks)
+	for _, name in { "Looks", "Body", "Effects" } do
+		if table.find(PAGES[name].slots :: { string }, slot) then
+			go(name :: Page)
+		end
+	end
+	for key, value in looks :: any do
+		draft[key] = value
+	end
+	pickTab(slot)
+	local option = (StyleConfig.ByKey[slot].choices :: { any })[(looks :: any)[slot]]
+	for i, card in cards do
+		if card.button.Name == option.name then
+			chosen = i
+			reveal()
+		end
+	end
+	return true
 end
 
 function Garage.close()
 	if not open then
 		return
 	end
-	open, slide = false, nil
+	open, slide, leave = false, nil, nil
 	gui.Enabled = false
 	Workshop.close()
 	Kit.clear(row)
@@ -1447,7 +1608,7 @@ end
 function Garage.start()
 	build()
 	Workshop.start()
-	hints.Text = "1-4 open     Q E tabs     Arrows choose     Drag or Z X turn the car     Enter buy     Backspace back"
+	hints.Text = "1-5 open     Q E tabs     Arrows choose     Drag or Z X turn the car     Enter buy     Backspace back"
 	Store.on("Profile", function(p)
 		wallet.Text = Format.money(p.cash)
 		if open and not slide then
@@ -1464,7 +1625,7 @@ function Garage.start()
 			return
 		end
 		local number = input.KeyCode.Value - K.One.Value + 1
-		if page == "Home" and number >= 1 and number <= 4 and cards[number] then
+		if page == "Home" and number >= 1 and cards[number] then
 			cards[number].pick()
 		elseif KEYS[input.KeyCode] then
 			KEYS[input.KeyCode]()

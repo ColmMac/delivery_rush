@@ -10,6 +10,7 @@ local DataService = require(script.Parent.DataService)
 local EconomyService = require(script.Parent.EconomyService)
 local Network = require(script.Parent.Network)
 local QuestService = require(script.Parent.QuestService)
+local SeasonService = require(script.Parent.SeasonService)
 
 local MonetizationService = {}
 local MAX_RECEIPTS = 60
@@ -34,7 +35,7 @@ function MonetizationService.addPlayer(player: Player)
 	end
 end
 
-local STREAK_FALLBACK = 2500
+local STREAK_FALLBACK = 8000
 
 local function apply(player: Player, item: Config.Item): boolean
 	local data = DataService.get(player)
@@ -43,6 +44,8 @@ local function apply(player: Player, item: Config.Item): boolean
 	end
 	if item.cash then
 		data.cash += item.cash
+	elseif item.season then
+		SeasonService.addPass(data)
 	elseif item.boostMinutes then
 		data.boostLeft += item.boostMinutes * 60
 	elseif item.key == "StreakSaver" then
@@ -77,6 +80,9 @@ function MonetizationService.processReceipt(info: { PlayerId: number, ProductId:
 		end
 		EconomyService.pushProfile(player)
 		QuestService.push(player)
+		if item.season then
+			SeasonService.settle(player)
+		end
 		Network.send(player, "Purchased", { name = item.name, text = item.text })
 	end
 	-- if this save fails Roblox calls again, and the receipt list stops a double grant

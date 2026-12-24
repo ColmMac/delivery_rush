@@ -38,7 +38,7 @@ MapConfig.List = {
 		about = "Big city, 2x cash",
 		pay = 2,
 		level = 20,
-		price = 60000,
+		price = 400000,
 		bounds = CityData.Metro.Bounds,
 		arrive = CityData.Points.metro,
 		crates = { x = 9000, z = 0, reach = 800 },

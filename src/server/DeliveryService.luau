@@ -255,9 +255,6 @@ local function complete(player: Player, session: Session, active: Active, vehicl
 	local job = active.job
 	local timeLeft = (active.deadline or 0) - now()
 	local multipliers = EventService.multipliers(RoadNetwork.LocationById[job.pickup].kind)
-	if job.mapPay > 1 then
-		table.insert(multipliers, 1, { label = `{MapConfig.at(RoadNetwork.LocationById[job.pickup].x).name} {job.mapPay}x`, factor = job.mapPay })
-	end
 	if EconomyService.hasPass(player, "CourierPlus") then
 		table.insert(multipliers, { label = "Courier+", factor = 1 + MonetizationConfig.CourierPlusBonus })
 	end
@@ -277,6 +274,8 @@ local function complete(player: Player, session: Session, active: Active, vehicl
 		timeLeft = timeLeft,
 		streak = data.streak,
 		raid = active.raid,
+		mapPay = job.mapPay,
+		mapName = MapConfig.at(RoadNetwork.LocationById[job.pickup].x).name,
 		multipliers = multipliers,
 		integrity = if fragile then active.integrity else nil,
 	})

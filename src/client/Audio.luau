@@ -1,7 +1,9 @@
 --!strict
--- Plays everything in SoundConfig through three groups, so each can be balanced or switched off on its own.
+-- Plays everything in SoundConfig through three groups, so each can be balanced on its own. The player sets how loud
+-- each one is, and all of them together, in the settings.
 local SoundService = game:GetService("SoundService")
 local SoundConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").SoundConfig)
+local Settings = require(script.Parent.Settings)
 
 local Audio = {}
 local VOLUME = { World = 0.8, Interface = 0.7, Music = 0.45 }
@@ -17,15 +19,15 @@ function Audio.group(name: string): SoundGroup
 	if not group then
 		group = Instance.new("SoundGroup")
 		group.Name = name
-		group.Volume = VOLUME[name]
 		group.Parent = SoundService
 		groups[name] = group
+		local function apply()
+			group.Volume = VOLUME[name] * Settings.get(name) / 100 * Settings.get("volume") / 100
+		end
+		Settings.on(name, apply)
+		Settings.on("volume", apply)
 	end
 	return group
-end
-
-function Audio.setEnabled(name: string, on: boolean)
-	Audio.group(name).Volume = if on then VOLUME[name] else 0
 end
 
 function Audio.create(name: string, parent: Instance): Sound

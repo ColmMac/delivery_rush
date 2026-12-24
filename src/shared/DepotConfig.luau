@@ -8,7 +8,7 @@ local Depot = {
 	CapMinutes = 60, -- the safe holds this many minutes of income
 	OfflineShare = 0.25,
 	OfflineHours = 4,
-	FirstCost = 5000,
+	FirstCost = 15000,
 	CostGrowth = 1.35,
 }
 

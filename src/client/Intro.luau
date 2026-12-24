@@ -205,11 +205,11 @@ local function play(isSkipped: () -> boolean)
 	local title = Kit.label({
 		Name = "Title",
 		Parent = gui,
-		Text = "Delivery Rush",
+		Text = "Deliver or Get Robbed!",
 		Outline = true,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.36),
-		Size = UDim2.fromOffset(900, 90),
+		Size = UDim2.fromOffset(1100, 90),
 		TextSize = 76,
 		Font = Kit.Black,
 		TextTransparency = 1,

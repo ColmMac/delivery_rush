@@ -21,7 +21,7 @@ The checks run the real scripts in a small imitation of Roblox. They find broken
 
 ## Shortcuts while testing in Studio
 
-In the command bar on the **Server** side while playing:
+In the command bar while playing, on either side (**Server** or **Client**). The output window says `[Dev] done` when it worked:
 
 ```lua
 workspace:SetAttribute("Dev", "cash 100000")

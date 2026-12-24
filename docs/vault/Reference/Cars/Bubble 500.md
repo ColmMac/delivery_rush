@@ -2,7 +2,7 @@
 tags: [car]
 id: Bean
 order: 2
-price: 1200
+price: 2000
 tier: 1
 top_speed_mph: 70
 tuned_mph: 80
@@ -15,12 +15,12 @@ robux_pass: false
 
 *Parks anywhere. Even the sofa*
 
-Bought in the [[Garage]] for £1,200.
+Bought in the [[Garage]] for £2,000.
 
 | Stage | Price for each part |
 |---|---|
-| 1 | £75 |
-| 2 | £200 |
-| 3 | £525 |
+| 1 | £100 |
+| 2 | £275 |
+| 3 | £700 |
 
 See [[Parts and stages]] and [[Car list]].

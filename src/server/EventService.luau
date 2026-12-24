@@ -303,10 +303,10 @@ function EventService.step()
 				local crate = crates[i]
 				if (Vector2.new(p.X, p.Z) - Vector2.new(crate.x, crate.z)).Magnitude < 16 then
 					table.remove(crates, i)
-					local cash = math.floor(crate.cash * (1 + 0.1 * (EconomyService.level(player) - 1)))
+					local cash = EconomyService.scale(player, crate.cash)
 					EconomyService.grant(player, cash, 15)
 					QuestService.progress(player, "crates", 1)
-					Network.send(player, "Notice", { title = "Crate collected!", body = `+£{cash}`, tone = "good", sound = "Pickup" })
+					Network.send(player, "Notice", { title = "Crate collected!", body = `+{Format.money(cash)}`, tone = "good", sound = "Pickup" })
 					broadcast()
 				end
 			end

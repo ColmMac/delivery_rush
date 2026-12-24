@@ -14,14 +14,16 @@ One full-screen menu for everything about cars. The car turns on a lit stand in 
 |---|---|
 | Change car | Every car, with price and stats. Pick one to see it on the stand. **A bought car is driven at once.** The My cars tab lists only yours, with a Switch to this car button. The bar under the cards scrolls: drag it, use its arrows or the mouse wheel |
 | Performance | Six parts, each stock plus three stages. The part itself is shown beside the car. [[Parts and stages]] |
-| Looks | Paint, finish, wheels, windows, underglow |
-| Body kit | Spoilers, bumpers, skirts and hats. [[Body kits and looks]] |
+| Paint and wraps | Paint, wraps, second colour, windows. [[Body kits and looks]] |
+| Wheels and body | Wheels, spoilers, bumpers, skirts and hats |
+| Effects | Underglow, tyre smoke, nitro flames, skid marks. They play on the stand while you look |
 
 ## Rules
 
 - **Try before you buy.** Tapping anything puts it on the car straight away, even if you cannot afford it.
 - The panel shows how each number changes before you pay. Green means better.
 - The price is on the button. If you are short, the button says how much is still to go.
+- A look is bought once. After that its card says Owned, and it is free to fit on any car.
 - Leaving without buying puts the car back as it was.
 
 The pictures on the cards are drawn to stay sharp. How: [[Car look]].

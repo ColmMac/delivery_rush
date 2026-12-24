@@ -8,10 +8,10 @@ export type Track = { id: string, name: string, icon: string, goals: { number } 
 local RankConfig = {}
 
 RankConfig.Names = { "Bronze", "Silver", "Gold", "Platinum", "Master" }
-RankConfig.Boost = { 0, 3, 5, 8, 10 } -- minutes of 2x delivery cash for reaching each rank
-RankConfig.Cash = { 250, 0, 0, 0, 0 }
+RankConfig.Boost = { 0, 2, 3, 5, 10 } -- minutes of 2x delivery cash for reaching each rank
+RankConfig.Cash = { 250, 400, 600, 900, 1500 }
 RankConfig.StarXP = 6000 -- a courier star for every this much XP beyond the top level, about one an hour
-RankConfig.StarBoost = 5
+RankConfig.StarBoost = 3
 
 local JOB_GOALS = { 10, 40, 100, 200, 400 }
 

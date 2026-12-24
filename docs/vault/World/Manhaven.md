@@ -11,7 +11,7 @@ The late-game map: a big New York style city in the same winter as [[Map|Pinebro
 
 ## Getting there
 
-- Reach **level 20**, then pay **£60,000** once. A notice says when it can be unlocked.
+- Reach **level 20**, then pay **£400,000** once. A notice says when it can be unlocked.
 - Open the map with **M**, choose the **Manhaven 2x** tab and press the green button. After that you can travel both ways for free.
 - You arrive on the bridge with the skyline ahead.
 - You cannot travel in the middle of a delivery or a [[Speedway]] run.
@@ -22,7 +22,7 @@ The late-game map: a big New York style city in the same winter as [[Map|Pinebro
 
 ## What pays double
 
-The delivery itself, with its tips and bonuses. It shows as its own line, **Manhaven 2x**, on the receipt, and job cards already show the doubled price. Supply crates pay double as well. Experience is not doubled. A 2x cash boost multiplies on top.
+The delivery itself, with its tips and bonuses. It shows as its own line, **Manhaven 2x**, on the receipt, and job cards already show the doubled price. Supply crates pay double as well. Experience is not doubled. It multiplies the total, after every other bonus has been added up.
 
 ![[city-receipt.jpg|700]]
 ![[city-jobs.jpg|700]]

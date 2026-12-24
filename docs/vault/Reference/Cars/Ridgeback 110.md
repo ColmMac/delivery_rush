@@ -2,7 +2,7 @@
 tags: [car]
 id: Ridgeback
 order: 15
-price: 22500
+price: 105000
 tier: 4
 top_speed_mph: 105
 tuned_mph: 121
@@ -15,13 +15,13 @@ robux_pass: false
 
 *Brought its own spare. Twice*
 
-Bought in the [[Garage]] for £22,500.
+Bought in the [[Garage]] for £105,000.
 Earns 20% more on Secure cargo jobs.
 
 | Stage | Price for each part |
 |---|---|
-| 1 | £1,125 |
-| 2 | £3,150 |
-| 3 | £7,875 |
+| 1 | £5,250 |
+| 2 | £14,700 |
+| 3 | £36,750 |
 
 See [[Parts and stages]] and [[Car list]].

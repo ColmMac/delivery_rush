@@ -26,5 +26,19 @@ tags: [project]
 | Medal times follow the car | A new player can win gold on the [[Speedway]] |
 | Crashes worked out on each player's device | Quick to react. The cost is that friends may see traffic differently |
 | The city is a second map, not a bigger Pinebrook | Asked for, as a late-game goal. See [[Manhaven]] |
-| Manhaven opens at level 20 for £60,000, paid once | Late enough to look forward to, and free to visit after that |
+| Manhaven opens at level 20 for £400,000, paid once | Late enough to look forward to, and free to visit after that |
 | Both maps are in one game file | Friends stay on the same server, and there is only one place to publish. The cost is a bigger file |
+| Fast first hour, then much slower | Asked for. With the events, every car took only ten hours. See [[Economy]] |
+| Bonuses add up instead of multiplying | Several at once paid far too much |
+| The season has a paid track beside the free one | Asked for. It sells looks and a little cash, never points or speed. See [[Shop and fairness]] |
+| Wraps and moving effects lead the looks | What players collect in the big Roblox car games. See `docs/RESEARCH.md` |
+| There are no paint finishes | Asked for. Nobody could tell them apart. Wraps replace them |
+| A look is paid for once and fits every car | Asked for. Paying again to switch back felt like losing something you had bought |
+| Animated wraps cost more than any other wrap | Asked for. They give rich players something to save for |
+| Season pictures always show the whole car | Close-ups were too zoomed in to tell what you get |
+| Wraps are put together on the player's device | One small file serves every set of colours. The cost: a published game needs the image setting in [[Publishing]] |
+| Hex pulse and Nebula are sold for Robux, 199 each | Asked for. The other four animated wraps stay earnable by playing |
+| The four Rainbow effects are sold for Robux, 99 each | Asked for |
+| A look being tried on never blocks buying one in another tab | A season prize tried on in one tab stopped every other purchase |
+| Thunder effects 99 Robux each; Rainbow and Thunder packs 299 | Asked for. The packs are two cartoon blocks in the shop that show every effect |
+| Molten and Starlight effects cost cash, £25,000 to £30,000 | Asked for: something just as special as Rainbow to earn by playing |

@@ -2,7 +2,7 @@
 tags: [car]
 id: Fielder
 order: 5
-price: 5200
+price: 10000
 tier: 2
 top_speed_mph: 85
 tuned_mph: 98
@@ -15,13 +15,13 @@ robux_pass: false
 
 *Room for parcels and the dog*
 
-Bought in the [[Garage]] for £5,200.
+Bought in the [[Garage]] for £10,000.
 Earns 15% more on Long haul jobs.
 
 | Stage | Price for each part |
 |---|---|
-| 1 | £250 |
-| 2 | £725 |
-| 3 | £1,825 |
+| 1 | £500 |
+| 2 | £1,400 |
+| 3 | £3,500 |
 
 See [[Parts and stages]] and [[Car list]].

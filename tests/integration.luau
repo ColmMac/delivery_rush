@@ -856,7 +856,7 @@ local function says()
 	local button = garageGui:FindFirstChild("Main", true)
 	return button and button.Label.Text or ""
 end
-data.cash = 2499
+data.cash = 3999
 Economy.pushProfile(player)
 keys.W = true
 Engine.run(2)
@@ -876,10 +876,10 @@ press("DeliveryVan")
 check("a car can be looked at before buying", Workshop.showing() == "DeliveryVan" and not data.owned.DeliveryVan)
 check("£1 short: the button says so", says():find("£1 to go") ~= nil, says())
 check("cannot buy when £1 short", not remote("BuyVehicle", "DeliveryVan"))
-data.cash = 2600
+data.cash = 4100
 Economy.pushProfile(player)
 Engine.run(1)
-check("the price is on the button", says():find("£2,500") ~= nil, says())
+check("the price is on the button", says():find("£4,000") ~= nil, says())
 press("Main")
 check("bought from the menu, charged exactly once", data.cash == 100 and data.owned.DeliveryVan)
 Engine.run(1.5)
@@ -972,7 +972,7 @@ Engine.run(0.5)
 check("bad upgrade refused", not remote("BuyUpgrade", "DeliveryVan", "Wings"))
 local before = data.cash
 check("restyle", remote("Restyle", "DeliveryVan", { paint = "D63430", wheels = 7, glow = "3ce1ff" }) and data.styles.DeliveryVan.paint == "d63430")
-check("restyle charged once for the lot", before - data.cash == 250 + 600 + 1500, before - data.cash)
+check("restyle charged once for the lot", before - data.cash == 250 + serverEnv.require(Shared.StyleConfig).cost("wheels", 7) + 1500, before - data.cash)
 local painted = vehicle.model.Body.Paint
 Engine.run(0.5)
 data.cash = 9000
@@ -993,6 +993,22 @@ check("someone else's car refused", not remote("Restyle", "Supercar", { paint = 
 Engine.run(0.5)
 before = data.cash
 check("back to factory is free", remote("Restyle", "DeliveryVan", { paint = "", glow = "" }) and data.cash == before and data.styles.DeliveryVan.paint == nil)
+check("a bought look is kept", data.looks["paint:d63430"] and data.looks["wheels:7"] and data.looks["glow:3ce1ff"])
+Engine.run(0.5)
+check("and costs nothing the second time", remote("Restyle", "DeliveryVan", { paint = "d63430", glow = "3ce1ff" }) and data.cash == before)
+Engine.run(0.5)
+check(
+	"on any of the player's cars",
+	remote("Restyle", "Hatchback", { wheels = 7, paint = "d63430" }) and data.cash == before and data.styles.Hatchback.wheels == 7
+)
+do
+	local again = Data.reconcile({ looks = { ["wheels:7"] = true, ["wheels:99"] = true, ["cash:5"] = true }, styles = { Hatchback = { wrap = 3 } } })
+	check("bought looks are saved, made-up ones are not", again.looks["wheels:7"] and not again.looks["wheels:99"] and not again.looks["cash:5"])
+	check("a look already on a car counts as bought", again.looks["wrap:3"])
+end
+Engine.run(0.5)
+remote("Restyle", "DeliveryVan", { paint = "", glow = "" })
+data.styles.Hatchback = nil
 check("underglow comes off", vehicle.model:FindFirstChild("Underglow") == nil and vehicle.model.Body.Paint.Color:ToHex() ~= "d63430")
 data.styles.DeliveryVan.paint = "22aa55"
 Engine.run(0.5)
@@ -1416,17 +1432,19 @@ service("Workspace"):SetAttribute("Dev", "event RushHour")
 Engine.run(0.2)
 check("event command", Store.get("TownEvent") and Store.get("TownEvent").kind == "RushHour")
 Events.finish()
+local devRemote = service("ReplicatedStorage").Remotes:FindFirstChild("DevCommand")
+check("a command typed on the client side is passed on", devRemote ~= nil)
 Engine.studio = false
 
 print("depot")
-data.cash, data.xp = 12000, 0
+data.cash, data.xp = 37000, 0
 Economy.pushProfile(player)
 check("depot locked at level 1", not remote("HireCourier"))
 data.xp = 5000
 Engine.run(0.5)
-check("hire charges the listed price", remote("HireCourier") and data.cash == 7000 and data.depot.couriers == 1, data.cash)
+check("hire charges the listed price", remote("HireCourier") and data.cash == 22000 and data.depot.couriers == 1, data.cash)
 Engine.run(0.5)
-check("second courier costs more", remote("HireCourier") and data.cash == 250, data.cash)
+check("second courier costs more", remote("HireCourier") and data.cash == 1750, data.cash)
 Engine.run(0.5)
 check("cannot hire without cash", not remote("HireCourier"))
 Engine.skip(120)
@@ -1486,6 +1504,8 @@ do
 						d_raid = "raidsEscaped",
 						d_frag = "perfectFragile",
 						d_crate = "crates",
+						d_multi = "MultiDrop",
+						d_vip = "VIP",
 					})[q.id],
 					1e6
 				)
@@ -1496,7 +1516,11 @@ do
 	Quests.push(player)
 	local boost, points = data.boostLeft, data.season.points
 	finishDailies()
-	check("three finished quests stamp the shift card", data.shift.stamps == 1 and data.boostLeft >= boost + 5 * 60, data.shift.stamps)
+	check(
+		"three finished quests stamp the shift card",
+		data.shift.stamps == 1 and data.boostLeft >= boost + serverEnv.require(Shared.RewardConfig).Shift[1].boost * 60,
+		data.shift.stamps
+	)
 	check("quests and shifts earn season points", data.season.points > points)
 	finishDailies()
 	check("one stamp a day", data.shift.stamps == 1)
@@ -1543,7 +1567,7 @@ do
 		end)()
 	)
 	local theme = SeasonDates.theme(data.season.id)
-	check("season prizes unlocked", data.unlocks[theme.title] and data.unlocks[theme.finish] and data.unlocks[theme.tint])
+	check("season prizes unlocked", data.unlocks[theme.title] and data.unlocks[theme.wrap] and data.unlocks[theme.tint])
 	if not player.Character:FindFirstChild("Head") then
 		local head = Engine.raw and serverEnv.Instance.new("Part")
 		head.Name = "Head"
@@ -1554,14 +1578,14 @@ do
 	check("unearned and junk titles refused", not remote("SetTitle", "t_town") and (Engine.run(0.6) or true) and not remote("SetTitle", { 1 }))
 	local other = nil
 	for _, unlock in U.List do
-		if unlock.slot == "finish" and not data.unlocks[unlock.id] then
+		if unlock.slot == "wrap" and not data.unlocks[unlock.id] then
 			other = unlock
 		end
 	end
 	data.cash += 5000
 	check(
-		"an unearned finish cannot be fitted",
-		not Economy.restyle(player, "Hatchback", { finish = other.choice }) and Economy.restyle(player, "Hatchback", { finish = U.ById[theme.finish].choice })
+		"an unearned wrap cannot be fitted",
+		not Economy.restyle(player, "Hatchback", { wrap = other.choice }) and Economy.restyle(player, "Hatchback", { wrap = U.ById[theme.wrap].choice })
 	)
 	local id = data.season.id
 	Engine.dayOffset += 28
@@ -1671,11 +1695,247 @@ local function receipt(id, purchase)
 end
 c0 = data.cash
 local small = MC.ByKey.CashSmall
-check("cash pack granted", receipt(small.id, "p1"):find("PurchaseGranted") and data.cash == c0 + 2500)
-check("same receipt never grants twice", receipt(small.id, "p1"):find("PurchaseGranted") and data.cash == c0 + 2500)
+do
+	local Style = serverEnv.require(Shared.StyleConfig)
+	local sold = 0
+	for _, slot in Style.Slots do
+		for i, option in slot.choices or {} do
+			if option.pass then
+				sold += 1
+				local item, cash = MC.ByKey[option.pass], data.cash
+				local price = if slot.key == "wrap" then 199 else 99
+				check(`{option.name} {slot.key} is sold for {price} Robux`, item and item.robux == price and MC.PassById[item.id] == item)
+				check(`{option.name} {slot.key} can not be had without buying it`, not Economy.restyle(player, "Hatchback", { [slot.key] = i }))
+				Economy.setPass(player, item.key)
+				check(`{option.name} {slot.key} is free to fit once bought`, Economy.restyle(player, "Hatchback", { [slot.key] = i }) and data.cash == cash)
+				Economy.restyle(player, "Hatchback", { [slot.key] = "" })
+			end
+		end
+	end
+	check("two wraps and two sets of four effects are sold for Robux", sold == 10)
+	for _, key in { "RainbowPack", "ThunderPack" } do
+		local pack, buyer = MC.ByKey[key], {} :: any -- anyone without a pass yet
+		local other = MC.ByKey[if key == "RainbowPack" then "ThunderPack" else "RainbowPack"]
+		Economy.setPass(buyer, key)
+		local whole, apart, slots = Economy.hasPass(buyer, key), 0, {}
+		for _, inside in pack.gives do
+			local slot, choice = Style.lookOf(inside)
+			whole = whole and Economy.hasPass(buyer, inside) and choice ~= nil and MC.packWith(inside) == pack
+			slots[slot or ""] = true
+			apart += MC.ByKey[inside].robux
+		end
+		check(`the {key} is 299 Robux and brings all four effects`, pack.robux == 299 and whole and slots.glowStyle and slots.smoke and slots.flame and slots.marks)
+		check(`the {key} really is cheaper than one by one`, apart > pack.robux)
+		check(`the {key} brings nothing of the other`, not Economy.hasPass(buyer, other.gives[1]))
+		Economy.removePlayer(buyer)
+	end
+	for _, name in { "Molten", "Starlight" } do
+		local prices = {}
+		for _, slot in { "glowStyle", "smoke", "flame", "marks" } do
+			for _, option in Style.ByKey[slot].choices do
+				if option.name == name and not option.pass then
+					table.insert(prices, option.cost)
+				end
+			end
+		end
+		check(`{name} is earned by playing, at the old rainbow prices`, table.concat(prices, " ") == "25000 30000 28000 25000", table.concat(prices, " "))
+	end
+end
+check("cash pack granted", receipt(small.id, "p1"):find("PurchaseGranted") and data.cash == c0 + small.cash)
+check("same receipt never grants twice", receipt(small.id, "p1"):find("PurchaseGranted") and data.cash == c0 + small.cash)
 Engine.storeFailures = 3
-check("not confirmed while saving fails", receipt(small.id, "p2"):find("NotProcessedYet") and data.cash == c0 + 5000)
-check("retry confirms without a second grant", receipt(small.id, "p2"):find("PurchaseGranted") and data.cash == c0 + 5000)
+check("not confirmed while saving fails", receipt(small.id, "p2"):find("NotProcessedYet") and data.cash == c0 + small.cash * 2)
+check("retry confirms without a second grant", receipt(small.id, "p2"):find("PurchaseGranted") and data.cash == c0 + small.cash * 2)
+do -- the paid season track
+	local Season, Dates = S("SeasonService"), serverEnv.require(Shared.SeasonConfig)
+	local pass = MC.ByKey.SeasonPass
+	Season.push(player)
+	local id = data.season.id
+	local paid, prizes = Dates.paid(id), Dates.theme(id).pass
+	data.season.points, data.season.tier, data.season.pass, data.season.passTier, data.season.spare = 0, 0, false, 0, 0
+	for _, unlock in prizes :: any do
+		data.unlocks[unlock] = nil
+	end
+	Season.add(player, Dates.tiers(id)[4].points)
+	check("without the pass only the free track pays", data.season.tier >= 4 and data.season.passTier == 0 and not data.unlocks[prizes.title])
+	local reached = data.season.tier
+	local cash, owed = data.cash, 0
+	for i = 1, reached do
+		owed += Economy.scale(player, paid[i].cash)
+	end
+	check(
+		"a pass bought late pays every step already reached",
+		receipt(pass.id, "s1"):find("PurchaseGranted")
+			and data.season.pass
+			and data.season.passTier == reached
+			and data.unlocks[prizes.title]
+			and data.unlocks[prizes.tint]
+			and data.cash == cash + owed,
+		`{data.cash - cash} of {owed}`
+	)
+	check("the same receipt pays nothing more", receipt(pass.id, "s1"):find("PurchaseGranted") and data.cash == cash + owed and data.season.spare == 0)
+	check("a second pass is kept for later", receipt(pass.id, "s2"):find("PurchaseGranted") and data.season.spare == 1 and data.cash == cash + owed)
+	Season.add(player, 5000)
+	check("then both tracks pay together", data.season.tier == 10 and data.season.passTier == 10 and data.unlocks[prizes.topper] and data.unlocks[prizes.wrap])
+	Engine.run(0.6)
+	local shown = Store.get("Season")
+	check("the client sees both tracks", shown.pass and #shown.paid == 10 and shown.passTier == 10)
+	do -- a look on the pass opens in the garage, on their own car
+		local Phone, Garage, Workshop, Config = CL("UI", "Phone"), CL("UI", "Garage"), CL("World", "Workshop"), serverEnv.require(Shared.UnlockConfig)
+		local screens = player.PlayerGui
+		local function press(root, name)
+			local button = root:FindFirstChild(name, true)
+			check(`there is a {name} to press`, button ~= nil)
+			if button then
+				Engine.fire(button, "Activated")
+				Engine.run(0.8)
+			end
+		end
+		for _, key in { "wrap", "tint", "topper", "smoke", "flame", "glow" } do
+			local where = if key == "topper" then "Body" elseif key == "wrap" or key == "tint" then "Looks" else "Effects"
+			local unlock = Config.ById[prizes[key]]
+			data.unlocks[prizes[key]] = nil
+			Economy.pushProfile(player)
+			Phone.open("Goals")
+			Engine.run(0.5)
+			press(screens.Phone, "SeasonTab")
+			press(screens.Phone, unlock.id)
+			local on = Workshop.model()
+			check(`{key}: tried on in the garage`, Garage.page() == where and not Phone.isOpen() and on ~= nil)
+			local label = screens.Garage:FindFirstChild("Main", true)
+			check(`{key}: seen but not given away`, label and label.Label.Text:find("Season Pass") ~= nil, label and label.Label.Text)
+			data.unlocks[prizes[key]] = true
+			Economy.pushProfile(player)
+			Engine.run(0.5)
+			label = screens.Garage:FindFirstChild("Main", true)
+			check(`{key}: free to fit once won`, label and label.Label.Text == "Fit it", label and label.Label.Text)
+			press(screens.Garage, "Back")
+			check(`{key}: back to the season`, not Garage.page() and Phone.isOpen() and Phone.page() == "Goals")
+		end
+		press(screens.Phone, "TryPass")
+		check("the whole set can be tried on at once", Garage.page() == "Looks")
+		local set = Workshop.model()
+		check(
+			"with its wrap, hat and moving glow on the car",
+			set:GetAttribute("glowStyle") and set.Body.Paint:GetAttribute("Wrap") and set:FindFirstChild("Kit_topper") ~= nil
+		)
+		for _, option in serverEnv.require(Shared.StyleConfig).ByKey.wrap.choices do
+			check(`the {option.name} wrap has its picture`, service("ReplicatedStorage").Assets.Wraps:FindFirstChild(option.art) ~= nil)
+			if option.glow then
+				check(`and the {option.name} wrap its lights`, service("ReplicatedStorage").Assets.Wraps:FindFirstChild(`{option.art}Glow`) ~= nil)
+			end
+		end
+		check("but not on the real one", Vehicles.get(player).model.Body.Paint:GetAttribute("Wrap") ~= set.Body.Paint:GetAttribute("Wrap"))
+		Garage.close()
+		Garage.open()
+		Engine.run(0.5)
+		press(screens.Garage, "HomeBody")
+		press(screens.Garage, "Back")
+		check("opened by itself, the garage goes back to its own menu", Garage.page() == "Home" and not Phone.isOpen())
+		do -- the packs in the shop
+			Garage.close()
+			Phone.open("Shop")
+			Engine.run(1)
+			local packs = screens.Phone:FindFirstChild("Packs", true)
+			check("two packs stand side by side in the shop", packs and packs:FindFirstChild("RainbowPack") and packs:FindFirstChild("ThunderPack"))
+			local count = 0
+			for _, key in { "RainbowPack", "ThunderPack" } do
+				for _, slot in { "glowStyle", "smoke", "flame", "marks" } do
+					local plate = packs[key]:FindFirstChild(slot)
+					count += if plate and #plate.Look:GetChildren() > 1 then 1 else 0
+				end
+			end
+			check("with a picture of all eight effects", count == 8, count)
+			press(screens.Phone, "TryThunderSmoke")
+			check("an effect can be tried on from the shop", Garage.page() == "Effects" and Workshop.model():GetAttribute("smoke") ~= nil, `{Garage.page()} {Workshop.model() and Workshop.model():GetAttribute("smoke")}`)
+			press(screens.Garage, "Back")
+			check("and Back leads to the shop again", Phone.isOpen() and Phone.page() == "Shop")
+			Phone.close()
+			Garage.open()
+			Engine.run(0.5)
+		end
+		do -- a season prize tried on in one tab, and something else bought in another
+			local Style, prize = serverEnv.require(Shared.StyleConfig), Config.ById[prizes.wrap]
+			local id = data.equipped
+			local worn, before = data.styles[id], data.cash
+			data.styles[id], data.unlocks[prize.id], data.cash = {}, nil, 1000
+			Economy.pushProfile(player)
+			Engine.run(0.5)
+			local function main()
+				return screens.Garage:FindFirstChild("Main", true).Label.Text
+			end
+			press(screens.Garage, "HomeLooks")
+			press(screens.Garage, "wrap")
+			press(screens.Garage, Style.choice("wrap", prize.choice).name)
+			check("a locked wrap says where it comes from", main():find("Season Pass") ~= nil, main())
+			press(screens.Garage, "tint")
+			press(screens.Garage, "Limo")
+			check("and does not block buying in another tab", main():find("£300") ~= nil, main())
+			press(screens.Garage, "Main")
+			check("only the look that is for sale is bought", data.styles[id].tint == 2 and data.styles[id].wrap == nil and data.cash == 700)
+			check("which then says it is fitted", main() == "Fitted", main())
+			press(screens.Garage, "wrap")
+			press(screens.Garage, "Galaxy")
+			check("too dear says how much is missing", main():find("to go") ~= nil, main())
+			press(screens.Garage, "tint")
+			press(screens.Garage, "Ice")
+			check("and does not block a cheaper look either", main():find("£500") ~= nil, main())
+			press(screens.Garage, "Back")
+			data.styles[id], data.unlocks[prize.id], data.cash = worn, true, before
+			Economy.pushProfile(player)
+			Engine.run(0.5)
+		end
+		Garage.close()
+		Engine.run(0.5)
+	end
+	data.cash = 0
+	local topper = serverEnv.require(Shared.UnlockConfig).ById[prizes.topper].choice
+	check("pass looks cost no cash to fit", Economy.restyle(player, "Hatchback", { topper = topper }) and data.cash == 0)
+	data.cash = cash
+	local again = Data.reconcile({ version = 2, season = data.season, unlocks = data.unlocks })
+	check("the pass is saved", again.season.pass and again.season.passTier == 10 and again.season.spare == 1 and again.unlocks[prizes.topper])
+	Engine.dayOffset += 28 -- the clock of the test may never go back
+	Season.push(player)
+	check("the spare pass opens the next season", data.season.id == id + 1 and data.season.pass and data.season.spare == 0 and data.season.passTier == 0)
+	Engine.dayOffset += 28
+	Season.push(player)
+	check("and the one after is free again", not data.season.pass)
+	Engine.dayOffset += 28 -- the first theme again
+	Season.push(player)
+	Engine.run(0.6)
+	check("prizes already owned are shown as 2x cash", Store.get("Season").paid[10].unlock == nil and Store.get("Season").paid[10].boost > 0)
+	check(
+		"free prizes are never on the paid track",
+		(function()
+			for theme = 1, #Dates.Themes do
+				local free = {}
+				for _, tier in Dates.tiers(theme) do
+					free[tier.unlock or ""] = true
+				end
+				for _, tier in Dates.paid(theme) do
+					local unlock = serverEnv.require(Shared.UnlockConfig).ById[tier.unlock or ""]
+					if tier.unlock and (free[tier.unlock] or not unlock or not unlock.pass) then
+						return false
+					end
+				end
+			end
+			return true
+		end)()
+	)
+	c0 = data.cash
+end
+do -- bonuses
+	local G, V = S("JobGenerator"), serverEnv.require(Shared.VehicleConfig)
+	local job = { type = "Standard", payment = 1000, timeLimit = 100, xp = 1 }
+	local function pay(mapPay, ...)
+		local list = {}
+		for _, factor in { ... } do
+			table.insert(list, { label = "", factor = factor })
+		end
+		return G.payout(job, { vehicle = V.ById.Hatchback, timeLeft = 0, streak = 0, mapPay = mapPay, multipliers = list }).total
+	end
+	check("bonuses add up, the city multiplies", pay(1, 2) == 2000 and pay(1, 2, 1.5) == 2500 and pay(2, 2, 1.5) == 5000, pay(2, 2, 1.5))
+end
 check("unknown product refused", receipt(5, "p3"):find("NotProcessedYet"))
 Engine.fire(service("MarketplaceService"), "PromptGamePassPurchaseFinished", player, MC.ByKey.VoltEV.id, true)
 check("gamepass car owned immediately", Economy.owns(player, "VoltEV"))

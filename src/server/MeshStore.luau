@@ -14,6 +14,7 @@ local AssetService = game:GetService("AssetService")
 local EncodingService = game:GetService("EncodingService")
 local ServerStorage = game:GetService("ServerStorage")
 
+local CarSkin = require(script.Parent.CarSkin)
 local MeshIds = require(script.Parent.MeshIds) :: { [string]: number }
 
 local MeshStore = {}
@@ -60,7 +61,8 @@ end
 
 -- One mesh: vertex and triangle counts, centre, size, then positions (u16), normals (i8), corners (u16) and, if there
 -- is anything left, colours. Meshes are built in unit space around the origin; the part's Size does the scaling.
-local function build(data: buffer, at: number, length: number): Content
+-- `skin` lays it out for car wraps as well.
+local function build(data: buffer, at: number, length: number, skin: boolean): Content
 	local vertices, triangles = buffer.readu32(data, at), buffer.readu32(data, at + 4)
 	local size = Vector3.new(buffer.readf32(data, at + 20), buffer.readf32(data, at + 24), buffer.readf32(data, at + 28))
 	local p, n = at + 32, at + 32 + vertices * 6
@@ -75,17 +77,31 @@ local function build(data: buffer, at: number, length: number): Content
 		n += 3
 	end
 	local mesh = AssetService:CreateEditableMesh()
+	local triangle: { { number } }, uvs, uvCorners = table.create(triangles), nil :: { Vector2 }?, nil :: { { number } }?
+	for i = 1, triangles do
+		triangle[i] = { buffer.readu16(data, f) + 1, buffer.readu16(data, f + 2) + 1, buffer.readu16(data, f + 4) + 1 }
+		f += 6
+	end
+	if skin then
+		triangle, uvs, uvCorners = CarSkin.lay(positions, normals, triangle, size)
+	end
 	local vertexIds = mesh:BatchAdd(Enum.MeshAttribute.Vertex, positions)
 	local normalIds = mesh:BatchAdd(Enum.MeshAttribute.Normal, normals)
 	local corners = table.create(triangles)
-	for i = 1, triangles do
-		local a, b, c = buffer.readu16(data, f) + 1, buffer.readu16(data, f + 2) + 1, buffer.readu16(data, f + 4) + 1
-		faces[i] = { vertexIds[a], vertexIds[b], vertexIds[c] }
-		corners[i] = { normalIds[a], normalIds[b], normalIds[c] }
-		f += 6
+	for i, t in triangle do
+		faces[i] = { vertexIds[t[1]], vertexIds[t[2]], vertexIds[t[3]] }
+		corners[i] = { normalIds[t[1]], normalIds[t[2]], normalIds[t[3]] }
 	end
 	local faceIds = mesh:BatchAdd(Enum.MeshAttribute.Face, faces)
 	mesh:BatchSetFaceAttributes(faceIds, corners)
+	if uvs and uvCorners then
+		local uvIds = mesh:BatchAdd(Enum.MeshAttribute.UV, uvs)
+		local places = table.create(#uvCorners)
+		for i, t in uvCorners do
+			places[i] = { uvIds[t[1]], uvIds[t[2]], uvIds[t[3]] }
+		end
+		mesh:BatchSetFaceAttributes(faceIds, places)
+	end
 	if colours < at + length then
 		local ok, message = pcall(paint, mesh, data, colours, vertices, faceIds, firstFace)
 		if not ok then -- the shape is still good without its shading
@@ -112,10 +128,11 @@ local function unpack(folder: string, name: string): { [string]: Content }
 			local key = buffer.readstring(data, at + 1, length)
 			at += 1 + length
 			local bytes = buffer.readu32(data, at)
-			local ok, content = pcall(build, data, at + 4, bytes)
+			local skin = folder == "CarMeshes" and key == "Paint"
+			local ok, content = pcall(build, data, at + 4, bytes, skin)
 			if not ok then -- one bad moment should not cost the whole group its shapes
 				task.wait(0.5)
-				ok, content = pcall(build, data, at + 4, bytes)
+				ok, content = pcall(build, data, at + 4, bytes, skin)
 			end
 			if ok then
 				out[`{name}/{key}`] = content

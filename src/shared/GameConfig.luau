@@ -11,9 +11,10 @@ return {
 	SpeedDisplayFactor = 0.85,
 
 	Progression = {
-		-- XP needed to go from level n to n + 1 = Base + Step * (n - 1)
+		-- XP needed to go from level n to n + 1 = Base + Step * (n - 1) + Curve * (n - 1)^2: the first levels fly by
 		BaseXP = 100,
 		StepXP = 60,
+		CurveXP = 8,
 		MaxLevel = 30,
 	},
 

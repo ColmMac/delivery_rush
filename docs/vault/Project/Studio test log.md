@@ -224,3 +224,46 @@ Played by script in Roblox Studio, in a copy of the game file.
 **Not tested yet**
 - A whole chase driven by hand
 - Two players, one of them chased
+
+## 24 December 2026, new prices and the Season Pass
+
+**Checked in Studio** (test commands, no real purchase)
+- Season page without the pass and with it, and the pass bought after the last step: all ten prizes arrived at once
+- Daily rewards and today's goals with the new amounts
+- The three finishes, windows and roof items on the first car, and trying them on in the garage
+- Pressing the Arctic windows on the season page: they open on the car in the garage, and Back returns to the same place
+- No script errors
+
+**Found and fixed**
+- A pass bought late showed ten notices one after another. It is now one
+- Season looks could not be tried on in the garage. Now they can, like everything else
+- The button to fit a free look said "Take it off"
+
+**Not tested yet**
+- A real purchase, which needs the product to exist
+- The season page on a phone
+
+## 24 December 2026, new looks
+
+**Checked in Studio**
+- All 18 wraps on six cars
+- Season page: every prize on the whole car, and pressing the Blizzard wrap opens the garage with it on
+- Garage: wrap cards, new wheels and hats, smoke, flames, skid marks and moving glow on the stand
+- Rainbow smoke, skid marks and glow while driving
+- The six animated wraps on the stand, and Storm on the road
+- Buying one wrap, then another, then putting the first back on for free
+
+**Found and fixed**
+- Wraps worked from Studio's own tools but not in the running game, which may only set such pictures while making them
+- New wheels showed as plain discs
+- Coloured nitro flames looked muddy
+- Switching back to a wrap already bought asked for the money again. Looks are now kept
+
+**Effects and packs**
+- The two packs in the shop, before and after owning one (pretend purchase)
+- Molten, Starlight and Thunder on the stand and on the road, by day and night
+- Trying on a season prize, then buying something in another tab
+
+**Not tested yet**
+- Several players in wraps at once, and any of it on a phone
+- A real purchase of any gamepass

@@ -1,6 +1,7 @@
 --!strict
 -- The only module that changes cash, XP or ownership.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local MonetizationConfig = require(Shared.MonetizationConfig)
 local GameConfig = require(Shared.GameConfig)
 local Progression = require(Shared.Progression)
 local RankConfig = require(Shared.RankConfig)
@@ -35,6 +36,10 @@ end
 
 function EconomyService.setPass(player: Player, key: string, vehicle: string?)
 	session(player).passes[key] = true
+	local item = MonetizationConfig.ByKey[key]
+	for _, inside in if item and item.gives then item.gives else {} do
+		session(player).passes[inside] = true
+	end
 	if vehicle then
 		session(player).passVehicles[vehicle] = true
 	end
@@ -107,6 +112,7 @@ function EconomyService.pushProfile(player: Player)
 		equipped = data.equipped,
 		upgrades = data.upgrades,
 		styles = data.styles,
+		looks = data.looks,
 		passes = session(player).passes,
 		lostStreak = session(player).lostStreak,
 		introSeen = Analytics.hasReached(player, "Finished intro"),
@@ -145,19 +151,6 @@ function EconomyService.garageStats(player: Player): (number, number)
 	return tier, top
 end
 
--- Pays level-up cash and tells the client when the level changed
-local function checkLevel(player: Player, data: DataService.SaveData, before: number)
-	local after = Progression.fromXP(data.xp)
-	if after > before then
-		local bonus = 0
-		for level = before + 1, after do
-			bonus += RewardConfig.LevelUpCash * level
-		end
-		data.cash += bonus
-		Network.send(player, "LevelUp", { level = after, cash = bonus })
-	end
-end
-
 -- How well the best car bought pays. Gamepass cars are left out, so buying one never raises free rewards.
 function EconomyService.bestPay(player: Player): number
 	local data, best = DataService.get(player), 1
@@ -167,10 +160,22 @@ function EconomyService.bestPay(player: Player): number
 	return best
 end
 
+-- Pays level-up cash and tells the client when the level changed
+local function checkLevel(player: Player, data: DataService.SaveData, before: number)
+	local after = Progression.fromXP(data.xp)
+	if after > before then
+		local bonus = 0
+		for level = before + 1, after do
+			bonus += RewardConfig.levelUp(level, EconomyService.bestPay(player))
+		end
+		data.cash += bonus
+		Network.send(player, "LevelUp", { level = after, cash = bonus })
+	end
+end
+
 -- Free cash that keeps its worth as the player's income grows
 function EconomyService.scale(player: Player, cash: number?): number
-	local factor = (1 + RewardConfig.LevelScale * (EconomyService.level(player) - 1)) * EconomyService.bestPay(player)
-	return math.floor((cash or 0) * factor / 5 + 0.5) * 5
+	return math.floor(RewardConfig.scale(cash or 0, EconomyService.level(player), EconomyService.bestPay(player)) / 5 + 0.5) * 5
 end
 
 -- False if it was already theirs
@@ -316,9 +321,13 @@ function EconomyService.restyle(player: Player, id: unknown, changes: unknown): 
 		if lock and not data.unlocks[lock.id] and current[key] ~= good then
 			return false, "You haven't earned that one yet"
 		end
+		local pass = StyleConfig.passFor(key, good)
+		if pass and not EconomyService.hasPass(player, pass) and current[key] ~= good then
+			return false, "That one is in the shop"
+		end
 		wanted[key] = if good == "" then nil else good
 	end
-	local cost, changed = StyleConfig.price(current, wanted)
+	local cost, changed = StyleConfig.price(current, wanted, data.looks)
 	if #changed == 0 then
 		return false, "Nothing to change"
 	end
@@ -327,6 +336,7 @@ function EconomyService.restyle(player: Player, id: unknown, changes: unknown): 
 	end
 	data.cash -= cost
 	data.styles[id] = wanted
+	StyleConfig.keep(data.looks, wanted)
 	EconomyService.pushProfile(player)
 	return true
 end

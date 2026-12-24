@@ -17,6 +17,8 @@ local KitFits = require(Shared.KitFits)
 local VehicleGeometry = require(Shared.VehicleGeometry)
 
 local Audio = require(script.Parent.Parent.Audio)
+local Paintwork = require(script.Parent.Parent.World.Paintwork)
+local CarEffects = require(script.Parent.CarEffects)
 local DriveController = require(script.Parent.DriveController)
 
 local VehicleEffects = {}
@@ -26,7 +28,7 @@ local DETAIL = 170 -- smoke, marks and flames stop here
 local BRAKE_ON, BRAKE_OFF = Color3.fromRGB(255, 40, 30), Color3.fromRGB(150, 32, 30)
 local SPARKS = { ColorSequence.new(Color3.fromRGB(110, 200, 255)), ColorSequence.new(Color3.fromRGB(255, 170, 60)) } -- small and full drift boost
 
-type Switch = ParticleEmitter | Trail
+type Switch = ParticleEmitter | Trail | Beam
 type Rig = {
 	model: Model,
 	chassis: BasePart,
@@ -44,6 +46,8 @@ type Rig = {
 	steer: number,
 	id: string,
 	contacts: { { Attachment } }, -- per rear tyre, the points that sit on the road
+	cores: { { Attachment } }, -- and those of the bright line in the middle of its mark
+	zigzag: boolean,
 	contactY: number,
 	smoke: { Switch },
 	marks: { Switch },
@@ -54,6 +58,7 @@ type Rig = {
 	marking: boolean,
 	sparking: boolean,
 	burning: boolean,
+	glowing: number, -- seconds since the underglow last moved
 	parked: boolean,
 }
 local rigs: { [Instance]: Rig } = {}
@@ -69,9 +74,7 @@ local function make(class: string, parent: Instance, props: { [string]: any }): 
 end
 
 local function switch(list: { Switch }, on: boolean)
-	for _, object in list do
-		(object :: any).Enabled = on
-	end
+	CarEffects.switch(list, on)
 end
 
 -- Which recordings suit a car: electric cars hum, big engines growl, everything else buzzes along
@@ -103,28 +106,13 @@ local function build(model: Model): Rig?
 		hubs[i], rest[i] = hub :: Weld, hub:GetAttribute("Rest") :: any
 	end
 
-	local contacts, smoke, marks, sparks, flames = {}, {}, {}, {}, {}
+	local contacts, cores, smoke, marks, sparks, flames = {}, {}, {}, {}, {}, {}
 	for i = 3, 4 do
 		local at = rest[i].Position - Vector3.new(0, g.wheel / 2, 0)
 		local contact = make("Attachment", chassis, { Name = "TyreContact", Position = at })
-		table.insert(
-			smoke,
-			make("ParticleEmitter", contact, {
-				Texture = "rbxasset://textures/particles/smoke_main.dds",
-				Enabled = false,
-				Rate = 60,
-				Lifetime = NumberRange.new(0.7, 1.5),
-				Speed = NumberRange.new(2, 5),
-				SpreadAngle = Vector2.new(35, 35),
-				Color = ColorSequence.new(Color3.fromRGB(240, 241, 244)),
-				Transparency = NumberSequence.new(0.22, 1),
-				Drag = 2,
-				Acceleration = Vector3.new(0, 3, 0),
-				Size = NumberSequence.new(2 * g.tyre, 11),
-				Rotation = NumberRange.new(0, 360),
-				RotSpeed = NumberRange.new(-40, 40),
-			})
-		)
+		for _, made in CarEffects.smoke(contact, g.tyre) do
+			table.insert(smoke, made)
+		end
 		table.insert(
 			sparks,
 			make("ParticleEmitter", contact, {
@@ -146,47 +134,15 @@ local function build(model: Model): Rig?
 		local inner = make("Attachment", chassis, { Name = "MarkInner", Position = at - half })
 		local outer = make("Attachment", chassis, { Name = "MarkOuter", Position = at + half })
 		table.insert(contacts, { contact, inner, outer })
-		table.insert(
-			marks,
-			make("Trail", chassis, {
-				Attachment0 = inner,
-				Attachment1 = outer,
-				Enabled = false,
-				FaceCamera = false,
-				Lifetime = 11,
-				MinLength = 0.7,
-				LightInfluence = 1,
-				MaxLength = 420,
-				Color = ColorSequence.new(Color3.fromRGB(18, 18, 20)),
-				Transparency = NumberSequence.new({
-					NumberSequenceKeypoint.new(0, 0.2),
-					NumberSequenceKeypoint.new(0.7, 0.45),
-					NumberSequenceKeypoint.new(1, 1),
-				}),
-			})
-		)
+		local left, middle = CarEffects.marks(chassis, contact, inner, outer)
+		table.move(left, 1, #left, #marks + 1, marks)
+		cores[i - 2] = middle
 	end
 	local pivot = chassis.CFrame:ToObjectSpace(model:GetPivot())
 	for _, side in { -1, 1 } do
 		local pipe = make("Attachment", chassis, { Name = "Exhaust", CFrame = pivot * CFrame.new(side * g.width * 0.25, g.clearance + 0.35, g.back + 0.1) })
-		table.insert(
-			flames,
-			make("ParticleEmitter", pipe, {
-				Texture = "rbxasset://textures/particles/fire_main.dds",
-				Enabled = false,
-				Rate = 60,
-				Lifetime = NumberRange.new(0.1, 0.2),
-				Speed = NumberRange.new(10, 18),
-				EmissionDirection = Enum.NormalId.Back,
-				SpreadAngle = Vector2.new(6, 6),
-				Color = ColorSequence.new(Color3.fromRGB(110, 200, 255), Color3.fromRGB(255, 140, 50)),
-				LightEmission = 1,
-				LockedToPart = true,
-				Size = NumberSequence.new(1.25, 0.15),
-				Transparency = NumberSequence.new(0.05, 1),
-				Rotation = NumberRange.new(0, 360),
-			})
-		)
+		local fire = CarEffects.flame(pipe)
+		table.move(fire, 1, #fire, #flames + 1, flames)
 	end
 
 	local brakes = {}
@@ -223,6 +179,8 @@ local function build(model: Model): Rig?
 		pitch = 1,
 		skid = loop("Skid"),
 		contacts = contacts,
+		cores = cores,
+		zigzag = false,
 		contactY = rest[3].Position.Y - g.wheel / 2 + 0.1,
 		smoke = smoke,
 		marks = marks,
@@ -233,6 +191,7 @@ local function build(model: Model): Rig?
 		marking = false,
 		sparking = false,
 		burning = false,
+		glowing = 0,
 		parked = false,
 	}
 end
@@ -265,10 +224,18 @@ local function effects(rig: Rig, mine: boolean, speed: number, sideways: number,
 	local smoking = skidding or launching
 	if smoking ~= rig.smoking then
 		rig.smoking = smoking
+		if smoking then
+			CarEffects.paintSmoke(rig.smoke, CarEffects.of(rig.model, "smoke"))
+		end
 		switch(rig.smoke, smoking)
 	end
 	if hard ~= rig.marking then
 		rig.marking = hard
+		if hard then
+			local option = CarEffects.of(rig.model, "marks")
+			CarEffects.paintMarks(rig.marks, option)
+			rig.zigzag = option ~= nil and option.zigzag == true
+		end
 		switch(rig.marks, hard)
 	end
 	if smoking or hard then
@@ -276,6 +243,10 @@ local function effects(rig: Rig, mine: boolean, speed: number, sideways: number,
 			for _, point in points do
 				local at = point.Position
 				point.Position = Vector3.new(at.X, rig.contactY - rig.drops[i + 2], at.Z)
+			end
+			local side = if rig.zigzag then CarEffects.zigzag(os.clock(), i) * VehicleGeometry[rig.id].tyre * 0.62 else 0
+			for _, point in rig.cores[i] do
+				point.Position = Vector3.new(point:GetAttribute("Rest") + side, rig.contactY - rig.drops[i + 2] + 0.07, point.Position.Z)
 			end
 		end
 	end
@@ -295,7 +266,13 @@ local function effects(rig: Rig, mine: boolean, speed: number, sideways: number,
 	local burning = mine and (DriveController.nitroActive or DriveController.miniBoost)
 	if burning ~= rig.burning then
 		rig.burning = burning
+		if burning then
+			CarEffects.paintFlame(rig.flames, CarEffects.of(rig.model, "flame"))
+		end
 		switch(rig.flames, burning)
+	end
+	if burning then
+		CarEffects.writhe(rig.flames, os.clock())
 	end
 	rig.skid.Volume = if skidding then math.clamp(math.max(sideways, if drifting then 18 else 0) / 60, 0.1, 0.4) else 0
 end
@@ -310,6 +287,12 @@ local function animate(rig: Rig, dt: number, cameraPosition: Vector3): boolean
 		return false
 	end
 	local anchored = chassis.Anchored
+	rig.glowing += dt
+	if rig.glowing > 0.05 and away < DETAIL then
+		rig.glowing = 0
+		local burning = rig.burning and 1 or 0
+		CarEffects.glow(rig.model, os.clock(), math.max(burning, chassis.AssemblyLinearVelocity.Magnitude / VehicleConfig.ById[rig.id].topSpeed))
+	end
 	if anchored and rig.parked then
 		return true -- nothing on a parked car moves
 	end
@@ -463,6 +446,7 @@ function VehicleEffects.start()
 			local rig = build(model :: Model)
 			if rig then
 				rigs[model] = rig
+				Paintwork.follow(model :: Model)
 				pending[model] = nil
 			end
 		end

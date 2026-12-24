@@ -2,6 +2,7 @@
 -- Opens Roblox purchase prompts and looks up live prices.
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 
 local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").MonetizationConfig)
 
@@ -12,8 +13,12 @@ local function isPass(item: Config.Item): boolean
 	return Config.PassById[item.id] ~= nil
 end
 
+function Purchases.robux(item: Config.Item): number
+	return prices[item.id] or item.robux
+end
+
 function Purchases.price(item: Config.Item): string
-	return `R$ {prices[item.id] or item.robux}`
+	return `R$ {Purchases.robux(item)}`
 end
 
 function Purchases.buy(item: Config.Item)
@@ -25,6 +30,16 @@ function Purchases.buy(item: Config.Item)
 	else
 		MarketplaceService:PromptProductPurchase(Players.LocalPlayer, item.id)
 	end
+end
+
+-- Looks sold for Robux stay hidden until they are for sale. In Studio they always show, so they can be tried out
+-- (see DevTools: workspace:SetAttribute("Dev", "pass") or "robux NebulaWrap").
+function Purchases.shown(item: Config.Item): boolean
+	return item.id > 0 or RunService:IsStudio()
+end
+
+function Purchases.passShown(): boolean
+	return Purchases.shown(Config.ByKey.SeasonPass)
 end
 
 function Purchases.start()

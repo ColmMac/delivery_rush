@@ -9,11 +9,11 @@
 | Delivery | 1 to 3 min | Clock, tip, streak | In |
 | Session | 20 to 40 min | Quests, playtime rewards, next car | In |
 | Week | Days | Daily calendar, shift card, weekly quest | In |
-| Season | 28 days | Free season track, ranks, town book | In |
-| Collection | Weeks | Five cars, upgrades, colours | In |
+| Season | 28 days | Free and paid season tracks, ranks, town book | In |
+| Collection | Weeks | 29 cars, upgrades, colours | In |
 | Depot | Weeks | Hire ten couriers for a steady income | In |
 
-An average driver is modelled to buy the first car after about 10 minutes and the last after a little over 2 hours. After that, the depot absorbs about £270,000. **The game still needs more new things to do at that stage**, not only more to buy.
+A regular player is modelled to buy the first car after about 5 minutes and the last after about 42 hours (`lune run tests/economy`). After that, the depot and the dearest looks absorb some more. **The game still needs more new things to do at that stage**, not only more to buy.
 
 ## Gameplay
 
@@ -31,13 +31,12 @@ There is no tutorial level. A new player starts behind the wheel and gets one sh
 
 ## Coming back
 
-**In:** seven-day calendar that keeps your place however long you are away, five-stamp shift card (any days of the week), playtime rewards that end after an hour, daily and weekly quests, free seasons, ranks for each delivery kind, a town book with a daily regular customer, titles, +10% pay beside a friend, and a big order the whole server fills together.
+**In:** seven-day calendar that keeps your place however long you are away, five-stamp shift card (any days of the week), playtime rewards that end after an hour, daily and weekly quests, seasons with a free and a paid track, ranks for each delivery kind, a town book with a daily regular customer, titles, +10% pay beside a friend, and a big order the whole server fills together.
 
 None of this has been measured with real players yet.
 
 1. **Regulars with stories.** The daily regular could say a line or two that changes with their hearts.
 2. **Badges, a global leaderboard and notifications.** All need the published game.
-3. **Season roof items.** Seasons only give finishes, window tints and titles so far.
 
 ## Robux
 
@@ -50,9 +49,10 @@ None of this has been measured with real players yet.
 | Wants to earn faster | Courier+, 2x Cash |
 | Wants more choice | Priority Dispatch |
 | Raids are too tough | Armoured Cargo |
-| Wants to stand out | Volt EV, Big Stomper |
+| Wants to stand out | Volt EV, Big Stomper, Hex pulse and Nebula wraps |
+| Likes the season | Season Pass, on the season page and in the shop |
 
-**Next:** cosmetic items (horns, underglow, trails, number plates), then a season pass with a full free track. Cosmetics sell without affecting fairness.
+**Next:** more cosmetic items (horns, text on number plates, stickers). Wraps, smoke, flames, skid marks and moving glow are in. Cosmetics sell without affecting fairness.
 
 **House rules.** Many players are children, so:
 

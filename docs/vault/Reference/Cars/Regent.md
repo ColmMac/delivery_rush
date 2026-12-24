@@ -2,7 +2,7 @@
 tags: [car]
 id: Regent
 order: 24
-price: 82000
+price: 560000
 tier: 5
 top_speed_mph: 143
 tuned_mph: 164
@@ -15,13 +15,13 @@ robux_pass: false
 
 *The parcel rides in the back*
 
-Bought in the [[Garage]] for £82,000.
+Bought in the [[Garage]] for £560,000.
 Earns 35% more on VIP jobs.
 
 | Stage | Price for each part |
 |---|---|
-| 1 | £4,100 |
-| 2 | £11,475 |
-| 3 | £28,700 |
+| 1 | £28,000 |
+| 2 | £78,400 |
+| 3 | £196,000 |
 
 See [[Parts and stages]] and [[Car list]].

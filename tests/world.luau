@@ -364,14 +364,14 @@ if part == math.min(3, parts) then
 	check(`{#Vehicles.List} cars, dearer as you go`, rising and #Vehicles.List >= 30)
 	local reached = career(classic)
 	check(
-		"big steps: van within 30 min, Zenith after 2-5 h",
-		reached[2] and reached[2] < 30 and reached[5] and reached[5] > 110 and reached[5] < 300,
+		"big steps on delivery pay alone: van within 30 min, Zenith after 4-12 h",
+		reached[2] and reached[2] < 30 and reached[5] and reached[5] > 240 and reached[5] < 720,
 		reached[5]
 	)
 end
 if part == parts then
 	-- playing out every purchase would take thousands of jobs, so sample each car's earnings instead
-	print("full showroom, each car in turn")
+	print("full showroom, each car in turn, on Pinebrook delivery pay alone (tests/economy adds everything else)")
 	local rng = Engine.Random(8)
 	local total, first, wait, slowest = 0, nil, 0, ""
 	local cash, level = 300, 1
@@ -406,7 +406,7 @@ if part == parts then
 	end
 	check(
 		string.format("first in %.0f min, longest wait %.0f min (%s), all in %.1f h", first, wait, slowest, total / 60),
-		first < 20 and wait < 180 and total < 30 * 60
+		first < 20 and wait < 22 * 60 and total > 60 * 60 and total < 170 * 60 -- the slowest way there is: nobody has to play like this
 	)
 end
 print(`\n{passed} passed, {failed} failed`)

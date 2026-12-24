@@ -13,7 +13,6 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local DeliveryConfig = require(Shared.DeliveryConfig)
 local EventConfig = require(Shared.EventConfig)
 local Format = require(Shared.Format)
-local GameConfig = require(Shared.GameConfig)
 local GoalConfig = require(Shared.GoalConfig)
 local RankConfig = require(Shared.RankConfig)
 local RoadNetwork = require(Shared.RoadNetwork)
@@ -22,6 +21,7 @@ local TutorialConfig = require(Shared.TutorialConfig)
 local Audio = require(script.Parent.Parent.Audio)
 local DriveController = require(script.Parent.Parent.Drive.DriveController)
 local Navigator = require(script.Parent.Parent.World.Navigator)
+local Settings = require(script.Parent.Parent.Settings)
 local Store = require(script.Parent.Parent.Store)
 local Icons = require(script.Parent.Icons)
 local Kit = require(script.Parent.Plate)
@@ -364,6 +364,7 @@ function Hud.start()
 	local nitroFill: Frame
 	local needle: Frame
 	local nitroTile: any = nil
+	local unit: TextLabel
 	if Kit.touch then
 		speedText = Kit.label({
 			Position = UDim2.fromOffset(0, 2),
@@ -373,12 +374,12 @@ function Hud.start()
 			TextXAlignment = Enum.TextXAlignment.Right,
 			Text = "0",
 		})
-		local mph = Kit.label({ Text = "MPH", Position = UDim2.new(1, -54, 0, 22), Size = UDim2.fromOffset(50, 20), TextSize = 16, TextColor3 = C.muted })
+		unit = Kit.label({ Text = "MPH", Position = UDim2.new(1, -54, 0, 22), Size = UDim2.fromOffset(50, 20), TextSize = 16, TextColor3 = C.muted })
 		local bar, fill = Kit.bar({ Position = UDim2.new(0, 14, 1, -18), Size = UDim2.new(1, -28, 0, 8) }, C.blue)
 		nitroFill = fill
 		speedo = pill(
 			{ Name = "Speed", AnchorPoint = Vector2.new(1, 1), Size = UDim2.fromOffset(170, 74), Visible = false, Parent = gui },
-			{ speedText, mph, bar, Kit.scale() }
+			{ speedText, unit, bar, Kit.scale() }
 		)
 	else
 		speedo = Kit.new("Frame", {
@@ -433,7 +434,7 @@ function Hud.start()
 			TextXAlignment = Enum.TextXAlignment.Center,
 			ZIndex = 5,
 		})
-		Kit.label({
+		unit = Kit.label({
 			Parent = speedo,
 			Text = "MPH",
 			Position = UDim2.fromOffset(0, 132),
@@ -475,6 +476,9 @@ function Hud.start()
 		Kit.scale().Parent = nitroTile
 		Kit.dock(wallet, 7) -- the minimap is 1, the menu 6
 	end
+	Settings.on("units", function(units)
+		unit.Text = units
+	end)
 	Kit.onLayout(function(inset, scale)
 		local top = 12 + inset
 		card.Position = UDim2.new(0.5, 0, 0, if Kit.touch then top - 4 else 8) -- a computer has room between Roblox's own buttons
@@ -581,7 +585,7 @@ function Hud.start()
 		end
 		if ride then
 			local speed = math.abs(DriveController.telemetry.forwardSpeed)
-			speedText.Text = tostring(math.floor(speed * GameConfig.SpeedDisplayFactor + 0.5))
+			speedText.Text = tostring((Settings.speed(speed)))
 			local hot = DriveController.nitroActive or DriveController.miniBoost or DriveController.driftCharge >= 1
 			nitroFill.BackgroundColor3 = if hot then C.orange else C.blue
 			if nitroTile then

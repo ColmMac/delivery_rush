@@ -15,8 +15,11 @@ tags: [design]
 | Garage | G | | Garage |
 | Goals and progress, rewards, depot, shop | J, B, H, K | | Buttons at the top |
 | Maps | M | Back | Map |
+| [[Settings]] | P | D-pad left | The cog at the top |
 | Road map | Click the small map | | Tap the small map |
 | Time trial, on the [[Speedway]] line | T | | Time trial |
+
+The Controls page in [[Settings]] shows this to players, for the device they are holding. Change it there too: `KEYS` in `SettingsScreen.luau`.
 
 **There is no getting out of the car.** You join, respawn and travel sitting in it. If a glitch ever throws you out, Reset puts you back, even if the car is gone or on the other side of the map.
 

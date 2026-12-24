@@ -2,7 +2,7 @@
 tags: [car]
 id: Belfin
 order: 23
-price: 70000
+price: 430000
 tier: 5
 top_speed_mph: 136
 tuned_mph: 156
@@ -15,13 +15,13 @@ robux_pass: false
 
 *Chrome, fins and no apologies*
 
-Bought in the [[Garage]] for £70,000.
+Bought in the [[Garage]] for £430,000.
 Earns 35% more on VIP jobs.
 
 | Stage | Price for each part |
 |---|---|
-| 1 | £3,500 |
-| 2 | £9,800 |
-| 3 | £24,500 |
+| 1 | £21,500 |
+| 2 | £60,200 |
+| 3 | £150,500 |
 
 See [[Parts and stages]] and [[Car list]].

@@ -365,8 +365,55 @@ def skirts(kind):
     return c
 
 
+def skin(c, look, rows):
+    """Closed rings of points joined into one smooth shape, with both ends capped."""
+    P = np.array(rows, float)
+    n, m = P.shape[:2]
+    N = np.zeros_like(P)
+    F = []
+    for i in range(n - 1):
+        for j in range(m):
+            k = (j + 1) % m
+            F += [(i * m + j, i * m + k, (i + 1) * m + k), (i * m + j, (i + 1) * m + k, (i + 1) * m + j)]
+    Q = P.reshape(-1, 3)
+    middle = P.mean(1)
+    outward = sum(np.dot(np.cross(Q[b] - Q[a], Q[d] - Q[a]), (Q[a] + Q[b] + Q[d]) / 3 - middle[a // m]) for a, b, d in F)
+    if outward < 0:
+        F = [(a, d, b) for a, b, d in F]
+    for a, b, d in F:
+        w = np.cross(Q[b] - Q[a], Q[d] - Q[a])
+        for q in (a, b, d):
+            N.reshape(-1, 3)[q] += w
+    N = N.reshape(-1, 3) / np.maximum(np.linalg.norm(N.reshape(-1, 3), axis=1, keepdims=True), 1e-9)
+    c.add(look, Q, N, F)
+    for ring, way in ((P[0], middle[0] - middle[1]), (P[-1], middle[-1] - middle[-2])):
+        way = way / np.linalg.norm(way)
+        cap = [(0, j, j + 1) for j in range(1, m - 1)]
+        if np.dot(np.cross(ring[1] - ring[0], ring[2] - ring[0]), way) < 0:
+            cap = [(a, d, b) for a, b, d in cap]
+        c.add(look, ring, np.repeat(way[None], m, 0), cap)
+
+
+def taper(c, look, pts, radii, sides=14):
+    """A round shape along a curve, as thick as `radii` says at each point: horns and hat tips."""
+    P, rows = np.array(pts, float), []
+    fine = np.linspace(0, len(P) - 1, (len(P) - 1) * 4 + 1)
+    def at(t):                                                                           # a smooth curve through the points
+        i = min(int(t), len(P) - 2); u = t - i
+        a, b, d, e = P[max(i - 1, 0)], P[i], P[i + 1], P[min(i + 2, len(P) - 1)]
+        return 0.5 * (2 * b + (d - a) * u + (2 * a - 5 * b + 4 * d - e) * u * u + (3 * b - a - 3 * d + e) * u ** 3)
+    side = np.array([0, 0, 1.0])
+    for t in fine:
+        way = at(min(t + 0.05, len(P) - 1)) - at(max(t - 0.05, 0)); way /= np.linalg.norm(way)
+        u = side - way * np.dot(side, way); u /= np.linalg.norm(u)
+        v, r = np.cross(way, u), np.interp(t, range(len(P)), radii)
+        rows.append([at(t) + r * (u * math.cos(TAU * k / sides) + v * math.sin(TAU * k / sides)) for k in range(sides)])
+    skin(c, look, rows)
+
+
 def topper(kind):
     c = Car()
+    ball = lambda look, at, r, k=1.0: c.lathe(look, [(0.001, -r * k)] + [(r * math.cos(t), r * k * math.sin(t)) for t in np.linspace(-1.3, 1.3, 11)] + [(0.001, r * k)], at, "y", 26)
     if kind == "Taxi":
         c.box("Dark", (0, 0.12, 0), (2.5, 0.24, 0.9), 0.1); c.box("Yellow", (0, 0.62, 0), (2.3, 0.85, 0.75), 0.3)
         for s in (-1, 1):
@@ -397,13 +444,84 @@ def topper(kind):
         for s in (-1, 1):
             c.lathe("Dark", [(0.62, 0), (0.42, 0.55), (0.1, 1.15), (0.001, 1.2)][::-1], (s * 1.2, 0, 0), "y", 20, squash=0.55); c.lathe("Pink", [(0.4, 0), (0.27, 0.4), (0.05, 0.84), (0.001, 0.86)][::-1], (s * 1.2, 0.06, -0.14), "y", 16, squash=0.5)
     elif kind == "Duck":
-        ball = lambda look, at, r, k=1.0: c.lathe(look, [(0.001, -r * k)] + [(r * math.cos(t), r * k * math.sin(t)) for t in np.linspace(-1.3, 1.3, 11)] + [(0.001, r * k)], at, "y", 26)
         ball("Yellow", (0, 0.75, 0.15), 1.0, 0.78); ball("Yellow", (0, 1.85, -0.45), 0.66)
         c.box("Yellow", (0, 1.15, 1.0), (0.7, 0.3, 0.75), 0.14, rot=(-34, 0, 0)); c.box("Orange", (0, 1.76, -1.15), (0.55, 0.17, 0.5), 0.08)
         for s in (-1, 1):
             ball("Dark", (s * 0.34, 2.05, -0.98), 0.1); c.box("Yellow", (s * 0.95, 0.85, 0.3), (0.22, 0.6, 1.0), 0.1, rot=(-12, 0, 0))
     elif kind == "Halo":
         c.tube("Glow", [(1.05 * math.cos(TAU * k / 32), 1.5, 1.05 * math.sin(TAU * k / 32)) for k in range(33)], 0.13, 10); c.tube("Metal", [(0, 0, 0.95), (0, 0.8, 1.05), (0, 1.5, 1.05)], 0.035, 6)
+    elif kind == "Snowman":
+        ball("White", (0, 0.66, 0), 0.85, 0.9); ball("White", (0, 1.72, 0), 0.6, 0.95); ball("White", (0, 2.52, 0), 0.43)
+        disc(c, "Dark", (0, 2.86, 0), 0.58, 0.08, "y", 24, 0.03); disc(c, "Dark", (0, 3.12, 0), 0.36, 0.5, "y", 24, 0.05); disc(c, "Red", (0, 2.95, 0), 0.375, 0.12, "y", 24, 0.02)
+        c.lathe("Orange", [(0.1, 0.0), (0.001, -0.5)], (0, 2.5, -0.38), "z", 14)
+        for s in (-1, 1):
+            ball("Dark", (s * 0.16, 2.64, -0.37), 0.06); c.tube("Trim", [(s * 0.5, 1.85, 0), (s * 1.0, 2.15, -0.05), (s * 1.35, 2.5, -0.05)], 0.05, 7)
+        for y, z in ((1.95, -0.55), (1.7, -0.6), (1.45, -0.56)):
+            ball("Dark", (0, y, z), 0.065)
+        c.tube("Red", [(0.42 * math.cos(TAU * k / 24), 2.2, 0.42 * math.sin(TAU * k / 24)) for k in range(25)], 0.12, 9); c.box("Red", (0.24, 1.9, -0.56), (0.22, 0.6, 0.1), 0.04)
+    elif kind == "Disco":
+        disc(c, "Dark", (0, 0.1, 0), 0.7, 0.2, "y", 26, 0.05); c.tube("Metal", [(0, 0.1, 0), (0, 0.4, 0), (0, 0.7, 0)], 0.09, 12)
+        ball("Mirror", (0, 1.65, 0), 1.0)
+        for k in range(1, 9):                                                            # the gaps between the tiles
+            t = math.pi * k / 9 - math.pi / 2
+            r = 1.003 * math.cos(t)
+            c.tube("Dark", [(r * math.cos(TAU * j / 26), 1.65 + 1.003 * math.sin(t), r * math.sin(TAU * j / 26)) for j in range(27)], 0.012, 4)
+        for k in range(18):
+            a = TAU * k / 18
+            c.tube("Dark", [(1.003 * math.cos(t) * math.cos(a), 1.65 + 1.003 * math.sin(t), 1.003 * math.cos(t) * math.sin(a)) for t in np.linspace(-1.35, 1.35, 11)], 0.012, 4)
+        disc(c, "Metal", (0, 2.66, 0), 0.16, 0.14, "y", 18, 0.03)
+    elif kind == "Pumpkin":
+        for k in range(10):
+            a = TAU * (k + 0.5) / 10
+            c.tube("Orange", [((0.16 + 0.66 * math.sin(t)) * math.cos(a), 0.88 - 0.52 * math.cos(t), (0.16 + 0.66 * math.sin(t)) * math.sin(a)) for t in np.linspace(0.12, math.pi - 0.12, 11)], 0.36, 12)
+        c.tube("Green", [(0, 1.4, 0), (0.03, 1.75, 0.02), (0.16, 2.0, 0.05), (0.36, 2.08, 0.08)], 0.13, 9)
+        c.tube("Green", [(0.05, 1.68, 0.1), (0.4, 1.86, 0.35), (0.62, 1.7, 0.55), (0.85, 1.72, 0.5)], 0.04, 6)
+        for s in (-1, 1):
+            c.box("Glow", (s * 0.4, 1.08, -1.1), (0.26, 0.24, 0.1), 0.03, rot=(0, s * -20, 0)); c.box("Glow", (s * 0.36, 0.62, -1.12), (0.24, 0.13, 0.1), 0.03, rot=(0, s * -20, 0))
+        c.box("Glow", (0, 0.56, -1.14), (0.34, 0.14, 0.1), 0.03)
+    elif kind == "Shark":
+        rows = []                                                                        # a swept fin with a rounded front edge
+        for t in np.linspace(0, 1, 12):
+            front, back = -1.0 + 1.75 * t ** 0.8, 0.95 + 0.42 * t - 0.62 * math.sin(math.pi * min(t * 1.02, 1)) * 0.75
+            wide = 0.2 * (1 - t) ** 0.7 + 0.025
+            span = max(back - front, 0.1)
+            rows.append([(wide * w, 0.05 + 1.95 * t, front + span * f) for f, w in ((0, 0), (0.06, 0.6), (0.25, 1), (0.6, 0.75), (1, 0.03), (1, -0.03), (0.6, -0.75), (0.25, -1), (0.06, -0.6))])
+        skin(c, "Metal", rows)
+        c.box("Blue", (0, 0.06, 0.1), (0.95, 0.14, 2.6), 0.06)
+        for k in range(7):
+            a = TAU * k / 7
+            ball("White", (0.62 * math.cos(a), 0.12, 0.1 + 1.35 * math.sin(a)), 0.2, 0.55)
+    elif kind == "Pizza":
+        disc(c, "Orange", (0, 0.14, 0), 1.45, 0.2, "y", 34, 0.06)
+        c.tube("Orange", [(1.4 * math.cos(TAU * k / 32), 0.24, 1.4 * math.sin(TAU * k / 32)) for k in range(33)], 0.17, 9)
+        disc(c, "Yellow", (0, 0.24, 0), 1.3, 0.1, "y", 34, 0.03)
+        for r, n, off in ((0.95, 7, 0.2), (0.42, 3, 0.8)):
+            for k in range(n):
+                a = TAU * k / n + off
+                disc(c, "Red", (r * math.cos(a), 0.32, r * math.sin(a)), 0.2, 0.07, "y", 16, 0.02)
+        for k in range(9):
+            a = TAU * k / 9 + 0.55
+            r = 0.62 + 0.22 * (k % 2)
+            c.box("Green", (r * math.cos(a), 0.33, r * math.sin(a)), (0.26, 0.06, 0.1), 0.03, rot=(0, k * 47, 0))
+    elif kind == "Viking":
+        c.lathe("Metal", [(1.05, 0), (1.03, 0.4), (0.84, 0.86), (0.48, 1.18), (0.001, 1.3)][::-1], (0, 0, 0), "y", 32)
+        c.lathe("Gold", [(1.04, 0), (1.13, 0.03), (1.13, 0.3), (1.04, 0.34)][::-1], (0, 0, 0), "y", 32)
+        c.box("Gold", (0, 0.2, -1.12), (0.24, 0.7, 0.12), 0.05)
+        c.tube("Gold", [(0, 0.3 + 1.03 * math.sin(t), -1.03 * math.cos(t)) for t in np.linspace(0.05, math.pi - 0.05, 15)], 0.08, 8)
+        for k in range(10):
+            a = TAU * (k + 0.5) / 10
+            ball("Metal", (1.12 * math.cos(a), 0.17, 1.12 * math.sin(a)), 0.08)
+        for s in (-1, 1):
+            taper(c, "White", [(s * 0.9, 0.52, 0), (s * 1.3, 0.6, 0), (s * 1.62, 0.86, 0), (s * 1.8, 1.25, 0), (s * 1.82, 1.65, 0), (s * 1.7, 2.0, 0)], (0.27, 0.25, 0.205, 0.145, 0.08, 0.01))
+            disc(c, "Gold", (s * 1.0, 0.56, 0), 0.32, 0.12, "x", 18, 0.03)
+    elif kind == "Wizard":
+        c.lathe("Blue", [(1.55, 0.02), (1.58, 0.08), (1.5, 0.13), (0.9, 0.2), (0.88, 0.24)][::-1], (0, 0, 0), "y", 34)
+        taper(c, "Blue", [(0, 0.18, 0), (0, 0.7, 0), (0, 1.2, 0.02), (0.03, 1.65, 0.1), (0.13, 2.02, 0.26), (0.33, 2.28, 0.5), (0.6, 2.32, 0.72)], (0.93, 0.74, 0.55, 0.38, 0.25, 0.14, 0.015), 30)
+        c.lathe("Gold", [(0.95, 0.2), (0.93, 0.44), (0.84, 0.46)][::-1], (0, 0, 0), "y", 34)
+        for a, y, r in ((-1.9, 0.8, 0.74), (-1.1, 1.15, 0.62), (-2.6, 1.3, 0.56), (0.1, 0.85, 0.72), (1.3, 1.0, 0.67), (2.3, 0.75, 0.75)):
+            x, z = r * math.cos(a), r * math.sin(a)
+            for q in range(2):
+                c.box("Yellow", (x, y, z), (0.1, 0.3, 0.1), 0.02, rot=(0, 0, 45 + q * 90))
     else:                                                                                # Cone
         c.box("Orange", (0, 0.1, 0), (1.7, 0.2, 1.7), 0.08)
         for r0, r1, y0, y1, look in ((0.62, 0.48, 0.2, 0.75, "Orange"), (0.48, 0.36, 0.75, 1.2, "White"), (0.36, 0.24, 1.2, 1.65, "Orange"), (0.24, 0.12, 1.65, 2.1, "White"), (0.12, 0.09, 2.1, 2.2, "Orange")):
@@ -413,7 +531,7 @@ def topper(kind):
 
 
 KITS = dict(Spoiler=(spoiler, ("Lip", "Ducktail", "Street", "GT", "Swan")), Bumper=(splitter, ("Street", "Race", "Attack")),
-            Skirts=(skirts, ("Street", "Race", "Vented")), Topper=(topper, ("Taxi", "Crown", "Party", "Propeller", "Cat", "Duck", "Halo", "Cone")))
+            Skirts=(skirts, ("Street", "Race", "Vented")), Topper=(topper, ("Taxi", "Crown", "Party", "Propeller", "Cat", "Duck", "Halo", "Cone", "Snowman", "Disco", "Pumpkin", "Shark", "Pizza", "Viking", "Wizard")))
 
 
 def outline(tris, half, zs):
@@ -496,7 +614,7 @@ def render(path, models):
     sc = bpy.context.scene
     looks = dict(Metal=((0.78, 0.8, 0.83), 0.3, 0.9), Dark=((0.11, 0.12, 0.14), 0.45, 0.4), Rubber=((0.05, 0.05, 0.055), 0.8, 0), Gold=((0.95, 0.68, 0.22), 0.25, 1), Carbon=((0.16, 0.17, 0.19), 0.35, 0.3), Red=((0.85, 0.12, 0.1), 0.35, 0),
                  White=((0.95, 0.95, 0.95), 0.4, 0), Yellow=((1, 0.78, 0.1), 0.4, 0), Orange=((1, 0.45, 0.08), 0.4, 0), Pink=((1, 0.4, 0.7), 0.4, 0), Blue=((0.15, 0.4, 0.95), 0.35, 0), Glow=((1, 0.9, 0.5), 0.3, 0), Trim=((0.07, 0.07, 0.08), 0.4, 0),
-                 Paint=((0.85, 0.2, 0.15), 0.25, 0.1), BrakeLight=((0.9, 0.05, 0.05), 0.3, 0))
+                 Paint=((0.85, 0.2, 0.15), 0.25, 0.1), BrakeLight=((0.9, 0.05, 0.05), 0.3, 0), Mirror=((0.85, 0.88, 0.95), 0.05, 1), Green=((0.2, 0.45, 0.12), 0.5, 0))
     mats = {k: cars.material(k, *v) for k, v in looks.items()}
     accents = [cars.material(f"A{i}", v, 0.3, 0.3) for i, v in enumerate(STAGE)]
     names = list(models)

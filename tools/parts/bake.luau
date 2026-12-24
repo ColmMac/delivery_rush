@@ -33,6 +33,8 @@ local LOOK = {
 	Orange = { "SmoothPlastic", Color3.fromRGB(255, 122, 30), 0.03 },
 	Pink = { "SmoothPlastic", Color3.fromRGB(255, 104, 178), 0.03 },
 	Blue = { "SmoothPlastic", Color3.fromRGB(44, 104, 236), 0.04 },
+	Green = { "SmoothPlastic", Color3.fromRGB(62, 116, 40), 0.02 },
+	Mirror = { "SmoothPlastic", Color3.fromRGB(196, 206, 226), 0.65 },
 }
 
 -- Roblox only unpacks zstd frames that state their unpacked size; lune leaves it out, so add it to the header

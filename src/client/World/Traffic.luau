@@ -54,6 +54,7 @@ type Car = {
 	near: boolean,
 	missAt: number,
 	hitAt: number,
+	extra: boolean, -- left out on low graphics
 }
 local cars: { Car } = {}
 local combo, comboAt = 0, 0
@@ -291,9 +292,6 @@ function Traffic.start()
 			end
 			local count = math.clamp(math.floor(loop.length / (if city then 560 else 800)), 2, 8)
 			for k = 1, count do
-				if Quality.level > 1 and k > count / 2 then
-					break
-				end
 				local model, wheels, id = build(i * 100 + k, city and k % 5 < 2)
 				task.wait()
 				local g = VehicleGeometry[id]
@@ -317,6 +315,7 @@ function Traffic.start()
 					near = false,
 					missAt = 0,
 					hitAt = 0,
+					extra = k > count / 2,
 				})
 			end
 		end
@@ -335,7 +334,7 @@ function Traffic.start()
 			if car.loop.map ~= Here.map.id and not car.visible then
 				continue
 			end
-			update(car, i, dt, eye, chassis, now, folder, hidden)
+			update(car, i, dt, eye, chassis, now, folder, hidden or (car.extra and Quality.level > 1))
 		end
 	end)
 end

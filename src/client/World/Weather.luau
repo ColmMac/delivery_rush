@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 
 local Audio = require(script.Parent.Parent.Audio)
 local Here = require(script.Parent.Here)
+local Quality = require(script.Parent.Quality)
 local Store = require(script.Parent.Parent.Store)
 local Kit = require(script.Parent.Parent.UI.Kit)
 local Workshop = require(script.Parent.Workshop)
@@ -25,7 +26,6 @@ function Weather.start()
 	rain.Texture = "rbxasset://textures/particles/smoke_main.dds"
 	rain.EmissionDirection = Enum.NormalId.Bottom
 	rain.Orientation = Enum.ParticleOrientation.VelocityParallel
-	rain.Rate = 420
 	rain.Speed = NumberRange.new(95, 115)
 	rain.Lifetime = NumberRange.new(0.45)
 	rain.Size = NumberSequence.new(0.5)
@@ -38,7 +38,6 @@ function Weather.start()
 	snow.Name = "Snow"
 	snow.Texture = "rbxasset://textures/particles/smoke_main.dds"
 	snow.EmissionDirection = Enum.NormalId.Bottom
-	snow.Rate = if Kit.touch then 45 else 90
 	snow.Speed = NumberRange.new(5, 8)
 	snow.SpreadAngle = Vector2.new(25, 25)
 	snow.Lifetime = NumberRange.new(5, 7)
@@ -50,6 +49,10 @@ function Weather.start()
 	snow.Parent = cloud
 	Workspace:GetAttributeChangedSignal("Winter"):Connect(function()
 		snow.Enabled = Workspace:GetAttribute("Winter") == true and not rain.Enabled
+	end)
+	Quality.onChanged(function(level)
+		rain.Rate = 420 / 2 ^ level
+		snow.Rate = (if Kit.touch then 45 else 90) / 2 ^ level
 	end)
 	cloud.Parent = Workspace
 
