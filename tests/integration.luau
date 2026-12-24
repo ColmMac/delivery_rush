@@ -407,14 +407,16 @@ local function raids()
 	check("raiders drawn on the client", #CL("World", "Raiders").mine() == 2)
 	local bar = player.PlayerGui.Hud.Status:FindFirstChild("Health", true)
 	check("the health bar is up", player.PlayerGui.Hud.Status.Visible and bar.Visible and bar.Text == "Car health 100%", bar.Text)
-	local robbedAfter, seen = 0, 1
+	local grabBar = player.PlayerGui.Hud.Status:FindFirstChild("Grab", true)
+	check("and the grab bar under it", grabBar ~= nil and grabBar.Visible)
+	local robbedAfter, seen = 0, 0
 	while not outcome and robbedAfter < 60 do
 		Engine.run(1)
 		robbedAfter += 1
-		seen = math.min(seen, Store.get("Raid").health or 1)
+		seen = math.max(seen, Store.get("Raid").grab or 0)
 	end
-	check(`sitting still loses the parcel after {robbedAfter} s`, outcome == "stolen" and robbedAfter > 12 and robbedAfter < 45, outcome)
-	check("the bar went down on the way", seen < 0.3, seen)
+	check(`sitting still loses the parcel after {robbedAfter} s`, outcome == "stolen" and robbedAfter > 6 and robbedAfter < 25, outcome)
+	check("the grab bar filled up on the way", seen > 0.7, seen)
 	outcome = nil
 	Raids.begin(player, 1, function(o)
 		outcome = o
@@ -437,8 +439,8 @@ local function raids()
 		Navigator.setOverride({ x = 700, z = -700, name = "x", color = Engine.roblox.Color3.new(1, 1, 1), radius = 20 })
 		local began = Engine.now()
 		local raidConfig = serverEnv.require(Shared.EventConfig).Raid
-		local damage = raidConfig.Damage
-		raidConfig.Damage = 0.01 -- luck has no say in this one
+		local damage, grabTime = raidConfig.Damage, raidConfig.GrabTime
+		raidConfig.Damage, raidConfig.GrabTime = 0.01, 60 -- luck has no say in this one
 		Raids.begin(player, 2, function(o)
 			outcome = o
 		end)
@@ -455,7 +457,7 @@ local function raids()
 		end)
 		Navigator.setOverride(nil)
 		local lasted = Engine.now() - began
-		raidConfig.Damage = damage
+		raidConfig.Damage, raidConfig.GrabTime = damage, grabTime
 		check(string.format("a clumsy driver gets away with %d%% health after %.0f s", least * 100, lasted), outcome == "escaped" and lasted > 95)
 	end
 end
@@ -575,9 +577,16 @@ local function moments()
 			break
 		end
 	end
-	check("out of health, the delivery is over", Store.get("Delivery") == false and not Raids.isActive(player))
+	check("caught, the delivery is over", Store.get("Delivery") == false and not Raids.isActive(player))
 	check("the streak is lost, but no cash", data.cash == cash and data.streak == 0 and data.deliveries == deliveries)
 	check("and there are new jobs", #Store.get("Offers").jobs == 3, #Store.get("Offers").jobs)
+	local news = player.PlayerGui.Stolen
+	check("the screen says it was stolen", news.Enabled and Store.get("Stolen").streak == 4)
+	Engine.run(1.4)
+	local count = news:FindFirstChild("Streak", true)
+	check("with its words and the streak", news:FindFirstChild("Title", true).Visible and count.Visible)
+	Engine.run(4)
+	check("and it goes away by itself", not news.Enabled and #news:GetChildren() == 0)
 
 	-- something happens every 5 to 7 deliveries, whatever they are
 	local Moments = S("Moments")

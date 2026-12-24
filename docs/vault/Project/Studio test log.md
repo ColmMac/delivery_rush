@@ -207,3 +207,20 @@ Played by script in Roblox Studio, in a copy of the game file.
 
 **Not tested yet**
 - Whole chases and fragile trips driven by hand
+
+## 24 December 2026, solid raiders and the grab bar
+
+**Checked in Studio** (keys sent by script)
+- Two and three raiders box in a parked car, in front, behind and beside
+- Full throttle against the box: about 40 studs in 3 seconds, and the parcel is lost
+- The same with nitro: the car barges out, and the bar falls from 85% once they drop back
+- Both bars fit under the delivery track
+- The "Delivery stolen!" animation after a lost chase, and the streak burning out
+- No script errors
+
+**Found and fixed**
+- A raider arriving at speed knocked the parked car 20 studs, out of the box
+
+**Not tested yet**
+- A whole chase driven by hand
+- Two players, one of them chased

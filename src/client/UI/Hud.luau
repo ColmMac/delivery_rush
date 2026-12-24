@@ -298,16 +298,31 @@ function Hud.start()
 		ZIndex = 5,
 		Visible = false,
 	})
+	-- under it during a chase: how far they are with grabbing the parcel
+	local grabBar, grabFill = Kit.bar({ Name = "Grab", Position = UDim2.fromOffset(14, 56), Size = UDim2.new(1, -28, 0, 19), Visible = false }, C.red)
+	local grabText = Kit.label({
+		Parent = grabBar,
+		Size = UDim2.fromScale(1, 1),
+		TextSize = 14,
+		Outline = 2,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 5,
+	})
 	local raidPill = pill(
 		{ Name = "Status", AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.fromOffset(330, 48), Visible = false, Parent = gui },
-		{ raidText, raidBar, Kit.scale() },
+		{ raidText, raidBar, grabBar, Kit.scale() },
 		C.red
 	)
 
-	local function status(icon: string, words: string, share: number, color: Color3, inside: string?)
+	local function status(icon: string, words: string, share: number, color: Color3, inside: string?, grab: number?)
 		raidPill.Visible = true
 		-- a taller bar when it is worth reading, with its words inside
-		raidPill.Size = UDim2.fromOffset(330, if inside then 60 else 48)
+		raidPill.Size = UDim2.fromOffset(330, if grab then 83 elseif inside then 60 else 48)
+		grabBar.Visible = grab ~= nil
+		if grab then
+			grabFill.Size = grabFill.Size:Lerp(UDim2.fromScale(grab, 1), 0.3) -- word comes ten times a second
+			grabText.Text = if grab > 0 then `Grabbing your parcel {math.floor(grab * 100)}%` else "Keep them off your car"
+		end
 		raidBar.Size = UDim2.new(1, -28, 0, if inside then 19 else 7)
 		barText.Visible, barText.Text = inside ~= nil, inside or ""
 		raidText.Text = words
@@ -541,10 +556,14 @@ function Hud.start()
 			local left = raid.health
 			status(
 				"raider",
-				if raid.startsAt > now() then "Raiders incoming!" else `Lose the raiders!  {Format.time(raid.endsAt - now())}`,
+				if raid.startsAt > now()
+					then "Raiders incoming!"
+					elseif raid.grab > 0.3 then "Get away from them!"
+					else `Lose the raiders!  {Format.time(raid.endsAt - now())}`,
 				left,
 				if left > 0.6 then C.bright elseif left > 0.3 then C.amber else C.red,
-				`Car health {math.ceil(left * 100)}%`
+				`Car health {math.ceil(left * 100)}%`,
+				raid.grab
 			)
 		elseif d and d.job.rush and d.deadline and d.deadline > now() then
 			status("express", `Next minute delivery: {EventConfig.NextMinute.Pay}x pay`, (d.deadline - now()) / d.job.timeLimit, C.orange)

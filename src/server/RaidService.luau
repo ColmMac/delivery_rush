@@ -1,11 +1,12 @@
 --!strict
 --[[
 	Raider chases. Raiders are simulated as plain numbers on the server and drawn by clients, so they
-	cost no physics. They shoot at the car, which has a health bar for as long as the chase lasts. Stay clear of them for
-	the duration (or deliver) for a bonus; out of health, the parcel is stolen and the delivery is over.
+	cost the server no physics; the car being chased finds them solid (World/Raiders). There are two ways to lose the
+	parcel: the car has a health bar and they shoot at it, and a raider right beside it for 5 seconds in one go grabs the
+	parcel. Stay clear of them for the duration (or deliver) for a bonus.
 	Each car has its own job (RaiderBrain), and half a minute in another one turns up ahead of the player. After a few
-	shots each has to reload and drops back: the time to get away. Stopping is the worst thing to do: hardly a shot
-	misses and more cars join in.
+	shots each has to reload and drops back: the time to get away. Stopping is the worst thing to do: they box the
+	car in and more of them come.
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -21,7 +22,7 @@ local Network = require(script.Parent.Network)
 local RaiderBrain = require(script.Parent.RaiderBrain)
 local VehicleService = require(script.Parent.VehicleService)
 
-type Finish = (string) -> () -- "escaped" or "stolen"
+type Finish = (string, boolean?) -> () -- "escaped" or "stolen", and whether they grabbed it
 type Raid = {
 	raiders: { RaiderBrain.Raider },
 	joined: number, -- how many there have been, which numbers them for the clients
@@ -29,6 +30,8 @@ type Raid = {
 	endsAt: number,
 	health: number, -- 1 is a car without a scratch, 0 the end
 	told: number, -- the health the player last heard of
+	grab: number, -- how far they are with grabbing the parcel, 1 is all the way
+	toldGrab: number,
 	hitAt: number, -- when the last shot hit
 	gentle: boolean,
 	slow: number, -- seconds the player has been sitting still
@@ -49,9 +52,13 @@ end
 local function push(player: Player, outcome: string?)
 	local raid = raids[player]
 	if raid then
-		raid.told = raid.health
+		raid.told, raid.toldGrab = raid.health, raid.grab
 	end
-	Network.send(player, "Raid", if raid then { startsAt = raid.startsAt, endsAt = raid.endsAt, health = raid.health } else { over = outcome or "cleared" })
+	Network.send(
+		player,
+		"Raid",
+		if raid then { startsAt = raid.startsAt, endsAt = raid.endsAt, health = raid.health, grab = raid.grab } else { over = outcome or "cleared" }
+	)
 end
 
 -- A player's first chase is guaranteed, with one weak raider, and comes back until they escape one
@@ -71,7 +78,7 @@ function RaidService.send(player: Player, finish: Finish): boolean
 	return gentle
 end
 
-local ROLES: { RaiderBrain.Role } = { "chase", "side", "block" }
+local ROLES: { RaiderBrain.Role } = { "chase", "block", "side" }
 local function add(raid: Raid)
 	raid.joined += 1
 	local i = raid.joined
@@ -90,6 +97,8 @@ function RaidService.begin(player: Player, count: number, finish: Finish, gentle
 		endsAt = starts + (if gentle then Config.FirstDuration else Config.Duration),
 		health = 1,
 		told = 1,
+		grab = 0,
+		toldGrab = 0,
 		hitAt = 0,
 		gentle = gentle == true,
 		slow = 0,
@@ -110,7 +119,7 @@ function RaidService.stop(player: Player, outcome: string?)
 		Positions:FireAllClients(player.UserId, {})
 		push(player, outcome)
 		if outcome then
-			raid.finish(outcome)
+			raid.finish(outcome, raid.grab >= 1)
 		end
 	end
 end
@@ -155,6 +164,9 @@ function RaidService.step(dt: number)
 			end
 		end
 		local packed = {}
+		local look = vehicle.chassis.CFrame.LookVector
+		local body = RaiderBrain.body(vehicle.chassis.Size, math.atan2(-look.X, -look.Z))
+		local beside = false
 		local held = Moments.held(player) -- by a saucer: they wait below
 		local damage = (if raid.gentle then Config.FirstDamage else Config.Damage)
 			* (if EconomyService.hasPass(player, "ArmouredCargo") then Config.ArmouredDamage else 1)
@@ -162,19 +174,23 @@ function RaidService.step(dt: number)
 			if r.speed == 0 and r.x == 0 then
 				deploy(r, p.X, p.Z, v.X, v.Z)
 			end
-			local gap = RaiderBrain.step(r, p.X, p.Z, v.X, v.Z, vehicle.stats.topSpeed, dt)
+			local gap = RaiderBrain.step(r, p.X, p.Z, v.X, v.Z, vehicle.stats.topSpeed, body, dt)
 			if not held and RaiderBrain.shoot(r, p.X, p.Z, gap, slow, now - raid.hitAt < Config.HitPause, dt, rng) and r.hit then
 				raid.hitAt = now
 				raid.health = math.max(0, raid.health - damage)
 			end
+			beside = beside or RaiderBrain.beside(r, p.X, p.Z, body, Config.GrabReach)
 			table.insert(packed, { r.x, r.z, r.heading, r.id, r.shots, if r.hit then 1 else 0 })
 		end
-		Positions:FireAllClients(player.UserId, packed)
-		if raid.health < 0.001 then
+		RaiderBrain.spread(raid.raiders)
+		RaiderBrain.regroup(raid.raiders, rng)
+		raid.grab = RaiderBrain.grab(raid.grab, beside and not held, raid.gentle, dt)
+		Positions:FireAllClients(player.UserId, packed, p.X, p.Z)
+		if raid.health < 0.001 or raid.grab >= 1 then
 			RaidService.stop(player, "stolen")
 		elseif now >= raid.endsAt then
 			RaidService.stop(player, "escaped")
-		elseif raid.health < raid.told then
+		elseif raid.health < raid.told or math.abs(raid.grab - raid.toldGrab) > 0.03 or (raid.grab == 0) ~= (raid.toldGrab == 0) then
 			push(player)
 		end
 	end
@@ -187,7 +203,15 @@ function RaidService.debug(player: Player): string
 		return ""
 	end
 	local r, p = raid.raiders[1], vehicle.chassis.Position
-	return string.format("raider(%.0f,%.0f) v%.0f gap%.0f health%.2f", r.x, r.z, r.speed, math.sqrt((r.x - p.X) ^ 2 + (r.z - p.Z) ^ 2), raid.health)
+	return string.format(
+		"raider(%.0f,%.0f) v%.0f gap%.0f health%.2f grab%.2f",
+		r.x,
+		r.z,
+		r.speed,
+		math.sqrt((r.x - p.X) ^ 2 + (r.z - p.Z) ^ 2),
+		raid.health,
+		raid.grab
+	)
 end
 
 function RaidService.removePlayer(player: Player)

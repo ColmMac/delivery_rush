@@ -100,6 +100,15 @@ return {
 		FirstAfter = 1, -- deliveries before a player's first, guaranteed chase: it comes on the second job
 		EscapeBonus = 0.5, -- share of the pay gained
 
+		-- The other way to lose: with a raider right beside the car they grab the parcel, and once the bar is full it is gone
+		GrabTime = 5, -- seconds in one go that takes
+		FirstGrabTime = 8, -- the same in a player's first chase
+		GrabReach = 3, -- studs between the two cars, bumper or door
+		HoldFast = 3.2, -- seconds they stay on a car at full speed before they all drop back...
+		HoldSlow = 5.5, -- ...and on one at a fifth of it, which is long enough
+		Regroup = 6, -- seconds they stay back then
+		LetGo = 1.5, -- seconds clear of them for a full bar to empty
+
 		-- The car starts every chase with full health and never recovers during it. Out of health, the parcel and the
 		-- streak are gone.
 		Damage = 0.15, -- health lost for each shot that hits

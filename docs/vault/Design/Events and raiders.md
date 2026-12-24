@@ -27,22 +27,27 @@ One strip under the delivery track shows the thing to mind right now: raiders, t
 
 ## Raiders
 
-They chase you for 95 seconds and shoot at your car, which has a health bar for as long as the chase lasts. If the trip is too short for a proper chase, the drop-off moves across town, and the pay and the time limit go up with it.
+They chase you for 95 seconds. There are two ways to lose the parcel: they shoot the car to pieces, or they stay right beside it for 5 seconds. Both have a bar at the top of the screen. If the trip is too short for a proper chase, the drop-off moves across town, and the pay and the time limit go up with it.
 
 - **Each hit takes 15% of the health, and it does not come back during the chase.** Seven hits and the parcel is stolen: no pay, and **the streak is gone**. Cash and the car stay, and new jobs come at once.
+- **The grab bar fills while a raider is within 3 studs of the car**, and is full after 5 seconds in one go. Clear of them it empties in a second and a half. Full means the same as no health left.
+- Losing plays a short animation: a masked face snatches the parcel, **Delivery stolen!** fills the screen and the streak burns out. It never takes the controls. Code: `UI/Stolen.luau`.
+- **Their cars are solid.** They stop in front, behind and beside a slow car and box it in. An engine alone only just moves them; nitro barges through, and so does steering out before the box closes.
+- After about 3 seconds on a fast car, or 5 on a slow one, they all drop back together for 6 seconds.
 - After a hit nobody hits again for 2.5 seconds, so one bad moment is not the end.
 - Getting away, or reaching the door, adds 50% to the pay.
-- **The first chase always comes on the second job**, with one raider, 60 seconds and hits that take 5%. If it is lost, it comes back until the player escapes one.
-- Two cars come, each with a job: one sits on your bumper, one leans on your door, one gets in front and brakes. A third turns up ahead after 30 seconds.
+- **The first chase always comes on the second job**, with one raider, 60 seconds, hits that take 5% and a grab bar that needs 8 seconds. If it is lost, it comes back until the player escapes one.
+- Two cars come, each with a job: one sits on your bumper, one leans on your door, one goes round to the front and brakes. A third turns up ahead after 30 seconds.
 - Each has a masked man who leans out and fires. The closer they are, the more often they hit. After five shots he reloads and the car drops back: the time to get away.
 - Below 45% the car smokes.
-- **Stopping is the worst thing to do.** Shots hit far more often, more cars join in and nobody drops back. Sitting still loses the parcel in about half a minute.
-- They take turns to ram, at most once in 3 seconds. All of them ramming at once pinned the car, which was no chase at all.
+- **Stopping is the worst thing to do.** They box the car in, more of them join and nobody drops back. The parcel is gone about 9 seconds after they set off.
 
 A slow driver loses about half of the chases, an average one about one in five and a good one hardly any. `lune run tests/raids` measures this; run it after changing any number under `Raid` in `EventConfig.luau`.
 
-> [!warning] Ramming must not save the player
-> Ramming a stopped car hard pushes it out of the raiders' reach. That is why a stopped car only gets a small shove.
+> [!warning] A knock must not save the player
+> A raider that arrives at speed would punt a parked car out of the box. That is why they slow down before they touch one.
+
+The server moves the raiders as plain numbers. Only the player being chased gets solid cars, made on that player's own computer (`World/Raiders.luau`); everybody else just sees them.
 
 ## Roadside breakdown
 

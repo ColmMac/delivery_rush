@@ -133,7 +133,7 @@ function Toasts.start()
 	}, { Kit.list(8, false, Enum.HorizontalAlignment.Center), Kit.scale() })
 	Kit.onLayout(function(inset, scale)
 		-- below the delivery track and the status strip, or at the very top while a window is open
-		stack.Position = UDim2.new(0.5, 0, 0, if Kit.panelOpen() then 8 elseif Kit.touch then inset + 12 + 180 * scale else 20 + 176 * scale)
+		stack.Position = UDim2.new(0.5, 0, 0, if Kit.panelOpen() then 8 elseif Kit.touch then inset + 12 + 204 * scale else 20 + 200 * scale)
 	end)
 	Results.onClose(pump)
 	Store.on("Cutscene", pump)

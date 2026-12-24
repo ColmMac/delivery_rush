@@ -19,6 +19,7 @@ local EconomyService = require(script.Parent.EconomyService)
 local EventConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").EventConfig)
 local EventService = require(script.Parent.EventService)
 local MapConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").MapConfig)
+local Network = require(script.Parent.Network)
 local RaidService = require(script.Parent.RaidService)
 local TravelService = require(script.Parent.TravelService)
 local VehicleConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").VehicleConfig)
@@ -36,8 +37,11 @@ local function run(player: Player, command: string, argument: string): boolean
 	elseif command == "deliveries" and n then
 		data.deliveries = n
 	elseif command == "raid" then
-		RaidService.begin(player, math.clamp(n or 1, 1, 3), function(outcome)
+		RaidService.begin(player, math.clamp(n or 1, 1, 3), function(outcome, grabbed)
 			print("[Dev] raid:", outcome)
+			if outcome == "stolen" then
+				Network.send(player, "Stolen", { grabbed = grabbed == true, streak = data.streak })
+			end
 		end)
 	elseif command == "event" and EventConfig.Town[argument] then
 		EventService.finish()

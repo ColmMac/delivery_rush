@@ -4,14 +4,18 @@
 
 	chase  sits on the back bumper
 	side   draws level and leans on the door
-	block  gets in front and brakes
+	block  goes round to the front and brakes
+
+	Around a car that has stopped they take the same places, which boxes it in. They never drive into the car: on the
+	player's own computer they are solid (World/Raiders), and here they are kept outside it.
 
 	Up close they match the player's speed, so simply holding the throttle does not lose them. Nitro is faster than
-	they are, corners cost them more than a good driver, and after a while alongside they bounce off and drop back.
+	they are, corners cost them more than a good driver, and after a while alongside they all drop back.
 ]]
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.EventConfig).Raid
 local RoadNetwork = require(Shared.RoadNetwork)
+local VehicleGeometry = require(Shared.VehicleGeometry)
 
 export type Role = "chase" | "side" | "block"
 export type Raider = {
@@ -22,7 +26,9 @@ export type Raider = {
 	speed: number,
 	side: number,
 	role: Role,
-	contact: number,
+	contact: number, -- seconds it has been right beside the car
+	hold: number, -- how long it holds on, against the usual; different every time
+	tired: boolean, -- has just held on for as long as it can
 	stalled: number,
 	wait: number, -- seconds to its next shot
 	clip: number, -- shots left
@@ -30,10 +36,13 @@ export type Raider = {
 	hit: boolean, -- whether the last one did
 }
 
+-- The car they are after. `wide` and `long` are how close a raider's middle can come to its middle, beside and in line.
+export type Body = { heading: number, wide: number, long: number }
+
 local RaiderBrain = {}
+local HALF_WIDE, HALF_LONG = VehicleGeometry.SportsSedan.width / 2, VehicleGeometry.SportsSedan.length / 2
 local TURN_RATE = 3
 local LUNGE = 85
-local CONTACT, CONTACT_TIME, STALL_TIME = 14, 2.6, 3.5
 local STALL_PACE = 0.5 -- share of its speed while it recovers
 local MOVING = 12
 local ROAD_LIMIT = 21 -- never strays further than this from a road centreline
@@ -50,12 +59,72 @@ function RaiderBrain.new(x: number, z: number, heading: number, side: number, ro
 		side = side,
 		role = role or "chase",
 		contact = 0,
+		hold = 1,
+		tired = false,
 		stalled = 0,
 		wait = 1.5,
 		clip = Config.Clip,
 		shots = 0,
 		hit = false,
 	}
+end
+
+function RaiderBrain.body(size: { X: number, Z: number }, heading: number): Body
+	return { heading = heading, wide = size.X / 2 + HALF_WIDE, long = size.Z / 2 + HALF_LONG }
+end
+
+-- Where a raider is as seen by the driver: studs ahead and to the right
+local function seen(r: Raider, tx: number, tz: number, body: Body): (number, number)
+	local dx, dz = r.x - tx, r.z - tz
+	local fx, fz = -math.sin(body.heading), -math.cos(body.heading)
+	return dx * fx + dz * fz, dz * fx - dx * fz
+end
+
+-- Is it within `reach` studs of the bodywork, and not on its way out?
+function RaiderBrain.beside(r: Raider, tx: number, tz: number, body: Body, reach: number): boolean
+	local ahead, right = seen(r, tx, tz, body)
+	return r.stalled <= 0 and math.abs(ahead) < body.long + reach and math.abs(right) < body.wide + reach
+end
+
+-- The grab, from 0 to 1, after another `dt` seconds
+function RaiderBrain.grab(meter: number, beside: boolean, gentle: boolean, dt: number): number
+	local rate = if beside then 1 / (if gentle then Config.FirstGrabTime else Config.GrabTime) else -1 / Config.LetGo
+	return math.clamp(meter + rate * dt, 0, 1)
+end
+
+-- Keeps two raiders out of each other
+function RaiderBrain.spread(raiders: { Raider })
+	for i, a in raiders do
+		for k = i + 1, #raiders do
+			local b = raiders[k]
+			local dx, dz = b.x - a.x, b.z - a.z
+			local gap = math.sqrt(dx * dx + dz * dz)
+			local room = HALF_WIDE * 2 + 1
+			if gap < room and (a.x ~= 0 or a.z ~= 0) and (b.x ~= 0 or b.z ~= 0) then
+				local ux, uz = if gap > 0.1 then dx / gap else 1, if gap > 0.1 then dz / gap else 0
+				local push = (room - gap) / 2
+				a.x, a.z, b.x, b.z = a.x - ux * push, a.z - uz * push, b.x + ux * push, b.z + uz * push
+			end
+		end
+	end
+end
+
+-- When one of them cannot hold on any longer they all drop back for a while: the moment to get away
+function RaiderBrain.regroup(raiders: { Raider }, rng: Random)
+	local tired, longest = false, 0
+	for _, r in raiders do
+		tired = tired or r.tired
+		longest = math.max(longest, r.contact)
+	end
+	for _, r in raiders do
+		r.contact = longest -- taking turns does not make it last longer
+	end
+	if tired then
+		for _, r in raiders do
+			r.tired, r.hold = false, rng:NextNumber(0.75, 1.3)
+			RaiderBrain.stall(r, Config.Regroup)
+		end
+	end
 end
 
 -- Knocks it out of the chase for a moment
@@ -95,30 +164,48 @@ local function wrap(a: number): number
 end
 
 -- `tx, tz` target position, `vx, vz` its velocity, `top` the target car's top speed
-function RaiderBrain.step(r: Raider, tx: number, tz: number, vx: number, vz: number, top: number, dt: number)
+function RaiderBrain.step(r: Raider, tx: number, tz: number, vx: number, vz: number, top: number, body: Body, dt: number): number
 	local dx, dz = tx - r.x, tz - r.z
 	local gap = math.sqrt(dx * dx + dz * dz)
 	local v = math.sqrt(vx * vx + vz * vz)
 	local wx, wz -- where it wants to go, and how fast
 	local cruise
-	if gap < LUNGE and v > 5 then
+	if gap < LUNGE then
 		-- its place in the formation, and the speed that closes on it
-		local fx, fz = vx / v, vz / v
-		local ahead, beside = 0, 7 * r.side
-		if r.role == "chase" then
-			ahead, beside = -9, 3 * r.side
+		local fx, fz = -math.sin(body.heading), -math.cos(body.heading)
+		if v > 5 then
+			fx, fz = vx / v, vz / v
+		end
+		local along = -(dx * fx + dz * fz) -- how far in front it is already
+		local ahead, beside = 0, (body.wide + 0.4) * r.side
+		if v <= 5 then
+			r.stalled = 0 -- nobody backs off from a car that has stopped
+		end
+		if r.stalled > 0 then
+			-- out of the way, by the side, and back
+			ahead, beside = -45, (if along > -body.long - 2 then body.wide + 3 else 2) * r.side
+		elseif r.role == "chase" then
+			ahead, beside = -body.long - 0.6, 1.5 * r.side
+			if along > -body.long + 1 then
+				beside = (body.wide + 2.5) * r.side -- in front or level: let the car by first
+			end
 		elseif r.role == "block" then
-			ahead, beside = 14, 1.5 * r.side
+			ahead, beside = body.long + 0.6, 1.5 * r.side
+			if along < body.long - 1 then
+				beside = (body.wide + 2.5) * r.side -- round the side first
+			end
 		end
 		local gx, gz = tx + fx * ahead - fz * beside - r.x, tz + fz * ahead + fx * beside - r.z
-		-- in front already: stand on the brakes
-		local in_front = -(dx * fx + dz * fz)
-		local brake = if r.role == "block" and in_front > 4 and gap < 40 then 0.6 else 1
-		wx, wz = vx * brake + gx * 1.7, vz * brake + gz * 1.7
-		cruise = math.min(math.sqrt(wx * wx + wz * wz), math.max(26, top * CLOSE_PACE))
-	elseif gap < LUNGE then
-		wx, wz = dx, dz
-		cruise = if gap < 9 then 0 else math.min(gap * 1.6, math.max(26, top * CLOSE_PACE))
+		if v > 5 then
+			-- in front already: stand on the brakes
+			local brake = if r.stalled > 0 then 0.75 elseif r.role == "block" and along > body.long - 1 and gap < 40 then 0.6 else 1
+			wx, wz = vx * brake + gx * 1.7, vz * brake + gz * 1.7
+			cruise = math.min(math.sqrt(wx * wx + wz * wz), math.max(26, top * CLOSE_PACE))
+		else
+			local off = math.sqrt(gx * gx + gz * gz)
+			wx, wz = gx, gz
+			cruise = if off < 2 then 0 else math.min(off * 1.8, 40)
+		end
 	else
 		wx, wz = dx, dz
 		for _, p in RoadNetwork.route(r.x, r.z, tx, tz) do
@@ -135,17 +222,11 @@ function RaiderBrain.step(r: Raider, tx: number, tz: number, vx: number, vz: num
 	r.heading = wrap(r.heading + math.clamp(turn, -TURN_RATE * dt, TURN_RATE * dt))
 	cruise *= 1 - 0.75 * math.clamp(math.abs(turn) / 1.4, 0, 1)
 
-	-- some seconds alongside and it bounces off, leaving a window to boost away; nobody gets that sitting still
 	if r.stalled > 0 then
 		r.stalled -= dt
-		cruise *= STALL_PACE
-	elseif gap < CONTACT and v > MOVING then
-		r.contact += dt
-		if r.contact > CONTACT_TIME then
-			RaiderBrain.stall(r, STALL_TIME)
+		if gap >= LUNGE then
+			cruise *= STALL_PACE
 		end
-	else
-		r.contact = math.max(0, r.contact - dt * 0.5)
 	end
 	r.speed += math.clamp(cruise - r.speed, -110 * dt, 65 * dt)
 	r.x -= math.sin(r.heading) * r.speed * dt
@@ -155,6 +236,27 @@ function RaiderBrain.step(r: Raider, tx: number, tz: number, vx: number, vz: num
 	if s.off > ROAD_LIMIT then
 		local k = ROAD_LIMIT / s.off
 		r.x, r.z = s.x + (r.x - s.x) * k, s.z + (r.z - s.z) * k
+	end
+	-- never inside the car: out by the shorter way
+	local ahead, right = seen(r, tx, tz, body)
+	local deep, wide = body.long - math.abs(ahead), body.wide - math.abs(right)
+	if deep > 0 and wide > 0 then
+		local fx, fz = -math.sin(body.heading), -math.cos(body.heading)
+		if wide < deep then
+			local push = if right < 0 then -wide else wide
+			r.x, r.z = r.x - fz * push, r.z + fx * push
+		else
+			local push = if ahead < 0 then -deep else deep
+			r.x, r.z = r.x + fx * push, r.z + fz * push
+		end
+	end
+	-- the slower the car, the longer it holds on; one that sits still is never let go
+	if v > MOVING and RaiderBrain.beside(r, tx, tz, body, Config.GrabReach) then
+		r.contact += dt
+		local pace = math.clamp((v / top - 0.2) / 0.7, 0, 1)
+		r.tired = r.contact > (Config.HoldSlow + (Config.HoldFast - Config.HoldSlow) * pace) * r.hold
+	else
+		r.contact = math.max(0, r.contact - dt * 0.5)
 	end
 	return gap
 end

@@ -308,8 +308,8 @@ local function complete(player: Player, session: Session, active: Active, vehicl
 	newOffers(player, session)
 end
 
--- The parcel is gone, stolen or broken: no pay, and the streak goes with it. Nothing else is taken.
-local function lose(player: Player, session: Session, title: string, icon: string)
+-- The parcel is gone, stolen or broken: no pay, and the streak goes with it. Nothing else is taken. Returns the streak there was.
+local function lose(player: Player, session: Session): number
 	local data = DataService.get(player)
 	local streak = if data then data.streak else 0
 	session.active = nil
@@ -318,13 +318,7 @@ local function lose(player: Player, session: Session, title: string, icon: strin
 	Analytics.cancelled(player)
 	pushActive(player, session)
 	newOffers(player, session)
-	Network.send(player, "Notice", {
-		icon = icon,
-		title = title,
-		body = if streak > 1 then `No pay, and your streak of {streak} is gone` else "No pay for this one. Pick another job",
-		tone = "bad",
-		sound = "Late",
-	})
+	return streak
 end
 
 -- Sends the parcel somewhere else, about `goal` seconds away for this player's car. Further away pays more.
@@ -345,11 +339,11 @@ end
 -- Raiders are on their way. The drop-off moves across town, so there is a chase worth the name.
 local function startRaid(player: Player, session: Session, active: Active, vehicle: VehicleService.Vehicle): boolean
 	local data = DataService.get(player)
-	local first = RaidService.send(player, function(outcome)
+	local first = RaidService.send(player, function(outcome, grabbed)
 		if session.active ~= active then
 			return
 		elseif outcome == "stolen" then
-			lose(player, session, "Your parcel was stolen!", "raider")
+			Network.send(player, "Stolen", { grabbed = grabbed == true, streak = lose(player, session) }) -- UI/Stolen
 			return
 		end
 		active.raid = outcome
@@ -485,7 +479,14 @@ local function checkCrash(player: Player, session: Session, active: Active, vehi
 	active.hitAt = now()
 	active.integrity -= DeliveryConfig.CrashDamage
 	if active.integrity < 0.01 then
-		lose(player, session, "Smashed! Delivery lost", "fragile")
+		local streak = lose(player, session)
+		Network.send(player, "Notice", {
+			icon = "fragile",
+			title = "Smashed! Delivery lost",
+			body = if streak > 1 then `No pay, and your streak of {streak} is gone` else "No pay for this one. Pick another job",
+			tone = "bad",
+			sound = "Late",
+		})
 		return
 	end
 	pushActive(player, session)

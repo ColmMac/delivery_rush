@@ -35,7 +35,7 @@ rojo serve
 - **Style:** any paint colour, four finishes, second colour, wheel designs and colours, window tint, underglow, body kits and hats. Trying a look is free; you pay when you fit it.
 - **Drifting:** hold A or D at speed, or tap Space while steering. Taps and slight turns grip. A long drift gives a boost when you straighten up.
 - **World:** Pinebrook, a small country town with hills, a river and woods round it, a motorway ring, docks, a factory, farmland, and a speedway with a weekly time trial. From level 20 players can unlock Manhaven, a New York style city where deliveries pay double.
-- **Events:** AI raiders who chase you and shoot at your car for your parcel, rush hour, surge pricing, supply drops, rain, traffic with near-miss nitro, a big order the whole server fills together, a rare UFO invasion, broken-down cars to repair, and next minute deliveries.
+- **Events:** AI raiders who box you in, grab for your parcel and shoot at your car, rush hour, surge pricing, supply drops, rain, traffic with near-miss nitro, a big order the whole server fills together, a rare UFO invasion, broken-down cars to repair, and next minute deliveries.
 - **Reasons to return:** an eight-day calendar that waits for you and ends in a free car, a five-stamp weekly shift card, quests that pay out even if you forget to collect them, playtime rewards and +10% pay while a friend is in town.
 - **Progress:** free 28-day seasons, ranks for every kind of delivery, a town book of 112 front doors with a daily regular who tips 50%, and titles worn over your head. Nothing in it costs Robux.
 - **Depot:** from level 5, hire couriers who earn a small income. The long-term use for cash.

@@ -32,9 +32,11 @@ for _, l in City.Locations do
 		table.insert(places, l)
 	end
 end
-local ROLES = { "chase", "side", "block" }
+local ROLES = { "chase", "block", "side" }
+local SIZE = { X = 7, Z = 15 }
 
 -- `pace`: share of the top speed on straights, `corner`: studs/s through a turn, `boosts`: uses nitro when they get close
+local shot, grabbed = 0, 0 -- how the parcels were lost
 local function chase(pace, corner, boosts, top, gentle)
 	local start = places[rng:NextInteger(1, #places)]
 	local x, z, v, vx, vz = start.x, start.z, 0, 0, 0
@@ -44,7 +46,8 @@ local function chase(pace, corner, boosts, top, gentle)
 		route, i = Net.route(x, z, to.x, to.z), 2
 	end
 	go()
-	local raiders, joined, health, hitAt, t, boost, dt = {}, 0, 1, -9, 0, 0, 0.1
+	local raiders, joined, health, meter, hitAt, t, boost, dt = {}, 0, 1, 0, -9, 0, 0, 0.1
+	local stuck = 0
 	local function add()
 		joined += 1
 		local s = Net.snap(x + C.SpawnDistance, z)
@@ -65,7 +68,7 @@ local function chase(pace, corner, boosts, top, gentle)
 				go()
 			end
 		end
-		if boosts and t - hitAt < 1 and boost <= -10 then
+		if boosts and (t - hitAt < 1 or meter > 0.4) and boost <= -10 then
 			boost = 4
 		end
 		boost -= dt
@@ -82,20 +85,40 @@ local function chase(pace, corner, boosts, top, gentle)
 			px, pz = p.x, p.z
 		end
 		v += math.clamp(want - v, -45 * dt, (if boost > 0 then 45 else 30) * dt)
+		local body = Brain.body(SIZE, math.atan2(-vx, -vz))
+		local fx, fz = -math.sin(body.heading), -math.cos(body.heading)
+		local blocked = false
+		for _, r in raiders do -- one that is in the way has to be steered round, which costs speed and a moment
+			local ahead, right = (r.x - x) * fx + (r.z - z) * fz, (r.z - z) * fx - (r.x - x) * fz
+			if ahead > 0 and ahead < body.long + 1 and math.abs(right) < body.wide - 1 then
+				blocked = true
+				if stuck < 1.2 then
+					v = math.min(v, math.max(r.speed, 0) + 10)
+				end
+			end
+		end
+		stuck = if blocked then stuck + dt else math.max(0, stuck - dt * 0.5)
 		local p = route[i]
 		local len = math.sqrt((p.x - x) ^ 2 + (p.z - z) ^ 2)
 		vx, vz = (p.x - x) / len * v, (p.z - z) / len * v
 		local moved = math.min(len, v * dt)
 		x, z = x + (p.x - x) / len * moved, z + (p.z - z) / len * moved
 
+		local beside = false
 		for _, r in raiders do
-			local gap = Brain.step(r, x, z, vx, vz, top, dt)
+			local gap = Brain.step(r, x, z, vx, vz, top, body, dt)
+			beside = beside or Brain.beside(r, x, z, body, C.GrabReach)
 			if Brain.shoot(r, x, z, gap, v < C.SlowSpeed, t - hitAt < C.HitPause, dt, rng) and r.hit then
 				health -= (if gentle then C.FirstDamage else C.Damage)
 				hitAt = t
 			end
 		end
-		if health < 0.001 then
+		Brain.spread(raiders)
+		Brain.regroup(raiders, rng)
+		meter = Brain.grab(meter, beside, gentle, dt)
+		if health < 0.001 or meter >= 1 then
+			shot += if meter < 1 then 1 else 0
+			grabbed += if meter >= 1 then 1 else 0
 			return 0
 		end
 	end
@@ -114,6 +137,7 @@ local DRIVERS = {
 for _, driver in DRIVERS do
 	for _, top in { 92, 130 } do
 		local left, lost, worst, trials = 0, 0, 1, 60
+		shot, grabbed = 0, 0
 		for _ = 1, trials do
 			local health = chase(driver[2], driver[3], driver[4], top, driver[7])
 			left += health / trials
@@ -121,7 +145,17 @@ for _, driver in DRIVERS do
 			worst = math.min(worst, health)
 		end
 		check(
-			string.format("%s (top %d): ends on %d%% health, %d%% at worst, loses %d of %d", driver[1], top, left * 100, worst * 100, lost, trials),
+			string.format(
+				"%s (top %d): ends on %d%% health, %d%% at worst, loses %d of %d (%d shot, %d grabbed)",
+				driver[1],
+				top,
+				left * 100,
+				worst * 100,
+				lost,
+				trials,
+				shot,
+				grabbed
+			),
 			lost >= driver[5] and lost <= driver[6]
 		)
 	end
@@ -129,24 +163,30 @@ end
 do -- parked: how long until the parcel is gone
 	local slowest, quickest = 0, math.huge
 	for _ = 1, 12 do
-		local raiders, health, t, hitAt = {}, 1, 0, -9
-		while health > 0.001 and t < C.Duration do
+		local raiders, health, t, hitAt, meter = {}, 1, 0, -9, 0
+		local body = Brain.body(SIZE, 0)
+		while health > 0.001 and meter < 1 and t < C.Duration do
 			t += 0.1
 			if #raiders < math.min(C.Most, 2 + t // C.BackupAfter) then
 				local i = #raiders + 1
 				local s = Net.snap(C.SpawnDistance, 0)
 				table.insert(raiders, Brain.new(s.x, s.z, 0, if i % 2 == 0 then 1 else -1, ROLES[i], i))
 			end
+			local beside = false
 			for _, r in raiders do
-				if Brain.shoot(r, 0, -11, Brain.step(r, 0, -11, 0, 0, 92, 0.1), true, t - hitAt < C.HitPause, 0.1, rng) and r.hit then
+				local gap = Brain.step(r, 0, -11, 0, 0, 92, body, 0.1)
+				beside = beside or Brain.beside(r, 0, -11, body, C.GrabReach)
+				if Brain.shoot(r, 0, -11, gap, true, t - hitAt < C.HitPause, 0.1, rng) and r.hit then
 					hitAt = t
 					health -= C.Damage
 				end
 			end
+			Brain.spread(raiders)
+			meter = Brain.grab(meter, beside, false, 0.1)
 		end
 		slowest, quickest = math.max(slowest, t), math.min(quickest, t)
 	end
-	check(string.format("sitting still loses it after %.0f to %.0f s", quickest, slowest), quickest > 14 and slowest < 45)
+	check(string.format("sitting still loses it after %.0f to %.0f s", quickest, slowest), quickest > 6 and slowest < 25)
 end
 
 print("next minute deliveries")

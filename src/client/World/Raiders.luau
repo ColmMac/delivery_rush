@@ -1,10 +1,15 @@
 --!strict
--- Draws raider cars from the server's 10 Hz positions, smoothly interpolated, and shoves you when they ram.
+--[[
+	Draws raider cars from the server's 10 Hz positions. The ones after us are solid: each is a heavy box that is driven
+	to where the server says and that our car bumps into, cannot drive through and can only shove aside slowly, unless it uses nitro. Those
+	after somebody else are only drawn.
+]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
+local VehicleGeometry = require(ReplicatedStorage:WaitForChild("Shared").VehicleGeometry)
 local VehicleTemplates = require(ReplicatedStorage:WaitForChild("Shared").VehicleTemplates)
 local Icons = require(script.Parent.Parent.UI.Icons)
 local Audio = require(script.Parent.Parent.Audio)
@@ -17,7 +22,20 @@ local SMOKES = 0.45 -- health below which the car trails smoke
 
 local Raiders = {}
 
-type Car = { model: Model, from: CFrame, to: CFrame, at: number, userId: number, gunman: any, out: number, aim: number, shots: number, fire: string? }
+type Car = {
+	model: Model,
+	from: CFrame,
+	to: CFrame,
+	at: number,
+	userId: number,
+	gunman: any,
+	out: number,
+	aim: number,
+	shots: number,
+	fire: string?,
+	hull: Part?,
+	way: Vector3,
+}
 local cars: { [string]: Car } = {}
 local folder: Folder
 
@@ -57,27 +75,104 @@ function Raiders.mine(): { Vector3 }
 	return out
 end
 
--- Shared by all of them: taking turns to ram a moving car, instead of pinning it between them
-local RAM_REST = 3
-local lastRam = 0
-local function ram(car: Car, position: Vector3)
+local HULL = Vector3.new(VehicleGeometry.SportsSedan.width, 4.4, VehicleGeometry.SportsSedan.length)
+local HULL_Y = 3.1 -- its middle above the road
+local WEIGHT = 1.4 -- of a raider, against our own car
+local PUSH = 110 -- studs per second squared it can speed up or brake with: more than an engine, less than a run-up
+local KNOCK, NUDGE = 20, 4 -- the fastest it runs into a moving car, and into one that has all but stopped
+local GIVE = 7 -- the fastest a slow car can push it back
+local LOST = 30 -- studs from where it should be before it is simply put there
+
+local function newHull(ride: any, at: CFrame): Part
+	local hull = Instance.new("Part")
+	hull.Name = "Hull"
+	hull.Size = HULL
+	hull.Transparency = 1
+	hull.CanTouch, hull.CanQuery, hull.CastShadow = false, false, false
+	hull.CollisionGroup = "Raiders"
+	local density = math.clamp(ride.chassis.AssemblyMass * WEIGHT / (HULL.X * HULL.Y * HULL.Z), 0.01, 100)
+	hull.CustomPhysicalProperties = PhysicalProperties.new(density, 0.05, 0.1, 100, 1) -- slides along the bodywork
+	hull.CFrame = at + Vector3.new(0, HULL_Y, 0)
+	hull.Parent = folder
+	return hull
+end
+
+-- How deep two cars are in each other, seen from above; nothing or less when they are apart
+local function depth(chassis: BasePart, hull: BasePart): number
+	local at = chassis.CFrame:PointToObjectSpace(hull.Position)
+	local turned = math.abs(chassis.CFrame.LookVector:Dot(hull.CFrame.LookVector))
+	local reach = HULL.Z / 2 * turned + HULL.X / 2 * (1 - turned)
+	local width = HULL.X / 2 * turned + HULL.Z / 2 * (1 - turned)
+	return math.min(chassis.Size.Z / 2 + reach - math.abs(at.Z), chassis.Size.X / 2 + width - math.abs(at.X))
+end
+
+local lastBump = 0
+local function drive(car: Car, dt: number)
 	local ride = DriveController.ride
-	if not ride or car.userId ~= Players.LocalPlayer.UserId or ride.chassis.Anchored then
+	if not ride or car.userId ~= Players.LocalPlayer.UserId then
+		if car.hull then
+			car.hull:Destroy()
+			car.hull = nil
+		end
 		return
 	end
-	local away = ride.chassis.Position - position
+	local chassis = ride.chassis
+	local goal = car.to + car.way * math.min(os.clock() - car.at, 0.2)
+	local hull = car.hull
+	if not hull then
+		hull = newHull(ride, goal)
+		car.hull = hull
+	end
+	local away = goal.Position - hull.Position
 	away = Vector3.new(away.X, 0, away.Z)
-	-- a stopped car is shaken but not shoved clear, or the ramming would save it
-	local stopped = math.abs(DriveController.telemetry.forwardSpeed) < 15
-	if away.Magnitude < 9 and away.Magnitude > 0.1 and os.clock() - lastRam > (if stopped then 1.3 else RAM_REST) then
-		lastRam = os.clock()
-		ride.chassis:ApplyImpulse(away.Unit * ride.chassis.AssemblyMass * (if stopped then 9 else 18))
-		if not stopped then -- a real shove: it takes some catching
-			local swing = if ride.chassis.CFrame.RightVector:Dot(away) > 0 then -1 else 1
-			ride.chassis.AssemblyAngularVelocity += Vector3.new(0, swing * 0.8, 0)
+	if away.Magnitude > LOST then
+		hull.CFrame = goal + Vector3.new(0, chassis.Position.Y - ride.height + HULL_Y, 0)
+		hull.AssemblyLinearVelocity = car.way
+	end
+	-- one that ends up inside us, after a reset for example, is let through until it is out again
+	local deep = depth(chassis, hull)
+	if chassis.Anchored or DriveController.floating or deep > 2.5 then
+		hull.CanCollide = false
+	elseif deep <= 0 then
+		hull.CanCollide = true
+	end
+	local now = hull.AssemblyLinearVelocity
+	local change = car.way + away * 6 - Vector3.new(now.X, 0, now.Z)
+	change = Vector3.new(change.X, 0, change.Z)
+	if change.Magnitude > PUSH * dt then
+		change = change.Unit * PUSH * dt
+	end
+	local vx, vz = now.X + change.X, now.Z + change.Z
+	-- it may lean on us and give a moving car a knock, but not punt us out of the box they are making
+	local ours = chassis.AssemblyLinearVelocity
+	local towards = Vector3.new(chassis.Position.X - hull.Position.X, 0, chassis.Position.Z - hull.Position.Z)
+	if hull.CanCollide and towards.Magnitude > 0.1 then
+		towards = towards.Unit
+		local speed = math.sqrt(ours.X ^ 2 + ours.Z ^ 2)
+		local most = (if speed > 25 then KNOCK else NUDGE) + math.max(0, -deep) * 5
+		local over = (vx - ours.X) * towards.X + (vz - ours.Z) * towards.Z - most
+		if over > 0 then
+			vx, vz = vx - towards.X * over, vz - towards.Z * over
 		end
+		-- and it holds its ground: an engine alone only just moves it, nitro gets us out
+		local back = -(vx * towards.X + vz * towards.Z) - GIVE
+		if back > 0 and deep > -1.5 and speed < 30 and not DriveController.nitroActive then
+			vx, vz = vx + towards.X * back, vz + towards.Z * back
+		end
+	end
+	-- level with our own wheels, so it never climbs on top or slips underneath
+	local floor = if DriveController.floating then ride.safeY else chassis.Position.Y - ride.height
+	local rise = math.clamp((floor + HULL_Y - hull.Position.Y) * 10, -30, 30)
+	hull.AssemblyLinearVelocity = Vector3.new(vx, rise, vz)
+	local tilt = hull.CFrame.UpVector:Cross(Vector3.yAxis) * 12
+	local look, want = hull.CFrame.LookVector, goal.LookVector
+	hull.AssemblyAngularVelocity = Vector3.new(tilt.X, math.clamp(look:Cross(want).Y * 9, -4, 4), tilt.Z)
+
+	local closing = (chassis.AssemblyLinearVelocity - now).Magnitude
+	if hull.CanCollide and deep > -0.4 and closing > 9 and os.clock() - lastBump > 0.8 then
+		lastBump = os.clock()
 		Audio.play("Bump")
-		DriveController.impact = math.max(DriveController.impact, if stopped then 0.55 else 0.5)
+		DriveController.impact = math.max(DriveController.impact, math.clamp(closing / 50, 0.25, 0.6))
 	end
 end
 
@@ -154,6 +249,9 @@ local function remove(id: string)
 	if car then
 		cars[id] = nil
 		car.model:Destroy()
+		if car.hull then
+			car.hull:Destroy()
+		end
 		car.gunman.flash.Parent:Destroy()
 	end
 end
@@ -163,13 +261,27 @@ function Raiders.start()
 	folder.Name = "Raiders"
 	folder.Parent = Workspace
 	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Raiders") :: UnreliableRemoteEvent
-	remote.OnClientEvent:Connect(function(userId: number, list: { { number } })
+	remote.OnClientEvent:Connect(function(userId: number, list: { { number } }, x: number?, z: number?)
 		local here = {}
+		-- The server saw our car where it was a moment ago. The closer a raider, the more it is moved along with us, so
+		-- that one beside the door there is beside the door here.
+		local ride = DriveController.ride
+		local late = Vector3.zero
+		if ride and x and z and userId == Players.LocalPlayer.UserId then
+			late = Vector3.new(ride.chassis.Position.X - x, 0, ride.chassis.Position.Z - z)
+			if late.Magnitude > 60 then
+				late = Vector3.zero
+			end
+		end
 		for _, data in list do
 			local id = `{userId}:{data[4]}`
 			here[id] = true
 			local car = cars[id]
 			local cf = CFrame.new(data[1], 0, data[2]) * CFrame.Angles(0, data[3], 0)
+			if x and z then
+				local gap = math.sqrt((data[1] - x) ^ 2 + (data[2] - z) ^ 2)
+				cf += late * math.clamp(1 - (gap - 30) / 70, 0, 1)
+			end
 			if not car then
 				cars[id] = {
 					model = build(),
@@ -182,8 +294,13 @@ function Raiders.start()
 					aim = 0,
 					shots = data[5],
 					fire = nil,
+					hull = nil,
+					way = Vector3.zero,
 				}
 			else
+				local age = math.max(os.clock() - car.at, 0.05)
+				local way = (cf.Position - car.to.Position) / age
+				car.way = if way.Magnitude < 250 then car.way:Lerp(way, 0.6) else Vector3.zero
 				car.from = car.model:GetPivot()
 				car.to = cf
 				if data[5] > car.shots then
@@ -197,6 +314,11 @@ function Raiders.start()
 			if car.userId == userId and not here[id] then
 				remove(id)
 			end
+		end
+	end)
+	RunService.PreSimulation:Connect(function(dt)
+		for _, car in cars do
+			drive(car, dt)
 		end
 	end)
 	local health = 1
@@ -216,8 +338,10 @@ function Raiders.start()
 				remove(id)
 			else
 				local cf = car.from:Lerp(car.to, math.min(age / 0.12, 1.4))
+				if car.hull then
+					cf = car.hull.CFrame * CFrame.new(0, -HULL_Y, 0)
+				end
 				car.model:PivotTo(cf)
-				ram(car, cf.Position)
 				lean(car, cf, dt)
 			end
 		end
