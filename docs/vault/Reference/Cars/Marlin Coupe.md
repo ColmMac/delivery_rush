@@ -2,7 +2,7 @@
 tags: [car]
 id: Marlin
 order: 13
-price: 17500
+price: 74000
 tier: 3
 top_speed_mph: 114
 tuned_mph: 131
@@ -15,13 +15,13 @@ robux_pass: false
 
 *Long lunches, longer roads*
 
-Bought in the [[Garage]] for £17,500.
+Bought in the [[Garage]] for £74,000.
 Earns 15% more on VIP jobs.
 
 | Stage | Price for each part |
 |---|---|
-| 1 | £875 |
-| 2 | £2,450 |
-| 3 | £6,125 |
+| 1 | £3,700 |
+| 2 | £10,350 |
+| 3 | £25,900 |
 
 See [[Parts and stages]] and [[Car list]].

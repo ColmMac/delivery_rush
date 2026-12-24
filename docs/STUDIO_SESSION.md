@@ -37,7 +37,7 @@ A new player first sees the opening chase (any key or **Skip** ends it). It play
 - [ ] Traffic moves on the left. Hitting a car throws it aside; a fast close pass gives nitro.
 - [ ] Drive across the whole town. Buildings should load before you reach them.
 
-To reach later content quickly, use the built-in test commands. They only exist inside Studio. While playing, switch the view to **Server**, open the command bar and run, for example:
+To reach later content quickly, use the built-in test commands. They only exist inside Studio. While playing, open the command bar and run, for example:
 
 ```lua
 workspace:SetAttribute("Dev", "cash 100000")

@@ -3,7 +3,7 @@ tags: [index]
 aliases: [Start here]
 ---
 
-# Delivery Rush
+# Deliver or Get Robbed!
 
 A Roblox driving game. Open the courier app, pick a job, collect, race the clock, get paid, buy a faster car.
 
@@ -18,7 +18,7 @@ A Roblox driving game. Open the courier app, pick a job, collect, race the clock
 - [[Daily rewards]]: the eight-day calendar
 - [[Jobs]], [[Economy]], [[Events and raiders]], [[Progress]], [[Depot]]
 - [[Shop and fairness]]: what may be sold, and what never will be
-- [[Controls]], [[Interface]], [[Learning to play]]
+- [[Controls]], [[Settings]], [[Interface]], [[Learning to play]]
 
 ## The world
 
@@ -34,7 +34,7 @@ A Roblox driving game. Open the courier app, pick a job, collect, race the clock
 
 ## The project
 
-- [[To do]], [[Decisions]], [[Cloud session merge]], [[Studio test log]], [[Publishing]]
+- [[To do]], [[Decisions]], [[Cloud session merge]], [[Studio test log]], [[Publishing]], [[Robux products]]
 
 ## Tables made from the game itself
 

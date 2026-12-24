@@ -1,14 +1,17 @@
 --!strict
 --[[
-	Test shortcuts, active only inside Roblox Studio. In the *server* command bar while playing:
+	Test shortcuts, active only inside Roblox Studio. In the command bar while playing (Server or Client):
 
 		workspace:SetAttribute("Dev", "cash 100000")
 
 	cash N | xp N | raid N | event RushHour|Surge|Rain|CrateDrop|BigOrder|Invasion |
-	next raid|rush|breakdown|none (what happens at the next pickup) | offer <JobType> | car <VehicleId> | map <MapId>
+	next raid|rush|breakdown|none (what happens at the next pickup) | offer <JobType> | car <VehicleId> | map <MapId> |
+	season N (points) | pass (the Season Pass, free) | robux <key in MonetizationConfig> (as if it was bought) |
+	gift <key> (as if a friend sent it)
 	(An attribute works where require() does not: the command bar gets its own copy of every module.)
 ]]
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
@@ -19,8 +22,11 @@ local EconomyService = require(script.Parent.EconomyService)
 local EventConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").EventConfig)
 local EventService = require(script.Parent.EventService)
 local MapConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").MapConfig)
+local MonetizationConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").MonetizationConfig)
+local MonetizationService = require(script.Parent.MonetizationService)
 local Network = require(script.Parent.Network)
 local RaidService = require(script.Parent.RaidService)
+local SeasonService = require(script.Parent.SeasonService)
 local TravelService = require(script.Parent.TravelService)
 local VehicleConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").VehicleConfig)
 
@@ -48,6 +54,16 @@ local function run(player: Player, command: string, argument: string): boolean
 		EventService.begin(argument)
 	elseif command == "next" and (argument == "none" or argument == "raid" or argument == "rush" or argument == "breakdown") then
 		DeliveryService.forceNext = argument
+	elseif command == "season" and n then
+		SeasonService.add(player, n)
+	elseif command == "pass" then
+		SeasonService.addPass(data)
+		SeasonService.settle(player)
+	elseif command == "robux" and MonetizationConfig.ByKey[argument] then
+		MonetizationService.receive(player, MonetizationConfig.ByKey[argument], true)
+	elseif command == "gift" and MonetizationConfig.GiftFor[argument] then
+		local _, cash = MonetizationService.receive(player, MonetizationConfig.ByKey[argument])
+		Network.send(player, "Gifts", { { key = argument, from = "Studio", note = 1, cash = cash } })
 	elseif command == "offer" and DeliveryConfig.Types[argument] then
 		DeliveryService.offer(player, argument)
 	elseif command == "map" and MapConfig.ById[argument] then
@@ -62,6 +78,17 @@ local function run(player: Player, command: string, argument: string): boolean
 	return true
 end
 
+local function runFor(players: { Player }, text: string)
+	local command, argument = text:match("^(%a+)%s*(%S*)$")
+	for _, player in players do
+		if command and run(player, command, argument or "") then
+			print(`[Dev] done: {text}`)
+		else
+			warn(`[Dev] could not run "{text}"`)
+		end
+	end
+end
+
 function DevTools.start()
 	if not RunService:IsStudio() then
 		return
@@ -72,13 +99,18 @@ function DevTools.start()
 			return
 		end
 		Workspace:SetAttribute("Dev", nil) -- so the same command can be sent twice
-		local command, argument = text:match("^(%a+)%s*(%S*)$")
-		for _, player in Players:GetPlayers() do
-			if not command or not run(player, command, argument or "") then
-				warn(`[Dev] could not run "{text}"`)
-			end
+		runFor(Players:GetPlayers(), text)
+	end)
+
+	-- Typed on the client side: DevCommands passes it on
+	local remote = Instance.new("RemoteEvent")
+	remote.Name = "DevCommand"
+	remote.OnServerEvent:Connect(function(player: Player, text: unknown)
+		if type(text) == "string" then
+			runFor({ player }, text)
 		end
 	end)
+	remote.Parent = ReplicatedStorage:WaitForChild("Remotes")
 end
 
 return DevTools

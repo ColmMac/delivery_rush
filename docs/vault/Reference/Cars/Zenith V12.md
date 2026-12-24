@@ -2,7 +2,7 @@
 tags: [car]
 id: Supercar
 order: 22
-price: 60000
+price: 325000
 tier: 5
 top_speed_mph: 150
 tuned_mph: 172
@@ -15,13 +15,13 @@ robux_pass: false
 
 *The fastest parcel in town*
 
-Bought in the [[Garage]] for £60,000.
+Bought in the [[Garage]] for £325,000.
 Earns 30% more on VIP jobs.
 
 | Stage | Price for each part |
 |---|---|
-| 1 | £3,000 |
-| 2 | £8,400 |
-| 3 | £21,000 |
+| 1 | £16,250 |
+| 2 | £45,500 |
+| 3 | £113,750 |
 
 See [[Parts and stages]] and [[Car list]].

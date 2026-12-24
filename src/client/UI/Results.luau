@@ -15,7 +15,6 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local DeliveryConfig = require(Shared.DeliveryConfig)
 local Format = require(Shared.Format)
-local GameConfig = require(Shared.GameConfig)
 local GoalConfig = require(Shared.GoalConfig)
 local MonetizationConfig = require(Shared.MonetizationConfig)
 local RoadNetwork = require(Shared.RoadNetwork)
@@ -25,6 +24,7 @@ local Audio = require(script.Parent.Parent.Audio)
 local DriveController = require(script.Parent.Parent.Drive.DriveController)
 local Net = require(script.Parent.Parent.Net)
 local Purchases = require(script.Parent.Parent.Purchases)
+local Settings = require(script.Parent.Parent.Settings)
 local Store = require(script.Parent.Parent.Store)
 local Kit = require(script.Parent.Plate)
 local Preview = require(script.Parent.Preview)
@@ -61,6 +61,7 @@ local PICTURES = { -- first match wins
 	{ "Rush", "chart" },
 	{ "Surge", "chart" },
 	{ "boost", "rocket" },
+	{ "treat", "heart" },
 	{ "Courier", "crown" },
 	{ "friends", "friends" },
 	{ "Streak", "flame" },
@@ -463,7 +464,7 @@ local function build(result: any)
 	local left = result.timeLeft or 0
 	fact(facts, 1, "DELIVERED TO", RoadNetwork.LocationById[job.dropoffs[#job.dropoffs]].name)
 	fact(facts, 2, "DISTANCE", Format.distance(job.distance))
-	fact(facts, 3, "TOP SPEED", `{math.floor(trip.top * GameConfig.SpeedDisplayFactor + 0.5)} MPH`)
+	fact(facts, 3, "TOP SPEED", table.concat({ Settings.speed(trip.top) } :: { any }, " "))
 	fact(facts, 4, if left >= 0 then "TIME TO SPARE" else "LATE BY", Format.time(math.abs(left)))
 	fact(facts, 5, "NEAR MISSES", tostring(trip.misses))
 	fact(facts, 6, "DRIFTING", string.format("%.1fs", trip.drift))

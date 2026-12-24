@@ -11,11 +11,20 @@ local EconomyService = require(script.Parent.EconomyService)
 local Network = require(script.Parent.Network)
 
 local DepotService = {}
+local extra: { [Player]: number } = {} -- what couriers would have earned on top while the player was away, with a manager
+
+local function managed(player: Player): boolean
+	return EconomyService.hasPass(player, "DepotManager")
+end
 
 function DepotService.push(player: Player)
 	local data = DataService.get(player)
 	if data then
-		Network.send(player, "Depot", { couriers = data.depot.couriers, banked = data.depot.banked, stamp = workspace:GetServerTimeNow() })
+		Network.send(
+			player,
+			"Depot",
+			{ couriers = data.depot.couriers, banked = data.depot.banked, manager = managed(player), stamp = workspace:GetServerTimeNow() }
+		)
 	end
 end
 
@@ -27,8 +36,12 @@ function DepotService.addPlayer(player: Player)
 	end
 	local depot = data.depot
 	if depot.couriers > 0 and depot.seen > 0 then
-		local away = math.clamp(os.time() - depot.seen, 0, DepotConfig.OfflineHours * 3600)
+		local away = math.max(0, os.time() - depot.seen)
 		local before = depot.banked
+		local long = math.min(away, DepotConfig.ManagerHours * 3600)
+		away = math.min(away, DepotConfig.OfflineHours * 3600)
+		local best = DepotConfig.earn(depot.couriers, before, long / 60 * DepotConfig.OfflineShare, true)
+		extra[player] = best - DepotConfig.earn(depot.couriers, before, away / 60 * DepotConfig.OfflineShare)
 		depot.banked = DepotConfig.earn(depot.couriers, before, away / 60 * DepotConfig.OfflineShare)
 		if depot.banked - before >= 50 then
 			Network.send(player, "Notice", {
@@ -42,10 +55,25 @@ function DepotService.addPlayer(player: Player)
 	DepotService.push(player)
 end
 
+-- The Depot Manager pass is only confirmed a moment after joining: the rest of the time away is credited then
+function DepotService.manage(player: Player)
+	local data = DataService.get(player)
+	local more = extra[player]
+	extra[player] = nil
+	if data and more and more > 0 then
+		data.depot.banked = math.max(data.depot.banked, math.min(DepotConfig.cap(data.depot.couriers, true), data.depot.banked + more))
+	end
+	DepotService.push(player)
+end
+
+function DepotService.removePlayer(player: Player)
+	extra[player] = nil
+end
+
 function DepotService.tick(player: Player, seconds: number)
 	local data = DataService.get(player)
 	if data and data.depot.couriers > 0 then
-		data.depot.banked = DepotConfig.earn(data.depot.couriers, data.depot.banked, seconds / 60)
+		data.depot.banked = DepotConfig.earn(data.depot.couriers, data.depot.banked, seconds / 60, managed(player))
 		data.depot.seen = os.time()
 	end
 end

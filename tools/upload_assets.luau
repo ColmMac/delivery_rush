@@ -12,6 +12,7 @@
 ]]
 
 local AssetService = game:GetService("AssetService")
+local CarSkin = require(game:GetService("ServerScriptService").Server.CarSkin)
 local EncodingService = game:GetService("EncodingService")
 local ServerStorage = game:GetService("ServerStorage")
 
@@ -56,7 +57,7 @@ local function publish(key: string, object: any, kind: Enum.AssetType): boolean
 			return AssetService:CreatePlatformContentAsync(
 				object,
 				kind,
-				{ Name = `Delivery Rush {key:gsub("/", " ")}`, Description = "Made for Delivery Rush" }
+				{ Name = `Deliver or Get Robbed {key:gsub("/", " ")}`, Description = "Made for Deliver or Get Robbed!" }
 			)
 		end)
 		if ok then
@@ -95,7 +96,7 @@ local function unpackValue(value: StringValue): buffer
 end
 
 -- The same layout MeshStore reads
-local function buildMesh(data: buffer, at: number, length: number): any
+local function buildMesh(data: buffer, at: number, length: number, skin: boolean): any
 	local vertices, triangles = buffer.readu32(data, at), buffer.readu32(data, at + 4)
 	local size = Vector3.new(buffer.readf32(data, at + 20), buffer.readf32(data, at + 24), buffer.readf32(data, at + 28))
 	local p, n = at + 32, at + 32 + vertices * 6
@@ -110,16 +111,29 @@ local function buildMesh(data: buffer, at: number, length: number): any
 		n += 3
 	end
 	local mesh = AssetService:CreateEditableMesh()
+	local triangle, uvs, uvCorners = {}, nil, nil
+	for i = 1, triangles do
+		triangle[i] = { buffer.readu16(data, f) + 1, buffer.readu16(data, f + 2) + 1, buffer.readu16(data, f + 4) + 1 }
+		f += 6
+	end
+	if skin then -- where a wrap goes on it
+		triangle, uvs, uvCorners = CarSkin.lay(positions, normals, triangle, size)
+	end
 	local vertexIds = mesh:BatchAdd(Enum.MeshAttribute.Vertex, positions)
 	local normalIds = mesh:BatchAdd(Enum.MeshAttribute.Normal, normals)
-	for i = 1, triangles do
-		local a, b, c = buffer.readu16(data, f) + 1, buffer.readu16(data, f + 2) + 1, buffer.readu16(data, f + 4) + 1
-		faces[i] = { vertexIds[a], vertexIds[b], vertexIds[c] }
-		corners[i] = { normalIds[a], normalIds[b], normalIds[c] }
-		f += 6
+	for i, t in triangle do
+		faces[i] = { vertexIds[t[1]], vertexIds[t[2]], vertexIds[t[3]] }
+		corners[i] = { normalIds[t[1]], normalIds[t[2]], normalIds[t[3]] }
 	end
 	local faceIds = mesh:BatchAdd(Enum.MeshAttribute.Face, faces)
 	mesh:BatchSetFaceAttributes(faceIds, corners)
+	if uvs then
+		local uvIds, places = mesh:BatchAdd(Enum.MeshAttribute.UV, uvs), {}
+		for i, t in uvCorners do
+			places[i] = { uvIds[t[1]], uvIds[t[2]], uvIds[t[3]] }
+		end
+		mesh:BatchSetFaceAttributes(faceIds, places)
+	end
 	if colours < at + length then
 		local palette, count = {}, buffer.readu8(data, colours)
 		for i = 0, count - 1 do

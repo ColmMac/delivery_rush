@@ -52,6 +52,10 @@ Today has an easy, a medium and a hard one a day, and a gold one for the week. *
 
 A picture of each map, what it pays and what it takes to get in. The road map is one press further, or tap the small map.
 
+## Settings
+
+A small cog beside Roblox's own buttons at the top, with its key next to it. It is not a tile, so the left side stays as it was. See [[Settings]].
+
 ## Where to change it
 
 - `src/client/UI/Plate.luau`: colours, cut panels, buttons, key caps and windows

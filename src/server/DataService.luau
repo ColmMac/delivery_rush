@@ -17,9 +17,13 @@ local DeliveryConfig = require(Shared.DeliveryConfig)
 local DepotConfig = require(Shared.DepotConfig)
 local EventConfig = require(Shared.EventConfig)
 local GameConfig = require(Shared.GameConfig)
+local HornConfig = require(Shared.HornConfig)
 local MapConfig = require(Shared.MapConfig)
+local MonetizationConfig = require(Shared.MonetizationConfig)
+local NumberPlates = require(Shared.NumberPlates)
 local RankConfig = require(Shared.RankConfig)
 local RewardConfig = require(Shared.RewardConfig)
+local SettingsConfig = require(Shared.SettingsConfig)
 local StyleConfig = require(Shared.StyleConfig)
 local TutorialConfig = require(Shared.TutorialConfig)
 local UnlockConfig = require(Shared.UnlockConfig)
@@ -27,6 +31,18 @@ local VehicleConfig = require(Shared.VehicleConfig)
 local VehicleStats = require(Shared.VehicleStats)
 local Config = GameConfig.Data
 
+export type Shop = {
+	starter: boolean, -- the Starter Pack has paid out
+	gifted: { [string]: boolean }, -- gamepasses that came as a gift: Roblox knows nothing of those
+	got: { string }, -- the last gifts taken in, so none is ever handed over twice
+	giving: { [string]: { to: number, name: string, note: number } }, -- who the next gift of each kind is for
+	events: { string }, -- town events paid for that have not started yet
+	plate: string, -- words on the number plates, "" for the car's own
+	horn: string, -- HornConfig key
+	adDay: number, -- UTC day of the last ad, and how many that day
+	ads: number,
+	clubDay: number, -- UTC day of the last Courier Club pay packet
+}
 export type SaveData = {
 	version: number,
 	cash: number,
@@ -40,6 +56,7 @@ export type SaveData = {
 	equipped: string,
 	upgrades: { [string]: { [string]: number } },
 	styles: { [string]: { [string]: string | number } }, -- per car, see StyleConfig
+	looks: { [string]: boolean }, -- every look ever bought, by StyleConfig.lookId
 	boostLeft: number, -- seconds of 2x cash, only spent while playing
 	daily: { day: number, index: number }, -- UTC day last claimed, calendar slot last claimed
 	playtime: { day: number, seconds: number, claimed: { boolean } },
@@ -59,12 +76,15 @@ export type SaveData = {
 	ranks: { [string]: number }, -- rank already paid, per RankConfig track
 	stars: number, -- courier stars already paid
 	book: { visits: { [string]: number }, paid: { [string]: boolean }, regular: number }, -- regular: UTC day last served
-	season: { id: number, points: number, tier: number, day: number, today: number }, -- today: deliveries counted that day
+	-- today: deliveries counted that day. pass: has the paid track, paid out up to passTier. spare: passes kept for later seasons
+	season: { id: number, points: number, tier: number, day: number, today: number, pass: boolean, passTier: number, spare: number },
 	speedway: { week: number, best: number, medal: number }, -- best lap in hundredths of a second, this week's medal
 	maps: { [string]: boolean }, -- MapConfig ids that were bought
 	map: string, -- the one the player is working in
 	lastDay: number, -- UTC day last seen, and how many different days they have played
 	daysPlayed: number,
+	settings: { [string]: any }, -- see SettingsConfig
+	shop: Shop,
 	receipts: { string }, -- recent PurchaseIds, so a purchase is granted exactly once
 }
 export type Profile = { data: SaveData, persistent: boolean }
@@ -99,6 +119,7 @@ local function default(): SaveData
 		equipped = GameConfig.StarterVehicle,
 		upgrades = {},
 		styles = {},
+		looks = {},
 		boostLeft = 0,
 		daily = { day = 0, index = 0 },
 		playtime = { day = 0, seconds = 0, claimed = {} },
@@ -118,12 +139,14 @@ local function default(): SaveData
 		ranks = {},
 		stars = 0,
 		book = { visits = {}, paid = {}, regular = 0 },
-		season = { id = 0, points = 0, tier = 0, day = 0, today = 0 },
+		season = { id = 0, points = 0, tier = 0, day = 0, today = 0, pass = false, passTier = 0, spare = 0 },
 		speedway = { week = 0, best = 0, medal = 0 },
 		maps = {},
 		map = MapConfig.Home.id,
 		lastDay = 0,
 		daysPlayed = 0,
+		settings = SettingsConfig.clean(nil),
+		shop = { starter = false, gifted = {}, got = {}, giving = {}, events = {}, plate = "", horn = HornConfig.List[1].key, adDay = 0, ads = 0, clubDay = 0 },
 		receipts = {},
 	}
 end
@@ -155,6 +178,7 @@ function DataService.reconcile(raw: any): SaveData
 	if equipped and (data.owned[raw.equipped] or equipped.pass) then -- a pass is checked again before the car is used
 		data.equipped = raw.equipped
 	end
+	data.settings = SettingsConfig.clean(raw.settings)
 	local version = if type(raw.version) == "number" then raw.version else 1
 	data.version = default().version
 	for id, levels in if type(raw.upgrades) == "table" then raw.upgrades else {} do
@@ -178,6 +202,19 @@ function DataService.reconcile(raw: any): SaveData
 		if VehicleConfig.ById[id] then
 			data.styles[id] = StyleConfig.cleanAll(style)
 		end
+	end
+	for look in if type(raw.looks) == "table" then raw.looks else {} do
+		local key, value = tostring(look):match("^(%a+):(%w+)$")
+		local slot = key and StyleConfig.ByKey[key]
+		if slot then
+			local good = StyleConfig.clean(key, if slot.kind == "color" then value else tonumber(value))
+			if good then
+				StyleConfig.keep(data.looks, { [key] = good })
+			end
+		end
+	end
+	for _, style in data.styles do -- what a car wears was paid for
+		StyleConfig.keep(data.looks, style)
 	end
 	if type(raw.daily) == "table" then
 		data.daily = { day = whole(raw.daily.day, 1e6), index = whole(raw.daily.index, #RewardConfig.Daily) }
@@ -222,6 +259,9 @@ function DataService.reconcile(raw: any): SaveData
 		tier = whole(season.tier, 100),
 		day = whole(season.day, 1e6),
 		today = whole(season.today, 1e6),
+		pass = season.pass == true,
+		passTier = whole(season.passTier, 100),
+		spare = whole(season.spare, 100),
 	}
 	local speedway = group(raw.speedway)
 	data.speedway = { week = whole(speedway.week, 1e6), best = whole(speedway.best, 1e6), medal = whole(speedway.medal, 3) }
@@ -254,9 +294,35 @@ function DataService.reconcile(raw: any): SaveData
 			data.learned[skill] = true
 		end
 	end
-	if type(raw.title) == "string" and data.unlocks[raw.title] then
-		data.title = raw.title
+	local worn = if type(raw.title) == "string" then UnlockConfig.ById[raw.title] else nil
+	if worn and (data.unlocks[worn.id] or worn.robux) then -- a gamepass is checked again before the title is shown
+		data.title = worn.id
 	end
+	local shop = group(raw.shop)
+	data.shop.starter = shop.starter == true
+	for id in group(shop.gifted) do
+		if MonetizationConfig.IsPass[id] then
+			data.shop.gifted[id] = true
+		end
+	end
+	for _, id in group(shop.got) do
+		if type(id) == "string" then
+			table.insert(data.shop.got, id)
+		end
+	end
+	for id, gift in group(shop.giving) do
+		if MonetizationConfig.GiftFor[id] and type(gift) == "table" and type(gift.to) == "number" then
+			data.shop.giving[id] = { to = gift.to, name = tostring(gift.name), note = whole(gift.note, #MonetizationConfig.GiftNotes) }
+		end
+	end
+	for _, kind in group(shop.events) do
+		if (EventConfig.Town :: any)[kind] then
+			table.insert(data.shop.events, kind)
+		end
+	end
+	data.shop.plate = if type(shop.plate) == "string" then NumberPlates.clean(shop.plate) or "" else ""
+	data.shop.horn = if HornConfig.ByKey[shop.horn or ""] then shop.horn else data.shop.horn
+	data.shop.adDay, data.shop.ads, data.shop.clubDay = whole(shop.adDay, 1e6), whole(shop.ads, 100), whole(shop.clubDay, 1e6)
 	for _, id in DeliveryConfig.Order do
 		data.jobs[id] = whole(group(raw.jobs)[id], 1e9)
 	end

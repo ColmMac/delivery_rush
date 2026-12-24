@@ -1,4 +1,4 @@
-# Delivery Rush
+# Deliver or Get Robbed!
 
 A Roblox delivery-driving game: open the courier app, pick a job, collect, race the clock, get paid, buy a faster car.
 
@@ -23,6 +23,7 @@ rojo serve
 | Steer | A / D | Left stick | < > |
 | Drift | Space | X | DRIFT |
 | Nitro | Shift | A | NITRO |
+| Horn | F | Press the left stick | Horn |
 | Reset car | R | | Reset |
 | Job list / garage / maps | N / G / M | | Buttons; tap the small map for the road map |
 | Goals and progress / rewards / depot / shop | J / B / H / K | | Buttons |
@@ -31,15 +32,15 @@ rojo serve
 ## What is in it
 
 - **Jobs:** three offers at a time from seven kinds: standard, express, long haul, VIP, multi-drop, fragile and secure cargo. Pay depends on distance, type, level, car, time left and on-time streak.
-- **Cars:** 29 to earn, from the free Pip to the £184,000 Eclipse LM, plus two optional gamepass cars. Six parts for each, in three stages with their own models.
-- **Style:** any paint colour, four finishes, second colour, wheel designs and colours, window tint, underglow, body kits and hats. Trying a look is free; you pay when you fit it.
+- **Cars:** 29 to earn, from the free Pip to the £1,500,000 Eclipse LM, plus two optional gamepass cars. Six parts for each, in three stages with their own models.
+- **Style:** any paint colour, 26 wraps in ten sets of colours (seven of them animated), wheel designs, window tint, body kits, hats, and moving effects: underglow, tyre smoke, nitro flames and skid marks. Trying a look is free; you pay once, and it is yours for every car.
 - **Drifting:** hold A or D at speed, or tap Space while steering. Taps and slight turns grip. A long drift gives a boost when you straighten up.
 - **World:** Pinebrook, a small country town with hills, a river and woods round it, a motorway ring, docks, a factory, farmland, and a speedway with a weekly time trial. From level 20 players can unlock Manhaven, a New York style city where deliveries pay double.
 - **Events:** AI raiders who box you in, grab for your parcel and shoot at your car, rush hour, surge pricing, supply drops, rain, traffic with near-miss nitro, a big order the whole server fills together, a rare UFO invasion, broken-down cars to repair, and next minute deliveries.
 - **Reasons to return:** an eight-day calendar that waits for you and ends in a free car, a five-stamp weekly shift card, quests that pay out even if you forget to collect them, playtime rewards and +10% pay while a friend is in town.
-- **Progress:** free 28-day seasons, ranks for every kind of delivery, a town book of 112 front doors with a daily regular who tips 50%, and titles worn over your head. Nothing in it costs Robux.
+- **Progress:** 28-day seasons with a free track and an optional paid one, ranks for every kind of delivery, a town book of 112 front doors with a daily regular who tips 50%, and titles worn over your head. The extra season track and two titles cost Robux.
 - **Depot:** from level 5, hire couriers who earn a small income. The long-term use for cash.
-- **Shop:** gamepasses and products, all hidden until you add their IDs.
+- **Shop:** gamepasses, cash packs, gifts for other players, treats for the whole town, number plates and horns, all hidden until you add their IDs.
 
 ## Layout
 
@@ -52,7 +53,7 @@ rojo serve
 | `assets/blender`, `assets/fbx` | Blender sources and FBX exports of the first, blocky version (no longer used for cars and plants) |
 | `assets/audio` | Original sound effects, ready to upload |
 | `docs/vault` | Obsidian vault about the design, the world and the project. `lune run tools/vault` refreshes its tables |
-| `tools` | Scripts that generate the town (`assets`), cars (`cars`), tuning parts and body kits (`parts`), plants (`nature`), interface icons (`icons`) and audio |
+| `tools` | Scripts that generate the town (`assets`), cars (`cars`), tuning parts and body kits (`parts`), car wraps (`wraps`), plants (`nature`), interface icons (`icons`) and audio |
 | `tests` | Automated checks |
 
 `CityData.luau`, `VehicleGeometry.luau` and everything in `assets/` are generated. Edit `tools/`, then rebuild:
@@ -66,6 +67,7 @@ Cars and plants are shaped in Blender 5.x (no window needed), then packed:
 ```bash
 BLENDER=/path/to/blender bash tools/cars/build.sh
 blender -b --factory-startup -P tools/nature/build.py -- --out build/nature && lune run tools/nature/bake
+blender -b --factory-startup -P tools/wraps/build.py && lune run tools/wraps/bake
 ```
 
 Add `--sheet picture.png` to the plant command to see the result. `tools/cars/live.py` shows cars in a Blender that is already open.

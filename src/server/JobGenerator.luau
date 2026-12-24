@@ -184,10 +184,13 @@ export type PayoutLine = { label: string, amount: number }
 export type Payout = { lines: { PayoutLine }, total: number, onTime: boolean }
 export type PayoutContext = {
 	vehicle: any, -- VehicleConfig entry
+	payBonus: number?, -- instead of the car's own
 	timeLeft: number, -- may be negative
 	streak: number, -- before this delivery
 	integrity: number?, -- fragile cargo, 0-1
 	raid: string?, -- "escaped"
+	mapPay: number?, -- the whole job is worth this many times as much
+	mapName: string?,
 	multipliers: { { label: string, factor: number } }?, -- events, boosts, gamepasses
 }
 
@@ -206,7 +209,7 @@ function JobGenerator.payout(job: Job, ctx: PayoutContext): Payout
 
 	add("Delivery fee", job.payment)
 	local vehicle = ctx.vehicle
-	add(`{vehicle.name} bonus`, job.payment * (vehicle.payBonus - 1 + (if vehicle.bonusFor == job.type then vehicle.bonusAmount else 0)))
+	add(`{vehicle.name} bonus`, job.payment * ((ctx.payBonus or vehicle.payBonus) - 1 + (if vehicle.bonusFor == job.type then vehicle.bonusAmount else 0)))
 	local core = total
 	if ctx.integrity and ctx.integrity < 1 then
 		add("Damage", -core * (1 - ctx.integrity))
@@ -225,8 +228,13 @@ function JobGenerator.payout(job: Job, ctx: PayoutContext): Payout
 	if job.rush and onTime then
 		add("Next minute", total * (EventConfig.NextMinute.Pay - 1))
 	end
+	if ctx.mapPay and ctx.mapPay ~= 1 then
+		add(`{ctx.mapName or "City"} {ctx.mapPay}x`, total * (ctx.mapPay - 1))
+	end
+	-- Bonuses add up instead of multiplying each other: 2x cash in rush hour (+50%) pays 2.5x, not 3x
+	local worth = total
 	for _, m in ctx.multipliers or {} do
-		add(m.label, total * (m.factor - 1))
+		add(m.label, worth * (m.factor - 1))
 	end
 	return { lines = lines, total = math.max(0, total), onTime = onTime }
 end

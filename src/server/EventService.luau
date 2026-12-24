@@ -303,10 +303,10 @@ function EventService.step()
 				local crate = crates[i]
 				if (Vector2.new(p.X, p.Z) - Vector2.new(crate.x, crate.z)).Magnitude < 16 then
 					table.remove(crates, i)
-					local cash = math.floor(crate.cash * (1 + 0.1 * (EconomyService.level(player) - 1)))
+					local cash = EconomyService.scale(player, crate.cash)
 					EconomyService.grant(player, cash, 15)
 					QuestService.progress(player, "crates", 1)
-					Network.send(player, "Notice", { title = "Crate collected!", body = `+£{cash}`, tone = "good", sound = "Pickup" })
+					Network.send(player, "Notice", { title = "Crate collected!", body = `+{Format.money(cash)}`, tone = "good", sound = "Pickup" })
 					broadcast()
 				end
 			end
@@ -314,9 +314,40 @@ function EventService.step()
 	end
 end
 
+-- The next event somebody here has paid for, and who that was. It stays in their save until it starts, so one that
+-- never got its turn is still there the next time they play.
+local function order(): (string?, Player?)
+	for _, player in Players:GetPlayers() do
+		local data = DataService.get(player)
+		if data and data.shop.events[1] then
+			return data.shop.events[1], player
+		end
+	end
+	return nil, nil
+end
+
+-- Waits for the next event to be due, or for one that was paid for
+local function pause(seconds: number)
+	local til = os.clock() + seconds
+	while os.clock() < til and not order() do
+		task.wait(0.5)
+	end
+end
+
+local function thank(player: Player, kind: string)
+	for _, other in Players:GetPlayers() do
+		Network.send(other, "Notice", {
+			icon = (EventConfig.Town :: any)[kind].icon,
+			title = `{player.DisplayName} started this one!`,
+			body = "A treat for the whole town",
+			tone = "good",
+		})
+	end
+end
+
 function EventService.start()
 	task.spawn(function()
-		task.wait(EventConfig.FirstEventAfter)
+		pause(EventConfig.FirstEventAfter)
 		local last = ""
 		while true do
 			local pool = {}
@@ -327,14 +358,22 @@ function EventService.start()
 					end
 				end
 			end
-			last = pool[rng:NextInteger(1, #pool)]
+			local paid, buyer = order()
+			last = paid or pool[rng:NextInteger(1, #pool)]
 			local started = os.clock()
 			EventService.begin(last)
+			local data = buyer and DataService.get(buyer)
+			if paid and buyer and data then
+				table.remove(data.shop.events, 1)
+				thank(buyer, paid)
+				task.spawn(DataService.save, buyer)
+			end
 			while current do
 				task.wait(0.15)
 				EventService.step()
 			end
-			task.wait(math.max(0, EventConfig.Every - (os.clock() - started)))
+			task.wait(5) -- a breath between two that were paid for
+			pause(EventConfig.Every - (os.clock() - started))
 		end
 	end)
 end

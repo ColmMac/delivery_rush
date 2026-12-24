@@ -2,7 +2,7 @@
 tags: [car]
 id: Nebula
 order: 28
-price: 168000
+price: 1300000
 tier: 5
 top_speed_mph: 167
 tuned_mph: 192
@@ -15,13 +15,13 @@ robux_pass: false
 
 *Sixteen cylinders of silence*
 
-Bought in the [[Garage]] for £168,000.
+Bought in the [[Garage]] for £1,300,000.
 Earns 35% more on VIP jobs.
 
 | Stage | Price for each part |
 |---|---|
-| 1 | £8,400 |
-| 2 | £23,525 |
-| 3 | £58,800 |
+| 1 | £65,000 |
+| 2 | £182,000 |
+| 3 | £455,000 |
 
 See [[Parts and stages]] and [[Car list]].

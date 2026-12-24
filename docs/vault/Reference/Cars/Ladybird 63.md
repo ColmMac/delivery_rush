@@ -2,7 +2,7 @@
 tags: [car]
 id: Ladybird
 order: 8
-price: 9500
+price: 27000
 tier: 3
 top_speed_mph: 94
 tuned_mph: 108
@@ -15,13 +15,13 @@ robux_pass: false
 
 *Everyone smiles and waves*
 
-Bought in the [[Garage]] for £9,500.
+Bought in the [[Garage]] for £27,000.
 Earns 15% more on Fragile jobs.
 
 | Stage | Price for each part |
 |---|---|
-| 1 | £475 |
-| 2 | £1,325 |
-| 3 | £3,325 |
+| 1 | £1,350 |
+| 2 | £3,775 |
+| 3 | £9,450 |
 
 See [[Parts and stages]] and [[Car list]].

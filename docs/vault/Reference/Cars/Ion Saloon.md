@@ -2,7 +2,7 @@
 tags: [car]
 id: Ion
 order: 25
-price: 95000
+price: 710000
 tier: 5
 top_speed_mph: 155
 tuned_mph: 178
@@ -15,13 +15,13 @@ robux_pass: false
 
 *Zero to sixty in one blink*
 
-Bought in the [[Garage]] for £95,000.
+Bought in the [[Garage]] for £710,000.
 Earns 30% more on Fragile jobs.
 
 | Stage | Price for each part |
 |---|---|
-| 1 | £4,750 |
-| 2 | £13,300 |
-| 3 | £33,250 |
+| 1 | £35,500 |
+| 2 | £99,400 |
+| 3 | £248,500 |
 
 See [[Parts and stages]] and [[Car list]].

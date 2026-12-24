@@ -5,7 +5,7 @@ local P = GameConfig.Progression
 local Progression = {}
 
 function Progression.needed(level: number): number
-	return P.BaseXP + P.StepXP * (level - 1)
+	return P.BaseXP + P.StepXP * (level - 1) + P.CurveXP * (level - 1) ^ 2
 end
 
 -- total xp -> level, xp into that level, xp needed for the next one

@@ -13,9 +13,12 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local NumberPlates = require(Shared.NumberPlates)
 local StyleConfig = require(Shared.StyleConfig)
 local VehicleGeometry = require(Shared.VehicleGeometry)
 local VehicleTemplates = require(Shared.VehicleTemplates)
+local Store = require(script.Parent.Parent.Store)
+local CarEffects = require(script.Parent.Parent.Drive.CarEffects)
 
 local Workshop = {}
 
@@ -31,6 +34,8 @@ local room: Model? = nil
 local open = false
 local car: Model? = nil
 local shown: string? = nil -- vehicle id
+local demo: CarEffects.Demo? = nil
+local effect: string? = nil -- the slot whose effect is running: "smoke", "flame" or "marks"
 local wanted = 0 -- newest request, so a slow model never replaces a later choice
 local part: Model? = nil
 local view: View = "car"
@@ -144,7 +149,7 @@ local function build(): Model
 
 	-- neon sign
 	local board = block(model, Vector3.new(20, 5, 0.4), Vector3.new(0, 16, -24.2), Color3.fromRGB(26, 24, 38))
-	sign(board, Enum.NormalId.Back, "DELIVERY RUSH", Color3.fromRGB(255, 92, 170))
+	sign(board, Enum.NormalId.Back, "DELIVER OR GET ROBBED!", Color3.fromRGB(255, 92, 170))
 	for _, y in { 13.2, 18.8 } do
 		rod(model, 20, 0.24, Vector3.new(0, y, -23.8), Color3.fromRGB(70, 205, 255), Enum.Material.Neon)
 	end
@@ -242,6 +247,10 @@ local function step(dt: number)
 	end
 	if car then
 		car:PivotTo(ORIGIN * CFrame.new(0, TABLE_TOP, 0) * CFrame.Angles(0, yaw + math.pi, 0))
+		CarEffects.glow(car, os.clock(), 0.5 - 0.5 * math.cos(os.clock() * 1.4)) -- as if someone were playing with the throttle
+		if demo and effect == "flame" then
+			CarEffects.writhe(demo.flames, os.clock())
+		end
 	end
 	if part then
 		part:PivotTo(ORIGIN * CFrame.new(STAND + Vector3.new(0, 1.2, 0)) * CFrame.Angles(0, os.clock() * 0.7, 0))
@@ -256,11 +265,21 @@ local function step(dt: number)
 	camera.CFrame = ORIGIN * eye * CFrame.Angles(-math.atan(2 * (0.5 - middle) * half), 0, 0)
 end
 
+-- The player's own number plates, on the car on show too
+local function plates(model: Model, id: string)
+	local p = Store.get("Profile")
+	NumberPlates.fit(model, id, if p and p.passes.NumberPlate then p.plate else "")
+end
+
 -- Puts a car on the turntable in the given look. Asking for the car already there only changes its look.
 function Workshop.show(id: string, style: StyleConfig.Style?)
 	wanted += 1
 	if shown == id and car then
 		StyleConfig.apply(car, id, style)
+		plates(car, id)
+		if demo then
+			CarEffects.show(demo, effect)
+		end
 		return
 	end
 	local request = wanted
@@ -274,9 +293,20 @@ function Workshop.show(id: string, style: StyleConfig.Style?)
 	end
 	model.Name = "OnShow"
 	StyleConfig.apply(model, id, style)
+	plates(model, id)
 	model:PivotTo(ORIGIN * CFrame.new(0, TABLE_TOP, 0) * CFrame.Angles(0, yaw + math.pi, 0))
 	model.Parent = room
 	car, shown = model, id
+	demo = CarEffects.demo(model, id)
+	CarEffects.show(demo :: CarEffects.Demo, effect)
+end
+
+-- Runs the smoke, flames or skid marks of the car on show; nil stops them
+function Workshop.effect(slot: string?)
+	effect = slot
+	if demo then
+		CarEffects.show(demo, slot)
+	end
 end
 
 -- Puts "Engine", 2 on the stand; nil clears it
@@ -340,7 +370,7 @@ function Workshop.close()
 	wanted += 1
 	if car then
 		car:Destroy()
-		car, shown = nil, nil
+		car, shown, demo, effect = nil, nil, nil, nil
 	end
 	Workshop.part(nil)
 	if room then

@@ -12,6 +12,7 @@ local function R(name)
 end
 local Cars, Stats, Style, Jobs, City = R("VehicleConfig"), R("VehicleStats"), R("StyleConfig"), R("DeliveryConfig"), R("CityData")
 local Speedway, Rewards, Game = R("SpeedwayConfig"), R("RewardConfig"), R("GameConfig")
+local Money = R("MonetizationConfig")
 local MPH = Game.SpeedDisplayFactor
 local OUT = "docs/vault/Reference"
 
@@ -116,7 +117,7 @@ for _, slot in Style.Slots do
 	if slot.choices then
 		table.insert(looks, "| Choice | Price |\n|---|---|")
 		for _, choice in slot.choices do
-			table.insert(looks, `| {choice.name} | {money(choice.cost or slot.cost)} |`)
+			table.insert(looks, `| {choice.name} | {if choice.pass then `{Money.ByKey[choice.pass].robux} Robux` else money(choice.cost or slot.cost)} |`)
 		end
 		table.insert(looks, "")
 	else

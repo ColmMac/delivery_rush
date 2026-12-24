@@ -55,6 +55,9 @@ function CarMeshes.start()
 			end
 		end
 	end
+	for _, rim in rims do -- some designs are only sold in the garage, and no car starts with them
+		MeshStore.want(rim:GetAttribute("Mesh") :: string, FOLDER)
+	end
 	local nextIndex, finished = 1, 0
 	for _ = 1, WORKERS do
 		task.spawn(function()

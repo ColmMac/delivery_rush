@@ -14,11 +14,13 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local VehicleGeometry = require(ReplicatedStorage:WaitForChild("Shared").VehicleGeometry)
+local Settings = require(script.Parent.Parent.Settings)
 local Store = require(script.Parent.Parent.Store)
 local DriveController = require(script.Parent.DriveController)
 
 local FollowCamera = {}
 
+local REACH = { Close = 0.82, Normal = 1, Far = 1.3 } -- the "camera" setting
 local ENTER_TIME = 0.6 -- seconds to swing in behind the car after getting in
 
 local yaw, orbit, orbitPitch, lastOrbit = 0, 0, 0, 0
@@ -116,6 +118,7 @@ local function update(dt: number)
 
 	local g = VehicleGeometry[ride.id]
 	local distance = g.length * 1.25 + 3 + g.clearance * 0.6 + fraction * 3.8 + math.clamp(pull * 0.014, -0.9, 1.2)
+	distance *= REACH[Settings.get("camera")]
 	local focus = Vector3.new(position.X, height + 3.4, position.Z)
 	local rotation = CFrame.Angles(0, yaw + look + orbit, 0) * CFrame.Angles(-0.2 - orbitPitch, 0, 0)
 	local offset = rotation * Vector3.new(0, 0, distance)
@@ -126,7 +129,7 @@ local function update(dt: number)
 	shake = math.max(shake * math.exp(-5.5 * dt), DriveController.impact)
 	DriveController.impact = 0
 	local tremble = math.max(0, fraction - 0.8) * 0.006 + (if DriveController.nitroActive then 0.0035 elseif DriveController.miniBoost then 0.002 else 0)
-	local amount = if calm then 0 else tremble + shake * shake * 0.05
+	local amount = if calm or not Settings.get("shake") then 0 else tremble + shake * shake * 0.05
 	clock = (clock + dt * 14) % 4096
 	local wobble = CFrame.Angles(math.noise(clock, 0.5) * amount * 2, math.noise(clock, 7.5) * amount * 2, math.noise(clock, 13.5) * amount * 1.5)
 

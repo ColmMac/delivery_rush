@@ -13,6 +13,8 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared.GameConfig)
+local HornConfig = require(Shared.HornConfig)
+local NumberPlates = require(Shared.NumberPlates)
 local RoadNetwork = require(Shared.RoadNetwork)
 local StyleConfig = require(Shared.StyleConfig)
 local VehicleConfig = require(Shared.VehicleConfig)
@@ -217,6 +219,17 @@ function VehicleService.seat(player: Player): boolean
 	return false
 end
 
+-- The player's own number plates and horn, for as long as they have the passes. The horn is an attribute every client reads.
+function VehicleService.dress(player: Player, model: Model?, id: string?)
+	local data, vehicle = DataService.get(player), vehicles[player]
+	model, id = model or (vehicle and vehicle.model), id or (vehicle and vehicle.stats.id)
+	if data and model and id then
+		NumberPlates.fit(model, id, if EconomyService.hasPass(player, "NumberPlate") then data.shop.plate else "")
+		local horn = HornConfig.ByKey[data.shop.horn]
+		model:SetAttribute("Horn", if horn.pass and not EconomyService.hasPass(player, horn.pass) then HornConfig.List[1].key else horn.key)
+	end
+end
+
 function VehicleService.spawn(player: Player, id: string, sit: boolean, standIn: boolean?): (boolean, string?)
 	local data = DataService.get(player)
 	local stats = VehicleConfig.ById[id]
@@ -242,6 +255,7 @@ function VehicleService.spawn(player: Player, id: string, sit: boolean, standIn:
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 
 	StyleConfig.apply(model, id, data.styles[id])
+	VehicleService.dress(player, model, id)
 
 	local vehicle: Vehicle = { model = model, chassis = chassis, seat = seat, stats = stats, owner = player, cargo = nil }
 	model:PivotTo(findSpot(origin.X, origin.Z, player))

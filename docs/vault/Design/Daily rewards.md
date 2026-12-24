@@ -11,6 +11,7 @@ A wide window with eight cards in a row. Day 2 is the blue "big reward", day 8 t
 - Day 8 is a **car to keep**, plus cash. Anyone who has it already gets more cash instead.
 - **Missing a day loses nothing.** The calendar waits. No streak to break, no countdown.
 - Cash grows with level, so it stays worth collecting.
+- One week of gifts is worth a car early on and a helping hand later. All gifts together stay under a quarter of income, see [[Economy]].
 
 ![[Daily reward list]]
 

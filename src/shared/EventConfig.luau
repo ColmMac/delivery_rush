@@ -103,6 +103,7 @@ return {
 		-- The other way to lose: with a raider right beside the car they grab the parcel, and once the bar is full it is gone
 		GrabTime = 5, -- seconds in one go that takes
 		FirstGrabTime = 8, -- the same in a player's first chase
+		ArmouredGrab = 1.6, -- the Armoured Cargo pass makes both this many times as long
 		GrabReach = 3, -- studs between the two cars, bumper or door
 		HoldFast = 3.2, -- seconds they stay on a car at full speed before they all drop back...
 		HoldSlow = 5.5, -- ...and on one at a fifth of it, which is long enough

@@ -2,12 +2,14 @@
 -- Quests, daily calendar and playtime milestones. All clocks are UTC days from os.time().
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Format = require(Shared.Format)
+local DeliveryConfig = require(Shared.DeliveryConfig)
 local RewardConfig = require(Shared.RewardConfig)
 
 local Analytics = require(script.Parent.Analytics)
 local DataService = require(script.Parent.DataService)
 local EconomyService = require(script.Parent.EconomyService)
 local Network = require(script.Parent.Network)
+local Treat = require(script.Parent.Treat)
 
 local QuestService = {}
 local rng = Random.new()
@@ -51,11 +53,14 @@ end
 -- A random daily quest that is not in the list yet: of the difficulty asked for, or else the nearest there is
 local function pick(player: Player, list: { Entry }, tier: number): RewardConfig.Quest?
 	local level, best, pool = EconomyService.level(player), math.huge, {}
+	local garage = EconomyService.garageStats(player)
 	for _, quest in RewardConfig.DailyQuests do
 		local used = false
 		for _, entry in list do
 			used = used or entry.id == quest.id
 		end
+		local job = DeliveryConfig.Types[quest.stat]
+		used = used or (job ~= nil and garage < job.minTier) -- nobody offers them that kind yet
 		local gap = math.abs(quest.tier - tier)
 		if level >= quest.minLevel and not used and gap <= best then
 			if gap < best then
@@ -376,7 +381,7 @@ function QuestService.tick(player: Player, seconds: number)
 			QuestService.push(player)
 		end
 	end
-	if data.boostLeft > 0 then
+	if data.boostLeft > 0 and not Treat.active() then
 		data.boostLeft = math.max(0, data.boostLeft - seconds)
 		if data.boostLeft == 0 then
 			QuestService.push(player)

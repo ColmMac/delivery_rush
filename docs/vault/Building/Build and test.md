@@ -12,6 +12,7 @@ Needs `rojo`, `lune`, `stylua` and `selene`.
 | Every check | `bash tools/check.sh` |
 | Only the game rules and menus | `lune run tests/integration` |
 | Raider chases and next minute trips | `lune run tests/raids` |
+| The settings page | `lune run tests/settings` |
 | Rebuild the map | `bash tools/assets/build.sh` |
 | One of six parts of the world checks | `lune run tests/world 1/6` |
 | How cars drift | `lune run tests/driftcheck` |
@@ -21,7 +22,7 @@ The checks run the real scripts in a small imitation of Roblox. They find broken
 
 ## Shortcuts while testing in Studio
 
-In the command bar on the **Server** side while playing:
+In the command bar while playing, on either side (**Server** or **Client**). The output window says `[Dev] done` when it worked:
 
 ```lua
 workspace:SetAttribute("Dev", "cash 100000")

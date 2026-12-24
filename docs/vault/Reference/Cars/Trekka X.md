@@ -2,7 +2,7 @@
 tags: [car]
 id: Trekka
 order: 11
-price: 14000
+price: 52000
 tier: 3
 top_speed_mph: 102
 tuned_mph: 117
@@ -15,13 +15,13 @@ robux_pass: false
 
 *Mountains optional*
 
-Bought in the [[Garage]] for £14,000.
+Bought in the [[Garage]] for £52,000.
 Earns 15% more on Long haul jobs.
 
 | Stage | Price for each part |
 |---|---|
-| 1 | £700 |
-| 2 | £1,950 |
-| 3 | £4,900 |
+| 1 | £2,600 |
+| 2 | £7,275 |
+| 3 | £18,200 |
 
 See [[Parts and stages]] and [[Car list]].

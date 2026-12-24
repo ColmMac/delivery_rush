@@ -170,6 +170,18 @@ honk = sum(np.tanh(2.2 * np.sin(TAU * f * x)) * a + .35 * np.sin(TAU * f * 3 * x
 save("horn", fade(circular(np.pad(honk, (0, 4000)), modes(.05, [(900, 1, .006), (1700, .7, .004)])) + 0, .012, .12), .13)
 honk = sum(np.tanh(3 * np.sin(TAU * f * t(1.1))) * a for f, a in ((155.6, 1), (185, .9), (233.1, .8), (311.1, .4)))
 save("horn_big", fade(honk, .05, .2), .15)
+# the horn pack: a truck, a tune, a duck and a train
+def horn(notes, sec, drive=2.4):
+    x = t(sec)
+    return sum(np.tanh(drive * np.sin(TAU * f * x + .15 * np.sin(TAU * 5 * x))) * a for f, a in notes)
+
+
+save("horn_truck", fade(np.concatenate([horn(((138.6, 1), (174.6, .9), (207.7, .7)), .28, 3), np.zeros(2600), horn(((138.6, 1), (174.6, .9), (207.7, .7)), .7, 3)]), .03, .12), .15)
+save("horn_tune", fade(np.concatenate([np.pad(fade(horn(((f, 1), (f * 1.26, .6)), d), .008, .03), (0, 700)) for f, d in ((392, .13), (392, .13), (392, .13), (523.3, .3), (659.3, .16), (784, .42))]), .01, .06), .13)
+x = t(.2)
+quack = np.tanh(4 * np.sin(TAU * np.cumsum(330 - 420 * x) / SR)) * (.6 + .4 * np.sin(TAU * 58 * x)) * np.sin(np.pi * x / .2) ** .5
+save("horn_duck", fade(np.concatenate([quack, np.zeros(3600), quack]), .006, .03), .12)
+save("horn_train", fade(horn(((311.1, 1), (370, .9), (415.3, .8), (493.9, .8), (622.3, .5)), 1.5, 1.8), .09, .4), .14)
 rng = seeded("door")
 x = t(.35)
 save("door", fade(1.2 * np.sin(TAU * 84 * x) * np.exp(-x * 24) + .8 * band(rng, .35, 120, 1500, .5) * np.exp(-x * 34) + mix(.35, (.045, .4 * modes(.1, [(1900, 1, .008), (870, .8, .012)]))), .001, .05), .11)

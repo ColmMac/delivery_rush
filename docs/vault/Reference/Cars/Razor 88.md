@@ -2,7 +2,7 @@
 tags: [car]
 id: Razor
 order: 26
-price: 115000
+price: 880000
 tier: 5
 top_speed_mph: 158
 tuned_mph: 182
@@ -15,13 +15,13 @@ robux_pass: false
 
 *Every bedroom poster ever*
 
-Bought in the [[Garage]] for £115,000.
+Bought in the [[Garage]] for £880,000.
 Earns 30% more on Express jobs.
 
 | Stage | Price for each part |
 |---|---|
-| 1 | £5,750 |
-| 2 | £16,100 |
-| 3 | £40,250 |
+| 1 | £44,000 |
+| 2 | £123,200 |
+| 3 | £308,000 |
 
 See [[Parts and stages]] and [[Car list]].

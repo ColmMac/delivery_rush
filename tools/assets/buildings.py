@@ -517,7 +517,7 @@ def works():
             a.cyl(x + s * 8.8, 0, f - 2, 1.0, 3.6, "yellow", "Metal", **D)
     a.box(13, 17, f - 0.5, 60, 0.6, 1.4, "bone", "Concrete", **DS)
     flat_roof(a, w - 28, d, h + 0.8, "oldbrick", x=14, units=2); flat_roof(a, 28, d, h + 7.8, "ink", "Metal", x=-32, p=1.2, units=0)
-    a.box(13, h + 2, f + 1, 50, 8.4, 1.4, "ink", "Metal"); a.box(13, h + 10.4, f + 1, 51, 0.5, 2, "@accent", **D); a.text(13, h + 3, f + 0.15, 46, 6.2, "DELIVERY RUSH", "mustard", "ink", key="static")
+    a.box(13, h + 2, f + 1, 50, 8.4, 1.4, "ink", "Metal"); a.box(13, h + 10.4, f + 1, 51, 0.5, 2, "@accent", **D); a.text(13, h + 3, f + 0.15, 46, 6.2, "DELIVER OR GET ROBBED!", "mustard", "ink", key="static")
     a.box(-32, h - 0.6, f - 0.3, 20, 4.6, 0.7, "ink", **DS)
     a.text(-32, h + 2.6, f - 0.6, 18, 3.6, "DISPATCH", "bone", "ink", key="static")
     for s in (-1, 1):

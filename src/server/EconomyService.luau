@@ -1,6 +1,7 @@
 --!strict
 -- The only module that changes cash, XP or ownership.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local MonetizationConfig = require(Shared.MonetizationConfig)
 local GameConfig = require(Shared.GameConfig)
 local Progression = require(Shared.Progression)
 local RankConfig = require(Shared.RankConfig)
@@ -16,14 +17,15 @@ local Network = require(script.Parent.Network)
 
 local EconomyService = {}
 
--- Session-only state: gamepasses are re-checked with Roblox every join, never saved
-type Session = { passes: { [string]: boolean }, passVehicles: { [string]: boolean }, lostStreak: number }
+-- Session-only state: gamepasses are re-checked with Roblox every join, never saved. (Gifted ones are: data.shop.gifted.)
+-- kept: the passes that are really theirs, not on a free trial
+type Session = { passes: { [string]: boolean }, kept: { [string]: boolean }, passVehicles: { [string]: boolean }, lostStreak: number }
 local sessions: { [Player]: Session } = {}
 
 local function session(player: Player): Session
 	local s = sessions[player]
 	if not s then
-		s = { passes = {}, passVehicles = {}, lostStreak = 0 }
+		s = { passes = {}, kept = {}, passVehicles = {}, lostStreak = 0 }
 		sessions[player] = s
 	end
 	return s
@@ -33,8 +35,17 @@ function EconomyService.removePlayer(player: Player)
 	sessions[player] = nil
 end
 
-function EconomyService.setPass(player: Player, key: string, vehicle: string?)
-	session(player).passes[key] = true
+function EconomyService.setPass(player: Player, key: string, vehicle: string?, trial: boolean?)
+	local s = session(player)
+	local item = MonetizationConfig.ByKey[key]
+	local keys = if item and item.gives then table.clone(item.gives) else {}
+	table.insert(keys, key)
+	for _, each in keys do
+		s.passes[each] = true
+		if not trial then
+			s.kept[each] = true
+		end
+	end
 	if vehicle then
 		session(player).passVehicles[vehicle] = true
 	end
@@ -42,6 +53,25 @@ end
 
 function EconomyService.hasPass(player: Player, key: string): boolean
 	return session(player).passes[key] == true
+end
+
+-- Theirs for good, so there is no point in giving it to them
+function EconomyService.keeps(player: Player, key: string): boolean
+	local kept, item = session(player).kept, MonetizationConfig.ByKey[key]
+	if kept[key] then
+		return true
+	end
+	for _, inside in if item and item.gives then item.gives else {} do
+		if not kept[inside] then
+			return false
+		end
+	end
+	return item ~= nil and item.gives ~= nil
+end
+
+-- A subscription that has run out
+function EconomyService.clearPass(player: Player, key: string)
+	session(player).passes[key], session(player).kept[key] = nil, nil
 end
 
 function EconomyService.owns(player: Player, id: string): boolean
@@ -107,6 +137,7 @@ function EconomyService.pushProfile(player: Player)
 		equipped = data.equipped,
 		upgrades = data.upgrades,
 		styles = data.styles,
+		looks = data.looks,
 		passes = session(player).passes,
 		lostStreak = session(player).lostStreak,
 		introSeen = Analytics.hasReached(player, "Finished intro"),
@@ -122,6 +153,9 @@ function EconomyService.pushProfile(player: Player)
 		learned = data.learned,
 		maps = data.maps,
 		map = data.map,
+		plate = data.shop.plate,
+		horn = data.shop.horn,
+		bestPay = EconomyService.bestPay(player),
 	}
 	Network.send(player, "Profile", profile)
 	for _, listener in profileListeners do
@@ -145,19 +179,6 @@ function EconomyService.garageStats(player: Player): (number, number)
 	return tier, top
 end
 
--- Pays level-up cash and tells the client when the level changed
-local function checkLevel(player: Player, data: DataService.SaveData, before: number)
-	local after = Progression.fromXP(data.xp)
-	if after > before then
-		local bonus = 0
-		for level = before + 1, after do
-			bonus += RewardConfig.LevelUpCash * level
-		end
-		data.cash += bonus
-		Network.send(player, "LevelUp", { level = after, cash = bonus })
-	end
-end
-
 -- How well the best car bought pays. Gamepass cars are left out, so buying one never raises free rewards.
 function EconomyService.bestPay(player: Player): number
 	local data, best = DataService.get(player), 1
@@ -167,10 +188,28 @@ function EconomyService.bestPay(player: Player): number
 	return best
 end
 
+-- What a car adds to the pay. One bought with Robux keeps up with the best car bought with cash, so it never falls behind.
+function EconomyService.payBonus(player: Player, id: string): number
+	local stats = VehicleConfig.ById[id]
+	return if stats.pass then math.max(stats.payBonus, EconomyService.bestPay(player)) else stats.payBonus
+end
+
+-- Pays level-up cash and tells the client when the level changed
+local function checkLevel(player: Player, data: DataService.SaveData, before: number)
+	local after = Progression.fromXP(data.xp)
+	if after > before then
+		local bonus = 0
+		for level = before + 1, after do
+			bonus += RewardConfig.levelUp(level, EconomyService.bestPay(player))
+		end
+		data.cash += bonus
+		Network.send(player, "LevelUp", { level = after, cash = bonus })
+	end
+end
+
 -- Free cash that keeps its worth as the player's income grows
 function EconomyService.scale(player: Player, cash: number?): number
-	local factor = (1 + RewardConfig.LevelScale * (EconomyService.level(player) - 1)) * EconomyService.bestPay(player)
-	return math.floor((cash or 0) * factor / 5 + 0.5) * 5
+	return math.floor(RewardConfig.scale(cash or 0, EconomyService.level(player), EconomyService.bestPay(player)) / 5 + 0.5) * 5
 end
 
 -- False if it was already theirs
@@ -316,9 +355,13 @@ function EconomyService.restyle(player: Player, id: unknown, changes: unknown): 
 		if lock and not data.unlocks[lock.id] and current[key] ~= good then
 			return false, "You haven't earned that one yet"
 		end
+		local pass = StyleConfig.passFor(key, good)
+		if pass and not EconomyService.hasPass(player, pass) and current[key] ~= good then
+			return false, "That one is in the shop"
+		end
 		wanted[key] = if good == "" then nil else good
 	end
-	local cost, changed = StyleConfig.price(current, wanted)
+	local cost, changed = StyleConfig.price(current, wanted, data.looks)
 	if #changed == 0 then
 		return false, "Nothing to change"
 	end
@@ -327,6 +370,7 @@ function EconomyService.restyle(player: Player, id: unknown, changes: unknown): 
 	end
 	data.cash -= cost
 	data.styles[id] = wanted
+	StyleConfig.keep(data.looks, wanted)
 	EconomyService.pushProfile(player)
 	return true
 end

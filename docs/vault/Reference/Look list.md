@@ -8,17 +8,51 @@ tags: [reference]
 
 Any colour, £250.
 
-## Finish
+## Wraps
 
 | Choice | Price |
 |---|---|
-| Gloss | £400 |
-| Matte | £400 |
-| Metallic | £400 |
-| Chrome | £400 |
-| Foil | £400 |
-| Tread | £400 |
-| Frosted | £400 |
+| Racing stripes | £800 |
+| Rally | £1,200 |
+| Fade | £1,600 |
+| Chequers | £2,200 |
+| Camo | £2,800 |
+| Pixels | £3,600 |
+| Tiger | £4,500 |
+| Flames | £6,000 |
+| Lightning | £7,500 |
+| Splatter | £9,000 |
+| Honeycomb | £14,000 |
+| Galaxy | £35,000 |
+| Equaliser | £60,000 |
+| Storm | £75,000 |
+| Data rain | £90,000 |
+| Magma | £120,000 |
+| Hex pulse | 199 Robux |
+| Nebula | 199 Robux |
+| Icicles | £0 |
+| Blizzard | £0 |
+| Circuit | £0 |
+| Synthwave | £0 |
+| Tartan | £0 |
+| Autumn leaves | £0 |
+| Airmail | 99 Robux |
+| Gilded | 399 Robux |
+
+## Wrap colours
+
+| Choice | Price |
+|---|---|
+| Mono | £400 |
+| Crimson | £400 |
+| Ocean | £400 |
+| Forest | £400 |
+| Sunset | £800 |
+| Candy | £800 |
+| Toxic | £1,200 |
+| Royal | £1,500 |
+| Volt | £2,500 |
+| Gold | £8,000 |
 
 ## Second colour
 
@@ -28,15 +62,20 @@ Any colour, £200.
 
 | Choice | Price |
 |---|---|
-| Steel | £600 |
-| Five | £600 |
-| Multi | £600 |
-| Twin | £600 |
-| Dish | £600 |
-| Turbine | £600 |
-| Wire | £600 |
-| Disc | £600 |
-| Rugged | £600 |
+| Steel | £200 |
+| Five | £500 |
+| Multi | £700 |
+| Rugged | £900 |
+| Twin | £1,200 |
+| Disc | £1,600 |
+| Wire | £2,200 |
+| Dish | £3,200 |
+| Turbine | £4,500 |
+| Star | £6,500 |
+| Blade | £9,000 |
+| Mesh | £14,000 |
+| Snowflake | £20,000 |
+| Sawblade | £40,000 |
 
 ## Wheel colour
 
@@ -48,18 +87,85 @@ Any colour, £200.
 |---|---|
 | Smoke | £300 |
 | Limo | £300 |
-| Ice | £300 |
-| Gold | £300 |
-| Ember | £300 |
-| Violet | £300 |
-| Emerald | £300 |
-| Amber | £300 |
-| Neon pink | £300 |
-| Aqua | £300 |
+| Ice | £500 |
+| Ember | £800 |
+| Violet | £800 |
+| Emerald | £800 |
+| Gold | £3,000 |
+| Aqua | £0 |
+| Neon pink | £0 |
+| Amber | £0 |
+| Arctic | £0 |
+| Laser | £0 |
+| Maple | £0 |
 
 ## Underglow
 
 Any colour, £1,500.
+
+## Glow style
+
+| Choice | Price |
+|---|---|
+| Breathe | £3,000 |
+| Rev | £7,000 |
+| Molten | £25,000 |
+| Starlight | £25,000 |
+| Rainbow | 99 Robux |
+| Thunder | 99 Robux |
+| Aurora | £0 |
+| Arcade | £0 |
+| Embers | £0 |
+
+## Tyre smoke
+
+| Choice | Price |
+|---|---|
+| Charcoal | £800 |
+| Crimson | £1,200 |
+| Ocean | £1,200 |
+| Violet | £1,500 |
+| Hot pink | £1,500 |
+| Toxic | £2,800 |
+| Sunset | £6,000 |
+| Bubblegum | £9,000 |
+| Molten | £30,000 |
+| Starlight | £30,000 |
+| Rainbow | 99 Robux |
+| Thunder | 99 Robux |
+| Snowdrift | £0 |
+| Neon haze | £0 |
+| Bonfire | £0 |
+
+## Nitro flames
+
+| Choice | Price |
+|---|---|
+| Red hot | £1,500 |
+| Slime | £2,500 |
+| Violet | £4,000 |
+| Gold | £9,000 |
+| Molten | £28,000 |
+| Starlight | £28,000 |
+| Rainbow | 99 Robux |
+| Thunder | 99 Robux |
+| Frostbite | £0 |
+| Plasma | £0 |
+| Hearth | £0 |
+
+## Skid marks
+
+| Choice | Price |
+|---|---|
+| Crimson | £1,500 |
+| Ocean | £1,500 |
+| Hot pink | £2,000 |
+| Slime | £3,000 |
+| Gold | £8,000 |
+| Molten | £25,000 |
+| Starlight | £25,000 |
+| Rainbow | 99 Robux |
+| Thunder | 99 Robux |
 
 ## Spoiler
 
@@ -68,8 +174,8 @@ Any colour, £1,500.
 | Lip | £400 |
 | Ducktail | £900 |
 | Street wing | £1,600 |
-| GT wing | £3,500 |
-| Swan neck | £6,000 |
+| GT wing | £6,000 |
+| Swan neck | £15,000 |
 
 ## Bumper
 
@@ -77,7 +183,7 @@ Any colour, £1,500.
 |---|---|
 | Street lip | £700 |
 | Race splitter | £1,800 |
-| Time attack | £4,000 |
+| Time attack | £8,000 |
 
 ## Skirts
 
@@ -85,7 +191,7 @@ Any colour, £1,500.
 |---|---|
 | Street | £600 |
 | Race | £1,500 |
-| Vented | £3,200 |
+| Vented | £6,000 |
 
 ## Hats
 
@@ -96,7 +202,14 @@ Any colour, £1,500.
 | Party hat | £900 |
 | Cat ears | £1,400 |
 | Propeller cap | £2,200 |
-| Rubber duck | £3,500 |
-| Halo | £7,500 |
-| Crown | £15,000 |
+| Shark fin | £3,200 |
+| Pizza | £4,500 |
+| Rubber duck | £6,000 |
+| Viking helmet | £9,000 |
+| Wizard hat | £14,000 |
+| Halo | £25,000 |
+| Crown | £100,000 |
+| Snowman | £0 |
+| Disco ball | £0 |
+| Pumpkin | £0 |
 
