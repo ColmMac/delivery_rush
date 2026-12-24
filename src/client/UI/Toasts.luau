@@ -28,7 +28,15 @@ local function pump()
 		if Results.isOpen() and not urgent then
 			return
 		end
-		local notice = table.remove(waiting, 1) :: Notice
+		-- town events wait outside the garage, where nobody can act on them and they would cover the prompts
+		local at = 1
+		while Store.get("GarageOpen") and waiting[at] and waiting[at].endsAt do
+			at += 1
+		end
+		if not waiting[at] then
+			return
+		end
+		local notice = table.remove(waiting, at) :: Notice
 		if not notice.endsAt or notice.endsAt - Workspace:GetServerTimeNow() > 5 then -- an event can be over by the time it gets its turn
 			show(notice)
 		end
@@ -129,6 +137,7 @@ function Toasts.start()
 	end)
 	Results.onClose(pump)
 	Store.on("Cutscene", pump)
+	Store.on("GarageOpen", pump)
 	-- A town event is announced once, when it starts. After that it shows on the job list and the small map.
 	local told = 0
 	Store.on("TownEvent", function(event)

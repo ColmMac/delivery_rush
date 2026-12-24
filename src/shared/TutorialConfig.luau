@@ -27,6 +27,7 @@ export type State = {
 	page: string?, -- open menu page such as "Jobs"; the garage is "Garage", then "Showroom" (cars), "Parts" or "Style"
 	hasOffer: boolean,
 	canUpgrade: boolean, -- has never upgraded, and can pay for one
+	upgraded: boolean, -- has fitted a part before
 	canClaim: boolean, -- the daily gift is waiting and has never been claimed
 	goalDone: boolean, -- a daily goal is finished, its prize is waiting and none was ever collected
 	canBuyCar: boolean, -- still on the starter car, and can pay for the next one
@@ -55,6 +56,7 @@ TutorialConfig.Keys = {
 	nitro = { keys = { "SHIFT" }, pad = { "A" }, touch = { "nitro" } },
 	drift = { keys = { "A", "D" }, pad = { "L" }, touch = { "left", "right" } },
 	job = { keys = { "N" }, pad = { ">" } },
+	garage = { keys = { "G" }, pad = {} },
 	reset = { keys = { "R" }, pad = { "v" } },
 } :: { [string]: { keys: { string }, pad: { string }, touch: { string }? } }
 
@@ -67,14 +69,16 @@ function TutorialConfig.pick(s: State): Step?
 
 	-- with the menu open, only ever point at the button that matters on that page
 	if s.page then
-		if s.page == "Results" then -- they can buy it right there
-			return if s.canUpgrade then { id = "upgrade", text = "Make it faster!", icon = "wrench", point = { "QuickBuy" } } else nil
+		if s.page == "Results" then -- the first part is fitted in the garage
+			return if s.canUpgrade then { id = "visit", text = "Go to the garage!", icon = "wrench", action = "garage", point = { "ToGarage" } } else nil
 		elseif s.page == "Garage" and s.canUpgrade then
-			return { id = "upgrade", text = "Make it faster!", icon = "wrench", point = { "Upgrade" } }
+			return { id = "parts", text = "Look at the parts!", icon = "wrench", point = { "Upgrade" } }
 		elseif s.page == "Garage" and s.canBuyCar then
 			return { id = "pick", text = "Pick a new car!", icon = "car", point = { "Cars" } }
 		elseif s.page == "Parts" and s.canUpgrade then
 			return { id = "upgrade", text = "Make it faster!", icon = "wrench", point = { "Buy" } }
+		elseif (s.page == "Garage" or s.page == "Parts") and s.upgraded and s.deliveries < 2 then
+			return { id = "leave", text = "Now try it out!", icon = "car", point = { if s.page == "Garage" then "Drive" else "Leave" } }
 		elseif s.page == "Showroom" and s.canBuyCar then
 			return { id = "pick", text = "Pick a new car!", icon = "car", point = { "Buy", "NewCar" } }
 		elseif s.page == "Jobs" and not s.stage and s.hasOffer and s.deliveries < 3 then
@@ -102,7 +106,7 @@ function TutorialConfig.pick(s: State): Step?
 
 	if not s.stage then
 		if s.deliveries >= 1 and s.canUpgrade then
-			return { id = "garage", text = "Make your car faster!", icon = "wrench", point = { "Garage" } }
+			return { id = "garage", text = "Make your car faster!", icon = "wrench", action = "garage", point = { "Garage" } }
 		elseif s.deliveries >= TutorialConfig.MenuAfter.Rewards and s.canClaim then
 			return { id = "gift", text = "You got a gift!", icon = "gift", point = { "Rewards" } }
 		elseif s.deliveries >= TutorialConfig.MenuAfter.Goals and not s.learned.goals then

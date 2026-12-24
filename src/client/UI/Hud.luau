@@ -548,7 +548,7 @@ function Hud.start()
 		end
 
 		local lesson = Store.get("Lesson")
-		local basics = lesson == "drive" or lesson == "steer" -- one thing at a time
+		local basics = lesson == "drive" or lesson == "steer" or (lesson == "garage" and profile ~= nil and profile.deliveries == 1) -- one thing at a time
 		local offers = Store.get("Offers")
 		nextButton.Visible = (ride ~= nil or started) and not d and not basics and not Kit.panelOpen() and offers ~= nil and #offers.jobs > 0
 	end)

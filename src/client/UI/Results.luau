@@ -1,7 +1,8 @@
 --!strict
 --[[
 	The pay-off after every delivery. The pay counts up line by line, the total lands with a stamp and confetti, and
-	"Next up" sells the cheapest part the car still needs, then the one after that, without leaving the screen.
+	"Next up" sells the cheapest part the car still needs, then the one after that, without leaving the screen. Until a
+	player has fitted their first part it sends them to the garage instead.
 
 	It never takes the controls away: the game stays visible behind it, and driving off puts it away once the money
 	has been counted.
@@ -132,6 +133,17 @@ function Results.next(p: any): Offer?
 	return best
 end
 
+-- The very first part is fitted in the garage, not here, so that everyone finds out it is there and how it works
+local function garageFirst(p: any): boolean
+	local item = Results.next(p)
+	return item ~= nil and p.cash >= item.price and not GoalConfig.upgraded(p)
+end
+
+local function toGarage()
+	Results.close()
+	require(script.Parent.Phone).open("Garage")
+end
+
 local buying = false
 local renderOffer: (boolean) -> ()
 
@@ -227,7 +239,7 @@ function renderOffer(slide: boolean)
 		plain("You own it all. Legend!", 90, 24, C.amber, { Position = UDim2.fromOffset(18, 90) })
 		return
 	end
-	local ready = p.cash >= item.price
+	local ready, lesson = p.cash >= item.price, garageFirst(p)
 	local box = Kit.new("Frame", {
 		Name = "Picture",
 		Parent = offer,
@@ -261,17 +273,21 @@ function renderOffer(slide: boolean)
 		end
 	end
 	local button = Kit.button({
-		Name = "QuickBuy",
+		Name = if lesson then "OfferGarage" else "QuickBuy",
 		Parent = offer,
-		Text = if ready then "Buy" else "Saving",
+		Text = if lesson then "Garage" elseif ready then "Buy" else "Saving",
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.fromOffset(RIGHT - 16, 110),
 		Size = UDim2.fromOffset(122, 50),
-		TextSize = 28,
-		BackgroundColor3 = if ready then C.accent else C.raised,
+		TextSize = if lesson then 24 else 28,
+		BackgroundColor3 = if lesson then C.orange elseif ready then C.accent else C.raised,
 		ZIndex = 5,
 	}, function()
-		buy(item)
+		if lesson then
+			toGarage()
+		else
+			buy(item)
+		end
 	end)
 	local bar, fill =
 		Kit.bar({ Parent = offer, Position = UDim2.fromOffset(18, 168), Size = UDim2.fromOffset(RIGHT - 36, 20) }, if ready then C.bright else C.amber)
@@ -279,7 +295,10 @@ function renderOffer(slide: boolean)
 	local share = math.clamp(p.cash / item.price, 0, 1)
 	Kit.tween(fill, 0.7, { Size = UDim2.fromScale(share, 1) })
 	plain(
-		if ready then "You can afford this now!" else `{Format.money(item.price - p.cash)} to go  ({math.floor(share * 100)}%)`,
+		if lesson
+			then "Fit your first part in the garage!"
+			elseif ready then "You can afford this now!"
+			else `{Format.money(item.price - p.cash)} to go  ({math.floor(share * 100)}%)`,
 		192,
 		17,
 		if ready then C.bright else C.text,
@@ -480,9 +499,13 @@ local function build(result: any)
 			require(script.Parent.Phone).open(page)
 		end)
 	end
-	go("NextJob", "N", "briefcase", "Next job", C.accent, 26, LEFT, "Jobs")
-	go("ToGarage", "G", "car", "Garage", C.orange, side, 204, "Garage")
-	go("ToGoals", "J", "clipboard", "Goals", C.blue, side + 218, 204, "Goals")
+	if p and garageFirst(p) then
+		go("ToGarage", "G", "car", "Go to the garage", C.orange, 26, LEFT + 20 + RIGHT, "Garage")
+	else
+		go("NextJob", "N", "briefcase", "Next job", C.accent, 26, LEFT, "Jobs")
+		go("ToGarage", "G", "car", "Garage", C.orange, side, 204, "Garage")
+		go("ToGoals", "J", "clipboard", "Goals", C.blue, side + 218, 204, "Goals")
+	end
 
 	-- the show
 	task.spawn(function()

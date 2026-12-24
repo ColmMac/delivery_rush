@@ -136,6 +136,7 @@ do
 		driving = true,
 		thrownOut = false,
 		goalDone = false,
+		upgraded = false,
 		deliveries = 0,
 		loading = false,
 		distance = 500,
@@ -174,8 +175,11 @@ do
 		{ "deliver", { stage = "ToDropoff" } },
 		{ "stuck", { stage = "ToDropoff", stuck = true } },
 		{ "garage", { deliveries = 1, canUpgrade = true } },
-		{ "upgrade", { deliveries = 1, canUpgrade = true, page = "Garage" } },
+		{ "visit", { deliveries = 1, canUpgrade = true, page = "Results" } },
+		{ "parts", { deliveries = 1, canUpgrade = true, page = "Garage" } },
 		{ "upgrade", { deliveries = 1, canUpgrade = true, page = "Parts" } },
+		{ "leave", { deliveries = 1, upgraded = true, page = "Parts" } },
+		{ "leave", { deliveries = 1, upgraded = true, page = "Garage" } },
 		{ "pick", { deliveries = 9, canBuyCar = true, page = "Showroom" } },
 		{ "nitro", { deliveries = 1, stage = "ToDropoff" } },
 		{ "gift", { deliveries = 2, canClaim = true } },
@@ -834,8 +838,34 @@ print("results")
 do
 	local Results, VS = CL("UI", "Results"), serverEnv.require(Shared.VehicleStats)
 	local car, cash = data.equipped, data.cash
-	local old = data.upgrades[car]
-	data.upgrades[car] = {}
+	local old, all, count = data.upgrades[car], data.upgrades, data.deliveries
+	-- somebody who has never fitted a part is sent to the garage and led through it
+	local screens = player.PlayerGui
+	data.upgrades, data.cash, data.deliveries = {}, 5000, 1
+	Economy.pushProfile(player)
+	Engine.run(0.5)
+	Results.show(Store.get("Completed"))
+	Engine.run(4)
+	check(
+		"the first part cannot be bought from the results",
+		screens.Results:FindFirstChild("QuickBuy", true) == nil and screens.Results:FindFirstChild("NextJob", true) == nil and Coach.step.id == "visit"
+	)
+	Engine.fire(screens.Results:FindFirstChild("ToGarage", true), "Activated")
+	Engine.run(1.5)
+	local Garage = CL("UI", "Garage")
+	check("its button opens the garage", not Results.isOpen() and Garage.page() == "Home" and Coach.step.id == "parts", Coach.step and Coach.step.id)
+	Engine.fire(screens.Garage:FindFirstChild("HomePerformance", true), "Activated")
+	Engine.run(1.5)
+	check("which points at the buy button", Garage.page() == "Performance" and Coach.step.id == "upgrade", Coach.step and Coach.step.id)
+	Engine.fire(screens.Garage:FindFirstChild("Main", true), "Activated")
+	Engine.run(2.5)
+	check("then at the way out", data.cash < 5000 and Coach.step.id == "leave", Coach.step and Coach.step.id)
+	Engine.run(9)
+	Garage.close()
+	Engine.run(1.5)
+	check("nobody is called stuck after a while in the garage", not Coach.step or Coach.step.id ~= "stuck", Coach.step and Coach.step.id)
+	data.upgrades, data.deliveries = all, count
+	data.upgrades[car] = { Engine = 1 }
 	data.cash = 1e6
 	Economy.pushProfile(player)
 	Engine.run(0.5)
@@ -847,7 +877,7 @@ do
 	check("the cheapest part is offered first", first.kind == "part" and first.price == VS.upgradeCost(car, 1), first.price)
 	Engine.fire(gui:FindFirstChild("QuickBuy", true), "Activated")
 	Engine.run(1.5)
-	check("quick buy fits it and takes the price", (data.upgrades[car] or {})[first.id] == 1 and data.cash == 1e6 - first.price)
+	check("after that, quick buy fits it and takes the price", (data.upgrades[car] or {})[first.id] == 1 and data.cash == 1e6 - first.price)
 	local second = Results.next(Store.get("Profile"))
 	check("then the next one is on offer", gui.Enabled and (second.id ~= first.id or second.stage == 2) and gui:FindFirstChild("QuickBuy", true).Parent ~= nil)
 	data.cash = 1

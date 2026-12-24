@@ -52,7 +52,9 @@ local PLACES: { [string]: { string } } = {
 	Upgrade = { "Garage", "HomePerformance" },
 	Cars = { "Garage", "HomeCars" },
 	Buy = { "Garage", "Main" },
-	QuickBuy = { "Results", "QuickBuy" },
+	ToGarage = { "Results", "ToGarage" },
+	Leave = { "Garage", "Back" },
+	Drive = { "Garage", "Main" },
 	Claim = { "DailyRewards", "ClaimDaily" },
 	gas = { "Controls", "gas" },
 	left = { "Controls", "left" },
@@ -118,12 +120,7 @@ local function look(): TutorialConfig.State?
 	end
 	local d, raid, offers, gifts = Store.get("Delivery"), Store.get("Raid"), Store.get("Offers"), Store.get("Rewards")
 	local ride, at = DriveController.ride, Navigator.position()
-	local upgraded = false
-	for _, levels in p.upgrades do
-		for _, level in levels do
-			upgraded = upgraded or level > 0
-		end
-	end
+	local upgraded = GoalConfig.upgraded(p)
 	local goalDone = false
 	for _, quest in if gifts then gifts.quests else {} do
 		goalDone = goalDone or (not quest.weekly and not quest.claimed and quest.progress >= quest.goal)
@@ -144,6 +141,7 @@ local function look(): TutorialConfig.State?
 		page = if garage then GARAGE[garage] elseif rewards then "Rewards" elseif results then "Results" elseif Phone.isOpen() then Phone.page() else nil,
 		hasOffer = offers ~= nil and #offers.jobs > 0,
 		canUpgrade = not upgraded and p.cash >= cheapestUpgrade(p.equipped),
+		upgraded = upgraded,
 		canClaim = gifts ~= nil and gifts.dailyClaimable and not p.dailyClaimed,
 		goalDone = goalDone,
 		canBuyCar = (p.boughtCars or 1) <= 1 and nextCar ~= nil and p.cash >= nextCar.price,
@@ -281,9 +279,9 @@ local function showKeys(action: string?)
 	end
 end
 
--- At the bottom of the screen, or the top while the garage's cards or the list of goals are there
+-- At the bottom of the screen, or the top while the garage's cards, the results or the list of goals are there
 local function settle()
-	local up = Garage.page() ~= nil or (Phone.isOpen() and Phone.page() == "Goals")
+	local up = Garage.page() ~= nil or Results.isOpen() or (Phone.isOpen() and Phone.page() == "Goals")
 	local at = if up then UDim2.new(0.5, 0, 0, 12) else UDim2.new(0.5, 0, 1, if Kit.touch then -5 else -16)
 	if bubble.Position ~= at then
 		bubble.AnchorPoint, bubble.Position = Vector2.new(0.5, if up then 0 else 1), at
@@ -408,7 +406,10 @@ local function watch(dt: number)
 			learn("goals")
 		end
 	end
-	if not DriveController.ride then
+	if Store.get("GarageOpen") then
+		still, outside = 0, 0 -- the car brakes by itself in there
+		return
+	elseif not DriveController.ride then
 		still = 0
 		outside = if Store.get("Cutscene") then 0 else outside + dt
 		return
@@ -475,7 +476,8 @@ function Coach.start()
 			changed = 0
 			return
 		end
-		local same = (step and step.id) == (old and old.id)
+		-- the same prompt can point somewhere else once another page is open
+		local same = (step and step.id) == (old and old.id) and (step and step.point and step.point[1]) == (old and old.point and old.point[1])
 		if same and changed > 0 then
 			return
 		end

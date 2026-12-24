@@ -150,3 +150,14 @@ Played by script in Roblox Studio, in a copy of the game file.
 
 **Not tested yet**
 - Collecting the first goal prize by hand. The prompts for it are only covered by the automated tests
+
+## 24 December 2026, the first visit to the garage
+
+**Checked in Studio**
+- A first delivery (moved between stops by script), then results, garage, Performance, Buy, back and out, following the prompts with the keyboard
+- No script errors
+
+**Found and fixed**
+- The arrow was lost when the same prompt carried on to another page
+- "Stuck? Try this!" came up after a while in the garage. Fixed, and played again
+- A town event could cover the prompts in the garage. Events now wait until you leave it
