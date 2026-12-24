@@ -70,7 +70,7 @@ car("DeliveryVan", zf=-8.5, zb=8.5, W=7.6, axles=(-5.7, 5.3), wheel=2.9, track=6
     grilles=[intake(1.7, 1.6, 2.5, 3.3, 0.2, bars=3, bar_mat="Trim", chrome=0.06), intake(2.3, 2.4, 1.4, 2.0, 0.2)],
     doors=[(-3.6, -0.6, 1.4, 4.5), (0.2, 4.0, 1.4, 4.5)], hood_line=(-7.9, -6.2, 2.2, 2.6), mirrors=(-3.6, 5.2, 3.6), mirror_mat="Trim",
     rim="Steel", chamfer=0.12, corner_b=0.2, corner_f=1.0, load=True, cab_back=0.0,
-    extras=[cab_stripe(5.15, 5.55, -0.2, 7.2), van_sign("DELIVERY RUSH", 3.5, 6.55, 0.62), rails(-1.6, 7.0, 2.9, "Trim"), flaps(), sign("PARCELS", -2.2, 2.9)])
+    extras=[cab_stripe(5.15, 5.55, -0.2, 7.2), van_sign("DELIVERIES", 3.5, 6.55, 0.74), rails(-1.6, 7.0, 2.9, "Trim"), flaps(), sign("PARCELS", -2.2, 2.9)])
 
 car("Fielder", zf=-7.9, zb=8.3, W=7.1, axles=(-5.0, 4.9), wheel=2.75, track=6.25, color="#4f7f63",
     top=[(-7.9, 2.7), (-7.0, 3.1), (-4.2, 3.55), (0, 3.8), (8.3, 3.85)], low=[(-7.9, 1.1), (0, 0.95), (8.3, 1.2)],
