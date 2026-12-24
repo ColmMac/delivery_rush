@@ -6,13 +6,10 @@ tags: [design]
 
 Open with the small cog at the top of the screen, **P**, or D-pad left. The key is shown next to the cog, and changes to the controller button when one is in use. Touch screens show only the cog. Changes work at once and are saved with the player.
 
-> [!warning] Not tested yet
-> Written while another job was using the project. See [[To do]].
-
 | Page | Setting | Choices |
 |---|---|---|
 | Graphics | Graphics | Auto, Low, Medium, High |
-| | Show frame rate | On, Off |
+| | Show frame rate | On, Off. Under the cog on a computer, beside it on a phone |
 | Sound | Volume | 0 to 100, for everything |
 | | Music, Cars and town, Menus and rewards | 0 to 100 each |
 | Game | Camera distance | Close, Normal, Far |

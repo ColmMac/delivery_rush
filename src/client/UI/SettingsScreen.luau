@@ -265,9 +265,9 @@ local function controlsPage(page: Frame)
 						Name = "Rule",
 						Parent = plate,
 						Position = UDim2.fromOffset(x, y - 1),
-						Size = UDim2.fromOffset(HALF, 1),
+						Size = UDim2.fromOffset(HALF, 2), -- a single pixel can vanish when the window is scaled down
 						BackgroundColor3 = C.edge,
-						BackgroundTransparency = 0.4,
+						BackgroundTransparency = 0.6,
 					})
 				end
 			end
@@ -280,6 +280,7 @@ end
 -- Rows --------------------------------------------------------------------------------------------
 local function row(page: Frame, index: number, icon: string, title: string, hint: string): (Frame, TextLabel)
 	local plate = Kit.block({
+		Name = `Row{index}`,
 		Parent = page,
 		Position = UDim2.fromOffset(4, 4 + (index - 1) * (TALL + GAP)),
 		Size = UDim2.fromOffset(WIDE, TALL),
@@ -503,15 +504,14 @@ local function corner()
 		Position = UDim2.new(0, 6, 0.5, 0),
 		Size = UDim2.new(0, 44, 1, 0), -- the whole height of the bar, for thumbs
 	}) :: TextButton
-	Cog.new(32, { Parent = button, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 6, 0.5, 0) })
+	Cog.new(26, { Parent = button, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, 0) })
 	Kit.press(button, toggle)
 	local rate = Kit.label({
 		Name = "Fps",
 		Parent = gui,
 		Text = "",
 		Outline = 2,
-		AnchorPoint = Vector2.new(0, 0.5),
-		Size = UDim2.fromOffset(80, 24),
+		Size = UDim2.fromOffset(80, 20),
 		TextSize = 17,
 		Visible = false,
 	})
@@ -522,14 +522,15 @@ local function corner()
 		end
 		local kind, wide = device(), 44
 		if kind ~= "Touch" then
-			local cap = Kit.key(button, if kind == "Gamepad" then "D-pad left" else "P", 22, {
+			local cap = Kit.key(button, if kind == "Gamepad" then "D-pad left" else "P", 20, {
 				AnchorPoint = Vector2.new(0, 0.5),
-				Position = UDim2.new(0, 44, 0.5, 0),
+				Position = UDim2.new(0, 41, 0.5, 0),
 			})
 			wide += cap.Size.X.Offset + 6
 		end
 		button.Size = UDim2.new(0, wide, 1, 0)
-		rate.Position = UDim2.new(0, wide + 16, 0.5, 0)
+		-- clear of the level bar, which starts beside the cog on a computer and below it on a phone
+		rate.Position = if kind == "Touch" then UDim2.new(0, wide + 12, 0.5, -10) else UDim2.new(0, 14, 1, -10)
 	end
 	UserInputService:GetPropertyChangedSignal("PreferredInput" :: any):Connect(name)
 	name()

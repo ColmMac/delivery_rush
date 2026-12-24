@@ -24,7 +24,7 @@ tags: [project]
 
 - [ ] Try the new menus on a real phone. They were only checked at phone size in Studio ([[Interface]])
 
-- [ ] Test [[Settings]]: run `lune run tests/settings`, then look at every page in Studio at computer and phone size, and add the test to `tools/check.sh`
+- [ ] Try [[Settings]] with a real controller, and check that choices are still there after leaving and coming back to the published game
 
 ## Feel
 
