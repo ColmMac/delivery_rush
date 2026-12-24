@@ -70,16 +70,14 @@ Network.handle("GetSnapshot", 0.5, function(player)
 	return true
 end)
 
--- Someone who has never made a delivery starts the game already in their car
+-- Everybody starts in their car. The first time, that waits for the opening scene: the client says when it is over.
+local started: { [Player]: boolean } = {}
 Network.handle("StartShift", 2, function(player)
-	local deadline = os.clock() + 6
+	started[player] = true
+	local deadline = os.clock() + 30 -- the cars take a while to build just after a server starts
 	while player.Parent and os.clock() < deadline do
-		local data, vehicle = DataService.get(player), VehicleService.get(player)
-		if data and data.deliveries > 0 then
-			return false
-		elseif data and vehicle then
-			local root = player.Character and player.Character.PrimaryPart
-			return root ~= nil and (vehicle.chassis.Position - root.Position).Magnitude < 150 and VehicleService.seat(player)
+		if VehicleService.seat(player) then
+			return true
 		end
 		task.wait(0.1)
 	end
@@ -114,7 +112,7 @@ local function onPlayer(player: Player)
 	SeasonService.push(player)
 	FriendService.addPlayer(player)
 
-	-- a car is waiting at the kerb whenever you (re)spawn without one
+	-- every new character goes straight into the car
 	local function onCharacter(character: Model)
 		character:WaitForChild("HumanoidRootPart", 10)
 		task.wait(0.5)
@@ -125,6 +123,9 @@ local function onPlayer(player: Player)
 		-- after a respawn the old car may be on the other side of town
 		if player.Parent and root and (not vehicle or (vehicle.chassis.Position - root.Position).Magnitude > 120) then
 			VehicleService.callEquipped(player, false)
+		end
+		if started[player] or profile.data.deliveries > 0 then
+			VehicleService.seat(player)
 		end
 	end
 	player.CharacterAdded:Connect(onCharacter)
@@ -149,6 +150,7 @@ Players.PlayerRemoving:Connect(function(player)
 	FriendService.removePlayer(player)
 	EconomyService.removePlayer(player)
 	Network.forget(player)
+	started[player] = nil
 	DataService.release(player)
 end)
 

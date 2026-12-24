@@ -24,7 +24,6 @@ Navigator.target = nil :: Target?
 Navigator.route = {} :: { RoadNetwork.Point }
 Navigator.path = {} :: { RoadNetwork.Point } -- the route starting from the player, for the maps
 Navigator.distance = 0
-Navigator.walk = nil :: Target? -- where to go on foot, in a straight line; set by UI/Coach
 
 local CHEVRONS, SPACING = 22, 15
 local ROAD_HALF = 24 -- closer than this to the middle of a road counts as being on it
@@ -99,8 +98,6 @@ end
 local function chooseTarget(): Target?
 	if override then
 		return override
-	elseif Navigator.walk then
-		return Navigator.walk
 	end
 	local delivery = Store.get("Delivery")
 	if not delivery then
@@ -124,12 +121,7 @@ local function refreshRoute()
 			override = nil
 			return refreshRoute()
 		end
-		if target == Navigator.walk then
-			Navigator.route = { { x = p.X, z = p.Z }, { x = target.x, z = target.z } }
-			Navigator.distance = (Vector2.new(p.X, p.Z) - Vector2.new(target.x, target.z)).Magnitude
-		else
-			Navigator.route, Navigator.distance = RoadNetwork.route(p.X, p.Z, target.x, target.z)
-		end
+		Navigator.route, Navigator.distance = RoadNetwork.route(p.X, p.Z, target.x, target.z)
 	else
 		Navigator.route, Navigator.distance = {}, 0
 	end
@@ -141,7 +133,7 @@ end
 local function fromPlayer(p: Vector3, target: Target): ({ RoadNetwork.Point }, number)
 	local route = Navigator.route
 	local here, goal = { x = p.X, z = p.Z }, { x = target.x, z = target.z }
-	if #route < 2 or target == Navigator.walk then
+	if #route < 2 then
 		return { here, goal }, math.huge
 	end
 	-- nearest place on the first part of the route

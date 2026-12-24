@@ -48,6 +48,25 @@ local function newEntry(player: Player, def: RewardConfig.Quest): Entry
 	return { id = def.id, progress = 0, claimed = false, goal = goal }
 end
 
+-- A random daily quest that is not in the list yet: of the difficulty asked for, or else the nearest there is
+local function pick(player: Player, list: { Entry }, tier: number): RewardConfig.Quest?
+	local level, best, pool = EconomyService.level(player), math.huge, {}
+	for _, quest in RewardConfig.DailyQuests do
+		local used = false
+		for _, entry in list do
+			used = used or entry.id == quest.id
+		end
+		local gap = math.abs(quest.tier - tier)
+		if level >= quest.minLevel and not used and gap <= best then
+			if gap < best then
+				best, pool = gap, {}
+			end
+			table.insert(pool, quest)
+		end
+	end
+	return pool[if #pool > 1 then rng:NextInteger(1, #pool) else 1]
+end
+
 -- Rolls over daily and weekly state when the date changes. Anything finished but not collected is paid, never lost.
 local function roll(player: Player, data: DataService.SaveData)
 	local today = QuestService.today()
@@ -89,15 +108,11 @@ local function roll(player: Player, data: DataService.SaveData)
 	if quests.day ~= today then
 		quests.day = today
 		clearOut(false)
-		local level = EconomyService.level(player)
-		local pool = {}
-		for _, quest in RewardConfig.DailyQuests do
-			if level >= quest.minLevel then
-				table.insert(pool, quest)
+		for tier = 1, RewardConfig.DailyQuestCount do
+			local quest = pick(player, quests.list, tier)
+			if quest then
+				table.insert(quests.list, tier, newEntry(player, quest))
 			end
-		end
-		for i = 1, math.min(RewardConfig.DailyQuestCount, #pool) do
-			table.insert(quests.list, i, newEntry(player, table.remove(pool, rng:NextInteger(1, #pool)) :: RewardConfig.Quest))
 		end
 	end
 	if data.shift.week ~= week then
@@ -172,6 +187,8 @@ function QuestService.push(player: Player)
 				xp = def.xp,
 				claimed = quest.claimed,
 				weekly = weekly[quest.id] == true,
+				icon = def.icon,
+				tier = def.tier,
 			})
 		end
 	end
@@ -190,6 +207,8 @@ function QuestService.push(player: Player)
 		playSeconds = data.playtime.seconds,
 		playStamp = workspace:GetServerTimeNow(),
 		quests = quests,
+		canSwap = data.quests.swapped < QuestService.today(),
+		questsEnd = (QuestService.today() + 1) * 86400,
 		boostLeft = data.boostLeft,
 	})
 end
@@ -310,6 +329,37 @@ function QuestService.claimQuest(player: Player, index: unknown): (boolean, stri
 	return true
 end
 
+-- Once a day, the daily quests that are not finished can be swapped for others
+function QuestService.swap(player: Player): (boolean, string?)
+	local data = DataService.get(player)
+	if not data then
+		return false
+	end
+	roll(player, data)
+	if data.quests.swapped >= QuestService.today() then
+		return false, "You can swap challenges once a day"
+	end
+	local list, swapped = data.quests.list, 0
+	local avoid = table.clone(list) -- neither today's old ones nor the new ones twice
+	for i, entry in list do
+		local def = definitions[entry.id]
+		if def and not weekly[entry.id] and entry.progress < goalOf(entry) then
+			local quest = pick(player, avoid, def.tier)
+			if quest then
+				list[i] = newEntry(player, quest)
+				table.insert(avoid, list[i])
+				swapped += 1
+			end
+		end
+	end
+	if swapped == 0 then
+		return false, "Nothing left to swap today"
+	end
+	data.quests.swapped = QuestService.today()
+	QuestService.push(player)
+	return true
+end
+
 -- One tick per second of play
 function QuestService.tick(player: Player, seconds: number)
 	local data = DataService.get(player)
@@ -338,6 +388,7 @@ function QuestService.start()
 	Network.handle("ClaimDaily", 0.5, QuestService.claimDaily)
 	Network.handle("ClaimPlaytime", 0.3, QuestService.claimPlaytime)
 	Network.handle("ClaimQuest", 0.3, QuestService.claimQuest)
+	Network.handle("SwapQuests", 1, QuestService.swap)
 	task.spawn(function()
 		while true do
 			task.wait(1)

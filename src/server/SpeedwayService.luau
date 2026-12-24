@@ -80,7 +80,7 @@ function SpeedwayService.toggle(player: Player): (boolean, string?)
 		return false, "Finish your delivery first"
 	end
 	if not vehicle or not vehicle.seat.Occupant then
-		return false, "Get in your car first"
+		return false, "Press Reset to get back in your car"
 	end
 	local line, p = SpeedwayConfig.Gates[1], vehicle.chassis.Position
 	if (Vector2.new(p.X, p.Z) - Vector2.new(line.x, line.z)).Magnitude > SpeedwayConfig.NearStart + 20 then

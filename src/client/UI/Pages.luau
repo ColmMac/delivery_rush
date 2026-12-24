@@ -21,8 +21,8 @@ local Net = require(script.Parent.Parent.Net)
 local Purchases = require(script.Parent.Parent.Purchases)
 local Store = require(script.Parent.Parent.Store)
 local DailyRewards = require(script.Parent.DailyRewards)
-local Icons = require(script.Parent.Icons)
-local Kit = require(script.Parent.Kit)
+local Kit = require(script.Parent.Plate)
+local Goals = require(script.Parent.Goals)
 local Toasts = require(script.Parent.Toasts)
 local C = Kit.Color
 
@@ -93,25 +93,26 @@ local function pairsOf(list: Instance, height: number, order: number): (color: C
 	end
 end
 
--- An icon in a dark square; flat ones take the colour given
+-- A picture in a dark square with a rim of the colour given
 local function tile(parent: Instance, icon: string, color: Color3, x: number, y: number, size: number)
 	local back = Kit.new(
 		"Frame",
 		{ Parent = parent, BackgroundColor3 = C.line, Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(size, size) },
-		{ Kit.corner(9), Kit.edge(0.85) }
+		{ Kit.corner(9), Kit.stroke(color, 2, 0.2) }
 	)
-	local name = Icons.flat(icon)
-	local flat = name ~= icon
-	local side = size * (if flat then 0.58 else 0.9)
-	Kit.icon(back, name, 0, 0, side, {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		ImageColor3 = if flat then color else C.text,
-	})
+	Kit.icon(back, icon, 0, 0, size * 0.86, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) })
 end
 
 local function header(parent: Instance, content: string, order: number)
-	Kit.label({ Parent = parent, LayoutOrder = order, Text = content, Size = UDim2.fromOffset(WIDTH, 22), TextSize = 19 })
+	Kit.label({
+		Parent = parent,
+		LayoutOrder = order,
+		Text = content:upper(),
+		Font = Kit.Black,
+		Size = UDim2.fromOffset(WIDTH, 24),
+		TextSize = 20,
+		TextColor3 = C.orange,
+	})
 end
 
 local function rewardText(cash: number, boost: number): string
@@ -141,7 +142,7 @@ local function jobCard(parent: Instance, job: any, order: number, onAccept: (() 
 	-- the kind of delivery, big enough to tell apart at a glance
 	local photo = Kit.new(
 		"Frame",
-		{ Name = "Photo", Parent = f, Size = UDim2.new(1, 0, 0, PHOTO), BackgroundColor3 = t.color },
+		{ Name = "Photo", Parent = f, Position = UDim2.fromOffset(8, 8), Size = UDim2.new(1, -16, 0, PHOTO - 10), BackgroundColor3 = t.color },
 		{ Kit.corner(10), Kit.new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.25, 1) }) }
 	)
 	Kit.icon(photo, DeliveryConfig.icon(job), 0, 0, 104, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 3), ZIndex = 3 })
@@ -181,10 +182,10 @@ local function jobCard(parent: Instance, job: any, order: number, onAccept: (() 
 		Kit.button({
 			Name = "Accept",
 			Parent = f,
-			Text = "Accept  ›",
+			Text = "Accept",
 			Position = UDim2.fromOffset(13, JOB_TALL - 57),
 			Size = UDim2.fromOffset(JOB_WIDE - 26, 44),
-			TextSize = 19,
+			TextSize = 24,
 		}, onAccept)
 	else
 		text(f, "On the road", 15, JOB_TALL - 48, JOB_WIDE - 30, 18, { TextColor3 = C.amber })
@@ -253,9 +254,9 @@ function Pages.Jobs(container: Frame, phone: any)
 		refreshAt = if offers then offers.refreshAt else 0
 		local foot = line(100, 42)
 		if event then
-			Kit.icon(foot, Icons.flat(event.icon), 6, 9, 24, { ImageColor3 = C.amber })
+			Kit.icon(foot, event.icon, 2, 5, 32)
 			text(foot, event.title, 42, 2, 460, 16, { TextColor3 = C.amber })
-			text(foot, event.body, 42, 21, 460, 14, { TextColor3 = C.muted })
+			text(foot, if event.goal then `{event.done} of {event.goal} delivered` else event.body, 42, 21, 460, 14, { TextColor3 = C.muted })
 		else
 			text(foot, "Don't fancy these? Swap them for new ones.", 6, 11, 460, 15, { TextColor3 = C.muted })
 		end
@@ -300,7 +301,7 @@ function Pages.Depot(container: Frame)
 
 		local cell = pairsOf(list, 236, 1)
 		local top = cell()
-		Kit.tag(text(top, "In the safe", 0, 14, HALF, 19, middle), "@safe", 22)
+		Kit.tag(text(top, "In the safe", 0, 14, HALF, 19, middle), "safe", 28)
 		safe = text(top, Format.money(banked()), 0, 56, HALF, 44, { TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = C.cash, Font = Kit.Black })
 		text(
 			top,
@@ -334,7 +335,14 @@ function Pages.Depot(container: Frame)
 				Position = UDim2.fromOffset(16 + (i - 1) % 5 * 67, 46 + (i - 1) // 5 * 56),
 				Size = UDim2.fromOffset(62, 48),
 			}, { Kit.corner(8), Kit.edge(0.85) })
-			Kit.icon(seat, "@courier", 16, 9, 30, { ImageColor3 = if i <= d.couriers then C.amber else C.raised })
+			Kit.icon(
+				seat,
+				if i <= d.couriers then "courier" else "@courier",
+				13,
+				6,
+				36,
+				{ ImageColor3 = if i <= d.couriers then Color3.new(1, 1, 1) else C.raised }
+			)
 		end
 		local cost = DepotConfig.cost(d.couriers)
 		local locked = p.level < DepotConfig.MinLevel
@@ -352,7 +360,7 @@ function Pages.Depot(container: Frame)
 		end)
 
 		local info = card(list, WIDTH, 58, 3)
-		Kit.icon(info, "@bulb", 18, 15, 28, { ImageColor3 = C.amber })
+		Kit.icon(info, "bulb", 14, 11, 36)
 		text(
 			info,
 			`Couriers earn while you play. They also work for up to {DepotConfig.OfflineHours} hours after you leave, at a quarter of the pace.`,
@@ -373,7 +381,7 @@ function Pages.Depot(container: Frame)
 	end)
 end
 
--- Progress ----------------------------------------------------------------------------------------
+-- Goals -------------------------------------------------------------------------------------------
 local RANK_COLORS =
 	{ C.muted, Color3.fromRGB(214, 142, 92), Color3.fromRGB(190, 202, 222), C.amber, Color3.fromRGB(96, 208, 214), Color3.fromRGB(186, 156, 250) }
 
@@ -413,11 +421,10 @@ local function seasonPage(list: ScrollingFrame)
 			})
 			Kit.icon(
 				t,
-				if done then "@check" elseif unlock then (if unlock.kind == "title" then "@tag" else "@spray") elseif tier.boost > 0 then "@rocket" else "@cash",
-				57,
-				11,
-				28,
-				{ ImageColor3 = if done then C.cash elseif unlock then C.amber else C.text }
+				if done then "check" elseif unlock then (if unlock.kind == "title" then "tag" else "spray") elseif tier.boost > 0 then "rocket" else "cash",
+				52,
+				5,
+				38
 			)
 			Kit.label({
 				Parent = t,
@@ -432,7 +439,7 @@ local function seasonPage(list: ScrollingFrame)
 		end
 	end
 	local how = card(list, WIDTH, 62, 4)
-	text(how, `Points: daily quest 10, full shift 15, weekly quest 40, each delivery 1 ({season.deliveriesLeft} left today).`, 14, 8, WIDTH - 28, 15)
+	text(how, `Points: daily goal 10, full shift 15, weekly goal 40, each delivery 1 ({season.deliveriesLeft} left today).`, 14, 8, WIDTH - 28, 15)
 	text(how, "Everything here is free, and every set comes back in a later season.", 14, 32, WIDTH - 28, 15, { TextColor3 = C.muted })
 end
 
@@ -484,7 +491,7 @@ local function bookPage(list: ScrollingFrame)
 	end
 	local cell = pairsOf(list, 78, 1)
 	local count = cell()
-	Kit.tag(text(count, `{BookConfig.doorsAt(book.visits, 1)} of {#BookConfig.Doors} doors`, 14, 10, HALF - 28, 19), "@book", 21)
+	Kit.tag(text(count, `{BookConfig.doorsAt(book.visits, 1)} of {#BookConfig.Doors} doors`, 14, 10, HALF - 28, 19), "book", 28)
 	text(count, "Hearts at 1, 5 and 15 visits", 14, 44, HALF - 28, 15, { TextColor3 = C.muted })
 	local today = cell()
 	Kit.tag(text(today, RoadNetwork.LocationById[book.regular.id].name, 14, 10, HALF - 28, 19, { TextColor3 = C.amber }), "@letter", 21)
@@ -570,11 +577,14 @@ local function titlesPage(list: ScrollingFrame, p: any)
 	end
 end
 
-function Pages.Progress(container: Frame)
-	local names = { "Season", "Ranks", "Town book", "Titles" }
-	local icons = { "@trophy", "@medal", "@book", "@tag" }
+function Pages.Goals(container: Frame)
+	local names = { "Today", "Season", "Ranks", "Town book", "Titles" }
+	local icons = { "@flag", "@trophy", "@medal", "@book", "@tag" }
 	local shown = 1
 	local list = Kit.scroller({ Parent = container, Position = UDim2.fromOffset(0, 46), Size = UDim2.new(1, 0, 1, -46) }, 10)
+	local today =
+		Kit.new("Frame", { Name = "Today", Parent = container, BackgroundTransparency = 1, Position = list.Position, Size = list.Size, Visible = false })
+	Goals(today)
 	local buttons: { TextButton } = {}
 	local function render()
 		local p = Store.get("Profile")
@@ -586,11 +596,14 @@ function Pages.Progress(container: Frame)
 		for i, button in buttons do
 			button.BackgroundColor3 = if i == shown then C.amber else C.slate
 		end
+		today.Visible, list.Visible = shown == 1, shown ~= 1
 		if shown == 1 then
-			seasonPage(list)
+			return
 		elseif shown == 2 then
-			ranksPage(list, p)
+			seasonPage(list)
 		elseif shown == 3 then
+			ranksPage(list, p)
+		elseif shown == 4 then
 			bookPage(list)
 		else
 			titlesPage(list, p)
@@ -605,8 +618,8 @@ function Pages.Progress(container: Frame)
 			Icon = icons[i],
 			Text = name,
 			TextSize = 16,
-			Position = UDim2.fromOffset(2 + (i - 1) * 142, 2),
-			Size = UDim2.fromOffset(136, 36),
+			Position = UDim2.fromOffset(4 + (i - 1) * 150, 2),
+			Size = UDim2.fromOffset(144, 36),
 		}, function()
 			shown = i
 			list.CanvasPosition = Vector2.zero
@@ -696,7 +709,7 @@ function Pages.Rewards(container: Frame)
 		end
 		text(
 			shift,
-			if r.shift.today then "Today is stamped. See you tomorrow!" else "Finish all 3 daily quests for a stamp",
+			if r.shift.today then "Today is stamped. See you tomorrow!" else "Finish all 3 daily goals for a stamp",
 			12,
 			107,
 			HALF - 24,
@@ -708,7 +721,7 @@ function Pages.Rewards(container: Frame)
 		local friends = Store.get("Friends")
 		local names = if friends then friends.names else {}
 		local bonus = if friends then math.floor((friends.bonus - 1) * 100 + 0.5) else 10
-		Kit.tag(text(crowd, "Better with friends", 12, 8, HALF - 24, 19), "@friends", 21)
+		Kit.tag(text(crowd, "Better with friends", 12, 8, HALF - 24, 19), "friends", 28)
 		text(
 			crowd,
 			if #names > 0 then `{table.concat(names, ", ")} {if #names == 1 then "is" else "are"} in town` else "Play in the same town as a friend",
@@ -753,29 +766,6 @@ function Pages.Rewards(container: Frame)
 			end)
 		end
 
-		header(list, "Quests", 6)
-		local cell = pairsOf(list, 86, 7)
-		for _, quest in r.quests do
-			local done = quest.progress >= quest.goal
-			local q = cell()
-			text(q, (if quest.weekly then "Weekly: " else "") .. quest.text, 14, 8, HALF - 28, 16, { TextColor3 = if quest.weekly then C.amber else C.text })
-			local _, fill =
-				Kit.bar({ Parent = q, Position = UDim2.fromOffset(14, 40), Size = UDim2.fromOffset(HALF - 142, 8) }, if done then C.bright else C.amber)
-			fill.Size = UDim2.fromScale(math.min(quest.progress / quest.goal, 1), 1)
-			text(q, `{Format.commas(quest.progress)} / {Format.commas(quest.goal)}  ·  +{quest.xp} XP`, 14, 56, HALF - 142, 14, { TextColor3 = C.muted })
-			Kit.button({
-				Parent = q,
-				Text = if quest.claimed then "Claimed" else Format.money(quest.cash),
-				Position = UDim2.fromOffset(HALF - 112, 36),
-				Size = UDim2.fromOffset(100, 39),
-				TextSize = 16,
-				BackgroundColor3 = if done and not quest.claimed then C.accent else C.raised,
-			}, function()
-				if done and not quest.claimed and act("ClaimQuest", quest.index) then
-					Audio.play("Purchase")
-				end
-			end)
-		end
 		task.defer(function()
 			list.CanvasPosition = scrollTo
 		end)
@@ -828,7 +818,7 @@ function Pages.Shop(container: Frame)
 		end
 		if count == 0 then
 			local f = card(list, WIDTH, 150, 1)
-			Kit.icon(f, "@cart", (WIDTH - 44) / 2, 20, 44, { ImageColor3 = C.amber })
+			Kit.icon(f, "cart", (WIDTH - 60) / 2, 10, 60)
 			text(f, "The shop opens soon", 0, 76, WIDTH, 24, { TextXAlignment = Enum.TextXAlignment.Center })
 			text(f, "Nothing for sale yet. Go and earn it!", 0, 110, WIDTH, 16, { TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = C.muted })
 		end

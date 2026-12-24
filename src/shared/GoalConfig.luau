@@ -24,16 +24,24 @@ function GoalConfig.current(profile: any): Goal?
 	return GoalConfig.List[profile.goalsDone + 1]
 end
 
+-- Whether they have ever fitted a part to any car
+function GoalConfig.upgraded(profile: any): boolean
+	for _, levels in profile.upgrades do
+		for _, level in levels do
+			if level > 0 then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 function GoalConfig.progress(goal: Goal, profile: any): number
 	local value = 0
 	if goal.id == "first" or goal.id == "three" then
 		value = profile.deliveries
 	elseif goal.id == "upgrade" then
-		for _, levels in profile.upgrades do
-			for _, level in levels do
-				value += level
-			end
-		end
+		value = if GoalConfig.upgraded(profile) then 1 else 0
 	elseif goal.id == "daily" then
 		value = if profile.dailyClaimed then 1 else 0
 	elseif goal.id == "raid" then

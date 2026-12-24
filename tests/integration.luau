@@ -97,10 +97,7 @@ do
 	end
 	check("the masked man leans out", out > 20, out)
 end
-check(
-	"ends and hands the game back",
-	Store.get("Cutscene") == false and service("Workspace"):FindFirstChild("Intro") == nil and service("ProximityPromptService").Enabled
-)
+check("ends and hands the game back", Store.get("Cutscene") == false and service("Workspace"):FindFirstChild("Intro") == nil)
 check("no script errors in the cutscene", #Engine.errors == 0)
 check("funnel: joined, intro and in the car counted", Data.get(player).funnel == 3, Data.get(player).funnel)
 
@@ -117,7 +114,7 @@ end
 check("a new player starts in the car", CL("Drive", "DriveController").ride ~= nil)
 check("first prompt is to drive", lesson() == "drive", lesson())
 local menu = player.PlayerGui.Menu.Menu
-check("no menu buttons yet", not menu.Jobs.Visible and not menu.Shop.Visible)
+check("no menu buttons yet", not menu.Garage.Visible and not menu.Shop.Visible)
 Engine.keys.W = true
 Engine.run(1.8)
 check("driving off is noticed", Data.get(player).learned.drive == true)
@@ -137,7 +134,9 @@ do
 	-- every prompt a child could see is short, has a picture, and names a real control
 	local base = {
 		driving = true,
-		nearCar = false,
+		thrownOut = false,
+		goalDone = false,
+		upgraded = false,
 		deliveries = 0,
 		loading = false,
 		distance = 500,
@@ -162,10 +161,10 @@ do
 		end
 		return Tutorial.pick(s)
 	end
-	local all = { drive = true, steer = true, nitro = true, drift = true }
+	local all = { drive = true, steer = true, nitro = true, drift = true, goals = true, prize = true }
 	local cases = {
-		{ "walk", { driving = false } },
-		{ "enter", { driving = false, nearCar = true } },
+		{ "back", { driving = false, thrownOut = true } },
+		{ "back", { driving = false, thrownOut = true, deliveries = 50 } },
 		{ "drive", { learned = {} } },
 		{ "steer", { learned = { drive = true } } },
 		{ "job", {} },
@@ -176,15 +175,22 @@ do
 		{ "deliver", { stage = "ToDropoff" } },
 		{ "stuck", { stage = "ToDropoff", stuck = true } },
 		{ "garage", { deliveries = 1, canUpgrade = true } },
-		{ "upgrade", { deliveries = 1, canUpgrade = true, page = "Garage" } },
+		{ "visit", { deliveries = 1, canUpgrade = true, page = "Results" } },
+		{ "parts", { deliveries = 1, canUpgrade = true, page = "Garage" } },
 		{ "upgrade", { deliveries = 1, canUpgrade = true, page = "Parts" } },
+		{ "leave", { deliveries = 1, upgraded = true, page = "Parts" } },
+		{ "leave", { deliveries = 1, upgraded = true, page = "Garage" } },
 		{ "pick", { deliveries = 9, canBuyCar = true, page = "Showroom" } },
 		{ "nitro", { deliveries = 1, stage = "ToDropoff" } },
 		{ "gift", { deliveries = 2, canClaim = true } },
 		{ "claim", { deliveries = 2, canClaim = true, page = "Rewards" } },
 		{ "drift", { deliveries = 2, stage = "ToDropoff", straight = 60, learned = { drive = true, steer = true, nitro = true } } },
 		{ "raid", { deliveries = 3, stage = "ToDropoff", chased = true } },
-		{ "newcar", { deliveries = 9, canBuyCar = true } },
+		{ "newcar", { deliveries = 9, canBuyCar = true, learned = all } },
+		{ "dailygoals", { deliveries = 3 } },
+		{ "goals", { deliveries = 3, page = "Goals" } },
+		{ "goaldone", { deliveries = 4, goalDone = true, learned = { drive = true, steer = true, goals = true } } },
+		{ "prize", { deliveries = 4, goalDone = true, page = "Goals", learned = { drive = true, steer = true, goals = true } } },
 		{ "pick", { deliveries = 9, canBuyCar = true, page = "Garage" } },
 	}
 	local wrong = {}
@@ -208,7 +214,6 @@ do
 end
 
 print("driving")
-Engine.fire(vehicle.prompt, "Triggered", player)
 Engine.run(0.5)
 local Drive = CL("Drive", "DriveController")
 local Navigator = CL("World", "Navigator")
@@ -372,7 +377,7 @@ if count > 1 then -- judged over several deliveries
 		table.find(lessons, "follow") and table.find(lessons, "stop") and table.find(lessons, "deliver") and table.find(lessons, "nitro"),
 		table.concat(lessons, " ")
 	)
-	check("menu buttons appeared along the way", menu.Jobs.Visible and menu.Garage.Visible and menu.Rewards.Visible and menu.Shop.Visible)
+	check("menu buttons appeared along the way", menu.Goals.Visible and menu.Garage.Visible and menu.Rewards.Visible and menu.Shop.Visible)
 	check("money earned", Data.get(player).cash > cash0)
 	check("most deliveries on time", onTime >= count * 0.7, onTime)
 	check(
@@ -702,14 +707,47 @@ check("back to factory is free", remote("Restyle", "DeliveryVan", { paint = "", 
 check("underglow comes off", vehicle.model:FindFirstChild("Underglow") == nil and vehicle.model.Body.Paint.Color:ToHex() ~= "d63430")
 data.styles.DeliveryVan.paint = "22aa55"
 Engine.run(0.5)
-check("exit", remote("ExitVehicle"))
-Engine.run(0.5)
-check("car parks and controls return", vehicle.chassis.Anchored and Drive.ride == nil)
-Engine.fire(vehicle.prompt, "Triggered", player)
-Engine.run(0.5)
-check("reset", remote("ResetVehicle"))
-Engine.run(1)
-check("still driving after reset", Drive.ride ~= nil and not vehicle.chassis.Anchored)
+do
+	check("there is no way to ask to get out", service("ReplicatedStorage").Remotes:FindFirstChild("ExitVehicle") == nil)
+	check(
+		"and nothing to press",
+		player.PlayerGui.Controls:FindFirstChild("GetOut", true) == nil and vehicle.model:FindFirstChildWhichIsA("ProximityPrompt", true) == nil
+	)
+	check("reset while driving", remote("ResetVehicle"))
+	Engine.run(1)
+	check("still driving after it", Drive.ride ~= nil and not vehicle.chassis.Anchored)
+	local function driving()
+		local car, humanoid = Vehicles.get(player), player.Character:FindFirstChildOfClass("Humanoid")
+		return car ~= nil and car.seat.Occupant == humanoid and Drive.ride ~= nil and Drive.ride.model == car.model and not car.chassis.Anchored
+	end
+	local function pressR()
+		Engine.fire(service("UserInputService"), "InputBegan", { KeyCode = roblox.Enum.KeyCode.R, UserInputType = roblox.Enum.UserInputType.Keyboard }, false)
+		Engine.run(2)
+	end
+	Engine.run(4) -- the cooldown
+	Engine.unseat(player.Character:FindFirstChildOfClass("Humanoid"))
+	Engine.run(5)
+	check("thrown out: the car parks and the prompt says how to get back", vehicle.chassis.Anchored and Drive.ride == nil and lesson() == "back", lesson())
+	check("the reset button is still there", player.PlayerGui.Controls.Enabled and player.PlayerGui.Controls:FindFirstChild("Reset", true).Visible)
+	pressR()
+	check("reset puts them back in", driving())
+	Engine.run(4)
+	Engine.unseat(player.Character:FindFirstChildOfClass("Humanoid"))
+	player.Character:PivotTo(roblox.CFrame.new(900, 40, -900))
+	Engine.run(0.5)
+	pressR()
+	check("also from the other side of the map", driving())
+	Engine.run(4)
+	Vehicles.remove(player)
+	Engine.run(0.5)
+	pressR()
+	check("also when the car itself is gone", driving() and Vehicles.get(player).stats.id == "DeliveryVan")
+	Engine.run(4)
+	check("also when only their own computer thinks they are out", remote("ResetVehicle", true))
+	Engine.run(1.5)
+	check("and they drive on", driving())
+	vehicle = Vehicles.get(player)
+end
 
 print("stages")
 do
@@ -774,6 +812,86 @@ do
 	Map.close()
 	Engine.run(0.3)
 	check("closes again", not player.PlayerGui.Map.Enabled and player.PlayerGui.Minimap.Enabled)
+end
+
+print("maps screen")
+do
+	local Maps = CL("UI", "Maps")
+	Maps.open()
+	Engine.run(0.5)
+	local gui, cards = player.PlayerGui.Maps, 0
+	for _, map in serverEnv.require(Shared.MapConfig).List do
+		for _, d in gui:GetDescendants() do
+			if d.ClassName == "TextLabel" and d.Text:lower() == map.name:lower() then
+				cards += 1
+				break
+			end
+		end
+	end
+	check("both maps have a card", gui.Enabled and cards == #serverEnv.require(Shared.MapConfig).List, cards)
+	Maps.close()
+	Engine.run(0.3)
+	check("maps close again", not gui.Enabled)
+end
+
+print("results")
+do
+	local Results, VS = CL("UI", "Results"), serverEnv.require(Shared.VehicleStats)
+	local car, cash = data.equipped, data.cash
+	local old, all, count = data.upgrades[car], data.upgrades, data.deliveries
+	-- somebody who has never fitted a part is sent to the garage and led through it
+	local screens = player.PlayerGui
+	data.upgrades, data.cash, data.deliveries = {}, 5000, 1
+	Economy.pushProfile(player)
+	Engine.run(0.5)
+	Results.show(Store.get("Completed"))
+	Engine.run(4)
+	check(
+		"the first part cannot be bought from the results",
+		screens.Results:FindFirstChild("QuickBuy", true) == nil and screens.Results:FindFirstChild("NextJob", true) == nil and Coach.step.id == "visit"
+	)
+	Engine.fire(screens.Results:FindFirstChild("ToGarage", true), "Activated")
+	Engine.run(1.5)
+	local Garage = CL("UI", "Garage")
+	check("its button opens the garage", not Results.isOpen() and Garage.page() == "Home" and Coach.step.id == "parts", Coach.step and Coach.step.id)
+	Engine.fire(screens.Garage:FindFirstChild("HomePerformance", true), "Activated")
+	Engine.run(1.5)
+	check("which points at the buy button", Garage.page() == "Performance" and Coach.step.id == "upgrade", Coach.step and Coach.step.id)
+	Engine.fire(screens.Garage:FindFirstChild("Main", true), "Activated")
+	Engine.run(2.5)
+	check("then at the way out", data.cash < 5000 and Coach.step.id == "leave", Coach.step and Coach.step.id)
+	Engine.run(9)
+	Garage.close()
+	Engine.run(1.5)
+	check("nobody is called stuck after a while in the garage", not Coach.step or Coach.step.id ~= "stuck", Coach.step and Coach.step.id)
+	data.upgrades, data.deliveries = all, count
+	data.upgrades[car] = { Engine = 1 }
+	data.cash = 1e6
+	Economy.pushProfile(player)
+	Engine.run(0.5)
+	Results.show(Store.get("Completed"))
+	Engine.run(4)
+	local gui = player.PlayerGui.Results
+	local first = Results.next(Store.get("Profile"))
+	check("results are up with the pay counted", gui.Enabled and gui:FindFirstChild("Amount", true).Text ~= "£0", gui:FindFirstChild("Amount", true).Text)
+	check("the cheapest part is offered first", first.kind == "part" and first.price == VS.upgradeCost(car, 1), first.price)
+	Engine.fire(gui:FindFirstChild("QuickBuy", true), "Activated")
+	Engine.run(1.5)
+	check("after that, quick buy fits it and takes the price", (data.upgrades[car] or {})[first.id] == 1 and data.cash == 1e6 - first.price)
+	local second = Results.next(Store.get("Profile"))
+	check("then the next one is on offer", gui.Enabled and (second.id ~= first.id or second.stage == 2) and gui:FindFirstChild("QuickBuy", true).Parent ~= nil)
+	data.cash = 1
+	Economy.pushProfile(player)
+	Engine.run(0.5)
+	Engine.fire(gui:FindFirstChild("QuickBuy", true), "Activated")
+	Engine.run(1)
+	check("too little cash buys nothing", data.cash == 1 and (second.stage == 2 or (data.upgrades[car] or {})[second.id] == nil))
+	Results.close()
+	Engine.run(0.3)
+	check("results close", not gui.Enabled)
+	data.upgrades[car], data.cash = old, cash
+	Economy.pushProfile(player)
+	Engine.run(1)
 end
 
 print("speedway")
@@ -845,12 +963,8 @@ do
 	d.owned, d.cash, d.goalsDone = { Hatchback = true }, 6000, 3
 	Economy.pushProfile(player)
 	Engine.run(0.2)
-	local card = player.PlayerGui.Hud.Goal
-	local shown = false
-	for _, item in card:GetDescendants() do
-		shown = shown or (item.ClassName == "TextLabel" and item.Text == "You can afford it")
-	end
-	check("the goal card offers it over any goal", shown)
+	local shown = player.PlayerGui.Hud.Delivery.Detail.Text
+	check("the line at the top offers it over any goal", shown:find("YOU CAN AFFORD", 1, true) ~= nil, shown)
 	d.owned, d.cash, d.goalsDone = owned, cash, goals
 	Economy.pushProfile(player)
 	Engine.run(0.2)
@@ -892,7 +1006,7 @@ do
 		Engine.run(0.25)
 		local now = 0
 		for _, d in player.PlayerGui.Toasts:GetDescendants() do
-			if d.ClassName == "TextLabel" and d.Text:find("^Queued") then
+			if d.ClassName == "TextLabel" and d.Text:find("^QUEUED") then
 				texts[d.Text] = true
 				now += 1
 			end
@@ -954,6 +1068,22 @@ Events.step()
 Engine.run(0.3)
 check("crate pays the first to arrive", data.cash > c0 and #Store.get("TownEvent").crates == n0 - 1)
 Events.begin("RushHour")
+do
+	local said = false
+	for _ = 1, 24 do -- notices take turns, three at a time
+		Engine.run(0.5)
+		for _, item in player.PlayerGui.Toasts:GetDescendants() do
+			said = said or (item.ClassName == "TextLabel" and item.Text:upper() == "RUSH HOUR!")
+		end
+	end
+	check("an event is announced as a notification", said)
+	local config = serverEnv.require(Shared.EventConfig)
+	local longest = 0
+	for _, def in config.Town do
+		longest = math.max(longest, def.duration)
+	end
+	check("every event ends before the next is due", config.Every == 210 and longest < config.Every, longest)
+end
 check("rush hour multiplier", Events.multipliers("Shop")[1].factor == 1.5)
 Events.finish()
 
@@ -1205,6 +1335,21 @@ c0 = data.cash
 check("quest claim", remote("ClaimQuest", 1) and data.cash > c0 and quest.claimed)
 Engine.run(1)
 check("quest claim once", not remote("ClaimQuest", 1))
+
+do
+	local before, weekly = {}, data.quests.list[4].id
+	for i = 1, 3 do
+		before[i] = data.quests.list[i].id
+		data.quests.list[i].progress = 0
+	end
+	data.quests.list[1].progress = 1e6 -- finished ones stay
+	local keep = data.quests.list[1].id
+	check("goals can be swapped", remote("SwapQuests"))
+	local l = data.quests.list
+	check("unfinished goals changed, the rest stayed", l[1].id == keep and l[2].id ~= before[2] and l[3].id ~= before[3] and l[4].id == weekly)
+	Engine.run(1)
+	check("only once a day", not remote("SwapQuests") and not Store.get("Rewards").canSwap)
+end
 
 print("purchases")
 local MC = serverEnv.require(Shared.MonetizationConfig)

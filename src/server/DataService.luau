@@ -42,7 +42,8 @@ export type SaveData = {
 	boostLeft: number, -- seconds of 2x cash, only spent while playing
 	daily: { day: number, index: number }, -- UTC day last claimed, calendar slot last claimed
 	playtime: { day: number, seconds: number, claimed: { boolean } },
-	quests: { day: number, week: number, list: { { id: string, progress: number, claimed: boolean, goal: number? } } }, -- goal: fixed when given, if it scales
+	bestDelivery: number, -- most cash one delivery has paid
+	quests: { day: number, week: number, swapped: number, list: { { id: string, progress: number, claimed: boolean, goal: number? } } }, -- swapped: UTC day of the last swap; goal: fixed when given, if it scales
 	depot: { couriers: number, banked: number, seen: number },
 	funnel: number, -- onboarding steps reported so far (Analytics)
 	funnelSeen: number, -- bit per onboarding step the player has done, in any order
@@ -99,7 +100,8 @@ local function default(): SaveData
 		boostLeft = 0,
 		daily = { day = 0, index = 0 },
 		playtime = { day = 0, seconds = 0, claimed = {} },
-		quests = { day = 0, week = 0, list = {} },
+		bestDelivery = 0,
+		quests = { day = 0, week = 0, swapped = 0, list = {} },
 		depot = { couriers = 0, banked = 0, seen = 0 },
 		funnel = 0,
 		funnelSeen = 0,
@@ -187,6 +189,7 @@ function DataService.reconcile(raw: any): SaveData
 	end
 	if type(raw.quests) == "table" and type(raw.quests.list) == "table" then
 		data.quests.day, data.quests.week = whole(raw.quests.day, 1e6), whole(raw.quests.week, 1e6)
+		data.quests.swapped = whole(raw.quests.swapped, 1e6)
 		for _, quest in raw.quests.list do
 			if type(quest) == "table" and type(quest.id) == "string" then
 				table.insert(data.quests.list, {

@@ -16,6 +16,8 @@ tags: [project]
 - [ ] Check the new cars and garage cards on a phone: they have more detail than before ([[Car look]])
 - [ ] Publish privately and check that saving works
 
+- [ ] Try the new menus on a real phone. They were only checked at phone size in Studio ([[Interface]])
+
 ## Feel
 
 - [ ] Drive for ten minutes and note anything still stiff ([[Driving]] lists what to change)

@@ -641,6 +641,7 @@ method("Seat", "Sit", function(self, humanoid)
 		raw[self].changed.Occupant:Fire()
 	end
 end)
+method("Humanoid", "SetStateEnabled", function() end)
 function Engine.unseat(humanoid)
 	local seat = raw[humanoid].props.SeatPart
 	if seat then

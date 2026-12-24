@@ -109,3 +109,55 @@ Played by script in Roblox Studio, in a copy of the game file.
 
 **Not tested yet**
 - Driving the city by hand, a phone, two players on different maps, and saving the unlock in a published game
+
+## 23 December 2026, the new menus
+
+**Checked in Studio, at 1920 by 1080 and at iPhone size**
+- Main screen, jobs, goals, daily rewards (claimed day 1) and maps
+- Two whole deliveries, moved between stops by script. The pay counted up and matched the cash
+- Buying parts from the results until the money ran out. It then showed "£45 to go (77%)"
+- Holding W after a delivery puts the results away
+- At 1920 by 1080 only: rewards, season, depot and shop. The garage looks as before
+- No script errors
+
+**Found and fixed**
+- New players never got a hard goal
+- The line under the titles stuck out of the panel, and the gold goal sat on the bottom edge
+- Raider pay had the wrong picture
+
+**Not tested yet**
+- A gamepad, a real phone, two players, and a published game
+
+## 24 December 2026, a calmer main screen
+
+**Checked in Studio, on a computer and at iPhone size**
+- Main screen, jobs, goals (today and season tabs) and a delivery opened from the track at the top
+- Two events in a row from the timer, exactly 210 seconds apart
+- Four kinds of event as notifications, one from the timer. They also show over an open window
+- No script errors
+
+**Found and fixed**
+- Key caps on the small tiles covered the red dots next door
+- The Today tab had no picture
+
+## 24 December 2026, always in the car
+
+**Checked in Studio**
+- In the car after joining, after a jump, after Space, F and E, and after dying
+- Reset puts you back after being thrown 60 studs away, and after the car was deleted. It drives on afterwards
+- The daily goals prompts, up to looking at the goals. Reset alone on the screen at iPhone size
+- No script errors
+
+**Not tested yet**
+- Collecting the first goal prize by hand. The prompts for it are only covered by the automated tests
+
+## 24 December 2026, the first visit to the garage
+
+**Checked in Studio**
+- A first delivery (moved between stops by script), then results, garage, Performance, Buy, back and out, following the prompts with the keyboard
+- No script errors
+
+**Found and fixed**
+- The arrow was lost when the same prompt carried on to another page
+- "Stuck? Try this!" came up after a while in the garage. Fixed, and played again
+- A town event could cover the prompts in the garage. Events now wait until you leave it

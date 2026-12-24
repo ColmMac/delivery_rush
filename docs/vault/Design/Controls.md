@@ -10,13 +10,15 @@ tags: [design]
 | Steer | A / D | Left stick | Arrows |
 | Drift | Space | X | DRIFT |
 | Nitro | Shift | A | NITRO |
-| Get in or out | E / F | Prompt | Prompt / Get out |
 | Reset the car | R | D-pad down | Reset |
-| Job list | N or Q | D-pad right or Y | Jobs, or Choose a job |
+| Job list | N or Q | D-pad right or Y | Choose a job, or the track at the top |
 | Garage | G | | Garage |
-| Rewards, progress, depot, shop | B, P, H, K | | Buttons at the top |
-| Map | M | | Tap the small map |
+| Goals and progress, rewards, depot, shop | J, B, H, K | | Buttons at the top |
+| Maps | M | Back | Map |
+| Road map | Click the small map | | Tap the small map |
 | Time trial, on the [[Speedway]] line | T | | Time trial |
+
+**There is no getting out of the car.** You join, respawn and travel sitting in it. If a glitch ever throws you out, Reset puts you back, even if the car is gone or on the other side of the map.
 
 ## In the garage
 

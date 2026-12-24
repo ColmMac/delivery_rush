@@ -1,6 +1,7 @@
 --!strict
 --[[
-	Spawns, seats, parks and resets player vehicles.
+	Spawns, seats, parks and resets player vehicles. There is no getting out: a player belongs in their car, and
+	`reset` puts them back in it if anything ever throws them out.
 
 	The driver's client owns the physics while seated (responsive handling); whenever nobody is
 	driving, the chassis is anchored where it stands so parked cars never drift or get pushed.
@@ -27,14 +28,15 @@ export type Vehicle = {
 	model: Model,
 	chassis: BasePart,
 	seat: Seat,
-	prompt: ProximityPrompt,
 	stats: any,
 	owner: Player,
 	cargo: Instance?,
 }
 
 local VehicleService = {}
+VehicleService.moving = {} :: { [Player]: boolean } -- between maps, see TravelService
 local CAR_GROUP = "PlayerCars"
+local FAR = 150 -- studs; the ground around the car may not have reached a player further away than this
 local vehicles: { [Player]: Vehicle } = {}
 local lastSpawn: { [Player]: number } = {}
 local spawnListeners: { (Player) -> () } = {}
@@ -157,7 +159,6 @@ local function park(vehicle: Vehicle)
 	if flat.Magnitude > 0.1 then
 		vehicle.model:PivotTo(CFrame.lookAt(at, at + flat))
 	end
-	vehicle.prompt.Enabled = true
 end
 
 -- Seating and unanchoring must not reach the driver's client together: it would weld the car to where
@@ -168,20 +169,52 @@ local function seatSettle(player: Player): number
 end
 
 local function release(vehicle: Vehicle)
-	vehicle.prompt.Enabled = false
 	vehicle.chassis.Anchored = false
 	vehicle.chassis:SetNetworkOwner(vehicle.owner)
 end
 
-function VehicleService.seat(player: Player): boolean
-	local vehicle = vehicles[player]
+local function livingHumanoid(player: Player): Humanoid?
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if not vehicle or not humanoid or humanoid.Health <= 0 or vehicle.seat.Occupant then
-		return false
+	return if humanoid and humanoid.Health > 0 then humanoid else nil
+end
+
+local function empty(vehicle: Vehicle)
+	local occupant = vehicle.seat.Occupant
+	if occupant then
+		occupant.Sit = false
 	end
-	vehicle.seat:Sit(humanoid)
-	return true
+	local seatWeld = vehicle.seat:FindFirstChild("SeatWeld")
+	if seatWeld then
+		seatWeld:Destroy()
+	end
+end
+
+-- Puts the player in their car, wherever they are. True once they are sitting in it.
+function VehicleService.seat(player: Player): boolean
+	for _ = 1, 4 do
+		local vehicle, humanoid = vehicles[player], livingHumanoid(player)
+		if not vehicle or not humanoid then
+			return false
+		elseif vehicle.seat.Occupant == humanoid then
+			return true
+		end
+		empty(vehicle)
+		local character = humanoid.Parent :: Model
+		local at = vehicle.chassis.Position
+		if (character:GetPivot().Position - at).Magnitude > FAR then
+			pcall(function()
+				player:RequestStreamAroundAsync(at, 3)
+			end)
+			character:PivotTo(CFrame.new(at + Vector3.new(0, 6, 0)))
+		end
+		vehicle.seat:Sit(humanoid)
+		if vehicle.seat.Occupant == humanoid then
+			return true
+		end
+		task.wait(0.25)
+	end
+	return false
 end
 
 function VehicleService.spawn(player: Player, id: string, sit: boolean, standIn: boolean?): (boolean, string?)
@@ -210,26 +243,11 @@ function VehicleService.spawn(player: Player, id: string, sit: boolean, standIn:
 
 	StyleConfig.apply(model, id, data.styles[id])
 
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = "Drive"
-	prompt.ObjectText = stats.name
-	prompt.MaxActivationDistance = 13
-	prompt.RequiresLineOfSight = false
-	prompt.HoldDuration = 0
-	prompt.Parent = chassis
-
-	local vehicle: Vehicle = { model = model, chassis = chassis, seat = seat, prompt = prompt, stats = stats, owner = player, cargo = nil }
+	local vehicle: Vehicle = { model = model, chassis = chassis, seat = seat, stats = stats, owner = player, cargo = nil }
 	model:PivotTo(findSpot(origin.X, origin.Z, player))
 	model.Parent = folder
 	vehicles[player] = vehicle
 
-	prompt.Triggered:Connect(function(who)
-		if who == player then
-			VehicleService.seat(player)
-		else
-			Network.send(who, "Notice", { title = "Not your car", body = "Open the garage to call your own.", tone = "warn" })
-		end
-	end)
 	seat:GetPropertyChangedSignal("Occupant"):Connect(function()
 		if vehicles[player] ~= vehicle then
 			return
@@ -238,7 +256,6 @@ function VehicleService.spawn(player: Player, id: string, sit: boolean, standIn:
 		if not occupant then
 			park(vehicle)
 		elseif occupant.Parent == player.Character then
-			vehicle.prompt.Enabled = false
 			task.wait(seatSettle(player))
 			if vehicles[player] == vehicle and seat.Occupant == occupant then
 				release(vehicle)
@@ -277,48 +294,37 @@ function VehicleService.remove(player: Player)
 		return
 	end
 	vehicles[player] = nil
-	local occupant = vehicle.seat.Occupant
-	if occupant then
-		occupant.Sit = false
-	end
+	empty(vehicle)
 	vehicle.model:Destroy()
 end
 
-function VehicleService.exit(player: Player): (boolean, string?)
+--[[
+	Back on its wheels at the nearest stretch of road, with the driver in it. This is the way out of every glitch, so
+	it works from any state: no car, an empty seat, or a player whose own computer says they are not in the car
+	(`outside`) while the server thinks they are.
+]]
+function VehicleService.reset(player: Player, outside: unknown): (boolean, string?)
+	if VehicleService.moving[player] or not livingHumanoid(player) then
+		return false, "Just a moment"
+	end
 	local vehicle = vehicles[player]
-	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if not vehicle or not humanoid or vehicle.seat.Occupant ~= humanoid then
-		return false, "You are not driving"
-	end
-	if vehicle.chassis.AssemblyLinearVelocity.Magnitude > 45 then
-		return false, "Slow down first"
-	end
-	humanoid.Sit = false
-	local seatWeld = vehicle.seat:FindFirstChild("SeatWeld")
-	if seatWeld then
-		seatWeld:Destroy()
-	end
-	task.wait() -- let the seat clear so park() has run
-	return true -- the client owns its character, so UI/Controls steps it out beside the car
-end
-
--- Back on its wheels at the nearest stretch of road
-function VehicleService.reset(player: Player): (boolean, string?)
-	local vehicle = vehicles[player]
-	if not vehicle then
-		return false, "Call a vehicle from the garage"
+	if not vehicle or not vehicle.chassis.Parent then
+		VehicleService.callEquipped(player, true)
+		return vehicles[player] ~= nil, "Try again in a moment"
 	end
 	local chassis = vehicle.chassis
 	local p = chassis.Position
 	chassis.Anchored = true
 	chassis.AssemblyLinearVelocity, chassis.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
 	vehicle.model:PivotTo(findSpot(p.X, p.Z, player))
-	if vehicle.seat.Occupant then
-		task.wait(0.15)
-		if vehicles[player] == vehicle and vehicle.seat.Occupant then
-			release(vehicle)
-		end
+	if outside == true or vehicle.seat.Occupant ~= livingHumanoid(player) then
+		empty(vehicle)
+		task.wait(0.1)
+		return VehicleService.seat(player), "Try again in a moment"
+	end
+	task.wait(0.15)
+	if vehicles[player] == vehicle and vehicle.seat.Occupant then
+		release(vehicle)
 	end
 	return true
 end
@@ -350,7 +356,7 @@ end
 
 function VehicleService.removePlayer(player: Player)
 	VehicleService.remove(player)
-	lastSpawn[player] = nil
+	lastSpawn[player], VehicleService.moving[player] = nil, nil
 end
 
 function VehicleService.start()
@@ -397,7 +403,6 @@ function VehicleService.start()
 		end
 		return ok, message
 	end)
-	Network.handle("ExitVehicle", 0.4, VehicleService.exit)
 	Network.handle("ResetVehicle", GameConfig.Vehicle.ResetCooldown, VehicleService.reset)
 
 	local acc = 0

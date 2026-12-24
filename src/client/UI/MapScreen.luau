@@ -1,8 +1,7 @@
 --!strict
 --[[
-	The full map: districts, your route and what is going on. The tabs show the other maps, which are bought and
-	travelled to from here. Drag to move, scroll, pinch or
-	use the buttons to zoom, and tap anywhere to have the arrows lead there.
+	The road map of where you are: districts, your route and what is going on. Drag to move, scroll, pinch or use the
+	buttons to zoom, and tap anywhere to have the arrows lead there. Choosing another map is in UI/Maps.
 ]]
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,17 +10,14 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Format = require(Shared.Format)
 local MapConfig = require(Shared.MapConfig)
 
 local Audio = require(script.Parent.Parent.Audio)
-local Net = require(script.Parent.Parent.Net)
 local Here = require(script.Parent.Parent.World.Here)
 local Navigator = require(script.Parent.Parent.World.Navigator)
 local Store = require(script.Parent.Parent.Store)
-local Kit = require(script.Parent.Kit)
+local Kit = require(script.Parent.Plate)
 local MapDraw = require(script.Parent.MapDraw)
-local Toasts = require(script.Parent.Toasts)
 local C = Kit.Color
 
 local MapScreen = {}
@@ -171,37 +167,6 @@ local function drawMap(map: MapConfig.Map): Frame
 	return frame
 end
 
--- The card under a map you are not on: what it offers, and how to get there
-local offer: Frame
-local offerTitle: TextLabel
-local offerText: TextLabel
-local offerButton: TextButton
-local tip: TextLabel
-local tabs: { [string]: TextButton } = {}
-local function showOffer()
-	local profile = Store.get("Profile")
-	local away = viewing ~= Here.map
-	offer.Visible, tip.Visible = away, not away
-	for id, tab in tabs do
-		tab.BackgroundColor3 = if id == viewing.id then C.amber else C.slate
-	end
-	if not away or not profile then
-		return
-	end
-	offerTitle.Text = viewing.name
-	if viewing.price == 0 or profile.maps[viewing.id] then
-		offerText.Text = `{viewing.about}. Your car comes with you.`
-		offerButton.Text, offerButton.BackgroundColor3 = "Travel", C.accent
-	elseif profile.level < viewing.level then
-		offerText.Text = `{viewing.about}. Opens at level {viewing.level} for {Format.money(viewing.price)}.`
-		offerButton.Text, offerButton.BackgroundColor3 = `Level {viewing.level}`, C.slate
-	else
-		offerText.Text = `{viewing.about}. Pay once, travel whenever you like.`
-		offerButton.Text = `Unlock  {Format.money(viewing.price)}`
-		offerButton.BackgroundColor3 = if profile.cash >= viewing.price then C.accent else C.slate
-	end
-end
-
 local function view(map: MapConfig.Map)
 	if world then
 		world.Parent = nil
@@ -215,30 +180,6 @@ local function view(map: MapConfig.Map)
 	centre = Vector2.new(0.5, 0.5)
 	zoomTo(1)
 	refresh()
-	showOffer()
-end
-
--- Unlocks the map being viewed, or goes there when it is already unlocked
-local function take()
-	local profile, map = Store.get("Profile"), viewing
-	if not profile then
-		return
-	end
-	local owned = map.price == 0 or profile.maps[map.id]
-	if owned then
-		offerButton.Text = "Travelling…"
-	end
-	local ok, message = Net.call(if owned then "Travel" else "UnlockMap", map.id)
-	if not ok then
-		Toasts.notice(tostring(message or "Try again in a moment"), nil, "warn")
-	elseif owned then
-		MapScreen.close()
-		Toasts.notice(`Welcome to {map.name}`, if map.pay > 1 then `Every delivery here pays {map.pay}x` else nil, "good")
-	else
-		Audio.play("Purchase")
-		Toasts.notice(`{map.name} is yours to visit`, "Press Travel to go there now", "good")
-	end
-	showOffer()
 end
 
 function MapScreen.isOpen(): boolean
@@ -249,6 +190,7 @@ function MapScreen.open()
 	if open or Store.get("Cutscene") or Store.get("GarageOpen") then
 		return
 	end
+	require(script.Parent.Results).close()
 	open = true
 	restore = Kit.hideScreens(gui, { "Toasts", "Controls" })
 	gui.Enabled = true
@@ -352,7 +294,7 @@ function MapScreen.start()
 		BackgroundTransparency = 1,
 	}, {
 		Kit.corner(16),
-		Kit.edge(0.5),
+		Kit.stroke(C.orange, 3),
 	})
 	target = marker(20, nil, C.bright)
 	for i = 1, 5 do
@@ -371,12 +313,12 @@ function MapScreen.start()
 		BackgroundColor3 = C.night,
 		BackgroundTransparency = Kit.Glass,
 		ZIndex = 3,
-	}, { Kit.corner(12), Kit.edge(), Kit.scale() })
+	}, { Kit.corner(12), Kit.stroke(C.edge, 2), Kit.scale() })
 	legend(key)
 	local title = Kit.label({
 		Parent = gui,
 		Name = "Title",
-		Text = "Map",
+		Text = "ROAD MAP",
 		Font = Kit.Black,
 		Outline = true,
 		Position = UDim2.fromOffset(66, 44),
@@ -384,9 +326,8 @@ function MapScreen.start()
 		TextSize = 34,
 		ZIndex = 3,
 	})
-	Kit.marker(title, -14, 8, 28)
 	Kit.scale().Parent = title
-	tip = Kit.label({
+	local tip = Kit.label({
 		Parent = gui,
 		Name = "Tip",
 		Text = "Tap anywhere and the arrows will take you there",
@@ -401,72 +342,20 @@ function MapScreen.start()
 	})
 	Kit.scale().Parent = tip
 
-	local bar = Kit.new("Frame", {
+	Kit.scale().Parent = Kit.button({
 		Name = "Maps",
 		Parent = gui,
+		Icon = "flag",
+		Text = "Maps",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 44),
-		Size = UDim2.fromOffset(#MapConfig.List * 190 - 10, 46),
-		BackgroundTransparency = 1,
+		Position = UDim2.new(0.5, 0, 0, 46),
+		Size = UDim2.fromOffset(190, 50),
+		TextSize = 25,
+		BackgroundColor3 = C.orange,
 		ZIndex = 5,
-	}, { Kit.scale() })
-	for i, map in MapConfig.List do
-		tabs[map.id] = Kit.button({
-			Name = map.id,
-			Parent = bar,
-			Text = if map.pay > 1 then `{map.name}  {map.pay}x` else map.name,
-			Position = UDim2.fromOffset((i - 1) * 190, 0),
-			Size = UDim2.fromOffset(180, 46),
-			TextSize = 19,
-			BackgroundColor3 = C.slate,
-			ZIndex = 5,
-		}, function()
-			view(map)
-		end)
-	end
-	offer = Kit.new("Frame", {
-		Name = "Offer",
-		Parent = gui,
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -48),
-		Size = UDim2.fromOffset(560, 84),
-		BackgroundColor3 = C.night,
-		BackgroundTransparency = Kit.Glass,
-		Visible = false,
-		ZIndex = 5,
-	}, { Kit.corner(12), Kit.edge(), Kit.scale() })
-	Kit.marker(offer, 18, 18, 22)
-	offerTitle = Kit.label({
-		Parent = offer,
-		Font = Kit.Black,
-		Position = UDim2.fromOffset(32, 14),
-		Size = UDim2.fromOffset(320, 28),
-		TextSize = 24,
-		ZIndex = 6,
-	})
-	offerText = Kit.label({
-		Parent = offer,
-		Position = UDim2.fromOffset(18, 46),
-		Size = UDim2.fromOffset(350, 24),
-		TextSize = 15,
-		TextColor3 = C.muted,
-		ZIndex = 6,
-	})
-	offerButton = Kit.button({
-		Name = "Go",
-		Parent = offer,
-		Text = "Travel",
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -16, 0.5, 0),
-		Size = UDim2.fromOffset(168, 50),
-		TextSize = 20,
-		BackgroundColor3 = C.accent,
-		ZIndex = 6,
-	}, take)
-	Store.on("Profile", function()
-		if open then
-			showOffer()
-		end
+	}, function()
+		MapScreen.close()
+		require(script.Parent.Maps).open()
 	end)
 	local controls = Kit.new("Frame", {
 		Name = "Controls",
@@ -542,8 +431,6 @@ function MapScreen.start()
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if processed then
 			return
-		elseif input.KeyCode == Enum.KeyCode.M or input.KeyCode == Enum.KeyCode.ButtonSelect then
-			MapScreen.toggle()
 		elseif open and (input.KeyCode == Enum.KeyCode.Backspace or input.KeyCode == Enum.KeyCode.ButtonB) then
 			MapScreen.close()
 		end

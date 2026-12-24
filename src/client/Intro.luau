@@ -7,7 +7,6 @@
 	Any key, tap or button skips it.
 ]]
 local Players = game:GetService("Players")
-local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
@@ -24,7 +23,7 @@ local DriveController = require(script.Parent.Drive.DriveController)
 local Gunman = require(script.Parent.World.Gunman)
 local Net = require(script.Parent.Net)
 local Store = require(script.Parent.Store)
-local Kit = require(script.Parent.UI.Kit)
+local Kit = require(script.Parent.UI.Plate)
 
 local Intro = {}
 local gui: ScreenGui
@@ -150,23 +149,12 @@ local function takeOver(): () -> ()
 			StarterGui:SetCoreGuiEnabled(kind, false)
 		end
 	end
-	ProximityPromptService.Enabled = false
-	task.spawn(function()
-		-- before there is a character this only earns a warning
-		local character = Players.LocalPlayer.Character or Players.LocalPlayer.CharacterAdded:Wait()
-		character:WaitForChild("Humanoid", 10)
-		if Store.get("Cutscene") then
-			DriveController.setCharacterControls(false)
-		end
-	end)
 	return function()
 		Store.set("Cutscene", false)
 		hidden()
 		for _, kind in core do
 			StarterGui:SetCoreGuiEnabled(kind, true)
 		end
-		ProximityPromptService.Enabled = true
-		DriveController.setCharacterControls(true)
 	end
 end
 

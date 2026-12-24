@@ -89,8 +89,8 @@ end
 local wet = 1 -- grip multiplier while it rains
 local overdrive = false -- gamepass
 local controls: any = nil
-local function setCharacterControls(enabled: boolean)
-	-- the default PlayerModule would jump out of the seat on Space and draw its own thumbstick
+-- Nobody walks in this game. The default PlayerModule would jump out of the seat on Space and draw its own thumbstick.
+local function dropCharacterControls()
 	if not controls then
 		local ok, result = pcall(function()
 			local module = player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule", 5)
@@ -102,12 +102,17 @@ local function setCharacterControls(enabled: boolean)
 		controls = result
 	end
 	pcall(function()
-		if enabled then
-			controls:Enable()
-		else
-			controls:Disable()
-		end
+		controls:Disable()
 	end)
+end
+
+-- Anything else that asks the character to jump cannot throw it out of the seat either
+local function stayPut(character: Model)
+	local humanoid = character:WaitForChild("Humanoid", 10)
+	if humanoid and humanoid:IsA("Humanoid") then
+		humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
+	end
+	dropCharacterControls()
 end
 
 -- Near misses top the nitro up
@@ -469,9 +474,11 @@ local function simulate(ride: Ride, dt: number)
 	DriveController.telemetry = telemetry
 end
 
-DriveController.setCharacterControls = setCharacterControls
-
 function DriveController.start()
+	player.CharacterAdded:Connect(stayPut)
+	if player.Character then
+		task.spawn(stayPut, player.Character)
+	end
 	RunService.PreSimulation:Connect(function(dt)
 		local model, seat = currentSeat()
 		local ride = DriveController.ride
@@ -479,7 +486,6 @@ function DriveController.start()
 			DriveController.ride = nil
 			settle(ride)
 			ride = nil
-			task.spawn(setCharacterControls, true)
 			for _, listener in listeners do
 				task.spawn(listener, nil)
 			end
@@ -488,7 +494,7 @@ function DriveController.start()
 			ride = begin(model, seat)
 			if ride then
 				DriveController.ride = ride
-				task.spawn(setCharacterControls, false)
+				task.spawn(dropCharacterControls)
 				for _, listener in listeners do
 					task.spawn(listener, ride)
 				end
