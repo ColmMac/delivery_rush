@@ -1,7 +1,8 @@
 --!strict
 -- Looks and titles that are earned, none of which affect driving or pay. Those with `pass` are on the paid season track
 -- (SeasonConfig); all the others can only be earned by playing and are never sold.
-export type Unlock = { id: string, kind: "title" | "style", name: string, slot: string?, choice: number?, pass: boolean? }
+export type Unlock = { id: string, kind: "title" | "style", name: string, slot: string?, choice: number?, pass: boolean?, robux: string? }
+-- robux: comes with a gamepass (its key in MonetizationConfig), for as long as the player has that
 
 local StyleConfig = require(script.Parent.StyleConfig)
 
@@ -25,6 +26,8 @@ UnlockConfig.List = {
 	title("t_courier", "Master Courier"),
 	title("t_regular", "Friendly Face"),
 	title("t_town", "Town Legend"),
+	{ id = "t_vip", kind = "title", name = "VIP Courier", robux = "CourierPlus" },
+	{ id = "t_club", kind = "title", name = "Courier Club", robux = "Club" },
 	title("t_harvest", "Harvest Hauler"),
 	title("t_neon", "Night Shift"),
 	title("t_frost", "Frost Runner"),

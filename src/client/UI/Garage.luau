@@ -350,7 +350,11 @@ local function showStats(now: any, after: any)
 	grade.Text = if later > before then `{letter}  {before} > {later}` else `{letter}  {later}`
 	grade.TextColor3 = if later > before then C.cash else GOLD
 	quick.Text = string.format("0-60 in %.1f s", sprint(after))
-	payLine.Text = `+{math.floor((after.payBonus - 1) * 100 + 0.5)}% pay`
+	local p, bonus = profile(), after.payBonus
+	if p and VehicleConfig.ById[car].pass then -- these keep up with the best car bought
+		bonus = math.max(bonus, p.bestPay)
+	end
+	payLine.Text = `+{math.floor((bonus - 1) * 100 + 0.5)}% pay`
 	for _, entry in ROWS do
 		local bar = bars[entry.key]
 		local a, b = now[entry.key] / BEST[entry.key], after[entry.key] / BEST[entry.key]

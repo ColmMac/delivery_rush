@@ -156,6 +156,21 @@ StyleConfig.Slots = {
 				cost = 0,
 				ramp = { Color3.fromRGB(232, 100, 27), Color3.fromRGB(194, 42, 26), Color3.fromRGB(245, 176, 46) },
 			},
+			{
+				name = "Airmail",
+				art = "Airmail",
+				cost = 0,
+				pass = "StarterPack",
+				ramp = { Color3.fromRGB(244, 241, 232), Color3.fromRGB(206, 40, 46), Color3.fromRGB(32, 72, 156) },
+			},
+			{
+				name = "Gilded",
+				art = "Gilded",
+				cost = 0,
+				pass = "CourierPlus",
+				ramp = { Color3.fromRGB(14, 13, 16), Color3.fromRGB(196, 138, 40), Color3.fromRGB(255, 222, 130) },
+				glow = { moves = "chase", speed = 0.22, tail = 5 },
+			},
 		},
 	},
 	{

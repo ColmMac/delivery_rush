@@ -1703,7 +1703,8 @@ do
 			if option.pass then
 				sold += 1
 				local item, cash = MC.ByKey[option.pass], data.cash
-				local price = if slot.key == "wrap" then 199 else 99
+				-- two wraps come with something bigger
+				local price = if option.pass == "CourierPlus" then 399 elseif slot.key == "wrap" and option.pass ~= "StarterPack" then 199 else 99
 				check(`{option.name} {slot.key} is sold for {price} Robux`, item and item.robux == price and MC.PassById[item.id] == item)
 				check(`{option.name} {slot.key} can not be had without buying it`, not Economy.restyle(player, "Hatchback", { [slot.key] = i }))
 				Economy.setPass(player, item.key)
@@ -1712,7 +1713,7 @@ do
 			end
 		end
 	end
-	check("two wraps and two sets of four effects are sold for Robux", sold == 10)
+	check("four wraps and two sets of four effects are sold for Robux", sold == 12)
 	for _, key in { "RainbowPack", "ThunderPack" } do
 		local pack, buyer = MC.ByKey[key], {} :: any -- anyone without a pass yet
 		local other = MC.ByKey[if key == "RainbowPack" then "ThunderPack" else "RainbowPack"]

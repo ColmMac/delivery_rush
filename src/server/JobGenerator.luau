@@ -184,6 +184,7 @@ export type PayoutLine = { label: string, amount: number }
 export type Payout = { lines: { PayoutLine }, total: number, onTime: boolean }
 export type PayoutContext = {
 	vehicle: any, -- VehicleConfig entry
+	payBonus: number?, -- instead of the car's own
 	timeLeft: number, -- may be negative
 	streak: number, -- before this delivery
 	integrity: number?, -- fragile cargo, 0-1
@@ -208,7 +209,7 @@ function JobGenerator.payout(job: Job, ctx: PayoutContext): Payout
 
 	add("Delivery fee", job.payment)
 	local vehicle = ctx.vehicle
-	add(`{vehicle.name} bonus`, job.payment * (vehicle.payBonus - 1 + (if vehicle.bonusFor == job.type then vehicle.bonusAmount else 0)))
+	add(`{vehicle.name} bonus`, job.payment * ((ctx.payBonus or vehicle.payBonus) - 1 + (if vehicle.bonusFor == job.type then vehicle.bonusAmount else 0)))
 	local core = total
 	if ctx.integrity and ctx.integrity < 1 then
 		add("Damage", -core * (1 - ctx.integrity))

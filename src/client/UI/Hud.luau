@@ -131,15 +131,18 @@ function Hud.start()
 		together.Text = if #f.names > 0 then `+{math.floor((f.bonus - 1) * 100 + 0.5)}%` else ""
 	end)
 
-	local boostEnds = 0
+	local boostLeft = 0
 	Store.on("Rewards", function(rewards)
-		boostEnds = now() + rewards.boostLeft
+		boostLeft = rewards.boostLeft
 	end)
 	task.spawn(function()
 		while true do
-			local left = boostEnds - now()
+			local treat = Store.get("Treat")
+			local shared = if treat then treat.endsAt - now() else 0 -- a player's own boost waits while the town is treated
+			local left = if shared > 0 then shared else boostLeft
 			boost.Text = if left > 0 then `x2 {Format.time(left)}` else ""
-			task.wait(0.5)
+			local passed = task.wait(0.5)
+			boostLeft -= if shared > 0 then 0 else passed
 		end
 	end)
 

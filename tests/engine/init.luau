@@ -162,7 +162,7 @@ end
 local EVENTS = {
 	Instance = { "ChildAdded", "ChildRemoved", "DescendantAdded", "DescendantRemoving", "AncestryChanged", "Changed", "Destroying", "AttributeChanged" },
 	BasePart = { "Touched", "TouchEnded" },
-	Players = { "PlayerAdded", "PlayerRemoving" },
+	Players = { "PlayerAdded", "PlayerRemoving", "UserSubscriptionStatusChanged" },
 	Player = { "CharacterAdded", "CharacterRemoving" },
 	RunService = { "Heartbeat", "Stepped", "RenderStepped", "PreRender", "PreSimulation", "PostSimulation", "PreAnimation" },
 	RemoteEvent = { "OnServerEvent", "OnClientEvent" },
@@ -943,13 +943,55 @@ end)
 Engine.owned = {}
 method("MarketplaceService", "UserOwnsGamePassAsync", function(_, userId, id)
 	task.wait(0.1)
-	return Engine.owned[`{userId}:{id}`] == true
+	if Engine.passFailures > 0 then
+		Engine.passFailures -= 1
+		error("HTTP 429 (injected)")
+	end
+	return (Engine.owned[`{userId}:{id}`] or false) ~= false
+end)
+-- Engine.owned: true = bought, "trial" = a free trial. Engine.passFailures makes the next questions fail.
+Engine.passFailures = 0
+method("MarketplaceService", "GetPassOwnershipAsync", function(_, player, id)
+	task.wait(0.1)
+	if Engine.passFailures > 0 then
+		Engine.passFailures -= 1
+		error("HTTP 429 (injected)")
+	end
+	local has = Engine.owned[`{player.UserId}:{id}`]
+	return { Owned = has == true, Active = has ~= nil and has ~= false }
+end)
+Engine.subscribed = {}
+method("MarketplaceService", "GetUserSubscriptionStatusAsync", function(_, player, id)
+	task.wait(0.1)
+	assert(type(id) == "string", "subscription ids are text")
+	return { IsSubscribed = Engine.subscribed[player.UserId] == true, IsRenewing = true }
+end)
+method("MarketplaceService", "GetSubscriptionProductInfoAsync", function()
+	task.wait(0.1)
+	return { DisplayPrice = "R$ 249" }
+end)
+method("MarketplaceService", "PromptSubscriptionPurchase", function() end)
+method("MarketplaceService", "PromptVIPServerPurchase", function() end)
+method("TextService", "FilterStringAsync", function(_, words, userId)
+	task.wait(0.1)
+	assert(type(words) == "string" and type(userId) == "number", "FilterStringAsync(text, userId)")
+	if Engine.filterDown then
+		error("filter is down (injected)")
+	end
+	return {
+		GetNonChatStringForBroadcastAsync = function()
+			return if words:find("RUDE") then "####" else words
+		end,
+	}
 end)
 method("MarketplaceService", "GetProductInfo", function()
 	task.wait(0.1)
 	return { PriceInRobux = 42 }
 end)
-method("MarketplaceService", "PromptProductPurchase", function() end)
+Engine.prompted = {} -- product ids the player was asked to pay for
+method("MarketplaceService", "PromptProductPurchase", function(_, _, id)
+	table.insert(Engine.prompted, id)
+end)
 method("MarketplaceService", "PromptGamePassPurchase", function() end)
 method("TweenService", "Create", function(_, object, info, goal)
 	assert(info and info.Time, "Create needs a TweenInfo")
@@ -1172,7 +1214,7 @@ end
 -- players -----------------------------------------------------------------------------------------
 function Engine.addPlayer(name, userId, isLocal)
 	local p = make("Player", name)
-	raw[p].props.UserId = userId
+	raw[p].props.UserId, raw[p].props.DisplayName = userId, name
 	make("PlayerGui", "PlayerGui").Parent = p
 	local ps = make("PlayerScripts", "PlayerScripts")
 	ps.Parent = p

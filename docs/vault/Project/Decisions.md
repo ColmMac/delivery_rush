@@ -41,4 +41,9 @@ tags: [project]
 | The four Rainbow effects are sold for Robux, 99 each | Asked for |
 | A look being tried on never blocks buying one in another tab | A season prize tried on in one tab stopped every other purchase |
 | Thunder effects 99 Robux each; Rainbow and Thunder packs 299 | Asked for. The packs are two cartoon blocks in the shop that show every effect |
+| No parcel insurance | Turned down when the shop was extended |
+| Every gift is its own developer product | Roblox does not let one player buy a gamepass for another |
+| Gifts go through a mailbox in the save store | Nothing is lost if either player leaves in the middle |
+| Gift messages are ready-made | Many players are children |
+| Robux cars pay as well as the best car bought | They were left behind by later cars, and felt like a waste |
 | Molten and Starlight effects cost cash, £25,000 to £30,000 | Asked for: something just as special as Rainbow to earn by playing |

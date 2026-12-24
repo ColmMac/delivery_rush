@@ -15,6 +15,10 @@ tags: [project]
 - [ ] Check [[Manhaven]] on a phone: it adds about 30,000 parts to the file, though only nearby ones are sent
 - [ ] Check that Manhaven stays unlocked after leaving and coming back, once published
 - [ ] Check the new cars and garage cards on a phone: they have more detail than before ([[Car look]])
+- [ ] Create the [[Robux products]] and buy one of each kind in a private test
+- [ ] Send a gift between two real accounts, once with the other player leaving first
+- [ ] Upload the five horn sounds: they are silent until then
+- [ ] Check the number plates on every car in Studio
 - [ ] Publish privately and check that saving works
 - [ ] Check on a phone, with several players in wraps, that every wrap shows. Phones have less room for pictures ([[Body kits and looks]])
 

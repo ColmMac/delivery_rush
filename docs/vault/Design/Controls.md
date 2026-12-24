@@ -10,6 +10,7 @@ tags: [design]
 | Steer | A / D | Left stick | Arrows |
 | Drift | Space | X | DRIFT |
 | Nitro | Shift | A | NITRO |
+| Horn | F | Press the left stick | Horn |
 | Reset the car | R | D-pad down | Reset |
 | Job list | N or Q | D-pad right or Y | Choose a job, or the track at the top |
 | Garage | G | | Garage |

@@ -9,6 +9,7 @@ local Analytics = require(script.Parent.Analytics)
 local DataService = require(script.Parent.DataService)
 local EconomyService = require(script.Parent.EconomyService)
 local Network = require(script.Parent.Network)
+local Treat = require(script.Parent.Treat)
 
 local QuestService = {}
 local rng = Random.new()
@@ -380,7 +381,7 @@ function QuestService.tick(player: Player, seconds: number)
 			QuestService.push(player)
 		end
 	end
-	if data.boostLeft > 0 then
+	if data.boostLeft > 0 and not Treat.active() then
 		data.boostLeft = math.max(0, data.boostLeft - seconds)
 		if data.boostLeft == 0 then
 			QuestService.push(player)

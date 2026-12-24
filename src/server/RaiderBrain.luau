@@ -87,8 +87,10 @@ function RaiderBrain.beside(r: Raider, tx: number, tz: number, body: Body, reach
 end
 
 -- The grab, from 0 to 1, after another `dt` seconds
-function RaiderBrain.grab(meter: number, beside: boolean, gentle: boolean, dt: number): number
-	local rate = if beside then 1 / (if gentle then Config.FirstGrabTime else Config.GrabTime) else -1 / Config.LetGo
+function RaiderBrain.grab(meter: number, beside: boolean, gentle: boolean, dt: number, armoured: boolean?): number
+	local rate = if beside
+		then 1 / ((if gentle then Config.FirstGrabTime else Config.GrabTime) * (if armoured then Config.ArmouredGrab else 1))
+		else -1 / Config.LetGo
 	return math.clamp(meter + rate * dt, 0, 1)
 end
 

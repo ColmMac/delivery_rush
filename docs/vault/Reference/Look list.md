@@ -36,6 +36,8 @@ Any colour, £250.
 | Synthwave | £0 |
 | Tartan | £0 |
 | Autumn leaves | £0 |
+| Airmail | 99 Robux |
+| Gilded | 399 Robux |
 
 ## Wrap colours
 

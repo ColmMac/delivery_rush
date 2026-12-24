@@ -31,6 +31,7 @@ local Moments = require(script.Parent.Moments)
 local Network = require(script.Parent.Network)
 local QuestService = require(script.Parent.QuestService)
 local RaidService = require(script.Parent.RaidService)
+local Treat = require(script.Parent.Treat)
 local VehicleService = require(script.Parent.VehicleService)
 
 type Active = {
@@ -258,7 +259,9 @@ local function complete(player: Player, session: Session, active: Active, vehicl
 	if EconomyService.hasPass(player, "CourierPlus") then
 		table.insert(multipliers, { label = "Courier+", factor = 1 + MonetizationConfig.CourierPlusBonus })
 	end
-	if data.boostLeft > 0 then
+	if Treat.active() then -- a player's own boost waits meanwhile (QuestService.tick), so it is never wasted
+		table.insert(multipliers, { label = "Town treat", factor = 2 })
+	elseif data.boostLeft > 0 then
 		table.insert(multipliers, { label = "2x cash boost", factor = 2 })
 	end
 	if FriendService.any(player) then
@@ -271,6 +274,7 @@ local function complete(player: Player, session: Session, active: Active, vehicl
 	local fragile = DeliveryConfig.Types[job.type].fragile
 	local payout = JobGenerator.payout(job, {
 		vehicle = vehicle.stats,
+		payBonus = EconomyService.payBonus(player, vehicle.stats.id),
 		timeLeft = timeLeft,
 		streak = data.streak,
 		raid = active.raid,

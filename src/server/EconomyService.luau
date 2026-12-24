@@ -17,14 +17,15 @@ local Network = require(script.Parent.Network)
 
 local EconomyService = {}
 
--- Session-only state: gamepasses are re-checked with Roblox every join, never saved
-type Session = { passes: { [string]: boolean }, passVehicles: { [string]: boolean }, lostStreak: number }
+-- Session-only state: gamepasses are re-checked with Roblox every join, never saved. (Gifted ones are: data.shop.gifted.)
+-- kept: the passes that are really theirs, not on a free trial
+type Session = { passes: { [string]: boolean }, kept: { [string]: boolean }, passVehicles: { [string]: boolean }, lostStreak: number }
 local sessions: { [Player]: Session } = {}
 
 local function session(player: Player): Session
 	local s = sessions[player]
 	if not s then
-		s = { passes = {}, passVehicles = {}, lostStreak = 0 }
+		s = { passes = {}, kept = {}, passVehicles = {}, lostStreak = 0 }
 		sessions[player] = s
 	end
 	return s
@@ -34,11 +35,16 @@ function EconomyService.removePlayer(player: Player)
 	sessions[player] = nil
 end
 
-function EconomyService.setPass(player: Player, key: string, vehicle: string?)
-	session(player).passes[key] = true
+function EconomyService.setPass(player: Player, key: string, vehicle: string?, trial: boolean?)
+	local s = session(player)
 	local item = MonetizationConfig.ByKey[key]
-	for _, inside in if item and item.gives then item.gives else {} do
-		session(player).passes[inside] = true
+	local keys = if item and item.gives then table.clone(item.gives) else {}
+	table.insert(keys, key)
+	for _, each in keys do
+		s.passes[each] = true
+		if not trial then
+			s.kept[each] = true
+		end
 	end
 	if vehicle then
 		session(player).passVehicles[vehicle] = true
@@ -47,6 +53,25 @@ end
 
 function EconomyService.hasPass(player: Player, key: string): boolean
 	return session(player).passes[key] == true
+end
+
+-- Theirs for good, so there is no point in giving it to them
+function EconomyService.keeps(player: Player, key: string): boolean
+	local kept, item = session(player).kept, MonetizationConfig.ByKey[key]
+	if kept[key] then
+		return true
+	end
+	for _, inside in if item and item.gives then item.gives else {} do
+		if not kept[inside] then
+			return false
+		end
+	end
+	return item ~= nil and item.gives ~= nil
+end
+
+-- A subscription that has run out
+function EconomyService.clearPass(player: Player, key: string)
+	session(player).passes[key], session(player).kept[key] = nil, nil
 end
 
 function EconomyService.owns(player: Player, id: string): boolean
@@ -128,6 +153,9 @@ function EconomyService.pushProfile(player: Player)
 		learned = data.learned,
 		maps = data.maps,
 		map = data.map,
+		plate = data.shop.plate,
+		horn = data.shop.horn,
+		bestPay = EconomyService.bestPay(player),
 	}
 	Network.send(player, "Profile", profile)
 	for _, listener in profileListeners do
@@ -158,6 +186,12 @@ function EconomyService.bestPay(player: Player): number
 		best = math.max(best, VehicleConfig.ById[id].payBonus)
 	end
 	return best
+end
+
+-- What a car adds to the pay. One bought with Robux keeps up with the best car bought with cash, so it never falls behind.
+function EconomyService.payBonus(player: Player, id: string): number
+	local stats = VehicleConfig.ById[id]
+	return if stats.pass then math.max(stats.payBonus, EconomyService.bestPay(player)) else stats.payBonus
 end
 
 -- Pays level-up cash and tells the client when the level changed

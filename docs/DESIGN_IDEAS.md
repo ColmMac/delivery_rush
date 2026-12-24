@@ -45,14 +45,17 @@ None of this has been measured with real players yet.
 | Moment | Offer |
 |---|---|
 | A car costs more than you have | The smallest cash pack that covers it, beside the price |
-| You just lost a streak | Streak Saver on the receipt |
-| Wants to earn faster | Courier+, 2x Cash |
+| You just lost a streak | Streak Saver on the receipt, and on the job list until the next delivery |
+| Just started | Starter Pack |
+| Wants to be nice | Gifts, Treat the Town, starting an event |
+| The safe keeps filling up | Depot Manager |
+| Wants to earn faster | Courier+ VIP, 2x Cash |
 | Wants more choice | Priority Dispatch |
 | Raids are too tough | Armoured Cargo |
-| Wants to stand out | Volt EV, Big Stomper, Hex pulse and Nebula wraps |
+| Wants to stand out | Volt EV, Big Stomper, Hex pulse and Nebula wraps, number plates, horns |
 | Likes the season | Season Pass, on the season page and in the shop |
 
-**Next:** more cosmetic items (horns, text on number plates, stickers). Wraps, smoke, flames, skid marks and moving glow are in. Cosmetics sell without affecting fairness.
+**Next:** stickers. The monthly club, reward ads and private servers are built but switched off. Cosmetics sell without affecting fairness.
 
 **House rules.** Many players are children, so:
 

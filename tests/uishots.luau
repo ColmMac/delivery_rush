@@ -57,6 +57,7 @@ local function value(v)
 	return nil
 end
 local KEYS = {
+	"CanvasPosition",
 	"Name",
 	"Position",
 	"Size",
@@ -180,6 +181,40 @@ shot("goals")
 UI("Phone").open("Shop")
 Engine.run(0.5)
 shot("shop")
+do
+	local list = player.PlayerGui.Phone:FindFirstChild("StarterPack", true).Parent
+	for i = 1, 3 do -- further down the list
+		raw[list].props.CanvasPosition = Engine.roblox.Vector2.new(0, i * 430)
+		shot(`shop{i + 1}`)
+	end
+	local MC = cEnv.require(Shared.MonetizationConfig)
+	local friend = Engine.addPlayer("Ben", 2)
+	Engine.addPlayer("Isla_2015", 3)
+	UI("Gifts").pick(MC.ByKey.NebulaWrap)
+	Engine.run(0.6)
+	Engine.fire(player.PlayerGui.Gifts:FindFirstChild("To2", true), "Activated")
+	Engine.run(0.3)
+	shot("gift_send")
+	UI("Gifts").close()
+	UI("Personal").open("Plates")
+	Engine.run(0.5)
+	shot("plates")
+	UI("Personal").open("Horns")
+	Engine.run(0.5)
+	shot("horns")
+	UI("Personal").close()
+	S("Network").send(player, "Gifts", { { key = "NebulaWrap", from = "Ben", note = 1 } })
+	Engine.run(1.5)
+	shot("gift_box")
+	Engine.fire(player.PlayerGui.Gifts:FindFirstChild("Open", true), "Activated")
+	Engine.run(1.6)
+	shot("gift_open")
+	Engine.fire(player.PlayerGui.Gifts:FindFirstChild("Thanks", true), "Activated")
+	Engine.run(0.5)
+	UI("Garage").close()
+	friend.Parent = nil
+	Engine.run(1)
+end
 UI("Phone").close()
 Engine.run(0.5)
 -- driving with a delivery, an event and a raid

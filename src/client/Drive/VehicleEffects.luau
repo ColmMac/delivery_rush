@@ -17,6 +17,7 @@ local KitFits = require(Shared.KitFits)
 local VehicleGeometry = require(Shared.VehicleGeometry)
 
 local Audio = require(script.Parent.Parent.Audio)
+local Horn = require(script.Parent.Parent.Horn)
 local Paintwork = require(script.Parent.Parent.World.Paintwork)
 local CarEffects = require(script.Parent.CarEffects)
 local DriveController = require(script.Parent.DriveController)
@@ -447,6 +448,7 @@ function VehicleEffects.start()
 			if rig then
 				rigs[model] = rig
 				Paintwork.follow(model :: Model)
+				Horn.follow(model :: Model)
 				pending[model] = nil
 			end
 		end

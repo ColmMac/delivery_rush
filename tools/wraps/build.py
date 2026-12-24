@@ -476,9 +476,56 @@ def nebula(a):
     a.glow = cycle(late)
 
 
+# shop wraps -------------------------------------------------------------------------------------------
+def airmail(a):
+    """The edge of an airmail envelope down the side and over the bonnet, with a postmark on the doors."""
+    slant = Z - 0.55 * G
+    for on, lo, hi in ((SIDES, 4.15, 5.05), (TOPS, 2.35, 3.0), (END, 2.35, 3.0)):
+        across = np.where(SIDES, D, G)
+        band = inside(across, lo, hi)
+        a.add(np.where(on, ink(band - 0.1), 0), 0)
+        for shift, tone in ((0.0, 0.5), (0.9, 1)):
+            f = ((slant - shift) / 1.8) % 1 * 1.8
+            a.add(np.where(on, ink(np.maximum(band, inside(f, 0.12, 0.72) * 0.88)), 0), tone)
+    z0, g0 = 8.6, HALF + 2.35
+    far = np.hypot(Z - z0, G - g0)
+    a.add(np.where(SIDES, ink(np.minimum(np.abs(far - 1.18) - 0.055, np.abs(far - 0.8) - 0.04)), 0), 1)
+    m, d = star(z0, g0, 0.52, 5, 0.42, math.pi / 2)
+    c = np.zeros_like(Z); c[m] = np.clip(0.5 - d / PX[m], 0, 1)
+    a.add(np.where(SIDES, c, 0), 0.5)
+    waves = np.abs(((G - g0 + 0.13 * np.sin(Z * 4.2)) / 0.42 + 0.5) % 1 - 0.5) * 0.42
+    room = np.maximum(inside(Z, z0 + 1.35, z0 + 4.1), np.abs(G - g0) - 0.95)
+    a.add(np.where(SIDES, ink(np.maximum(waves - 0.045, room)), 0), 1)
+
+
+def gilded(a):
+    """Gold art deco fans on black. A shine runs from nose to tail."""
+    size = 1.9
+    a.add(np.ones_like(Z), 0)
+    row = np.floor(G / (size * 0.5))
+    best, tone = np.full_like(Z, 9.0), np.zeros_like(Z)
+    done = np.zeros_like(Z, bool)
+    for up in (1, 0):                                         # the lower fan lies over the one behind it
+        r = row + up
+        middle = (np.round(Z / size - 0.5 * (r % 2)) + 0.5 * (r % 2)) * size
+        dz, dg = Z - middle, (r * size * 0.5) - G + size * 0.5
+        far = np.hypot(dz, dg)
+        in_fan = (far < size * 0.52) & ~done
+        rings = np.minimum.reduce([np.abs(far - size * k) - w for k, w in ((0.49, 0.045), (0.4, 0.02), (0.31, 0.02))])
+        th = np.arctan2(dz, np.maximum(dg, 1e-6))
+        rays = np.maximum(np.abs((th / 0.35 + 0.5) % 1 - 0.5) * 0.35 * far - 0.018, far - size * 0.31)
+        heart = far - size * 0.09
+        d = np.minimum(np.minimum(rings, rays), heart)
+        best = np.where(in_fan, d, best)
+        tone = np.where(in_fan, np.where(np.abs(far - size * 0.49) < 0.06, 1, 0.62), tone)
+        done |= in_fan
+    a.add(ink(best), tone)
+    a.glow = np.where(best < 0.06, cycle(Z / 14 + 0.12 * np.sin(G * 1.3)), 0)
+
+
 WRAPS = dict(HexPulse=hexpulse, Equaliser=equaliser, Storm=storm, DataRain=datarain, Magma=magma, Nebula=nebula, Stripes=stripes, Rally=rally, Fade=fade, Checkers=checkers, Camo=camo, Pixels=pixels, Tiger=tiger, Flames=flames,
              Lightning=lightning, Splatter=splatter, Honeycomb=honeycomb, Galaxy=galaxy, Icicles=icicles, Blizzard=blizzard,
-             Circuit=circuit, Synthwave=synthwave, Tartan=tartan, Leaves=leaves)
+             Circuit=circuit, Synthwave=synthwave, Tartan=tartan, Leaves=leaves, Airmail=airmail, Gilded=gilded)
 
 
 def main():

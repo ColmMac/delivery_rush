@@ -17,7 +17,10 @@ local DeliveryConfig = require(Shared.DeliveryConfig)
 local DepotConfig = require(Shared.DepotConfig)
 local EventConfig = require(Shared.EventConfig)
 local GameConfig = require(Shared.GameConfig)
+local HornConfig = require(Shared.HornConfig)
 local MapConfig = require(Shared.MapConfig)
+local MonetizationConfig = require(Shared.MonetizationConfig)
+local NumberPlates = require(Shared.NumberPlates)
 local RankConfig = require(Shared.RankConfig)
 local RewardConfig = require(Shared.RewardConfig)
 local SettingsConfig = require(Shared.SettingsConfig)
@@ -28,6 +31,18 @@ local VehicleConfig = require(Shared.VehicleConfig)
 local VehicleStats = require(Shared.VehicleStats)
 local Config = GameConfig.Data
 
+export type Shop = {
+	starter: boolean, -- the Starter Pack has paid out
+	gifted: { [string]: boolean }, -- gamepasses that came as a gift: Roblox knows nothing of those
+	got: { string }, -- the last gifts taken in, so none is ever handed over twice
+	giving: { [string]: { to: number, name: string, note: number } }, -- who the next gift of each kind is for
+	events: { string }, -- town events paid for that have not started yet
+	plate: string, -- words on the number plates, "" for the car's own
+	horn: string, -- HornConfig key
+	adDay: number, -- UTC day of the last ad, and how many that day
+	ads: number,
+	clubDay: number, -- UTC day of the last Courier Club pay packet
+}
 export type SaveData = {
 	version: number,
 	cash: number,
@@ -69,6 +84,7 @@ export type SaveData = {
 	lastDay: number, -- UTC day last seen, and how many different days they have played
 	daysPlayed: number,
 	settings: { [string]: any }, -- see SettingsConfig
+	shop: Shop,
 	receipts: { string }, -- recent PurchaseIds, so a purchase is granted exactly once
 }
 export type Profile = { data: SaveData, persistent: boolean }
@@ -130,6 +146,7 @@ local function default(): SaveData
 		lastDay = 0,
 		daysPlayed = 0,
 		settings = SettingsConfig.clean(nil),
+		shop = { starter = false, gifted = {}, got = {}, giving = {}, events = {}, plate = "", horn = HornConfig.List[1].key, adDay = 0, ads = 0, clubDay = 0 },
 		receipts = {},
 	}
 end
@@ -277,9 +294,35 @@ function DataService.reconcile(raw: any): SaveData
 			data.learned[skill] = true
 		end
 	end
-	if type(raw.title) == "string" and data.unlocks[raw.title] then
-		data.title = raw.title
+	local worn = if type(raw.title) == "string" then UnlockConfig.ById[raw.title] else nil
+	if worn and (data.unlocks[worn.id] or worn.robux) then -- a gamepass is checked again before the title is shown
+		data.title = worn.id
 	end
+	local shop = group(raw.shop)
+	data.shop.starter = shop.starter == true
+	for id in group(shop.gifted) do
+		if MonetizationConfig.IsPass[id] then
+			data.shop.gifted[id] = true
+		end
+	end
+	for _, id in group(shop.got) do
+		if type(id) == "string" then
+			table.insert(data.shop.got, id)
+		end
+	end
+	for id, gift in group(shop.giving) do
+		if MonetizationConfig.GiftFor[id] and type(gift) == "table" and type(gift.to) == "number" then
+			data.shop.giving[id] = { to = gift.to, name = tostring(gift.name), note = whole(gift.note, #MonetizationConfig.GiftNotes) }
+		end
+	end
+	for _, kind in group(shop.events) do
+		if (EventConfig.Town :: any)[kind] then
+			table.insert(data.shop.events, kind)
+		end
+	end
+	data.shop.plate = if type(shop.plate) == "string" then NumberPlates.clean(shop.plate) or "" else ""
+	data.shop.horn = if HornConfig.ByKey[shop.horn or ""] then shop.horn else data.shop.horn
+	data.shop.adDay, data.shop.ads, data.shop.clubDay = whole(shop.adDay, 1e6), whole(shop.ads, 100), whole(shop.clubDay, 1e6)
 	for _, id in DeliveryConfig.Order do
 		data.jobs[id] = whole(group(raw.jobs)[id], 1e9)
 	end

@@ -6,7 +6,8 @@
 
 	cash N | xp N | raid N | event RushHour|Surge|Rain|CrateDrop|BigOrder|Invasion |
 	next raid|rush|breakdown|none (what happens at the next pickup) | offer <JobType> | car <VehicleId> | map <MapId> |
-	season N (points) | pass (the Season Pass, free) | robux <key in MonetizationConfig.Passes> (that gamepass, free)
+	season N (points) | pass (the Season Pass, free) | robux <key in MonetizationConfig> (as if it was bought) |
+	gift <key> (as if a friend sent it)
 	(An attribute works where require() does not: the command bar gets its own copy of every module.)
 ]]
 local Players = game:GetService("Players")
@@ -22,6 +23,7 @@ local EventConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("S
 local EventService = require(script.Parent.EventService)
 local MapConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").MapConfig)
 local MonetizationConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").MonetizationConfig)
+local MonetizationService = require(script.Parent.MonetizationService)
 local Network = require(script.Parent.Network)
 local RaidService = require(script.Parent.RaidService)
 local SeasonService = require(script.Parent.SeasonService)
@@ -57,9 +59,11 @@ local function run(player: Player, command: string, argument: string): boolean
 	elseif command == "pass" then
 		SeasonService.addPass(data)
 		SeasonService.settle(player)
-	elseif command == "robux" and MonetizationConfig.ByKey[argument] then -- as if a gamepass was bought
-		EconomyService.setPass(player, argument, MonetizationConfig.ByKey[argument].vehicle)
-		EconomyService.pushProfile(player)
+	elseif command == "robux" and MonetizationConfig.ByKey[argument] then
+		MonetizationService.receive(player, MonetizationConfig.ByKey[argument], true)
+	elseif command == "gift" and MonetizationConfig.GiftFor[argument] then
+		local _, cash = MonetizationService.receive(player, MonetizationConfig.ByKey[argument])
+		Network.send(player, "Gifts", { { key = argument, from = "Studio", note = 1, cash = cash } })
 	elseif command == "offer" and DeliveryConfig.Types[argument] then
 		DeliveryService.offer(player, argument)
 	elseif command == "map" and MapConfig.ById[argument] then

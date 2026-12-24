@@ -168,8 +168,8 @@ function RaidService.step(dt: number)
 		local body = RaiderBrain.body(vehicle.chassis.Size, math.atan2(-look.X, -look.Z))
 		local beside = false
 		local held = Moments.held(player) -- by a saucer: they wait below
-		local damage = (if raid.gentle then Config.FirstDamage else Config.Damage)
-			* (if EconomyService.hasPass(player, "ArmouredCargo") then Config.ArmouredDamage else 1)
+		local armoured = EconomyService.hasPass(player, "ArmouredCargo")
+		local damage = (if raid.gentle then Config.FirstDamage else Config.Damage) * (if armoured then Config.ArmouredDamage else 1)
 		for _, r in raid.raiders do
 			if r.speed == 0 and r.x == 0 then
 				deploy(r, p.X, p.Z, v.X, v.Z)
@@ -184,7 +184,7 @@ function RaidService.step(dt: number)
 		end
 		RaiderBrain.spread(raid.raiders)
 		RaiderBrain.regroup(raid.raiders, rng)
-		raid.grab = RaiderBrain.grab(raid.grab, beside and not held, raid.gentle, dt)
+		raid.grab = RaiderBrain.grab(raid.grab, beside and not held, raid.gentle, dt, armoured)
 		Positions:FireAllClients(player.UserId, packed, p.X, p.Z)
 		if raid.health < 0.001 or raid.grab >= 1 then
 			RaidService.stop(player, "stolen")

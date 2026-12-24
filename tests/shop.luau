@@ -1,0 +1,545 @@
+--[[ lune run tests/shop   (needs build/DeliveryRush.rbxl: rojo build -o build/DeliveryRush.rbxl)
+	Everything sold for Robux: passes and trials, the Starter Pack, gifts with their mailbox, treats and events for the town,
+	plates, horns, the depot manager and the club, and the screens they are sold on.
+	"shop gifts", "shop town" and "shop screens" run a third each, so they can go side by side.
+]]
+local roblox = require("@lune/roblox")
+local Engine = require("./engine")
+
+local only = require("@lune/process").args[1] -- "gifts", "town" or "screens"; each can run by itself
+local passed, failed = 0, 0
+local function check(name, ok, info)
+	if ok then
+		passed += 1
+		print("  ok   " .. name)
+	else
+		failed += 1
+		print(`  FAIL {name}  {tostring(info or "")}`)
+	end
+end
+
+Engine.loadPlace("build/DeliveryRush.rbxl")
+local serverEnv, clientEnv = Engine.environment({}), Engine.environment({})
+local service, raw = Engine.service, Engine.raw
+local Server = service("ServerScriptService").Server
+local Client = service("StarterPlayer").StarterPlayerScripts.Client
+local Shared = service("ReplicatedStorage").Shared
+local config = raw[Shared.MonetizationConfig].props
+local hidden = config.Source
+local nextId = 100
+config.Source = hidden
+	:gsub("id = 0", function()
+		nextId += 1
+		return `id = {nextId}`
+	end)
+	:gsub('subscription = ""', 'subscription = "EXP-1"')
+raw[Shared.EventConfig].props.Source = raw[Shared.EventConfig].props.Source:gsub("FirstEventAfter = %d+", "FirstEventAfter = 1e6")
+
+local function S(name)
+	return serverEnv.require(Server[name])
+end
+local MC, Depot = serverEnv.require(Shared.MonetizationConfig), serverEnv.require(Shared.DepotConfig)
+local VehicleConfig = serverEnv.require(Shared.VehicleConfig)
+local sent = {} -- the last thing told to each player, by topic
+Engine.onClientEvent = function(player, topic, payload)
+	sent[player] = sent[player] or {}
+	sent[player][topic] = payload
+end
+
+-- a returning player with a taste for couriers, away for ten hours
+local Points = serverEnv.require(Shared.CityData).Points
+local function saved(userId, changes)
+	local data = S("DataService").reconcile({ version = 2, cash = 1000, deliveries = 30, xp = 4000 })
+	data.funnel, data.funnelSeen = 5, 31
+	for k, v in changes or {} do
+		data[k] = v
+	end
+	Engine.stores.DeliveryRush_Player_v1 = Engine.stores.DeliveryRush_Player_v1 or {}
+	Engine.stores.DeliveryRush_Player_v1[`Player_{userId}`] = { data = data }
+end
+local function join(name, userId, me)
+	local p = Engine.addPlayer(name, userId, me)
+	Engine.fire(service("Players"), "PlayerAdded", p)
+	Engine.spawnCharacter(p, Points.player.x, Points.player.z)
+	return p
+end
+local function leave(p)
+	Engine.fire(service("Players"), "PlayerRemoving", p)
+	p.Parent = nil
+	Engine.run(2)
+end
+
+Engine.task.spawn(Engine.load(Server, serverEnv))
+local clock = serverEnv.os.time()
+saved(1, { depot = { couriers = 10, banked = 0, seen = clock - 10 * 3600 } })
+saved(2)
+Engine.owned[`1:{MC.ByKey.DepotManager.id}`] = true
+Engine.owned[`1:{MC.ByKey.StarterPack.id}`] = "trial"
+Engine.passFailures = #MC.Passes -- the first question about every pass fails
+local me = join("Anna", 1, true)
+Engine.run(1)
+Engine.task.spawn(Engine.load(Client, clientEnv))
+Engine.run(1)
+local Data, Economy, Money, Gift = S("DataService"), S("EconomyService"), S("MonetizationService"), S("GiftService")
+local Store = clientEnv.require(Client.Store)
+local data = Data.get(me)
+local function has(key)
+	return Economy.hasPass(me, key)
+end
+local decision
+local function receipt(p, id, purchase)
+	decision = nil
+	Engine.task.spawn(function()
+		decision = tostring(Money.processReceipt({ PlayerId = p.UserId, ProductId = id, PurchaseId = purchase }))
+	end)
+	for _ = 1, 30 do
+		if not decision then
+			Engine.run(0.5)
+		end
+	end
+	Engine.run(1.5)
+	return decision ~= nil and decision:find("PurchaseGranted") ~= nil
+end
+local function remote(name, ...)
+	local result
+	local args = table.pack(...)
+	Engine.task.spawn(function()
+		result = table.pack(service("ReplicatedStorage").Remotes[name]:InvokeServer(table.unpack(args, 1, args.n)))
+	end)
+	for _ = 1, 600 do
+		if result then
+			break
+		end
+		Engine.step(1 / 60)
+	end
+	assert(result, name .. " never answered")
+	return table.unpack(result, 1, result.n)
+end
+
+Engine.run(8)
+local base = data.cash
+local other, theirs
+local function meet()
+	other = join("Ben", 2)
+	Engine.run(9)
+	theirs = Data.get(other)
+end
+local function part(name, title, f)
+	if not only or only == name then
+		print(title)
+		f()
+	end
+end
+
+part("gifts", "passes", function()
+	check("a pass is found although Roblox did not answer at first", has("DepotManager"))
+	check("a free trial can be used", has("StarterPack"))
+	check("but its cash is not paid out", not data.shop.starter and data.cash < 2000, data.cash)
+	check("and it still counts as something to give", not Economy.keeps(me, "StarterPack") and Economy.keeps(me, "DepotManager"))
+	check("nothing they do not own", not has("CourierPlus") and not has("HornPack"))
+	do
+		local rate = Depot.rate(10)
+		local owed = math.min(rate * 600 * Depot.OfflineShare, Depot.cap(10, true))
+		check("the manager: ten hours away are paid", math.abs(data.depot.banked - owed) < rate, `{data.depot.banked} of {owed}`)
+		check("more than four hours' worth", data.depot.banked > rate * 240 * Depot.OfflineShare * 2)
+		check("the safe holds three times as much", Depot.cap(10, true) == Depot.cap(10) * 3 and Store.get("Depot").manager == true)
+		local full = Depot.cap(10, true)
+		check("money over the plain limit is never taken out", Depot.earn(10, full, 5) == full and Depot.earn(10, full, 5, true) == full)
+	end
+	local starter = MC.ByKey.StarterPack
+	Engine.owned[`1:{starter.id}`] = true
+	Engine.fire(service("MarketplaceService"), "PromptGamePassPurchaseFinished", me, starter.id, true)
+	Engine.run(4)
+	check(
+		"the Starter Pack pays £15,000 and 30 minutes",
+		data.cash == base + 15000 and data.boostLeft > 1750 and data.boostLeft <= 1800,
+		`{data.cash} {data.boostLeft}`
+	)
+	Engine.fire(service("MarketplaceService"), "PromptGamePassPurchaseFinished", me, starter.id, true)
+	Engine.run(4)
+	check("once", data.cash == base + 15000)
+	check("and brings its wrap", Economy.restyle(me, "Hatchback", { wrap = select(2, serverEnv.require(Shared.StyleConfig).lookOf("StarterPack")) }))
+	check(
+		"which nobody has without it",
+		serverEnv.require(Shared.StyleConfig).lookOf("StarterPack") == "wrap" and serverEnv.require(Shared.StyleConfig).lookOf("CourierPlus") == "wrap"
+	)
+end)
+
+part("gifts", "cash packs", function()
+	do
+		local dearest = 0
+		for _, car in VehicleConfig.List do
+			dearest = math.max(dearest, if car.pass then 0 else car.price)
+		end
+		local pack = MC.packFor(dearest)
+		check("one pack covers the dearest car", pack ~= nil and pack.cash >= dearest, dearest)
+		local last, best = 0, 0
+		for _, item in MC.Products do
+			if item.cash then
+				check(`{item.name} is a better deal than the one before`, item.cash > last and item.cash / item.robux >= best, item.cash / item.robux)
+				last, best = item.cash, item.cash / item.robux
+			end
+		end
+		local before = data.cash
+		check("the biggest is paid out", receipt(me, MC.ByKey.CashBank.id, "bank") and data.cash == before + 1600000)
+		data.cash = 1000
+	end
+end)
+
+part("gifts", "pay of Robux cars", function()
+	do
+		Economy.setPass(me, "BigRig", "BigStomper")
+		local own, best = VehicleConfig.ById.BigStomper.payBonus, VehicleConfig.List[1]
+		for _, car in VehicleConfig.List do
+			if not car.pass and car.payBonus > best.payBonus then
+				best = car
+			end
+		end
+		check("its own bonus at first", Economy.payBonus(me, "BigStomper") == own)
+		data.owned[best.id] = true
+		check("then that of the best car bought", best.payBonus > own and Economy.payBonus(me, "BigStomper") == best.payBonus)
+		check("a bought car keeps its own", Economy.payBonus(me, "Hatchback") == VehicleConfig.ById.Hatchback.payBonus)
+		local line = S("JobGenerator").payout(
+			{ type = "Standard", payment = 1000, timeLimit = 100, xp = 1 },
+			{ vehicle = VehicleConfig.ById.BigStomper, payBonus = best.payBonus, timeLeft = 0, streak = 0 }
+		)
+		check("which is what a delivery pays", line.total == math.floor(1000 * best.payBonus + 0.5), line.total)
+		data.owned[best.id] = nil
+	end
+end)
+
+part("gifts", "gifts", function()
+	meet()
+	local function give(key, userId, note)
+		Engine.run(1.2)
+		return remote("PrepareGift", key, userId, note or 1)
+	end
+	check("not to yourself", not give("Overdrive", 1))
+	check("not to somebody who is not here", not give("Overdrive", 99))
+	check("not something that is not on the list", not give("StreakSaver", 2) and not give("nonsense", 2) and not give(nil, 2))
+	check("not with a note of your own", not remote("PrepareGift", "Overdrive", 2, "hello") and not give("Overdrive", 2, 99))
+	check("a gift is prepared", give("Overdrive", 2, 3))
+	check("and in the save before any money moves", Engine.stores.DeliveryRush_Player_v1.Player_1.data.shop.giving.Overdrive.to == 2)
+	Engine.fire(service("MarketplaceService"), "PromptProductPurchaseFinished", 1, MC.GiftFor.Overdrive.id, false)
+	check("changing your mind forgets it", data.shop.giving.Overdrive == nil)
+	give("Overdrive", 2, 3)
+	check("it is paid for", receipt(me, MC.GiftFor.Overdrive.id, "g1"))
+	check("the other player has the pass", Economy.hasPass(other, "Overdrive") and theirs.shop.gifted.Overdrive == true)
+	check("and it is saved", Engine.stores.DeliveryRush_Player_v1.Player_2.data.shop.gifted.Overdrive == true)
+	do
+		local news = sent[other].Gifts and sent[other].Gifts[1]
+		check("they are told who it is from", news and news.from == "Anna" and news.key == "Overdrive" and news.note == 3 and news.cash == nil)
+	end
+	check("the buyer has nothing of it", not has("Overdrive") and sent[me].Purchased.name == "Gift sent!")
+	check("the mailbox is empty again", #Engine.stores.DeliveryRush_Player_v1_Gifts.Gift_2.list == 0)
+	receipt(me, MC.GiftFor.Overdrive.id, "g1")
+	check("the same receipt gives nothing more", #theirs.shop.got == 1 and #Engine.stores.DeliveryRush_Player_v1_Gifts.Gift_2.list == 0)
+	do
+		local ok, message = give("Overdrive", 2)
+		check("they have it now, so it can not be given again", not ok and tostring(message):find("already") ~= nil, message)
+	end
+	do -- cash, while the store has a bad moment
+		local before = theirs.cash
+		give("CashSmall", 2)
+		Engine.storeFailures = 3
+		check("no money is taken while the mailbox is down", not receipt(me, MC.GiftFor.CashSmall.id, "g2") and theirs.cash == before)
+		Engine.storeFailures = 0
+		check("the next try goes through", receipt(me, MC.GiftFor.CashSmall.id, "g2") and theirs.cash == before + 8000, theirs.cash - before)
+	end
+	do -- posted, but the buyer's own save fails: Roblox asks again after the gift was opened
+		local before = theirs.cash
+		Engine.task.spawn(function()
+			Gift.post(2, { id = "g2", key = "CashSmall", from = "Anna", note = 1 })
+			Gift.collect(other)
+		end)
+		Engine.run(3)
+		check("a gift posted again after it was taken in arrives once", theirs.cash == before and #Engine.stores.DeliveryRush_Player_v1_Gifts.Gift_2.list == 0)
+	end
+	do -- a pass they buy themselves in the meantime
+		give("ArmouredCargo", 2)
+		Economy.setPass(other, "ArmouredCargo")
+		local before = theirs.cash
+		receipt(me, MC.GiftFor.ArmouredCargo.id, "g3")
+		check(
+			"a gift they already have turns into cash",
+			theirs.cash == before + MC.ByKey.ArmouredCargo.robux * MC.GiftCash and sent[other].Gifts[1].cash == MC.ByKey.ArmouredCargo.robux * MC.GiftCash
+		)
+	end
+	do -- leaving before it arrives
+		give("BigRig", 2, 2)
+		give("SeasonPass", 2)
+		leave(other)
+		check("a gift for somebody who left is paid for", receipt(me, MC.GiftFor.BigRig.id, "g4") and receipt(me, MC.GiftFor.SeasonPass.id, "g5"))
+		check("and waits in the mailbox", #Engine.stores.DeliveryRush_Player_v1_Gifts.Gift_2.list == 2)
+		other = join("Ben", 2)
+		Engine.run(10)
+		theirs = Data.get(other)
+		check("they get it when they come back", Economy.owns(other, "BigStomper") and theirs.season.pass and #sent[other].Gifts == 2, theirs.season.pass)
+		check("with the first gift still there", Economy.hasPass(other, "Overdrive"))
+		check("nothing is left in the mailbox", #Engine.stores.DeliveryRush_Player_v1_Gifts.Gift_2.list == 0)
+	end
+	do -- bought with nobody picked
+		check(
+			"a gift for nobody stays with the buyer",
+			receipt(me, MC.GiftFor.PriorityDispatch.id, "g6") and has("PriorityDispatch") and data.shop.gifted.PriorityDispatch
+		)
+		local before = data.cash
+		receipt(me, MC.GiftFor.PriorityDispatch.id, "g7")
+		check("or is worth cash the second time", data.cash == before + 149 * MC.GiftCash, data.cash - before)
+	end
+	for key in MC.GiftFor do
+		if not MC.ByKey[key] or MC.ByKey[key].robux ~= MC.GiftFor[key].robux then
+			check(`the gift of {key} is a real item`, false)
+		end
+	end
+end)
+
+part("town", "for the whole town", function()
+	meet()
+	local Treat, Events, Quests = S("Treat"), S("EventService"), S("QuestService")
+	do
+		data.boostLeft = 600
+		check("a treat is paid out", receipt(me, MC.ByKey.TownTreat.id, "t1") and Treat.active())
+		Engine.run(1)
+		check("everybody hears who it is from", sent[other].Treat.by == "Anna" and sent[other].Notice ~= nil and Store.get("Treat").endsAt > 0)
+		local left = data.boostLeft
+		Engine.run(5)
+		check("a boost of your own waits meanwhile", data.boostLeft == left and left > 590, `{left} {data.boostLeft}`)
+		local ends = sent[me].Treat.endsAt
+		receipt(me, MC.ByKey.TownTreat.id, "t2")
+		check("a second treat goes on the end", math.abs(sent[me].Treat.endsAt - ends - 600) < 1)
+	end
+	do
+		check("events are paid for", receipt(me, MC.ByKey.StartInvasion.id, "e1"))
+		Engine.run(2)
+		local event = Events.current()
+		check("and start when the town is free", event and event.kind == "Invasion" and #data.shop.events == 0, event and event.kind)
+		receipt(other, MC.ByKey.StartRush.id, "e2")
+		Engine.run(2)
+		check("never on top of another", Events.current().kind == "Invasion" and theirs.shop.events[1] == "RushHour")
+		leave(other)
+		check("one that did not start is kept", Engine.stores.DeliveryRush_Player_v1.Player_2.data.shop.events[1] == "RushHour")
+		Events.current().endsAt = 0
+		Engine.run(8)
+		check("and does not start without its buyer", Events.current() == nil)
+		other = join("Ben", 2)
+		Engine.run(9)
+		theirs = Data.get(other)
+		check("but does when they are back", Events.current() and Events.current().kind == "RushHour" and #theirs.shop.events == 0)
+		Events.finish()
+	end
+end)
+
+part("town", "plates and horns", function()
+	do
+		local Vehicles = S("VehicleService")
+		local function plates()
+			local n, words = 0, nil
+			for _, child in Vehicles.get(me).model:GetChildren() do
+				if child.Name == "OwnPlate" then
+					n += 1
+					words = child:FindFirstChild("TextLabel", true).Text
+				end
+			end
+			return n, words
+		end
+		check("no plates without the pass", not remote("SetPlate", "ANNA 1") and plates() == 0)
+		Economy.setPass(me, "NumberPlate")
+		Engine.run(2.5)
+		check(
+			"words are tidied and fitted front and back",
+			remote("SetPlate", " anna  1!") and select(2, plates()) == "ANNA 1" and plates() == 2,
+			select(2, plates())
+		)
+		Engine.run(2.5)
+		check("rude ones are refused", not remote("SetPlate", "RUDE 1") and data.shop.plate == "ANNA 1")
+		Engine.run(2.5)
+		Engine.filterDown = true
+		check("none get through while the filter is down", not remote("SetPlate", "BEN 2") and data.shop.plate == "ANNA 1")
+		Engine.filterDown = false
+		for _, bad in { "ABCDEFGHI", "!!!", 5, ("A"):rep(500) } do
+			Engine.run(2.5)
+			check(`"{tostring(bad):sub(1, 10)}" is refused`, not remote("SetPlate", bad))
+		end
+		local Plates, Fits, Geometry = serverEnv.require(Shared.NumberPlates), serverEnv.require(Shared.PlateFits), serverEnv.require(Shared.VehicleGeometry)
+		local sits = true
+		for _, car in VehicleConfig.List do
+			local g, fit = Geometry[car.id], Fits[car.id]
+			if not fit or math.abs(fit.front.Z - g.front) > 1.2 or math.abs(fit.back.Z - g.back) > 1.2 or fit.front.Y < 0.7 or fit.back.Y > 5 then
+				sits = false
+				print("     ", car.id, fit and fit.front, g.front, fit and fit.back, g.back)
+			end
+		end
+		check("every car has a place for plates at its two ends", sits)
+		check("an old plate that is too long is dropped", Plates.clean("ABCDEFGHI") == nil)
+		Engine.run(2.5)
+		check("they come off again", remote("SetPlate", "") and plates() == 0)
+
+		local Horns = serverEnv.require(Shared.HornConfig)
+		local Sounds = serverEnv.require(Shared.SoundConfig)
+		for _, horn in Horns.List do
+			check(`the {horn.name} horn has a sound`, Sounds[horn.sound] ~= nil)
+		end
+		check("the pack's horns need the pack", not remote("SetHorn", "Duck") and data.shop.horn == "Classic")
+		Economy.setPass(me, "HornPack")
+		Engine.run(0.5)
+		check("with it they fit", remote("SetHorn", "Duck") and Vehicles.get(me).model:GetAttribute("Horn") == "Duck")
+		check("nonsense does not", not remote("SetHorn", "Trumpet") and not remote("SetHorn", nil))
+		Vehicles.seat(me)
+		Engine.run(1.5)
+		clientEnv.require(Client.Horn).honk()
+		Engine.run(1)
+		check("honking reaches everybody", Vehicles.get(me).model:GetAttribute("HornAt") ~= nil)
+		data.shop.gifted.PriorityDispatch, data.shop.starter, data.shop.got = true, true, { "a", "b" }
+		local again = Data.reconcile(data)
+		check(
+			"all of it survives a save",
+			again.shop.horn == "Duck" and again.shop.starter and again.shop.gifted.PriorityDispatch and #again.shop.got == #data.shop.got
+		)
+		local junk = Data.reconcile({
+			version = 2,
+			shop = { gifted = { Nonsense = true }, events = { "Boo" }, plate = 5, horn = 7, giving = { Overdrive = 1 }, got = { 5 } },
+			title = "t_vip",
+		})
+		check(
+			"and rubbish does not",
+			next(junk.shop.gifted) == nil and #junk.shop.events == 0 and junk.shop.plate == "" and junk.shop.horn == "Classic" and next(junk.shop.giving) == nil
+		)
+	end
+end)
+
+part("town", "VIP and club", function()
+	do
+		local Titles = S("TitleService")
+		check("the VIP title comes with Courier+ only", not remote("SetTitle", "t_vip"))
+		Economy.setPass(me, "CourierPlus")
+		Engine.run(0.6)
+		check("and then it can be worn", remote("SetTitle", "t_vip") and data.title == "t_vip")
+		Titles.show(me)
+		local cash = data.cash
+		Engine.subscribed[1] = true
+		Engine.fire(service("Players"), "UserSubscriptionStatusChanged", me, "EXP-1")
+		Engine.run(1)
+		check("joining the club pays today's packet", has("Club") and data.cash > cash and data.shop.clubDay > 0, data.cash - cash)
+		cash = data.cash
+		Engine.fire(service("Players"), "UserSubscriptionStatusChanged", me, "EXP-1")
+		Engine.run(65)
+		check("one a day", data.cash == cash)
+		Engine.dayOffset = (Engine.dayOffset or 0) + 1
+		Engine.run(65)
+		check("and the next day another", data.cash > cash)
+		Engine.subscribed[1] = false
+		Engine.fire(service("Players"), "UserSubscriptionStatusChanged", me, "EXP-1")
+		Engine.run(1)
+		check("until it runs out", not has("Club") and not Economy.keeps(me, "Club"))
+	end
+	check("ads stay off until they are set up", not remote("WatchAd"))
+end)
+
+part("screens", "screens", function()
+	if not other then
+		meet()
+	end
+	do
+		Economy.setPass(me, "HornPack")
+		Economy.setPass(me, "NumberPlate")
+		local screens = me.PlayerGui
+		local function UI(name)
+			return clientEnv.require(Client.UI[name])
+		end
+		local function press(root, name)
+			local button = root:FindFirstChild(name, true)
+			check(`there is a {name} to press`, button ~= nil)
+			if button then
+				Engine.fire(button, "Activated")
+				Engine.run(0.8)
+			end
+		end
+		Economy.pushProfile(me)
+		Engine.run(1)
+		UI("Phone").open("Shop")
+		Engine.run(1)
+		local shop = screens.Phone
+		for _, item in MC.Passes do
+			check(`{item.name} is in the shop`, shop:FindFirstChild(item.key, true) ~= nil or (item.starter and has(item.key)))
+		end
+		for _, item in MC.Products do
+			local card = shop:FindFirstChild(item.key, true)
+			local kept = item.key == "StreakSaver" or item.ad
+			check(`{item.name} {if kept then "is not listed" else "is in the shop"}`, (card ~= nil) == not kept)
+		end
+		check(
+			"the club is there, ads and private servers are not",
+			shop:FindFirstChild("Club", true) and not shop:FindFirstChild("Ad", true) and not shop:FindFirstChild("Private", true)
+		)
+		press(shop, "GiftNebulaWrap")
+		press(screens.Gifts, "To2")
+		press(screens.Gifts, "Note4")
+		local before = #Engine.prompted
+		press(screens.Gifts, "Send")
+		Engine.run(1)
+		check("sending asks for the gift's own product", Engine.prompted[#Engine.prompted] == MC.GiftFor.NebulaWrap.id and #Engine.prompted == before + 1)
+		check(
+			"with the friend and the note in the save",
+			data.shop.giving.NebulaWrap and data.shop.giving.NebulaWrap.to == 2 and data.shop.giving.NebulaWrap.note == 4
+		)
+		check("and the window is gone", not screens.Gifts.Enabled)
+		press(shop:FindFirstChild("HornPack", true) or shop, "Buy")
+		UI("Personal").close()
+		UI("Personal").open("Horns")
+		Engine.run(0.5)
+		press(screens.Personal, "Train")
+		check("a horn is picked from its window", data.shop.horn == "Train", data.shop.horn)
+		UI("Personal").open("Plates")
+		Engine.run(0.5)
+		screens.Personal:FindFirstChild("Words", true).Text = "van 7"
+		Engine.run(1.5)
+		press(screens.Personal, "Fit")
+		Engine.run(1)
+		check("plates are typed and fitted", data.shop.plate == "VAN 7", data.shop.plate)
+		UI("Phone").close()
+
+		-- a present never gets in the way of a delivery
+		local jobs = Store.get("Offers").jobs
+		remote("AcceptJob", jobs[1].id)
+		Engine.run(1)
+		S("Network").send(me, "Gifts", { { key = "NebulaWrap", from = "Ben", note = 1 } })
+		Engine.run(4)
+		check("a present waits while there is a delivery", not screens.Gifts.Enabled and Store.get("Delivery"))
+		remote("CancelJob")
+		Engine.run(3)
+		check("and opens afterwards", screens.Gifts.Enabled)
+		press(screens.Gifts, "Open")
+		Engine.run(1.5)
+		press(screens.Gifts, "Thanks")
+		check("a wrap leads on to the garage", not screens.Gifts.Enabled and UI("Garage").page() ~= nil)
+		UI("Garage").close()
+		Engine.run(1)
+
+		data.streak = 7
+		Economy.breakStreak(me)
+		UI("Phone").open("Jobs")
+		Engine.run(1)
+		press(screens.Phone:FindFirstChild("StreakSaver", true) or screens.Phone, "Save")
+		check("a stolen streak can be saved from the job list", Engine.prompted[#Engine.prompted] == MC.ByKey.StreakSaver.id)
+		receipt(me, MC.ByKey.StreakSaver.id, "ss")
+		check("which brings it back and clears the offer", data.streak == 7 and not screens.Phone:FindFirstChild("StreakSaver", true))
+		UI("Phone").open("Depot")
+		Engine.run(1)
+		check("somebody with a manager is not sold one", not screens.Phone:FindFirstChild("Manager", true))
+		UI("Phone").close()
+	end
+end)
+
+for _, message in Engine.errors do
+	print("SCRIPT ERROR", message)
+end
+check("no script errors", #Engine.errors == 0)
+check(
+	"everything is off until the ids are filled in",
+	not hidden:find("id = [1-9]") and hidden:find('subscription = ""') and hidden:find("PrivateServers = false") and hidden:find("on = false")
+)
+print(`{passed} passed, {failed} failed`)
+if failed > 0 then
+	require("@lune/process").exit(1)
+end

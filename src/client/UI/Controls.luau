@@ -4,6 +4,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local DriveController = require(script.Parent.Parent.Drive.DriveController)
 local Input = require(script.Parent.Parent.Drive.Input)
+local Horn = require(script.Parent.Parent.Horn)
 local Store = require(script.Parent.Parent.Store)
 local Net = require(script.Parent.Parent.Net)
 local Kit = require(script.Parent.Plate)
@@ -76,6 +77,20 @@ function Controls.start()
 		}, { Kit.scale() })
 		hold(left, "left", "<", 92, 92, 126, C.bg)
 		hold(left, "right", ">", 232, 92, 126, C.bg)
+		Kit.new("TextButton", {
+			Name = "Horn",
+			Parent = left,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(162, -6),
+			Size = UDim2.fromOffset(66, 66),
+			BackgroundColor3 = C.bg,
+			BackgroundTransparency = 0.3,
+		}, {
+			Kit.corner(66),
+			Kit.edge(0.55),
+			Kit.label({ Text = "Horn", TextSize = 17, Size = UDim2.fromScale(1, 0.96), TextXAlignment = Enum.TextXAlignment.Center }),
+		}).Activated
+			:Connect(Horn.honk)
 		local right = Kit.new("Frame", {
 			Name = "Pedals",
 			Parent = gui,
@@ -146,6 +161,8 @@ function Controls.start()
 		end
 		if input.KeyCode == Enum.KeyCode.R or input.KeyCode == Enum.KeyCode.DPadDown then
 			reset()
+		elseif input.KeyCode == Enum.KeyCode.F or input.KeyCode == Enum.KeyCode.ButtonL3 then
+			Horn.honk()
 		end
 	end)
 end

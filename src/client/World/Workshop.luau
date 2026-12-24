@@ -13,9 +13,11 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local NumberPlates = require(Shared.NumberPlates)
 local StyleConfig = require(Shared.StyleConfig)
 local VehicleGeometry = require(Shared.VehicleGeometry)
 local VehicleTemplates = require(Shared.VehicleTemplates)
+local Store = require(script.Parent.Parent.Store)
 local CarEffects = require(script.Parent.Parent.Drive.CarEffects)
 
 local Workshop = {}
@@ -263,11 +265,18 @@ local function step(dt: number)
 	camera.CFrame = ORIGIN * eye * CFrame.Angles(-math.atan(2 * (0.5 - middle) * half), 0, 0)
 end
 
+-- The player's own number plates, on the car on show too
+local function plates(model: Model, id: string)
+	local p = Store.get("Profile")
+	NumberPlates.fit(model, id, if p and p.passes.NumberPlate then p.plate else "")
+end
+
 -- Puts a car on the turntable in the given look. Asking for the car already there only changes its look.
 function Workshop.show(id: string, style: StyleConfig.Style?)
 	wanted += 1
 	if shown == id and car then
 		StyleConfig.apply(car, id, style)
+		plates(car, id)
 		if demo then
 			CarEffects.show(demo, effect)
 		end
@@ -284,6 +293,7 @@ function Workshop.show(id: string, style: StyleConfig.Style?)
 	end
 	model.Name = "OnShow"
 	StyleConfig.apply(model, id, style)
+	plates(model, id)
 	model:PivotTo(ORIGIN * CFrame.new(0, TABLE_TOP, 0) * CFrame.Angles(0, yaw + math.pi, 0))
 	model.Parent = room
 	car, shown = model, id
