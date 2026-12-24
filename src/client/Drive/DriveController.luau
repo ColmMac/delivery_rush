@@ -79,7 +79,7 @@ DriveController.throttle = 0
 DriveController.steer = 0 -- eased, -1 to 1
 DriveController.driftCharge = 0 -- 0 to 1 while a drift boost builds up
 DriveController.miniBoost = false -- the drift boost is firing
-DriveController.floating = nil :: { at: number, seconds: number, height: number, floor: number, travel: Vector3, yaw: number }?
+DriveController.floating = nil :: { at: number, seconds: number, height: number, floor: number, travel: Vector3, yaw: number, over: () -> (number, number) }?
 DriveController.impact = 0 -- strength of the latest knock, 0 to 1; the camera uses it up
 
 local listeners: { (Ride?) -> () } = {}
@@ -391,8 +391,9 @@ local function deflect(ride: Ride, before: Vector3, after: Vector3): Vector3
 	return out
 end
 
--- A saucer has hold of the car: up it goes, once round, and down again, facing the way it was going
-function DriveController.lift(height: number, seconds: number)
+-- A saucer has hold of the car: up it goes, once round, and down again, facing the way it was going.
+-- `over` says where the middle of the beam is.
+function DriveController.lift(height: number, seconds: number, over: () -> (number, number))
 	local ride = DriveController.ride
 	if not ride or ride.chassis.Anchored or DriveController.floating then
 		return
@@ -409,6 +410,7 @@ function DriveController.lift(height: number, seconds: number)
 		floor = ride.safeY + ride.height,
 		travel = Vector3.new(travel.X, 0, travel.Z),
 		yaw = math.atan2(-look.X, -look.Z),
+		over = over,
 	}
 end
 
@@ -433,7 +435,12 @@ local function float(ride: Ride): boolean
 	local bob = math.sin(os.clock() * 5) * 0.5 * share
 	local mass, velocity, spin = chassis.AssemblyMass, chassis.AssemblyLinearVelocity, chassis.AssemblyAngularVelocity
 	local rise = (f.floor + 0.3 + f.height * share + bob - chassis.Position.Y) * 9
-	local want = f.travel * 0.3 + Vector3.new(0, math.clamp(rise, -60, 60), 0)
+	local x, z = f.over()
+	local pull = Vector3.new(x - chassis.Position.X, 0, z - chassis.Position.Z) * 3 -- into the middle of the beam
+	if pull.Magnitude > 40 then
+		pull = pull.Unit * 40
+	end
+	local want = pull + Vector3.new(0, math.clamp(rise, -60, 60), 0)
 	ride.drive.Force = ((want - velocity) * 14 + Vector3.new(0, Workspace.Gravity, 0)) * mass
 	local around = t * t * (3 - 2 * t) * math.pi * 2
 	local goal = CFrame.Angles(0, f.yaw + around, 0) * CFrame.Angles(0.12 * share * math.sin(os.clock() * 3), 0, 0.14 * share)

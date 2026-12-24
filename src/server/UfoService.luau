@@ -1,17 +1,18 @@
 --!strict
 --[[
-	The saucers of an "Invasion". One hunts each player who has nothing else going on: every few seconds it marks a ring on
-	the road just ahead of the car, and a moment later a beam comes down on it. Whoever is still in the ring is lifted off
-	the road for a couple of seconds and set down again. Nothing is taken: the delivery clock gets the time back.
+	The saucers of an "Invasion". EventService puts them over the roads, away from everybody, each patrolling one lane
+	with its beam on. Whoever drives through a beam is lifted off the road for a couple of seconds and set down again;
+	the delivery clock gets the time back. Nobody is followed, and a car that stands still is left alone.
 
-	The server picks the spots and counts who was in them. The lift itself is done by the driver's own computer, which
-	moves their car anyway (Drive/DriveController), and the saucers are drawn by World/Invasion.
+	The server decides who was caught. The lift itself is done by the driver's own computer, which moves their car anyway
+	(Drive/DriveController), and the saucers are drawn by World/Invasion.
 ]]
 local Players = game:GetService("Players")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local EventConfig = require(Shared.EventConfig)
 local Format = require(Shared.Format)
+local SaucerPath = require(Shared.SaucerPath)
 local Config = EventConfig.Town.Invasion
 
 local Analytics = require(script.Parent.Analytics)
@@ -23,96 +24,111 @@ local Moments = require(script.Parent.Moments)
 local Network = require(script.Parent.Network)
 local VehicleService = require(script.Parent.VehicleService)
 
-type Beam = { x: number, z: number, at: number }
-type Hunt = { nextAt: number, beam: Beam?, dodged: number, caught: number }
+type Visit = {
+	at: Vector2?, -- where the car was a moment ago
+	safeUntil: number, -- set down a moment ago
+	near: { [number]: boolean }, -- saucers being passed right now
+	done: { [number]: boolean }, -- saucers that caught this player or were dodged already
+	dodged: number,
+	caught: number,
+}
 
 local UfoService = {}
-local hunts: { [Player]: Hunt } = {}
-local rng = Random.new()
-
-local function tell(player: Player, message: any)
-	message.userId = player.UserId
-	for _, other in Players:GetPlayers() do -- everybody sees the saucers
-		Network.send(other, "Beam", message)
-	end
-end
-
--- Not somebody being chased, against the clock, helping or carrying something that breaks, and not a beginner
-local function huntable(player: Player, vehicle: VehicleService.Vehicle): boolean
-	local data = DataService.get(player)
-	return data ~= nil
-		and data.deliveries >= Config.minDeliveries
-		and Moments.current(player) == nil
-		and not DeliveryService.carriesFragile(player)
-		and vehicle.seat.Occupant ~= nil
-		and not vehicle.chassis.Anchored
-end
+local visits: { [Player]: Visit } = {}
 
 local function finish()
-	for player, hunt in hunts do
-		if hunt.dodged > 0 and player.Parent then
-			local cash = EconomyService.scale(player, Config.cash * hunt.dodged)
+	for player, visit in visits do
+		if visit.dodged > 0 and player.Parent then
+			local cash = EconomyService.scale(player, Config.cash * visit.dodged)
 			Network.send(player, "Notice", {
 				icon = "ufo",
 				title = "The saucers have gone",
-				body = `{hunt.dodged} beam{if hunt.dodged > 1 then "s" else ""} dodged: +{Format.money(cash)}`,
+				body = `{visit.dodged} beam{if visit.dodged > 1 then "s" else ""} dodged: +{Format.money(cash)}`,
 				tone = "good",
 				sound = "Purchase",
 			})
-			EconomyService.grant(player, cash, Config.xp * hunt.dodged)
+			EconomyService.grant(player, cash, Config.xp * visit.dodged)
 		end
-		Analytics.custom(player, "Invasion", hunt.dodged, `Caught - {math.min(hunt.caught, 5)}`)
+		Analytics.custom(player, "Invasion", visit.dodged, `Caught - {math.min(visit.caught, 5)}`)
 	end
-	hunts = {}
+	visits = {}
+end
+
+-- How close the way from `a` to `b` comes to `c`: a fast car crosses a beam between two looks
+local function closest(a: Vector2, b: Vector2, c: Vector2): number
+	local way = b - a
+	local length = way.Magnitude
+	if length < 0.01 or length > 60 then -- standing still, or put somewhere else
+		return (b - c).Magnitude
+	end
+	local t = math.clamp((c - a):Dot(way) / (length * length), 0, 1)
+	return (a + way * t - c).Magnitude
+end
+
+local function catch(player: Player, visit: Visit, id: number, now: number)
+	visit.caught += 1
+	visit.done[id] = true
+	visit.safeUntil = now + Config.lift + Config.rest
+	Moments.hold(player, now + Config.lift + 1)
+	DeliveryService.forgive(player, Config.lift + 1)
+	for _, other in Players:GetPlayers() do -- everybody sees it happen
+		Network.send(other, "Beam", { userId = player.UserId, id = id, caught = true })
+	end
 end
 
 function UfoService.step()
 	local event = EventService.current()
-	if not event or event.kind ~= "Invasion" then
-		if next(hunts) then
+	if not event or not event.saucers then
+		if next(visits) then
 			finish()
 		end
 		return
 	end
 	local now = workspace:GetServerTimeNow()
+	if now < (event.beamsAt or 0) then
+		return
+	end
 	for _, player in Players:GetPlayers() do
-		local vehicle = VehicleService.get(player)
-		if not vehicle then
+		local vehicle, data = VehicleService.get(player), DataService.get(player)
+		if not vehicle or not data then
 			continue
 		end
-		local hunt = hunts[player]
-		if not hunt then
-			hunt = { nextAt = event.endsAt - Config.duration + Config.settle, beam = nil, dodged = 0, caught = 0 }
-			hunts[player] = hunt
-		end
+		local visit: Visit = visits[player] or { at = nil, safeUntil = 0, near = {}, done = {}, dodged = 0, caught = 0 }
+		visits[player] = visit
 		local p, v = vehicle.chassis.Position, vehicle.chassis.AssemblyLinearVelocity
-		local beam = hunt.beam
-		if beam then
-			if now >= beam.at then
-				hunt.beam = nil
-				hunt.nextAt = now + Config.lift + rng:NextNumber(Config.gap[1], Config.gap[2])
-				if not huntable(player, vehicle) then
-					tell(player, { over = true })
-				elseif (Vector2.new(p.X, p.Z) - Vector2.new(beam.x, beam.z)).Magnitude <= Config.radius then
-					hunt.caught += 1
-					DeliveryService.forgive(player, Config.lift + 1)
-					tell(player, { x = beam.x, z = beam.z, caught = true })
-				else
-					hunt.dodged += 1
-					tell(player, { x = beam.x, z = beam.z, dodged = hunt.dodged })
+		local here = Vector2.new(p.X, p.Z)
+		local before = visit.at or here
+		visit.at = here
+		if vehicle.chassis.Anchored or not vehicle.seat.Occupant or now < visit.safeUntil then
+			continue
+		end
+		local driving = Vector3.new(v.X, 0, v.Z).Magnitude > Config.minSpeed
+		for _, saucer in event.saucers do
+			if saucer.map ~= data.map then
+				continue
+			end
+			local x, z = SaucerPath.at(saucer, now)
+			local gap = closest(before, here, Vector2.new(x, z))
+			if gap <= Config.radius and driving and p.Y < saucer.y + 12 then
+				catch(player, visit, saucer.id, now)
+				visit.near[saucer.id] = nil
+				break
+			elseif gap < Config.near then
+				visit.near[saucer.id] = driving or visit.near[saucer.id]
+			elseif visit.near[saucer.id] and gap > Config.near + 10 then
+				visit.near[saucer.id] = nil
+				if not visit.done[saucer.id] then
+					visit.done[saucer.id] = true
+					visit.dodged += 1
+					Network.send(player, "Beam", { userId = player.UserId, id = saucer.id, dodged = visit.dodged })
 				end
 			end
-		elseif now >= hunt.nextAt and now + Config.warning < event.endsAt - 1 and huntable(player, vehicle) then
-			local reach = Config.warning * Config.lead
-			local spot = { x = p.X + v.X * reach, z = p.Z + v.Z * reach, at = now + Config.warning }
-			hunt.beam = spot
-			tell(player, { x = spot.x, z = spot.z, at = spot.at })
 		end
 	end
 end
 
 function UfoService.removePlayer(player: Player)
-	hunts[player] = nil
+	visits[player] = nil
 end
 
 function UfoService.start()

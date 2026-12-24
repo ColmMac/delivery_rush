@@ -7,6 +7,7 @@ local EventConfig = require(Shared.EventConfig)
 local Format = require(Shared.Format)
 local MapConfig = require(Shared.MapConfig)
 local RoadNetwork = require(Shared.RoadNetwork)
+local SaucerPath = require(Shared.SaucerPath)
 
 local Analytics = require(script.Parent.Analytics)
 local DataService = require(script.Parent.DataService)
@@ -16,73 +17,174 @@ local QuestService = require(script.Parent.QuestService)
 local VehicleService = require(script.Parent.VehicleService)
 
 type Crate = { id: number, map: string, x: number, z: number, cash: number }
-type TownEvent = { kind: string, title: string, icon: string, body: string, endsAt: number, surge: string?, crates: { Crate }?, goal: number?, done: number? }
+type TownEvent = {
+	kind: string,
+	title: string,
+	icon: string,
+	body: string,
+	endsAt: number,
+	surge: string?,
+	crates: { Crate }?,
+	saucers: { SaucerPath.Saucer }?,
+	beamsAt: number?,
+	goal: number?,
+	done: number?,
+}
 
 local EventService = {}
 local current: TownEvent? = nil
 local rng = Random.new()
 local helpers: { [Player]: boolean } = {} -- who has delivered towards the big order
 
-local dropped: { [string]: boolean } = {} -- maps that have had their crates in this event
+local dropped: { [string]: boolean } = {} -- maps that have had their crates or saucers in this event
 
 local function mapOf(player: Player): string
 	local data = DataService.get(player)
 	return if data then data.map else MapConfig.Home.id
 end
 
--- Everyone is only told about the crates on their own map
+-- Everyone is only told about the crates and the saucers on their own map
 function EventService.push(player: Player)
 	local event: any = current
-	if event and event.crates then
-		local crates, map = {}, mapOf(player)
-		for _, crate in event.crates do
-			if crate.map == map then
-				table.insert(crates, crate)
+	for _, what in { "crates", "saucers" } do
+		if event and event[what] then
+			local here, map = {}, mapOf(player)
+			for _, thing in event[what] do
+				if thing.map == map then
+					table.insert(here, thing)
+				end
 			end
+			event = table.clone(event)
+			event[what] = here
 		end
-		event = table.clone(event)
-		event.crates = crates
 	end
 	Network.send(player, "TownEvent", event or false)
 end
 
-local function dropCrates(event: TownEvent, id: string)
-	if dropped[id] then
-		return
-	end
-	dropped[id] = true
-	local def, map, list = EventConfig.Town.CrateDrop, MapConfig.ById[id], event.crates :: { Crate }
-	local base = map.crates
-	local first = 0
-	for _, crate in list do
-		first = math.max(first, crate.id)
-	end
-	local spots: { { x: number, z: number } } = {}
-	for i = 1, def.crates do
-		-- the first try that is far enough from the others, otherwise the furthest of them all
-		local p, room = nil :: any, -1
+-- Spots on the roads of a map, at least `apart` of its reach from each other. `fits` turns down
+-- the ones that will not do. If nowhere has enough room, the best of what was tried.
+local function spread(
+	base: { x: number, z: number, reach: number },
+	count: number,
+	apart: number,
+	fits: ((RoadNetwork.Point) -> boolean)?
+): { RoadNetwork.Point }
+	local spots: { RoadNetwork.Point } = {}
+	for _ = 1, count do
+		local best, room = nil :: RoadNetwork.Point?, -1
 		for _ = 1, 40 do
-			local try = RoadNetwork.laneSpot(base.x + rng:NextInteger(-base.reach, base.reach), base.z + rng:NextInteger(-base.reach, base.reach), 0)
+			local x, z = base.x + rng:NextInteger(-base.reach, base.reach), base.z + rng:NextInteger(-base.reach, base.reach)
+			local try = RoadNetwork.laneSpot(x, z, 0)
+			if fits and not fits(try) then
+				continue
+			end
 			local nearest = math.huge
 			for _, other in spots do
 				nearest = math.min(nearest, math.sqrt((try.x - other.x) ^ 2 + (try.z - other.z) ^ 2))
 			end
 			if nearest > room then
-				p, room = try, nearest
+				best, room = try, nearest
 			end
-			if room >= base.reach * def.apart then
+			if room >= base.reach * apart then
 				break
 			end
 		end
-		spots[i] = p
+		if best then
+			table.insert(spots, best)
+		end
+	end
+	return spots
+end
+
+local function dropCrates(list: { Crate }, id: string)
+	local def, map = EventConfig.Town.CrateDrop, MapConfig.ById[id]
+	local first = 0
+	for _, crate in list do
+		first = math.max(first, crate.id)
+	end
+	for i, p in spread(map.crates, def.crates, def.apart) do
 		table.insert(list, { id = first + i, map = id, x = p.x, z = p.z, cash = rng:NextInteger(def.cash[1], def.cash[2]) * map.pay })
+	end
+end
+
+-- The height of the road at a spot, or nil under a bridge or a roof
+local function openRoad(x: number, z: number): number?
+	local hit = workspace:Raycast(Vector3.new(x, 90, z), Vector3.new(0, -120, 0))
+	if not hit then
+		return 0
+	end
+	return if hit.Position.Y < 6 then hit.Position.Y else nil
+end
+
+local function sendSaucers(list: { SaucerPath.Saucer }, id: string)
+	local def, map = EventConfig.Town.Invasion, MapConfig.ById[id]
+	local keep = { Vector2.new(map.arrive.x, map.arrive.z) }
+	for _, player in Players:GetPlayers() do
+		local vehicle = VehicleService.get(player)
+		if vehicle then
+			table.insert(keep, Vector2.new(vehicle.chassis.Position.X, vehicle.chassis.Position.Z))
+		end
+	end
+	local first = #list
+	local function lane(p: RoadNetwork.Point): (RoadNetwork.Point, RoadNetwork.Point)
+		-- as far as the lane goes straight on, over junctions too
+		local _, way = RoadNetwork.laneSpot(p.x, p.z, 0)
+		local start = RoadNetwork.snap(p.x, p.z).off
+		local function reach(sign: number): RoadNetwork.Point
+			local last = p
+			for d = 5, def.patrol, 5 do
+				local at = { x = p.x + way.x * d * sign, z = p.z + way.z * d * sign }
+				local snap = RoadNetwork.snap(at.x, at.z)
+				if snap.off > math.min(start + 3, snap.half - 3) then
+					break
+				end
+				last = at
+			end
+			return last
+		end
+		return reach(-1), reach(1)
+	end
+	local function fits(p: RoadNetwork.Point): boolean
+		for _, spot in keep do
+			if (spot - Vector2.new(p.x, p.z)).Magnitude < def.clear + def.patrol then
+				return false
+			end
+		end
+		local a, b = lane(p)
+		return openRoad(p.x, p.z) ~= nil and openRoad(a.x, a.z) ~= nil and openRoad(b.x, b.z) ~= nil
+	end
+	for i, p in spread(map.crates, def.saucers, def.apart, fits) do
+		local a, b = lane(p)
+		table.insert(list, {
+			id = first + i,
+			map = id,
+			y = openRoad(p.x, p.z) or 0,
+			ax = a.x,
+			az = a.z,
+			bx = b.x,
+			bz = b.z,
+			phase = rng:NextNumber() * math.pi * 2,
+		})
+	end
+end
+
+-- What an event has lying about on a map, the first time somebody is there to see it
+local function furnish(event: TownEvent, id: string)
+	if dropped[id] then
+		return
+	end
+	dropped[id] = true
+	if event.crates then
+		dropCrates(event.crates, id)
+	elseif event.saucers then
+		sendSaucers(event.saucers, id)
 	end
 end
 
 -- After travelling: show what is going on here
 function EventService.arrived(player: Player)
-	if current and current.crates and workspace:GetServerTimeNow() < current.endsAt then
-		dropCrates(current, mapOf(player))
+	if current and workspace:GetServerTimeNow() < current.endsAt then
+		furnish(current, mapOf(player))
 	end
 	EventService.push(player)
 end
@@ -125,11 +227,14 @@ function EventService.begin(kind: string)
 		event.body = def.body:format(event.surge)
 	elseif kind == "CrateDrop" then
 		event.crates = {}
-		dropped = {}
-		dropCrates(event, MapConfig.Home.id)
-		for _, player in Players:GetPlayers() do
-			dropCrates(event, mapOf(player))
-		end
+	elseif kind == "Invasion" then
+		event.saucers = {}
+		event.beamsAt = workspace:GetServerTimeNow() + def.settle
+	end
+	dropped = {}
+	furnish(event, MapConfig.Home.id)
+	for _, player in Players:GetPlayers() do
+		furnish(event, mapOf(player))
 	end
 	helpers = {}
 	if kind == "BigOrder" then

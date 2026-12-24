@@ -336,7 +336,7 @@ end
 
 print("deliveries")
 local half = process.args[1]
-local count = if half == "rest" or half == "raids" or half == "events" then 1 else tonumber(half) or 4
+local count = if half == "rest" or half == "raids" or half == "events" or half == "invasion" then 1 else tonumber(half) or 4
 local cash0 = Data.get(player).cash
 local total, onTime = 0, 0
 for i = 1, count do
@@ -436,6 +436,9 @@ local function raids()
 		Engine.run(1)
 		Navigator.setOverride({ x = 700, z = -700, name = "x", color = Engine.roblox.Color3.new(1, 1, 1), radius = 20 })
 		local began = Engine.now()
+		local raidConfig = serverEnv.require(Shared.EventConfig).Raid
+		local damage = raidConfig.Damage
+		raidConfig.Damage = 0.01 -- luck has no say in this one
 		Raids.begin(player, 2, function(o)
 			outcome = o
 		end)
@@ -452,11 +455,12 @@ local function raids()
 		end)
 		Navigator.setOverride(nil)
 		local lasted = Engine.now() - began
+		raidConfig.Damage = damage
 		check(string.format("a clumsy driver gets away with %d%% health after %.0f s", least * 100, lasted), outcome == "escaped" and lasted > 95)
 	end
 end
 
--- The things that can happen on the way: next minute deliveries, fragile parcels, breakdowns and saucers
+-- The things that can happen on the way: next minute deliveries, fragile parcels, breakdowns and thefts
 local function moments()
 	print("moments")
 	local data = Data.get(player)
@@ -514,18 +518,17 @@ local function moments()
 		Engine.run(1.2)
 		return Store.get("Delivery").integrity
 	end
-	local first = crash(60)
-	check("a crash costs some of it", first < 0.9 and first > 0.5, first)
-	local after = first
-	for _ = 1, 12 do
-		after = crash(70)
-	end
-	check("and it can be ruined", after >= 0 and after < 0.05, after)
-	drive(200, function()
-		return not Store.get("Delivery")
-	end)
-	payout = Store.get("Completed").payout
-	check("a ruined parcel still pays a little", payout.total > 0 and payout.total < d.job.payment * 0.5, `{payout.total} of {d.job.payment}`)
+	data.streak = 6
+	check("the first crash breaks half of it", crash(60) == 0.5, Store.get("Delivery").integrity)
+	check("a bump does not count", crash(20) == 0.5)
+	local cashThen = data.cash
+	local v2 = Vehicles.get(player)
+	v2.chassis.AssemblyLinearVelocity = v2.chassis.CFrame.LookVector * 60
+	Engine.run(0.25)
+	v2.chassis.AssemblyLinearVelocity = V3.zero
+	Engine.run(1)
+	check("the second loses the delivery", Store.get("Delivery") == false)
+	check("and the streak, but no cash", data.streak == 0 and data.cash == cashThen, data.streak)
 
 	local b
 	for _ = 1, 4 do -- a short trip has no room for one
@@ -564,7 +567,8 @@ local function moments()
 	-- robbed of the parcel for real
 	d = load("Standard", "raid")
 	check("a chased parcel goes across town", d.stage == "ToDropoff" and Raids.isActive(player))
-	local cash, streak, deliveries = data.cash, data.streak, data.deliveries
+	data.streak = 4
+	local cash, deliveries = data.cash, data.deliveries
 	for _ = 1, 70 do
 		Engine.run(1)
 		if not Store.get("Delivery") then
@@ -572,7 +576,7 @@ local function moments()
 		end
 	end
 	check("out of health, the delivery is over", Store.get("Delivery") == false and not Raids.isActive(player))
-	check("nothing else is lost", data.cash == cash and data.streak == streak and data.deliveries == deliveries)
+	check("the streak is lost, but no cash", data.cash == cash and data.streak == 0 and data.deliveries == deliveries)
 	check("and there are new jobs", #Store.get("Offers").jobs == 3, #Store.get("Offers").jobs)
 
 	-- something happens every 5 to 7 deliveries, whatever they are
@@ -620,51 +624,104 @@ local function moments()
 		drawn.raid > 1200 and drawn.raid < 1600 and drawn.rush > 150 and drawn.breakdown > 150
 	)
 
+	check("no script errors on the way", #Engine.errors == 0, #Engine.errors)
+end
+
+-- The saucers over the roads
+local function invasion()
+	print("invasion")
+	local data = Data.get(player)
+	local V3, CF = Engine.roblox.Vector3, Engine.roblox.CFrame
+	local function now()
+		return service("Workspace"):GetServerTimeNow()
+	end
+	local function goTo(x, z)
+		local v = Vehicles.get(player)
+		v.model:PivotTo(CF.new(x, 0.2, z))
+		v.chassis.AssemblyLinearVelocity = V3.zero
+	end
+	data.deliveries, data.xp, data.raidsEscaped = 10, 5000, 1
 	Engine.run(1)
+	local Path = serverEnv.require(Shared.SaucerPath)
+	goTo(0, -711)
 	Events.begin("Invasion")
+	local fleet = Events.current().saucers
+	local offRoad, nearest, closestPair = 0, math.huge, math.huge
+	for i, s in fleet do
+		for k = 0, 20 do
+			local x, z = Path.at(s, k * 3)
+			local snap = serverEnv.require(Shared.RoadNetwork).snap(x, z)
+			offRoad += if snap.off > snap.half then 1 else 0
+			nearest = math.min(nearest, math.sqrt(x ^ 2 + (z + 711) ^ 2))
+		end
+		for j = i + 1, #fleet do
+			closestPair = math.min(closestPair, math.sqrt((s.ax - fleet[j].ax) ^ 2 + (s.az - fleet[j].az) ^ 2))
+		end
+	end
+	check(`{#fleet} saucers, all over the roads`, #fleet >= 12 and offRoad == 0, offRoad)
+	check(string.format("none of them over the player: %.0f studs at least", nearest), nearest >= 200)
+	check(string.format("and not in a heap: %.0f studs apart", closestPair), closestPair > 60)
 	local caught, dodged, highest, tilt = 0, 0, 0, 0
 	Store.on("Beam", function(m)
 		caught += if m.caught then 1 else 0
 		dodged = m.dodged or dodged
 	end)
-	goTo(0, -711)
-	-- holding the same speed whatever the ring says
-	for _ = 1, 26 * 60 do
-		local chassis = Vehicles.get(player).chassis
-		if chassis.Position.Y < 4 and math.abs(chassis.Position.X) > 600 then
-			goTo(-560, -711)
-			Engine.run(0.1)
+	Engine.run(8)
+	-- past a saucer: `side` studs beside the middle of its beam
+	local function pass(s, side, speed)
+		local x, z = Path.at(s, now())
+		local dx, dz = s.bx - s.ax, s.bz - s.az
+		local len = math.sqrt(dx * dx + dz * dz)
+		dx, dz = dx / len, dz / len
+		local sx, sz = x - dz * side, z + dx * side
+		local from = V3.new(sx - dx * 45, 0.2, sz - dz * 45)
+		Vehicles.get(player).model:PivotTo(CF.lookAt(from, from + V3.new(dx, 0, dz)))
+		local start = Engine.now()
+		highest, tilt = 0, 0
+		while Engine.now() - start < 4.5 do
+			local chassis = Vehicles.get(player).chassis
+			highest, tilt = math.max(highest, chassis.Position.Y), math.max(tilt, 1 - chassis.CFrame.UpVector.Y)
+			local p = chassis.Position
+			if chassis.Position.Y < 4 and (p.X - sx) * dx + (p.Z - sz) * dz < 60 then
+				chassis.AssemblyLinearVelocity = V3.new(dx, 0, dz) * speed
+			end
+			Engine.step(1 / 60)
 		end
-		highest, tilt = math.max(highest, chassis.Position.Y), math.max(tilt, 1 - chassis.CFrame.UpVector.Y)
-		if chassis.Position.Y < 4 then
-			chassis.AssemblyLinearVelocity = chassis.CFrame.LookVector * 30
-		end
-		Engine.step(1 / 60)
 	end
-	check(`driving straight on is caught ({caught}) and lifted {math.floor(highest)} studs`, caught >= 1 and highest > 10 and highest < 25)
+	local long, lengths = table.clone(fleet), {} -- those with the most room to drive past first
+	local function length(s)
+		return math.sqrt((s.bx - s.ax) ^ 2 + (s.bz - s.az) ^ 2)
+	end
+	table.sort(long, function(s, other)
+		return length(s) > length(other)
+	end)
+	for i, s in long do
+		lengths[i] = math.floor(length(s))
+	end
+	check(`they patrol {table.concat(lengths, " ")} studs`, lengths[5] > 15)
+	pass(long[1], 0, 40)
+	check(`driving into a beam: caught {caught} time, lifted {math.floor(highest)} studs`, caught == 1 and highest > 10 and highest < 25, highest)
 	check("level enough up there", tilt < 0.2, tilt)
-	Engine.run(4)
+	Engine.run(1)
 	local v = Vehicles.get(player)
 	check("and set down again", v.chassis.Position.Y < 5 and v.chassis.CFrame.UpVector.Y > 0.98, v.chassis.Position.Y)
+	Engine.run(7)
 	local before = data.cash
-	caught = 0
-	-- now stop dead whenever the ring shows
-	local start = Engine.now()
-	while Engine.now() - start < 30 do
-		local flee = (Store.get("BeamAt") or 0) > now()
-		local car = Vehicles.get(player)
-		if flee then
-			car.chassis.AssemblyLinearVelocity = car.chassis.CFrame.LookVector * -25
-		else
-			car.chassis.AssemblyLinearVelocity = car.chassis.CFrame.LookVector * 40
-		end
+	pass(long[2], 21, 40)
+	check("the other lane is safe", caught == 1 and highest < 5, caught)
+	check("and counts as a dodge", dodged == 1, dodged)
+	local x, z = Path.at(long[3], now())
+	goTo(x, z)
+	for _ = 1, 180 do
+		Vehicles.get(player).chassis.AssemblyLinearVelocity = V3.zero
 		Engine.step(1 / 60)
 	end
-	check(`braking dodges them ({dodged}, caught {caught})`, dodged >= 1 and caught == 0)
-	Engine.run(1)
+	check("a car that stands still is left alone", caught == 1, caught)
 	Events.finish()
 	Engine.run(0.5)
 	check("dodging pays", data.cash > before, data.cash - before)
+	Engine.run(4)
+	check("and the saucers are gone", #service("Workspace"):FindFirstChild("Invasion"):GetChildren() == 0)
 	check("no script errors on the way", #Engine.errors == 0, #Engine.errors)
 end
 
@@ -672,8 +729,10 @@ if half == "raids" then
 	raids()
 elseif half == "events" then
 	moments()
+elseif half == "invasion" then
+	invasion()
 end
-if half == "drive" or half == "raids" or half == "events" then
+if half == "drive" or half == "raids" or half == "events" or half == "invasion" then
 	print(`{passed} passed, {failed} failed`)
 	process.exit(if failed == 0 then 0 else 1)
 end
@@ -1275,6 +1334,7 @@ Economy.pushProfile(player)
 if not half then
 	raids()
 	moments()
+	invasion()
 end
 
 print("events")

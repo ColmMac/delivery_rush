@@ -10,7 +10,9 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local EventConfig = require(Shared.EventConfig)
 local MapConfig = require(Shared.MapConfig)
+local SaucerPath = require(Shared.SaucerPath)
 
 local Audio = require(script.Parent.Parent.Audio)
 local Here = require(script.Parent.Parent.World.Here)
@@ -92,7 +94,7 @@ local function marker(size: number, icon: string?, color: Color3?): Frame
 		Kit.stroke(Color3.new(1, 1, 1), 2.5).Parent = spot
 	end
 	if icon then
-		Kit.icon(spot, icon, 0, 0, size, { ZIndex = 8, ImageColor3 = C.amber })
+		Kit.icon(spot, icon, 0, 0, size, { ZIndex = 8, ImageColor3 = if icon:sub(1, 1) == "@" then C.amber else Color3.new(1, 1, 1) })
 	end
 	return spot
 end
@@ -100,6 +102,7 @@ end
 local lines: { Frame } = {}
 local target: Frame
 local crates: { Frame } = {}
+local saucers: { Frame } = {}
 local me: Frame
 
 local function refresh()
@@ -133,6 +136,13 @@ local function refresh()
 		spot.Visible = here and crate ~= nil and crate ~= false
 		if crate then
 			spot.Position = MapDraw.place(viewing, crate.x, crate.z)
+		end
+	end
+	for i, spot in saucers do
+		local saucer = event and event.saucers and event.saucers[i]
+		spot.Visible = here and saucer ~= nil and saucer ~= false
+		if saucer then
+			spot.Position = MapDraw.place(viewing, SaucerPath.at(saucer, workspace:GetServerTimeNow()))
 		end
 	end
 end
@@ -299,6 +309,9 @@ function MapScreen.start()
 	target = marker(20, nil, C.bright)
 	for i = 1, 5 do
 		crates[i] = marker(26, "@gift")
+	end
+	for i = 1, EventConfig.Town.Invasion.saucers do
+		saucers[i] = marker(30, "ufo")
 	end
 	me = MapDraw.arrow(window, 30)
 	table.insert(movers, me)

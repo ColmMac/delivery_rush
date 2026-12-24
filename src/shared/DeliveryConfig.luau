@@ -121,7 +121,7 @@ local Types: { [string]: DeliveryType } = {
 	},
 	Fragile = {
 		id = "Fragile",
-		blurb = "Every crash costs you money",
+		blurb = "Half pay after one crash, lost after two",
 		name = "Fragile",
 		icon = "fragile",
 		color = Color3.fromRGB(242, 128, 170),
@@ -201,12 +201,9 @@ return {
 	LatePay = 0.5, -- late parcels still earn something
 
 	-- Fragile cargo: sudden speed loss beyond what the brakes can do counts as a crash
-	CrashThreshold = 20,
-	DamagePerStud = 0.007,
-	MinDamagePerHit = 0.12,
-	MaxDamagePerHit = 0.4,
-	CrashPause = 0.9, -- seconds in which one crash is only counted once
-	FragileFloor = 0.1, -- a wrecked parcel still pays this share
+	CrashThreshold = 26, -- studs a second: scrapes and bumps are let off
+	CrashDamage = 0.5, -- of the parcel, and so of the pay. With nothing left of it the delivery is lost
+	CrashPause = 2, -- seconds in which one crash is only counted once
 	PerfectBonus = 0.25, -- not a scratch on it
 
 	-- Anti-exploit: a leg finished faster than straightLine / (topSpeed * this) is held back

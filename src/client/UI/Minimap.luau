@@ -1,7 +1,12 @@
 --!strict
--- North-up minimap: roads, GPS route, target, crates, breakdowns, raiders and you. Tap it for the road map.
+-- North-up minimap: roads, GPS route, target, crates, saucers, breakdowns, raiders and you. Tap it for the road map.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local EventConfig = require(Shared.EventConfig)
+local SaucerPath = require(Shared.SaucerPath)
 
 local Here = require(script.Parent.Parent.World.Here)
 local Navigator = require(script.Parent.Parent.World.Navigator)
@@ -67,6 +72,10 @@ function Minimap.start()
 		crates[i] = dot(18, Kit.Color.amber, "@gift")
 		raiders[i] = dot(10, Kit.Color.red)
 	end
+	local saucers = {}
+	for i = 1, EventConfig.Town.Invasion.saucers do
+		saucers[i] = dot(22, Color3.new(1, 1, 1), "ufo") -- a coloured picture, so not tinted
+	end
 	Here.on(function(now)
 		if world then
 			world.Parent = nil
@@ -126,6 +135,13 @@ function Minimap.start()
 			d.Visible = crate ~= nil and crate ~= false
 			if crate then
 				d.Position = MapDraw.place(map, crate.x, crate.z)
+			end
+		end
+		for i, d in saucers do
+			local saucer = event and event.saucers and event.saucers[i]
+			d.Visible = saucer ~= nil and saucer ~= false
+			if saucer then
+				d.Position = MapDraw.place(map, SaucerPath.at(saucer, Workspace:GetServerTimeNow()))
 			end
 		end
 		local breakdown = Stranded.at

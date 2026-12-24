@@ -536,7 +536,7 @@ function Hud.start()
 
 		local profile = Store.get("Profile")
 		local started = profile ~= nil and profile.deliveries > 0 -- the first delivery has the screen to itself
-		local raid, beam = Store.get("Raid"), Store.get("BeamAt") or 0
+		local raid = Store.get("Raid")
 		if raid and not raid.over then
 			local left = raid.health
 			status(
@@ -546,18 +546,11 @@ function Hud.start()
 				if left > 0.6 then C.bright elseif left > 0.3 then C.amber else C.red,
 				`Car health {math.ceil(left * 100)}%`
 			)
-		elseif beam > now() then
-			status("ufo", "Get out of the ring!", (beam - now()) / EventConfig.Town.Invasion.warning, C.blue)
 		elseif d and d.job.rush and d.deadline and d.deadline > now() then
 			status("express", `Next minute delivery: {EventConfig.NextMinute.Pay}x pay`, (d.deadline - now()) / d.job.timeLimit, C.orange)
 		elseif d and d.stage == "ToDropoff" and DeliveryConfig.Types[d.job.type].fragile then
 			local whole = d.integrity
-			status(
-				"fragile",
-				if whole >= 1 then "Fragile! Do not crash" else `Fragile: {math.floor(whole * 100 + 0.5)}% intact`,
-				whole,
-				if whole > 0.7 then C.bright elseif whole > 0.4 then C.amber else C.red
-			)
+			status("fragile", if whole >= 1 then "Fragile! Do not crash" else "One more crash and it is lost!", whole, if whole >= 1 then C.bright else C.red)
 		else
 			raidPill.Visible = false
 		end
@@ -594,7 +587,7 @@ function Hud.start()
 		nextButton.Visible = (ride ~= nil or started) and not d and not basics and not Kit.panelOpen() and offers ~= nil and #offers.jobs > 0
 	end)
 
-	-- callouts: near misses, dodged beams
+	-- callouts: near misses, saucer beams
 	local miss = Kit.label({
 		Name = "NearMiss",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -629,9 +622,6 @@ function Hud.start()
 		if raid.over == "escaped" then
 			Audio.play("Purchase")
 			require(script.Parent.Toasts).notice("Raiders lost!", "Escape bonus added to this delivery", "good")
-		elseif raid.over == "stolen" then
-			Audio.play("Late")
-			require(script.Parent.Toasts).notice("Your parcel was stolen!", "Your streak is safe. Pick another job", "bad", "raider")
 		elseif not raid.over and raid.health < health then
 			Kit.pop(raidPill, 1.07, 1, 0.2)
 		end

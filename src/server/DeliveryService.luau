@@ -13,7 +13,6 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local BookConfig = require(Shared.BookConfig)
 local DeliveryConfig = require(Shared.DeliveryConfig)
 local EventConfig = require(Shared.EventConfig)
-local Format = require(Shared.Format)
 local MapConfig = require(Shared.MapConfig)
 local MonetizationConfig = require(Shared.MonetizationConfig)
 local RoadNetwork = require(Shared.RoadNetwork)
@@ -44,6 +43,7 @@ type Active = {
 	stop: number, -- index into job.dropoffs
 	integrity: number, -- fragile cargo condition
 	lastSpeed: number,
+	lastAt: Vector3?,
 	hitAt: number, -- when the parcel last took a knock
 	pausedAt: number?, -- the clock is waiting while the player helps somebody
 	raid: string?, -- "escaped"
@@ -308,6 +308,25 @@ local function complete(player: Player, session: Session, active: Active, vehicl
 	newOffers(player, session)
 end
 
+-- The parcel is gone, stolen or broken: no pay, and the streak goes with it. Nothing else is taken.
+local function lose(player: Player, session: Session, title: string, icon: string)
+	local data = DataService.get(player)
+	local streak = if data then data.streak else 0
+	session.active = nil
+	VehicleService.setCargo(player, false)
+	EconomyService.breakStreak(player)
+	Analytics.cancelled(player)
+	pushActive(player, session)
+	newOffers(player, session)
+	Network.send(player, "Notice", {
+		icon = icon,
+		title = title,
+		body = if streak > 1 then `No pay, and your streak of {streak} is gone` else "No pay for this one. Pick another job",
+		tone = "bad",
+		sound = "Late",
+	})
+end
+
 -- Sends the parcel somewhere else, about `goal` seconds away for this player's car. Further away pays more.
 local function reroute(player: Player, active: Active, vehicle: VehicleService.Vehicle, goal: number): number?
 	local data, job = DataService.get(player), active.job
@@ -330,12 +349,7 @@ local function startRaid(player: Player, session: Session, active: Active, vehic
 		if session.active ~= active then
 			return
 		elseif outcome == "stolen" then
-			-- the parcel and its pay are gone, and that is all: the streak and the cash stay
-			session.active = nil
-			VehicleService.setCargo(player, false)
-			Analytics.cancelled(player)
-			pushActive(player, session)
-			newOffers(player, session)
+			lose(player, session, "Your parcel was stolen!", "raider")
 			return
 		end
 		active.raid = outcome
@@ -454,29 +468,34 @@ local function surprise(player: Player, session: Session, active: Active, vehicl
 	end
 end
 
--- Sudden stops that the brakes cannot explain are crashes
-local function checkDamage(player: Player, session: Session, active: Active, vehicle: VehicleService.Vehicle, speed: number, dt: number)
-	if vehicle.chassis.Anchored then
+-- Sudden stops that the brakes cannot explain are crashes. The first breaks half of the parcel, the second the rest.
+local function checkCrash(player: Player, session: Session, active: Active, vehicle: VehicleService.Vehicle, speed: number, dt: number)
+	local at = vehicle.chassis.Position
+	local moved = (at - (active.lastAt or at)).Magnitude > active.lastSpeed * dt * 3 + 20 -- put back on the road, not crashed
+	active.lastAt = at
+	if vehicle.chassis.Anchored or moved or Moments.held(player) then
 		active.lastSpeed = 0
 		return
 	end
 	local lost = active.lastSpeed - speed - vehicle.stats.brake * 1.6 * dt
 	active.lastSpeed = speed
-	if lost > DeliveryConfig.CrashThreshold and active.integrity > 0 and now() - active.hitAt > DeliveryConfig.CrashPause then
-		local damage =
-			math.min(math.clamp(lost * DeliveryConfig.DamagePerStud, DeliveryConfig.MinDamagePerHit, DeliveryConfig.MaxDamagePerHit), active.integrity)
-		active.integrity -= damage
-		active.hitAt = now()
-		pushActive(player, session)
-		local cost = active.job.payment * active.job.mapPay * (1 - DeliveryConfig.FragileFloor) * damage
-		Network.send(player, "Notice", {
-			icon = "fragile",
-			title = `Crack! -{Format.money(math.floor(cost + 0.5))}`,
-			body = `The parcel is {math.floor(active.integrity * 100 + 0.5)}% intact`,
-			tone = "bad",
-			sound = "Late",
-		})
+	if lost <= DeliveryConfig.CrashThreshold or now() - active.hitAt < DeliveryConfig.CrashPause then
+		return
 	end
+	active.hitAt = now()
+	active.integrity -= DeliveryConfig.CrashDamage
+	if active.integrity < 0.01 then
+		lose(player, session, "Smashed! Delivery lost", "fragile")
+		return
+	end
+	pushActive(player, session)
+	Network.send(player, "Notice", {
+		icon = "fragile",
+		title = `Crack! -{math.floor(DeliveryConfig.CrashDamage * 100 + 0.5)}% pay`,
+		body = "One more crash and you lose it, and your streak",
+		tone = "bad",
+		sound = "Late",
+	})
 end
 
 -- Has enough time passed for this leg to be physically possible?
@@ -502,7 +521,10 @@ function DeliveryService.step(dt: number)
 				and plausible(player, active, target)
 
 			if active.stage == "ToDropoff" and DeliveryConfig.Types[active.job.type].fragile then
-				checkDamage(player, session, active, vehicle, v.Magnitude, dt)
+				checkCrash(player, session, active, vehicle, v.Magnitude, dt)
+				if session.active ~= active then
+					continue
+				end
 			end
 			if BreakdownService.isHelping(player) then
 				continue

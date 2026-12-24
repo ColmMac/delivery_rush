@@ -193,3 +193,17 @@ Played by script in Roblox Studio, in a copy of the game file.
 
 **Not tested yet**
 - A whole chase driven by hand
+
+## 24 December 2026, higher stakes and saucers on the roads
+
+**Checked in Studio** (moved between places by script)
+- Each hit takes 15% of the health and none of it comes back; sitting still loses the parcel
+- A fragile parcel: half the pay after one crash, lost after the second
+- Saucers over the roads with standing beams; driving into one lifts the car and sets it down level
+- No script errors
+
+**Found and fixed**
+- The saucers were missing from the maps
+
+**Not tested yet**
+- Whole chases and fragile trips driven by hand

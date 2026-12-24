@@ -29,7 +29,7 @@ type Raid = {
 	endsAt: number,
 	health: number, -- 1 is a car without a scratch, 0 the end
 	told: number, -- the health the player last heard of
-	hitAt: number,
+	hitAt: number, -- when the last shot hit
 	gentle: boolean,
 	slow: number, -- seconds the player has been sitting still
 	reinforceAt: number?, -- when one more turns up
@@ -141,7 +141,7 @@ function RaidService.step(dt: number)
 			continue
 		end
 		local p, v = vehicle.chassis.Position, vehicle.chassis.AssemblyLinearVelocity
-		local slow = v.Magnitude < Config.SlowSpeed
+		local slow = v.Magnitude < Config.SlowSpeed and not Moments.held(player)
 		raid.slow = if slow then raid.slow + dt else math.max(0, raid.slow - dt * 0.5) -- being shoved about is not driving
 		if raid.slow > Config.BackupAfter and #raid.raiders < (if raid.gentle then 2 else Config.Most) then
 			raid.slow = 0
@@ -155,29 +155,26 @@ function RaidService.step(dt: number)
 			end
 		end
 		local packed = {}
-		local damage = Config.Damage
-			* (if raid.gentle then Config.FirstDamage else 1)
+		local held = Moments.held(player) -- by a saucer: they wait below
+		local damage = (if raid.gentle then Config.FirstDamage else Config.Damage)
 			* (if EconomyService.hasPass(player, "ArmouredCargo") then Config.ArmouredDamage else 1)
 		for _, r in raid.raiders do
 			if r.speed == 0 and r.x == 0 then
 				deploy(r, p.X, p.Z, v.X, v.Z)
 			end
 			local gap = RaiderBrain.step(r, p.X, p.Z, v.X, v.Z, vehicle.stats.topSpeed, dt)
-			if RaiderBrain.shoot(r, p.X, p.Z, gap, slow, dt, rng) and r.hit then
-				raid.health = math.max(0, raid.health - damage)
+			if not held and RaiderBrain.shoot(r, p.X, p.Z, gap, slow, now - raid.hitAt < Config.HitPause, dt, rng) and r.hit then
 				raid.hitAt = now
+				raid.health = math.max(0, raid.health - damage)
 			end
 			table.insert(packed, { r.x, r.z, r.heading, r.id, r.shots, if r.hit then 1 else 0 })
 		end
 		Positions:FireAllClients(player.UserId, packed)
-		if now - raid.hitAt > Config.MendAfter then
-			raid.health = math.min(1, raid.health + Config.Mend * dt)
-		end
 		if raid.health < 0.001 then
 			RaidService.stop(player, "stolen")
 		elseif now >= raid.endsAt then
 			RaidService.stop(player, "escaped")
-		elseif raid.health < raid.told or raid.health - raid.told >= 0.02 then
+		elseif raid.health < raid.told then
 			push(player)
 		end
 	end

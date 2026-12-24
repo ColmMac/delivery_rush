@@ -30,23 +30,26 @@ return {
 			cash = 500,
 			xp = 40,
 		},
-		-- saucers over the town, one hunting each player who is not already busy with something (UfoService)
+		-- saucers over the roads, each with a beam that lifts whoever drives through it (UfoService)
 		Invasion = {
 			weight = 1, -- about once an hour
-			duration = 75,
+			duration = 90,
 			title = "UFO invasion!",
 			icon = "ufo",
-			body = "Keep out of the blue rings!",
-			settle = 9, -- seconds before the first beam, for the saucer to arrive and the notice to be read
-			gap = { 6, 8.5 }, -- seconds from one beam to the next
-			warning = 1.7, -- seconds the ring shows before the beam comes down
-			lead = 1, -- how far along the way it aims, as a share of the warning: driving on as before means being caught
-			radius = 15,
+			body = "Steer round the blue beams!",
+			saucers = 14, -- on each map
+			apart = 0.3, -- between any two, as a share of how far out they can be
+			clear = 200, -- studs from anybody, and from where players appear, when they arrive
+			patrol = 45, -- studs each way along the lane
+			settle = 7, -- seconds to come down before the beams go on
+			radius = 9, -- of a beam: it fills one lane and leaves the other
+			minSpeed = 8, -- a car slower than this is left alone
+			near = 32, -- passing this close without being caught is a dodge
 			height = 15, -- studs a caught car is lifted
 			lift = 2.4, -- seconds it is held, which are given back on the delivery clock
-			cash = 45, -- for every beam dodged, paid at the end
+			rest = 6, -- seconds after that in which no beam can catch it again
+			cash = 60, -- for every beam dodged, paid at the end
 			xp = 6,
-			minDeliveries = 3,
 		},
 	},
 	FriendBonus = 1.1, -- pay while a Roblox friend is in the same server, however many there are
@@ -97,18 +100,18 @@ return {
 		FirstAfter = 1, -- deliveries before a player's first, guaranteed chase: it comes on the second job
 		EscapeBonus = 0.5, -- share of the pay gained
 
-		-- The car starts every chase with full health. Out of health, the parcel is gone.
-		Damage = 0.025, -- health lost for each shot that hits
-		FirstDamage = 0.6, -- a player's first chase does this much of it
-		ArmouredDamage = 0.5, -- and so does the Armoured Cargo pass
+		-- The car starts every chase with full health and never recovers during it. Out of health, the parcel and the
+		-- streak are gone.
+		Damage = 0.15, -- health lost for each shot that hits
+		FirstDamage = 0.05, -- the same in a player's first chase
+		ArmouredDamage = 0.5, -- the Armoured Cargo pass takes this share of it
 		Range = 60, -- studs they shoot from
-		ShotEvery = { 1.1, 1.8 }, -- seconds between the shots of one raider
-		HitNear = 0.5, -- how often a shot hits from alongside...
-		HitFar = 0.15, -- ...and from the end of the range
-		HitStill = 0.95, -- and a car that is not moving
+		ShotEvery = { 1.6, 2.6 }, -- seconds between the shots of one raider
+		HitNear = 0.13, -- how often a shot hits from alongside...
+		HitFar = 0.02, -- ...and from the end of the range
+		HitStill = 0.6, -- and a car that is not moving
+		HitPause = 2.5, -- seconds after a hit in which every shot misses, so that one bad moment is not the end
 		Clip = 5, -- shots before a raider has to reload
 		Reload = 8, -- seconds that takes, dropping back meanwhile: the moment to get away. Half that if the car just sits there
-		MendAfter = 5, -- seconds without a hit before the car starts to recover
-		Mend = 0.02, -- health a second
 	},
 }

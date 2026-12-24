@@ -1,6 +1,6 @@
 --[[ lune run tests/raids : how raider chases go for different drivers, and whether next minute deliveries fit the car
 	The player is a point that follows the roads, so dozens of chases take seconds. The chase repeats the sums of
-	RaidService.step; change both together. RAIDCFG="Damage=0.06 Reload=5" tries other numbers. ]]
+	RaidService.step; change both together. RAIDCFG="HitNear=0.4 Reload=5" tries other numbers. ]]
 local process = require("@lune/process")
 local Engine = require("./engine")
 Engine.loadPlace("build/DeliveryRush.rbxl", false)
@@ -44,7 +44,7 @@ local function chase(pace, corner, boosts, top, gentle)
 		route, i = Net.route(x, z, to.x, to.z), 2
 	end
 	go()
-	local raiders, joined, health, hitAt, t, boost, dt = {}, 0, 1, 0, 0, 0, 0.1
+	local raiders, joined, health, hitAt, t, boost, dt = {}, 0, 1, -9, 0, 0, 0.1
 	local function add()
 		joined += 1
 		local s = Net.snap(x + C.SpawnDistance, z)
@@ -90,13 +90,10 @@ local function chase(pace, corner, boosts, top, gentle)
 
 		for _, r in raiders do
 			local gap = Brain.step(r, x, z, vx, vz, top, dt)
-			if Brain.shoot(r, x, z, gap, v < C.SlowSpeed, dt, rng) and r.hit then
-				health -= C.Damage * (if gentle then C.FirstDamage else 1)
+			if Brain.shoot(r, x, z, gap, v < C.SlowSpeed, t - hitAt < C.HitPause, dt, rng) and r.hit then
+				health -= (if gentle then C.FirstDamage else C.Damage)
 				hitAt = t
 			end
-		end
-		if t - hitAt > C.MendAfter then
-			health = math.min(1, health + C.Mend * dt)
 		end
 		if health < 0.001 then
 			return 0
@@ -106,33 +103,33 @@ local function chase(pace, corner, boosts, top, gentle)
 end
 
 print("raider chases")
--- pace, corner speed, nitro, then the health to expect on average (at least, at most) and the most chases lost of 24
+-- pace, corner speed, nitro, then how many chases of 60 are lost (at least, at most): there has to be something at stake
 local DRIVERS = {
-	{ "a slow driver", 0.45, 26, false, 0.12, 0.5, 6 },
-	{ "an average driver", 0.7, 34, false, 0.5, 0.85, 1 },
-	{ "one who uses nitro", 0.7, 34, true, 0.5, 0.88, 1 },
-	{ "a good driver", 0.95, 45, true, 0.75, 0.98, 0 },
-	{ "a slow driver's first chase", 0.45, 26, false, 0.85, 1, 0, true },
+	{ "a slow driver", 0.45, 26, false, 16, 46 },
+	{ "an average driver", 0.7, 34, false, 3, 24 },
+	{ "one who uses nitro", 0.7, 34, true, 1, 20 },
+	{ "a good driver", 0.95, 45, true, 0, 7 },
+	{ "a slow driver's first chase", 0.45, 26, false, 0, 0, true },
 }
 for _, driver in DRIVERS do
 	for _, top in { 92, 130 } do
-		local left, lost, worst, trials = 0, 0, 1, 24
+		local left, lost, worst, trials = 0, 0, 1, 60
 		for _ = 1, trials do
-			local health = chase(driver[2], driver[3], driver[4], top, driver[8])
+			local health = chase(driver[2], driver[3], driver[4], top, driver[7])
 			left += health / trials
 			lost += if health == 0 then 1 else 0
 			worst = math.min(worst, health)
 		end
 		check(
 			string.format("%s (top %d): ends on %d%% health, %d%% at worst, loses %d of %d", driver[1], top, left * 100, worst * 100, lost, trials),
-			left >= driver[5] and left <= driver[6] and lost <= driver[7]
+			lost >= driver[5] and lost <= driver[6]
 		)
 	end
 end
 do -- parked: how long until the parcel is gone
 	local slowest, quickest = 0, math.huge
 	for _ = 1, 12 do
-		local raiders, health, t = {}, 1, 0
+		local raiders, health, t, hitAt = {}, 1, 0, -9
 		while health > 0.001 and t < C.Duration do
 			t += 0.1
 			if #raiders < math.min(C.Most, 2 + t // C.BackupAfter) then
@@ -141,14 +138,15 @@ do -- parked: how long until the parcel is gone
 				table.insert(raiders, Brain.new(s.x, s.z, 0, if i % 2 == 0 then 1 else -1, ROLES[i], i))
 			end
 			for _, r in raiders do
-				if Brain.shoot(r, 0, -11, Brain.step(r, 0, -11, 0, 0, 92, 0.1), true, 0.1, rng) and r.hit then
+				if Brain.shoot(r, 0, -11, Brain.step(r, 0, -11, 0, 0, 92, 0.1), true, t - hitAt < C.HitPause, 0.1, rng) and r.hit then
+					hitAt = t
 					health -= C.Damage
 				end
 			end
 		end
 		slowest, quickest = math.max(slowest, t), math.min(quickest, t)
 	end
-	check(string.format("sitting still loses it after %.0f to %.0f s", quickest, slowest), quickest > 15 and slowest < 35)
+	check(string.format("sitting still loses it after %.0f to %.0f s", quickest, slowest), quickest > 14 and slowest < 45)
 end
 
 print("next minute deliveries")

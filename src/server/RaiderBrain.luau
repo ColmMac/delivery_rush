@@ -63,9 +63,10 @@ function RaiderBrain.stall(r: Raider, seconds: number)
 	r.contact, r.stalled = 0, math.max(r.stalled, seconds)
 end
 
--- Its gun, for one step at `gap` studs from the target. True if it has just fired; `hit` then says whether it hit.
+-- Its gun, for one step at `gap` studs from the target. True if it has just fired; `hit` then says whether it hit,
+-- which it never does while the target is `safe`.
 -- After a clip it reloads, and drops back while it does unless the target is `still`.
-function RaiderBrain.shoot(r: Raider, tx: number, tz: number, gap: number, still: boolean, dt: number, rng: Random): boolean
+function RaiderBrain.shoot(r: Raider, tx: number, tz: number, gap: number, still: boolean, safe: boolean, dt: number, rng: Random): boolean
 	r.wait -= dt
 	if r.wait > 0 or gap > Config.Range then
 		return false
@@ -76,7 +77,7 @@ function RaiderBrain.shoot(r: Raider, tx: number, tz: number, gap: number, still
 		return false
 	end
 	local near = 1 - math.clamp((gap - 12) / (Config.Range - 12), 0, 1)
-	r.hit = rng:NextNumber() < (if still then Config.HitStill else Config.HitFar + (Config.HitNear - Config.HitFar) * near)
+	r.hit = not safe and rng:NextNumber() < (if still then Config.HitStill else Config.HitFar + (Config.HitNear - Config.HitFar) * near)
 	r.shots += 1
 	r.clip -= 1
 	r.wait = rng:NextNumber(Config.ShotEvery[1], Config.ShotEvery[2])

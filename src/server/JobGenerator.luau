@@ -209,7 +209,7 @@ function JobGenerator.payout(job: Job, ctx: PayoutContext): Payout
 	add(`{vehicle.name} bonus`, job.payment * (vehicle.payBonus - 1 + (if vehicle.bonusFor == job.type then vehicle.bonusAmount else 0)))
 	local core = total
 	if ctx.integrity and ctx.integrity < 1 then
-		add("Damage", -core * (1 - (C.FragileFloor + (1 - C.FragileFloor) * ctx.integrity)))
+		add("Damage", -core * (1 - ctx.integrity))
 	elseif ctx.integrity then
 		add("Not a scratch", core * C.PerfectBonus)
 	end
