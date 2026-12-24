@@ -11,6 +11,7 @@ Needs `rojo`, `lune`, `stylua` and `selene`.
 | Build the game file | `rojo build -o build/DeliveryRush.rbxl` |
 | Every check | `bash tools/check.sh` |
 | Only the game rules and menus | `lune run tests/integration` |
+| Raider chases and next minute trips | `lune run tests/raids` |
 | Rebuild the map | `bash tools/assets/build.sh` |
 | One of six parts of the world checks | `lune run tests/world 1/6` |
 | How cars drift | `lune run tests/driftcheck` |

@@ -20,6 +20,7 @@ export type Job = {
 	difficulty: number,
 	xp: number,
 	mapPay: number, -- what this map multiplies the pay by, added when the delivery is paid
+	rush: boolean?, -- turned into a next minute delivery when it was collected
 	regularDay: number?, -- set on the job for today's regular customer
 }
 -- fresh: doors never visited, which come up more often. regular: the door of today's regular, if still to be served.
@@ -186,8 +187,7 @@ export type PayoutContext = {
 	timeLeft: number, -- may be negative
 	streak: number, -- before this delivery
 	integrity: number?, -- fragile cargo, 0-1
-	raid: string?, -- "escaped" | "stolen"
-	stolen: number?, -- share of the pay the raiders took
+	raid: string?, -- "escaped"
 	multipliers: { { label: string, factor: number } }?, -- events, boosts, gamepasses
 }
 
@@ -209,7 +209,9 @@ function JobGenerator.payout(job: Job, ctx: PayoutContext): Payout
 	add(`{vehicle.name} bonus`, job.payment * (vehicle.payBonus - 1 + (if vehicle.bonusFor == job.type then vehicle.bonusAmount else 0)))
 	local core = total
 	if ctx.integrity and ctx.integrity < 1 then
-		add("Damage", -core * (1 - (C.FragileFloor + (1 - C.FragileFloor) * ctx.integrity)))
+		add("Damage", -core * (1 - ctx.integrity))
+	elseif ctx.integrity then
+		add("Not a scratch", core * C.PerfectBonus)
 	end
 	if ctx.raid == "escaped" then
 		add("Raiders escaped", core * EventConfig.Raid.EscapeBonus)
@@ -220,8 +222,8 @@ function JobGenerator.payout(job: Job, ctx: PayoutContext): Payout
 	else
 		add("Late", -total * (1 - C.LatePay))
 	end
-	if ctx.raid == "stolen" then
-		add("Stolen by raiders", -total * (ctx.stolen or EventConfig.Raid.Bites[1])) -- tips and streak go with it
+	if job.rush and onTime then
+		add("Next minute", total * (EventConfig.NextMinute.Pay - 1))
 	end
 	for _, m in ctx.multipliers or {} do
 		add(m.label, total * (m.factor - 1))

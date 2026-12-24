@@ -619,6 +619,33 @@ def shoes():
         box((0.04 + i * 0.19, 0, 0.5 - i * 0.14), (0.1, 0.62, 0.07), WHITE, 0.03, (0, 45, 0))
     poly(starshape(0.22, 0.1), 0.06, YELLOW, (-0.42, -0.34, 0.12), 0.02)
 
+def ufo():
+    """The invasion's saucer: a flat navy disc with six lit windows and a glass dome (World/Saucer.luau is the real one)."""
+    def turned(rings, sides, color, shine=False):
+        v = [(r * cos(2 * pi * i / sides), r * sin(2 * pi * i / sides), z) for r, z in rings for i in range(sides)]
+        f = [(k * sides + i, k * sides + (i + 1) % sides, (k + 1) * sides + (i + 1) % sides, (k + 1) * sides + i) for k in range(len(rings) - 1) for i in range(sides)]
+        return finish(mesh(v, f, (0, 0, 0)), color, 0, (0, 0, 0), shine, False)
+    e = bpy.data.objects.new("e", None)
+    bpy.context.collection.objects.link(e)
+    before = set(bpy.data.objects)
+    turned([(0.02, -0.34), (0.55, -0.32), (1.12, -0.1), (1.16, 0.0), (0.44, 0.27), (0.02, 0.27)], 18, "2E3F78", True)
+    turned([(1.09, -0.13), (1.175, -0.06), (1.12, -0.14)], 18, "3FE0FF")
+    turned([(0.52, 0.235), (0.5, 0.31), (0.4, 0.31), (0.38, 0.26)], 18, "5BE6FF")
+    ball((0, 0, 0.27), (0.4, 0.4, 0.34), "BFE9FF", True)
+    slope = math.atan2(0.27, 0.72)
+    for i in range(6):
+        a = 2 * pi * (i + 0.5) / 6
+        for size, lift, color in ((0.2, 0.0, "141C38"), (0.145, 0.035, "7CEBFF")):
+            pts = [(size * cos(pi * k / 3), size * sin(pi * k / 3)) for k in range(6)]
+            v = [(x, y, z) for z in (-0.03, 0.035 + lift) for x, y in pts]
+            f = [tuple(range(5, -1, -1)), tuple(range(6, 12))] + [(k, (k + 1) % 6, 6 + (k + 1) % 6, 6 + k) for k in range(6)]
+            o = finish(mesh(v, f, (0.8 * cos(a), 0.8 * sin(a), 0.135)), color, 0, (0, 0, 0), False, False)
+            o.rotation_euler = (0, slope, a)
+    for o in set(bpy.data.objects) - before:
+        o.parent = e
+    e.rotation_euler = (math.radians(24), math.radians(-9), 0)
+
+
 ICONS = [
     ("cash", cash), ("coin", coin), ("box", boxicon), ("express", express), ("truck", truck), ("crown", crown), ("multi", multi), ("fragile", fragile),
     ("safe", safe), ("car", car), ("ev", ev), ("monster", monster), ("gift", gift), ("trophy", trophy), ("depot", depot), ("cart", cart),
@@ -627,7 +654,7 @@ ICONS = [
     ("brake", brake), ("nitro", nitro), ("spray", spray), ("medal", medal), ("book", book), ("tag", tag), ("siren", siren), ("flag", flag),
     ("rain", rain), ("chart", chart), ("phone", phone), ("briefcase", briefcase), ("gold", goldbars), ("saver", saver), ("bulb", bulb), ("gauge", gauge),
     ("shield", shield), ("clipboard", clipboard), ("raider", raider), ("lunch", lunch), ("burger", burger), ("dinner", dinner), ("platter", platter), ("coffee", coffee),
-    ("grocery", grocery), ("hamper", hamper), ("shoes", shoes),
+    ("grocery", grocery), ("hamper", hamper), ("shoes", shoes), ("ufo", ufo),
 ]
 
 

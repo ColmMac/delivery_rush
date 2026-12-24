@@ -35,7 +35,7 @@ rojo serve
 - **Style:** any paint colour, four finishes, second colour, wheel designs and colours, window tint, underglow, body kits and hats. Trying a look is free; you pay when you fit it.
 - **Drifting:** hold A or D at speed, or tap Space while steering. Taps and slight turns grip. A long drift gives a boost when you straighten up.
 - **World:** Pinebrook, a small country town with hills, a river and woods round it, a motorway ring, docks, a factory, farmland, and a speedway with a weekly time trial. From level 20 players can unlock Manhaven, a New York style city where deliveries pay double.
-- **Events:** AI raiders who chase you for your parcel, rush hour, surge pricing, supply drops, rain, traffic with near-miss nitro, and a big order the whole server fills together.
+- **Events:** AI raiders who box you in, grab for your parcel and shoot at your car, rush hour, surge pricing, supply drops, rain, traffic with near-miss nitro, a big order the whole server fills together, a rare UFO invasion, broken-down cars to repair, and next minute deliveries.
 - **Reasons to return:** an eight-day calendar that waits for you and ends in a free car, a five-stamp weekly shift card, quests that pay out even if you forget to collect them, playtime rewards and +10% pay while a friend is in town.
 - **Progress:** free 28-day seasons, ranks for every kind of delivery, a town book of 112 front doors with a daily regular who tips 50%, and titles worn over your head. Nothing in it costs Robux.
 - **Depot:** from level 5, hire couriers who earn a small income. The long-term use for cash.
@@ -91,7 +91,7 @@ Put `@` before the name to use one: `Kit.icon(parent, "@car", ...)`, coloured wi
 
 The server builds the car and plant meshes from data in the place file when it starts, and players receive them from there. Nothing has to be uploaded to try the game in Studio. In a **published** game this needs "Allow Mesh / Image APIs" in Experience Settings > Security; without it the cars and trees fall back to plain blocks. Uploading the meshes and listing their ids in `src/server/MeshIds.luau` removes both that need and the wait of about 15 seconds after a server starts.
 
-The icons work the same way: one picture unpacked on each player's device. Without that setting the interface falls back to emoji, unless `assets/roblox/Icons.png` has been uploaded and its id put in `SHEET_ID` in `src/client/UI/Icons.luau`. The flat icons fall back to the coloured ones, unless `assets/roblox/Glyphs.png` is uploaded and its id put in `GLYPHS_ID`. The cut corners of the panels and the pictures on the Maps screen need the same setting; without it panels are plain and the pictures stay empty.
+The icons work the same way: one picture unpacked on each player's device. Without that setting the interface falls back to emoji, unless `assets/roblox/Icons.png` has been uploaded and its id put in `SHEET_ID` in `src/client/UI/Icons.luau`. The flat icons fall back to the coloured ones, unless `assets/roblox/Glyphs.png` is uploaded and its id put in `GLYPHS_ID`. Icons drawn since the last upload are listed under `LATER` in the same file (now the UFO); upload `Icons.png` again to empty that list. The cut corners of the panels and the pictures on the Maps screen need the same setting; without it panels are plain and the pictures stay empty.
 
 The map pictures come from screenshots:
 

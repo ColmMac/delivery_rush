@@ -161,3 +161,66 @@ Played by script in Roblox Studio, in a copy of the game file.
 - The arrow was lost when the same prompt carried on to another page
 - "Stuck? Try this!" came up after a while in the garage. Fixed, and played again
 - A town event could cover the prompts in the garage. Events now wait until you leave it
+
+## 24 December 2026, the new events
+
+**Checked in Studio** (moved between places by script)
+- Saucers, ring, beam, the lift and the landing
+- A breakdown from the offer to the pay, and all three repair jobs with keyboard and mouse
+- A first chase with the masked man, a next minute delivery and a crash with a fragile parcel
+- No script errors
+
+**Found and fixed**
+- The ring was white and looked like road markings
+- The beam hid the car, and the saucer was out of sight above it
+
+**Not tested yet**
+- A whole chase, or a whole next minute trip, driven by hand
+- The repair on a touch screen or with a controller
+- Two players in one invasion
+
+## 24 December 2026, car health
+
+**Checked in Studio** (moved between places by script)
+- The health bar, shots, sparks and smoke, with a masked man in every raider car
+- A first chase, sitting still all the way: the parcel is kept with 19% health left
+- A normal chase, sitting still: the parcel is stolen, the notice comes up and there are three new jobs
+- Supply crates spread over the small map
+- No script errors
+
+**Found and fixed**
+- A town event covered the bottom of the health bar
+
+**Not tested yet**
+- A whole chase driven by hand
+
+## 24 December 2026, higher stakes and saucers on the roads
+
+**Checked in Studio** (moved between places by script)
+- Each hit takes 15% of the health and none of it comes back; sitting still loses the parcel
+- A fragile parcel: half the pay after one crash, lost after the second
+- Saucers over the roads with standing beams; driving into one lifts the car and sets it down level
+- No script errors
+
+**Found and fixed**
+- The saucers were missing from the maps
+
+**Not tested yet**
+- Whole chases and fragile trips driven by hand
+
+## 24 December 2026, solid raiders and the grab bar
+
+**Checked in Studio** (keys sent by script)
+- Two and three raiders box in a parked car, in front, behind and beside
+- Full throttle against the box: about 40 studs in 3 seconds, and the parcel is lost
+- The same with nitro: the car barges out, and the bar falls from 85% once they drop back
+- Both bars fit under the delivery track
+- The "Delivery stolen!" animation after a lost chase, and the streak burning out
+- No script errors
+
+**Found and fixed**
+- A raider arriving at speed knocked the parked car 20 studs, out of the box
+
+**Not tested yet**
+- A whole chase driven by hand
+- Two players, one of them chased

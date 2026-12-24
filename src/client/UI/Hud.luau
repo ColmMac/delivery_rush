@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local DeliveryConfig = require(Shared.DeliveryConfig)
+local EventConfig = require(Shared.EventConfig)
 local Format = require(Shared.Format)
 local GameConfig = require(Shared.GameConfig)
 local GoalConfig = require(Shared.GoalConfig)
@@ -282,16 +283,53 @@ function Hud.start()
 	end
 	Store.on("Profile", showLevel)
 
-	-- raid -----------------------------------------------------------------------------------
+	-- the one thing to mind right now: raiders, a beam, the minute running out or the parcel in the back ---------
 	local raidText =
 		Kit.label({ Position = UDim2.fromOffset(12, 5), Size = UDim2.new(1, -24, 0, 22), TextSize = 18, TextXAlignment = Enum.TextXAlignment.Center })
-	Kit.tag(raidText, "raider", 26)
+	local raidIcon = Kit.tag(raidText, "raider", 26)
 	local raidBar, raidFill = Kit.bar({ Position = UDim2.new(0, 14, 0, 32), Size = UDim2.new(1, -28, 0, 7) }, C.red)
+	local barText = Kit.label({
+		Name = "Health",
+		Parent = raidBar,
+		Size = UDim2.fromScale(1, 1),
+		TextSize = 14,
+		Outline = 2,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 5,
+		Visible = false,
+	})
+	-- under it during a chase: how far they are with grabbing the parcel
+	local grabBar, grabFill = Kit.bar({ Name = "Grab", Position = UDim2.fromOffset(14, 56), Size = UDim2.new(1, -28, 0, 19), Visible = false }, C.red)
+	local grabText = Kit.label({
+		Parent = grabBar,
+		Size = UDim2.fromScale(1, 1),
+		TextSize = 14,
+		Outline = 2,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 5,
+	})
 	local raidPill = pill(
-		{ Name = "Raid", AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.fromOffset(330, 48), Visible = false, Parent = gui },
-		{ raidText, raidBar, Kit.scale() },
+		{ Name = "Status", AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.fromOffset(330, 48), Visible = false, Parent = gui },
+		{ raidText, raidBar, grabBar, Kit.scale() },
 		C.red
 	)
+
+	local function status(icon: string, words: string, share: number, color: Color3, inside: string?, grab: number?)
+		raidPill.Visible = true
+		-- a taller bar when it is worth reading, with its words inside
+		raidPill.Size = UDim2.fromOffset(330, if grab then 83 elseif inside then 60 else 48)
+		grabBar.Visible = grab ~= nil
+		if grab then
+			grabFill.Size = grabFill.Size:Lerp(UDim2.fromScale(grab, 1), 0.3) -- word comes ten times a second
+			grabText.Text = if grab > 0 then `Grabbing your parcel {math.floor(grab * 100)}%` else "Keep them off your car"
+		end
+		raidBar.Size = UDim2.new(1, -28, 0, if inside then 19 else 7)
+		barText.Visible, barText.Text = inside ~= nil, inside or ""
+		raidText.Text = words
+		raidFill.Size, raidFill.BackgroundColor3 = UDim2.fromScale(math.clamp(share, 0, 1), 1), color
+		Icons.set(raidIcon, icon)
+		Kit.rim(raidPill, color)
+	end
 
 	-- Roblox's chat window defaults to the corner the wallet is in; the right-hand side is free
 	local chat = TextChatService:FindFirstChildOfClass("ChatWindowConfiguration")
@@ -461,7 +499,6 @@ function Hud.start()
 			return
 		end
 		card.Visible = true
-		local t = DeliveryConfig.Types[d.job.type]
 		local target = RoadNetwork.LocationById[d.target]
 		local many = #d.job.dropoffs > 1
 		if d.stage == "ToPickup" then
@@ -469,7 +506,7 @@ function Hud.start()
 			detail.Text = (`{d.job.item} from {target.name}`):upper()
 		else
 			heading.Text = if many then `DROP {d.stop}/{#d.job.dropoffs}` else "DELIVER"
-			detail.Text = (`{d.job.item} to {target.name}` .. (if t.fragile then `  ·  {math.floor(d.integrity * 100)}% intact` else "")):upper()
+			detail.Text = (`{d.job.item} to {target.name}`):upper()
 		end
 		payTitle.Text, pays.Text = "THIS JOB", Format.money(d.job.payment * d.job.mapPay)
 		local pictures = { "car", DeliveryConfig.icon(d.job) }
@@ -497,14 +534,15 @@ function Hud.start()
 			legLength = math.max(legLength, Navigator.distance)
 			setProgress((legFrom + (if legLength > 0 then 1 - Navigator.distance / legLength else 0)) / legs)
 			if d.deadline then
-				local left = d.deadline - now()
-				timer.Text = if left >= 0 then Format.time(left) else "LATE"
+				local left = d.deadline - (d.pausedAt or now()) -- the clock waits while the player helps somebody
+				timer.Text = if d.pausedAt then "CLOCK STOPPED" elseif left >= 0 then Format.time(left) else "LATE"
 				local f = math.clamp(left / d.job.timeLimit, 0, 1)
 				local color = if f > 0.4 then C.bright elseif f > 0.15 then C.amber else C.red
 				timer.TextColor3 = if f > 0.4 then C.text else color
-				if left > 0 and left < 10 and math.ceil(left) ~= lastTick then
+				if left > 0 and left < 10 and not d.pausedAt and math.ceil(left) ~= lastTick then
 					lastTick = math.ceil(left)
 					Audio.play("Tick")
+					Kit.pop(timer, 1.25, 1, 0.35)
 				end
 			else
 				timer.Text = ""
@@ -514,11 +552,26 @@ function Hud.start()
 		local profile = Store.get("Profile")
 		local started = profile ~= nil and profile.deliveries > 0 -- the first delivery has the screen to itself
 		local raid = Store.get("Raid")
-		raidPill.Visible = raid and not raid.over or false
-		if raidPill.Visible then
-			local waiting = raid.startsAt > now()
-			raidText.Text = if waiting then "Raiders incoming!" else `Lose the raiders!  {Format.time(raid.endsAt - now())}`
-			raidFill.Size = UDim2.fromScale(raid.meter, 1)
+		if raid and not raid.over then
+			local left = raid.health
+			status(
+				"raider",
+				if raid.startsAt > now()
+					then "Raiders incoming!"
+					elseif raid.grab > 0.3 then "Get away from them!"
+					else `Lose the raiders!  {Format.time(raid.endsAt - now())}`,
+				left,
+				if left > 0.6 then C.bright elseif left > 0.3 then C.amber else C.red,
+				`Car health {math.ceil(left * 100)}%`,
+				raid.grab
+			)
+		elseif d and d.job.rush and d.deadline and d.deadline > now() then
+			status("express", `Next minute delivery: {EventConfig.NextMinute.Pay}x pay`, (d.deadline - now()) / d.job.timeLimit, C.orange)
+		elseif d and d.stage == "ToDropoff" and DeliveryConfig.Types[d.job.type].fragile then
+			local whole = d.integrity
+			status("fragile", if whole >= 1 then "Fragile! Do not crash" else "One more crash and it is lost!", whole, if whole >= 1 then C.bright else C.red)
+		else
+			raidPill.Visible = false
 		end
 
 		local ride = DriveController.ride
@@ -553,7 +606,7 @@ function Hud.start()
 		nextButton.Visible = (ride ~= nil or started) and not d and not basics and not Kit.panelOpen() and offers ~= nil and #offers.jobs > 0
 	end)
 
-	-- near-miss callout
+	-- callouts: near misses, saucer beams
 	local miss = Kit.label({
 		Name = "NearMiss",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -569,37 +622,29 @@ function Hud.start()
 	local missStroke = miss:FindFirstChild("Outline") :: UIStroke
 	missStroke.Transparency = 1
 	Kit.scale().Parent = miss
-	Store.on("NearMiss", function(combo)
-		miss.Text = if combo > 1 then `NEAR MISS x{combo}!` else "NEAR MISS!"
+	local function callout(words: string, color: Color3)
+		miss.Text, miss.TextColor3 = words, color
 		miss.TextTransparency, missStroke.Transparency = 0, 0
 		Kit.pop(miss, 0.5, 1, 0.3)
 		Kit.tween(miss, 1.1, { TextTransparency = 1 })
 		Kit.tween(missStroke, 1.1, { Transparency = 1 })
+	end
+	Store.on("NearMiss", function(combo)
+		callout(if combo > 1 then `NEAR MISS x{combo}!` else "NEAR MISS!", C.amber)
+	end)
+	Store.on("Callout", function(c)
+		callout(c.text, c.color)
 	end)
 
-	local bites = 0
+	local health = 1
 	Store.on("Raid", function(raid)
-		local taken = raid.bites or 0
-		if taken > bites then
-			Audio.play("Late")
-			require(script.Parent.Toasts).notice(
-				"They grabbed some of the load!",
-				`{math.floor(raid.lost * 100 + 0.5)}% of the pay is gone. Keep moving!`,
-				"bad"
-			)
-		end
-		bites = taken
 		if raid.over == "escaped" then
 			Audio.play("Purchase")
 			require(script.Parent.Toasts).notice("Raiders lost!", "Escape bonus added to this delivery", "good")
-		elseif raid.over == "stolen" then
-			Audio.play("Late")
-			require(script.Parent.Toasts).notice(
-				if raid.lost >= 0.9 then "The raiders cleaned you out" else "The raiders are gone",
-				`Deliver what is left for {math.floor((1 - raid.lost) * 100 + 0.5)}% of the pay`,
-				"bad"
-			)
+		elseif not raid.over and raid.health < health then
+			Kit.pop(raidPill, 1.07, 1, 0.2)
 		end
+		health = raid.health or 1
 	end)
 end
 

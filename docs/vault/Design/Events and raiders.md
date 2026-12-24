@@ -11,28 +11,65 @@ The first event comes after about 40 seconds, then a new one starts every 3 and 
 | Rush hour | Every delivery pays 50% more |
 | Surge pricing | One kind of pickup pays double |
 | Downpour | Slippery roads, 30% better pay |
-| Supply drop | Five crates to find, marked on the [[Map]] |
+| Supply drop | Five crates to find, spread over the whole map and marked on the [[Map]] |
 | Big order | Fill one bar together, and everybody who helped is paid |
+| UFO invasion | Rare. Saucers patrol the roads and lift whoever drives through their beam |
 
 An event has to be shorter than the time between them, or the next one comes late.
 
+## One thing at a time
+
+Raiders, breakdowns and next minute deliveries happen to one player, decided when the parcel is loaded. Something happens every 5 to 7 deliveries, whatever kind they are: raiders 70% of the time, a breakdown or a next minute delivery 15% each. If there is no room for it on that trip, one of the others comes instead. `Personal` in `EventConfig.luau` sets this.
+
+Secure cargo is always chased, and then the count starts again. Fragile parcels and a regular's own order are left in peace, and what was due waits for the next delivery.
+
+One strip under the delivery track shows the thing to mind right now: raiders, the minute running out or the state of a fragile parcel.
+
 ## Raiders
 
-They chase you for the parcel. Stay away for 42 seconds, or drive well enough that they cannot stay alongside.
+They chase you for 95 seconds. There are two ways to lose the parcel: they shoot the car to pieces, or they stay right beside it for 5 seconds. Both have a bar at the top of the screen. If the trip is too short for a proper chase, the drop-off moves across town, and the pay and the time limit go up with it.
 
-- **The first chase always comes on the second job.** Random chases start at level 3.
-- Escaping untouched adds 25% to the pay.
-- Each grab takes more: 35% of the pay, then 65%, then 90%. The third grab ends the chase.
-- **Stopping is the worst thing to do.** They grab almost twice as fast, a second car joins in, and they do not back off. Sitting still loses 90% of the pay in about 20 seconds.
-- While you keep moving they back off after each bump, which is the moment to boost away. The first chase grabs more slowly.
+- **Each hit takes 15% of the health, and it does not come back during the chase.** Seven hits and the parcel is stolen: no pay, and **the streak is gone**. Cash and the car stay, and new jobs come at once.
+- **The grab bar fills while a raider is within 3 studs of the car**, and is full after 5 seconds in one go. Clear of them it empties in a second and a half. Full means the same as no health left.
+- Losing plays a short animation: a masked face snatches the parcel, **Delivery stolen!** fills the screen and the streak burns out. It never takes the controls. Code: `UI/Stolen.luau`.
+- **Their cars are solid.** They stop in front, behind and beside a slow car and box it in. An engine alone only just moves them; nitro barges through, and so does steering out before the box closes.
+- After about 3 seconds on a fast car, or 5 on a slow one, they all drop back together for 6 seconds.
+- After a hit nobody hits again for 2.5 seconds, so one bad moment is not the end.
+- Getting away, or reaching the door, adds 50% to the pay.
+- **The first chase always comes on the second job**, with one raider, 60 seconds, hits that take 5% and a grab bar that needs 8 seconds. If it is lost, it comes back until the player escapes one.
+- Two cars come, each with a job: one sits on your bumper, one leans on your door, one goes round to the front and brakes. A third turns up ahead after 30 seconds.
+- Each has a masked man who leans out and fires. The closer they are, the more often they hit. After five shots he reloads and the car drops back: the time to get away.
+- Below 45% the car smokes.
+- **Stopping is the worst thing to do.** They box the car in, more of them join and nobody drops back. The parcel is gone about 9 seconds after they set off.
 
-The numbers are under `Raid` in `EventConfig.luau`: `FirstAfter`, `Bites`, `GrabTime`, `SlowFactor`, `BackupAfter`.
+A slow driver loses about half of the chases, an average one about one in five and a good one hardly any. `lune run tests/raids` measures this; run it after changing any number under `Raid` in `EventConfig.luau`.
 
-> [!warning] Ramming must not save the player
-> Ramming a stopped car hard pushes it out of the raiders' reach. That is why a stopped car only gets a small shove.
+> [!warning] A knock must not save the player
+> A raider that arrives at speed would punt a parked car out of the box. That is why they slow down before they touch one.
+
+The server moves the raiders as plain numbers. Only the player being chased gets solid cars, made on that player's own computer (`World/Raiders.luau`); everybody else just sees them.
+
+## Roadside breakdown
+
+Now and then a car stands smoking beside the way, with a wrench over it and on the minimap. Pull over and press **E** to help, or drive on: nothing is lost. The delivery clock waits for up to a minute.
+
+A repair is two of three small jobs: join the wires, tighten the bolts, top up the coolant. It pays more when it takes under 16 seconds. The server times it and pays once.
+
+## Next minute delivery
+
+Sometimes the customer wants it now: 60 seconds for double pay. The door is picked so that this car, with its parts, needs about 45 seconds if nothing goes wrong. Fast cars go further, sometimes to several doors. `RoutePlan.luau` works it out.
+
+## UFO invasion
+
+Fourteen saucers come down over the roads, each patrolling one lane with a blue beam under it. Drive into the beam and the car goes up 15 studs, once round and back down, facing the same way with most of its speed. The delivery clock gets the time back. The other lane is always free, and passing a beam closely pays a little.
+
+- They never follow anybody, and they arrive at least 200 studs from every car and from where players appear.
+- A car that stands still is left alone. After a lift, no beam works on that player for 6 seconds.
+- In a beam nobody is shot at and nothing breaks.
+- They show on the small map and the road map. `SaucerPath.luau` works out where each one is, for the server and the players alike.
 
 ## Opening scene
 
 A man in a black ski mask leans out of the first raider car and shoots at the courier in front. Every shot hits the road. It always plays in late afternoon light. Code: `Intro.luau` and `World/Gunman.luau`.
 
-Code: `src/shared/EventConfig.luau`, `src/server/EventService.luau`, `RaidService.luau`, `RaiderBrain.luau`.
+Code: `src/shared/EventConfig.luau`, `src/server/EventService.luau`, `RaidService.luau`, `RaiderBrain.luau`, `BreakdownService.luau`, `UfoService.luau`, `Moments.luau`, `src/shared/SaucerPath.luau`, `src/client/UI/Repair.luau`, `src/client/World/Invasion.luau`, `Saucer.luau`, `Stranded.luau`.

@@ -1,7 +1,7 @@
 --!strict
 --[[
 	The raider who leans out of the back window in the opening cutscene: black ski mask, dark jacket, pistol.
-	Built from round shapes on this player's device only. He never hits anything; he is there for the look of it.
+	Built from round shapes on this player's device only. Whether a shot hits is decided elsewhere; here it is only shown.
 
 	Everything is placed in the car's own space (x right, y up from the road, -z forwards).
 ]]
@@ -132,13 +132,17 @@ function Gunman.new(parent: Instance): Gunman
 	return { pieces = pieces, flash = flash, light = light, tracer = tracer, sparks = sparks, spot = spot, out = 0, firedAt = -1 }
 end
 
--- `out` runs from 0 (hidden inside) to 1 (leaning right out). `t` is the cutscene clock.
-function Gunman.place(g: Gunman, car: CFrame, out: number, t: number)
+-- `out` runs from 0 (hidden inside) to 1 (leaning right out). `t` is the clock the shots are timed by. `aim` turns him
+-- away from straight ahead, in radians, to the left when positive.
+function Gunman.place(g: Gunman, car: CFrame, out: number, t: number, aim: number?)
 	g.out = out
 	local since = t - g.firedAt
 	local kick = if since >= 0 and since < 0.25 then (1 - since / 0.25) ^ 2 else 0
 	-- he swings out over the sill, and each shot rocks him back a little
 	local bend = CFrame.new(HIP) * CFrame.Angles(math.rad(5) * kick, 0, math.rad(74) * (1 - out)) * CFrame.new(-HIP)
+	if aim then
+		bend = CFrame.new(HIP) * CFrame.Angles(0, aim * out, 0) * CFrame.new(-HIP) * bend
+	end
 	local whole = car * CFrame.new(-1.1 * (1 - out), -0.5 * (1 - out), 0.12 * kick) * bend
 	for _, p in g.pieces do
 		p.part.CFrame = whole * p.at
@@ -152,7 +156,7 @@ function Gunman.place(g: Gunman, car: CFrame, out: number, t: number)
 	end
 end
 
--- Fires at a spot on the road. Call after `place`, so the flash is where the pistol is now.
+-- Fires at a spot on the road or on a car. Call after `place`, so the flash is where the pistol is now.
 function Gunman.fire(g: Gunman, target: Vector3, t: number)
 	g.firedAt = t
 	local from = g.flash.Position

@@ -79,6 +79,7 @@ DriveController.throttle = 0
 DriveController.steer = 0 -- eased, -1 to 1
 DriveController.driftCharge = 0 -- 0 to 1 while a drift boost builds up
 DriveController.miniBoost = false -- the drift boost is firing
+DriveController.floating = nil :: { at: number, seconds: number, height: number, floor: number, travel: Vector3, yaw: number, over: () -> (number, number) }?
 DriveController.impact = 0 -- strength of the latest knock, 0 to 1; the camera uses it up
 
 local listeners: { (Ride?) -> () } = {}
@@ -390,7 +391,70 @@ local function deflect(ride: Ride, before: Vector3, after: Vector3): Vector3
 	return out
 end
 
--- With the garage open nobody is at the wheel: roll to a stop and stay there
+-- A saucer has hold of the car: up it goes, once round, and down again, facing the way it was going.
+-- `over` says where the middle of the beam is.
+function DriveController.lift(height: number, seconds: number, over: () -> (number, number))
+	local ride = DriveController.ride
+	if not ride or ride.chassis.Anchored or DriveController.floating then
+		return
+	end
+	local chassis = ride.chassis
+	if Workspace:Raycast(chassis.Position, Vector3.new(0, height + 6, 0), ride.params) then
+		return -- under a bridge
+	end
+	local look, travel = chassis.CFrame.LookVector, chassis.AssemblyLinearVelocity
+	DriveController.floating = {
+		at = os.clock(),
+		seconds = seconds,
+		height = height,
+		floor = ride.safeY + ride.height,
+		travel = Vector3.new(travel.X, 0, travel.Z),
+		yaw = math.atan2(-look.X, -look.Z),
+		over = over,
+	}
+end
+
+-- True while the car is being held
+local function float(ride: Ride): boolean
+	local f = DriveController.floating
+	if not f then
+		return false
+	end
+	local chassis = ride.chassis
+	local t = (os.clock() - f.at) / f.seconds
+	if t >= 1 then
+		DriveController.floating = nil
+		chassis.AssemblyLinearVelocity = f.travel * 0.75 + Vector3.new(0, -4, 0)
+		chassis.AssemblyAngularVelocity = Vector3.zero
+		ride.expected = nil
+		return false
+	end
+	-- up in the first quarter, down in the last third
+	local share = if t < 0.25 then t / 0.25 elseif t > 0.68 then (1 - t) / 0.32 else 1
+	share = share * share * (3 - 2 * share)
+	local bob = math.sin(os.clock() * 5) * 0.5 * share
+	local mass, velocity, spin = chassis.AssemblyMass, chassis.AssemblyLinearVelocity, chassis.AssemblyAngularVelocity
+	local rise = (f.floor + 0.3 + f.height * share + bob - chassis.Position.Y) * 9
+	local x, z = f.over()
+	local pull = Vector3.new(x - chassis.Position.X, 0, z - chassis.Position.Z) * 3 -- into the middle of the beam
+	if pull.Magnitude > 40 then
+		pull = pull.Unit * 40
+	end
+	local want = pull + Vector3.new(0, math.clamp(rise, -60, 60), 0)
+	ride.drive.Force = ((want - velocity) * 14 + Vector3.new(0, Workspace.Gravity, 0)) * mass
+	local around = t * t * (3 - 2 * t) * math.pi * 2
+	local goal = CFrame.Angles(0, f.yaw + around, 0) * CFrame.Angles(0.12 * share * math.sin(os.clock() * 3), 0, 0.14 * share)
+	local axis, angle = (goal * chassis.CFrame.Rotation:Inverse()):ToAxisAngle()
+	local s = chassis.Size
+	local inertia = (s.X ^ 2 + s.Z ^ 2) * mass / 12
+	ride.turn.Torque = (axis * angle * 60 - spin * 13) * inertia
+	ride.expected = nil
+	DriveController.telemetry = Dynamics.newTelemetry()
+	DriveController.telemetry.forwardSpeed = velocity:Dot(chassis.CFrame.LookVector)
+	return true
+end
+
+-- With the garage open, or while helping somebody, nobody is at the wheel: roll to a stop and stay there
 local function parked(speed: number): Input.Reading
 	return { throttle = math.clamp(-speed / 6, -1, 1), steer = 0, handbrake = false, nitro = false, analog = false }
 end
@@ -403,10 +467,14 @@ local function simulate(ride: Ride, dt: number)
 		ride.drive.Force, ride.turn.Torque = Vector3.zero, Vector3.zero
 		settle(ride)
 		ride.safeY = ride.model:GetPivot().Y
+		DriveController.floating = nil
 		return
 	end
 	dt = math.clamp(dt, 1 / 240, 1 / 20)
-	local input = if Store.get("GarageOpen") then parked(DriveController.telemetry.forwardSpeed) else Input.read()
+	if float(ride) then
+		return
+	end
+	local input = if Store.get("GarageOpen") or Store.get("Repairing") then parked(DriveController.telemetry.forwardSpeed) else Input.read()
 	local cf = chassis.CFrame
 	local com = chassis.AssemblyCenterOfMass
 	local velocity = chassis.AssemblyLinearVelocity
@@ -483,7 +551,7 @@ function DriveController.start()
 		local model, seat = currentSeat()
 		local ride = DriveController.ride
 		if ride and ride.model ~= model then
-			DriveController.ride = nil
+			DriveController.ride, DriveController.floating = nil, nil
 			settle(ride)
 			ride = nil
 			for _, listener in listeners do

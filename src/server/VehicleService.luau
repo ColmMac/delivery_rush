@@ -364,9 +364,13 @@ function VehicleService.start()
 	folder.Name = "Vehicles"
 	folder.Parent = Workspace
 
-	-- cars pass through each other, so nobody can block a road or box someone in
+	-- players' cars pass through each other, so nobody can block a road or box someone in
 	PhysicsService:RegisterCollisionGroup(CAR_GROUP)
 	PhysicsService:CollisionGroupSetCollidable(CAR_GROUP, CAR_GROUP, false)
+	-- raiders do: they are solid to the car they are after, on its own driver's computer (World/Raiders), and to nothing else
+	PhysicsService:RegisterCollisionGroup("Raiders")
+	PhysicsService:CollisionGroupSetCollidable("Raiders", "Default", false)
+	PhysicsService:CollisionGroupSetCollidable("Raiders", "Raiders", false)
 
 	Network.handle("SpawnVehicle", 0.5, function(player, id)
 		if type(id) ~= "string" then

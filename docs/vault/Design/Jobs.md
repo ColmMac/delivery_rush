@@ -21,6 +21,6 @@ The car does not have to stop. Anything up to a gentle roll (45 studs a second) 
 - Twice as much in [[Manhaven]]
 - Late parcels still pay half
 
-Fragile parcels lose value with every hard knock. Secure cargo always brings [[Events and raiders|raiders]].
+A fragile parcel loses half of its pay in the first crash. The second one ends the delivery and the streak. Bumps and scrapes do not count. It adds 25% if there is not a scratch on it. Secure cargo always brings [[Events and raiders|raiders]].
 
 Code: `src/shared/DeliveryConfig.luau`, `src/server/JobGenerator.luau`, `src/server/DeliveryService.luau`.

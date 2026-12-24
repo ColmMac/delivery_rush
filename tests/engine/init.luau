@@ -529,6 +529,11 @@ method("Instance", "GetPropertyChangedSignal", function(self, name)
 	st.changed[name] = st.changed[name] or newSignal()
 	return st.changed[name]
 end)
+method("Instance", "ClearAllChildren", function(self)
+	for _, child in self:GetChildren() do
+		child:Destroy()
+	end
+end)
 method("Instance", "Destroy", function(self)
 	for _, c in table.clone(raw[self].children) do
 		c:Destroy()
@@ -723,6 +728,10 @@ method("WorldRoot", "Raycast", function(_, origin, direction, params)
 		return nil
 	end
 	return { Position = origin + direction * t, Normal = Vector3.yAxis, Distance = direction.Magnitude * t }
+end)
+method("WorldRoot", "GetPartBoundsInBox", function(_, cf, size)
+	assert(typeof(cf) == "CFrame" and typeof(size) == "Vector3", "GetPartBoundsInBox needs a CFrame and a Vector3")
+	return {}
 end)
 method("Workspace", "GetServerTimeNow", function()
 	return 1.8e9 + clock
@@ -989,7 +998,7 @@ end)
 -- script environments -----------------------------------------------------------------------------
 local RandomClass = {}
 RandomClass.__index = RandomClass
-local rngSeed = 7
+local rngSeed = tonumber(require("@lune/process").env.SEED) or 7
 local function newRandom(seed)
 	if not seed then
 		rngSeed += 1
@@ -1034,6 +1043,11 @@ function Engine.environment(cache)
 		TweenInfo = {
 			new = function(t, style, dir)
 				return { Time = t or 1, EasingStyle = style, EasingDirection = dir }
+			end,
+		},
+		OverlapParams = {
+			new = function()
+				return { FilterType = nil, FilterDescendantsInstances = {} }
 			end,
 		},
 		RaycastParams = {
