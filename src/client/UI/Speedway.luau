@@ -14,7 +14,7 @@ local Audio = require(script.Parent.Parent.Audio)
 local DriveController = require(script.Parent.Parent.Drive.DriveController)
 local Net = require(script.Parent.Parent.Net)
 local Store = require(script.Parent.Parent.Store)
-local Kit = require(script.Parent.Kit)
+local Kit = require(script.Parent.Plate)
 local Toasts = require(script.Parent.Toasts)
 local C = Kit.Color
 
@@ -58,14 +58,14 @@ function Speedway.start()
 	offer = Kit.button({
 		Name = "Offer",
 		Parent = gui,
-		Icon = "@flag",
+		Icon = "flag",
 		Key = "T",
 		Text = "",
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -150),
-		Size = UDim2.fromOffset(330, 50),
-		TextSize = 21,
-		BackgroundColor3 = C.amber,
+		Size = UDim2.fromOffset(360, 54),
+		TextSize = 24,
+		BackgroundColor3 = C.orange,
 		Visible = false,
 	}, toggle)
 	Kit.scale().Parent = offer
@@ -78,7 +78,8 @@ function Speedway.start()
 		BackgroundColor3 = C.bg,
 		BackgroundTransparency = Kit.Glass,
 		Visible = false,
-	}, { Kit.corner(12), Kit.stroke(C.amber, 1.5, 0.2), Kit.scale() })
+	}, { Kit.scale() })
+	Kit.skin(board, { rim = C.orange })
 	local time = Kit.label({
 		Parent = board,
 		Size = UDim2.new(1, 0, 0, 52),

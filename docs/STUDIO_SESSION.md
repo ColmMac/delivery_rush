@@ -23,15 +23,15 @@ Do these in order. Note anything odd, and copy any red text from Output.
 A new player first sees the opening chase (any key or **Skip** ends it). It plays on the first visit only; in Studio, where nothing is saved, it plays every time. Set `IntroEveryVisit` in `GameConfig.luau` to change that.
 
 - [ ] Follow the prompts at the bottom: drive, turn, get a job, slow down in the ring, deliver it. Each one is a few words with the key to press (or an arrow on the button on a phone), and a cheer when you have done it.
-- [ ] Menu buttons pop up as you play: Jobs and Garage after the first delivery, Rewards after two, the rest after three.
+- [ ] Menu buttons pop up as you play: Garage and Map after the first delivery, Rewards after two, the rest after three.
 - [ ] After the first delivery an arrow leads you to your first upgrade, and after the second to the daily gift.
-- [ ] Get out with **F**. Arrows lead back to the car; press **E** to get in and the camera moves behind it.
+- [ ] Nothing gets you out of the car: not Space, F or E. After Reset Character in the Roblox menu you are back in it.
 - [ ] The car sits level. Wheels touch the road, spin and steer.
 - [ ] It accelerates, brakes, reverses, drifts (Space) and boosts (Shift).
 - [ ] Drive hard into a building and over kerbs. It should not flip or fly.
 - [ ] **F** gets you out next to the car. **R** puts a stuck car back on the road.
 - [ ] Press **N** for the job list and choose one, follow the blue line, roll slowly through the ring. The parcel loads in just over half a second, without stopping.
-- [ ] Deliver it. The receipt adds up and your cash rises.
+- [ ] Deliver it. The results screen adds up and your cash rises. Buy a part from it, then drive off: it closes.
 - [ ] Cancel a job. Then let one run late: it should pay half.
 - [ ] Press **G** for the garage. The car turns on its stand, and any car, part or look can be tried on. Buying with too little cash is refused. A bought car is yours to drive at once, and My cars switches back.
 - [ ] Traffic moves on the left. Hitting a car throws it aside; a fast close pass gives nitro.
@@ -51,7 +51,7 @@ Other commands in place of `cash 100000`: `xp 5000`, `raid 1`, `event CrateDrop`
 - [ ] Buy some cars and drive them. Each has its own weight and grip.
 - [ ] In the garage, open Performance, Looks and Body kit. Fit something from each. The car on the street changes too.
 - [ ] Drive to the speedway north of town, stop on the start line and press **T**. Drive a lap for a medal.
-- [ ] Open Progress. The season, ranks, town book and titles all show, and a delivery moves them.
+- [ ] Open Goals. The season, ranks, town book and titles all show, and a delivery moves them.
 - [ ] Jobs shows a different picture for each kind of delivery.
 - [ ] Hold A or D at speed with W held, then straighten up. You get a slide, then a short boost.
 
@@ -61,7 +61,7 @@ Other commands in place of `cash 100000`: `xp 5000`, `raid 1`, `event CrateDrop`
 - [ ] Test > start a local server with 2 players. Each sees the other's car move smoothly, with spinning wheels.
 - [ ] Two Roblox friends in one server both see +10% beside their cash. This has only been checked with imitation players.
 - [ ] A player who leaves takes their car with them.
-- [ ] A new player sees a goal card near their cash. Finishing a goal pays out and shows the next one.
+- [ ] Between jobs, a new player sees a goal under the track at the top. Finishing a goal pays out and shows the next one.
 - [ ] With 3 parcels delivered, the next one is chased by a single raider.
 - [ ] On a real mid-range phone after publishing: at least 30 fps. The town is about 21,000 parts, so this is the main performance risk.
 

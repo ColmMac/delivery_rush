@@ -16,7 +16,7 @@ local SpeedwayService = require(script.Parent.SpeedwayService)
 local VehicleService = require(script.Parent.VehicleService)
 
 local TravelService = {}
-local moving: { [Player]: boolean } = {}
+local moving = VehicleService.moving -- a reset has to wait until they arrive
 local knownLevel: { [Player]: number } = {}
 
 local function unlocked(data: DataService.SaveData, map: MapConfig.Map): boolean
@@ -91,7 +91,7 @@ function TravelService.travel(player: Player, id: unknown): (boolean, string?)
 	DeliveryService.arrived(player)
 	EventService.arrived(player)
 	if not (ok and placed) then
-		VehicleService.callEquipped(player, false)
+		VehicleService.callEquipped(player, true)
 		return false, "Respawn first"
 	end
 	Analytics.custom(player, "Travelled", 1, map.id)

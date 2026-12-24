@@ -1,5 +1,5 @@
 --!strict
--- North-up minimap: roads, GPS route, target, crates, raiders and you. Tap it, or press M, for the full map.
+-- North-up minimap: roads, GPS route, target, crates, raiders and you. Tap it for the road map.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
@@ -7,9 +7,11 @@ local Here = require(script.Parent.Parent.World.Here)
 local Navigator = require(script.Parent.Parent.World.Navigator)
 local Raiders = require(script.Parent.Parent.World.Raiders)
 local Store = require(script.Parent.Parent.Store)
-local Kit = require(script.Parent.Kit)
+local Kit = require(script.Parent.Plate)
 local MapDraw = require(script.Parent.MapDraw)
 local MapScreen = require(script.Parent.MapScreen)
+
+local C = Kit.Color
 
 local Minimap = {}
 local WIDE, SIZE, SCALE = if Kit.touch then 176 else Kit.Column, 176, 0.17 -- pixels, pixels per stud
@@ -23,10 +25,10 @@ function Minimap.start()
 		Parent = gui,
 		AnchorPoint = if Kit.touch then Vector2.zero else Vector2.new(0, 1),
 		Position = UDim2.new(0, 16, 1, -16),
-	}, { Kit.corner(12), Kit.edge(0.5), Kit.scale() })
+	}, { Kit.corner(12), Kit.stroke(C.orange, 2.5), Kit.scale() })
 	if Kit.touch then
 		Kit.onLayout(function(inset, scale)
-			frame.Position = UDim2.fromOffset(16, inset + 22 + (if Kit.goalBeside() then 81 else 140) * scale) -- under the wallet
+			frame.Position = UDim2.fromOffset(16, inset + 20 + 52 * scale) -- under the wallet
 		end)
 	else
 		Kit.dock(frame, 1, 90)
@@ -83,7 +85,11 @@ function Minimap.start()
 	local press = Kit.new("TextButton", { Name = "Open", Parent = frame, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 10 })
 	press.Activated:Connect(MapScreen.toggle)
 	if not Kit.touch then
-		Kit.key(frame, "M", 22, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -8, 1, -8), ZIndex = 11 })
+		Kit.new(
+			"Frame",
+			{ Parent = frame, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 11 },
+			{ Kit.corner(12), Kit.stroke(C.orange, 2.5) }
+		)
 	end
 
 	RunService.RenderStepped:Connect(function()

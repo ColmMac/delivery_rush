@@ -4,7 +4,7 @@ tags: [design]
 
 # Events and raiders
 
-The first event comes after about 40 seconds, then a new one 25 to 50 seconds after the last one ends. `FirstEventAfter` and `Gap` in `EventConfig.luau` set this.
+The first event comes after about 40 seconds, then a new one starts every 3 and a half minutes. Each is announced once, by a notification. `FirstEventAfter` and `Every` in `EventConfig.luau` set this.
 
 | Event | For everyone in the server |
 |---|---|
@@ -13,6 +13,8 @@ The first event comes after about 40 seconds, then a new one 25 to 50 seconds af
 | Downpour | Slippery roads, 30% better pay |
 | Supply drop | Five crates to find, marked on the [[Map]] |
 | Big order | Fill one bar together, and everybody who helped is paid |
+
+An event has to be shorter than the time between them, or the next one comes late.
 
 ## Raiders
 

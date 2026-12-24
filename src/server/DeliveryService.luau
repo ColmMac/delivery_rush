@@ -260,10 +260,12 @@ local function complete(player: Player, session: Session, active: Active, vehicl
 		integrity = if fragile then active.integrity else nil,
 	})
 	local xp = if payout.onTime then job.xp else job.xp // 2
+	local best = data.bestDelivery > 0 and payout.total > data.bestDelivery
+	data.bestDelivery = math.max(data.bestDelivery, payout.total)
 	EconomyService.rewardDelivery(player, payout.total, xp, payout.onTime)
 	Analytics.delivery(player, 3, job.type)
 	VehicleService.setCargo(player, false)
-	Network.send(player, "Completed", { job = job, payout = payout, xp = xp, streak = data.streak, timeLeft = timeLeft })
+	Network.send(player, "Completed", { job = job, payout = payout, xp = xp, streak = data.streak, timeLeft = timeLeft, best = best })
 
 	local stats: { [string]: number } = { deliveries = 1, cash = payout.total, distance = job.distance, [job.type] = 1 }
 	if payout.onTime then

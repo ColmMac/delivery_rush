@@ -8,7 +8,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
-local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GoalConfig = require(Shared.GoalConfig)
@@ -25,29 +24,35 @@ local DailyRewards = require(script.Parent.DailyRewards)
 local Garage = require(script.Parent.Garage)
 local Kit = require(script.Parent.Kit)
 local Phone = require(script.Parent.Phone)
+local Results = require(script.Parent.Results)
 local C = Kit.Color
 
 local Coach = {}
 Coach.step = nil :: TutorialConfig.Step? -- read by the tests
 
 local HOLD = 1.4 -- seconds a prompt stays up at least, so it can be read
+local OUTSIDE = 4 -- seconds out of the car before saying how to get back; joining and respawning take a moment
+local READ = 3 -- seconds with the daily goals open before they count as seen
 local STUCK = 7 -- seconds of going nowhere before offering a way out
 local learned: { [string]: boolean } = {}
 local practice: { [string]: number } = {} -- seconds spent doing each skill
-local NEEDED = { drive = 0.8, steer = 0.4, nitro = 0.4, drift = 0.01 }
+local NEEDED: { [string]: number } = { drive = 0.8, steer = 0.4, nitro = 0.4, drift = 0.01 }
 
 -- Where the things the prompts point at live on the screen
 local GARAGE = { Home = "Garage", Cars = "Showroom", Performance = "Parts", Looks = "Style", Body = "Style" }
 local PLACES: { [string]: { string } } = {
 	Garage = { "Menu", "Garage" },
 	Rewards = { "Menu", "Rewards" },
-	Goal = { "Hud", "Goal" },
 	NextJob = { "Hud", "NextJob" },
 	Accept = { "Phone", "Accept" },
 	Reset = { "Controls", "Reset" },
+	Goals = { "Menu", "Goals" },
+	DailyGoal = { "Phone", "Challenge1" },
+	ClaimGoal = { "Phone", "ClaimGoal" },
 	Upgrade = { "Garage", "HomePerformance" },
 	Cars = { "Garage", "HomeCars" },
 	Buy = { "Garage", "Main" },
+	QuickBuy = { "Results", "QuickBuy" },
 	Claim = { "DailyRewards", "ClaimDaily" },
 	gas = { "Controls", "gas" },
 	left = { "Controls", "left" },
@@ -99,38 +104,35 @@ local function straightAhead(): number
 	return walked
 end
 
-local function ownCar(): Model?
-	local vehicles = Workspace:FindFirstChild("Vehicles")
-	local car = vehicles and vehicles:FindFirstChild(tostring(Players.LocalPlayer.UserId))
-	return if car and car:IsA("Model") then car else nil
-end
-
 local function cheapestUpgrade(car: string): number
 	return VehicleStats.upgradeCost(car, 1)
 end
 
-local still = 0
+local still, outside = 0, 0
+local reading = 0 -- seconds spent looking at the daily goals
 local function look(): TutorialConfig.State?
 	local p = Store.get("Profile")
-	local garage, rewards = Garage.page(), DailyRewards.isOpen()
-	if not p or Store.get("Cutscene") or (Kit.panelOpen() and not Phone.isOpen() and not garage and not rewards) then
+	local garage, rewards, results = Garage.page(), DailyRewards.isOpen(), Results.isOpen()
+	if not p or Store.get("Cutscene") or (Kit.panelOpen() and not Phone.isOpen() and not garage and not rewards and not results) then
 		return nil
 	end
 	local d, raid, offers, gifts = Store.get("Delivery"), Store.get("Raid"), Store.get("Offers"), Store.get("Rewards")
 	local ride, at = DriveController.ride, Navigator.position()
-	local car = if ride then nil else ownCar()
-	local gap = if car and at then (car:GetPivot().Position - at).Magnitude else math.huge
 	local upgraded = false
 	for _, levels in p.upgrades do
 		for _, level in levels do
 			upgraded = upgraded or level > 0
 		end
 	end
+	local goalDone = false
+	for _, quest in if gifts then gifts.quests else {} do
+		goalDone = goalDone or (not quest.weekly and not quest.claimed and quest.progress >= quest.goal)
+	end
 	local nextCar = GoalConfig.nextCar(p)
 	local target = Navigator.target
 	return {
 		driving = ride ~= nil,
-		nearCar = gap < 14,
+		thrownOut = outside > OUTSIDE,
 		deliveries = p.deliveries,
 		stage = if d then d.stage else nil,
 		loading = d and d.loading or false,
@@ -139,10 +141,11 @@ local function look(): TutorialConfig.State?
 		straight = straightAhead(),
 		stuck = still > STUCK,
 		chased = raid ~= nil and not raid.over and p.raidsEscaped == 0,
-		page = if garage then GARAGE[garage] elseif rewards then "Rewards" elseif Phone.isOpen() then Phone.page() else nil,
+		page = if garage then GARAGE[garage] elseif rewards then "Rewards" elseif results then "Results" elseif Phone.isOpen() then Phone.page() else nil,
 		hasOffer = offers ~= nil and #offers.jobs > 0,
 		canUpgrade = not upgraded and p.cash >= cheapestUpgrade(p.equipped),
 		canClaim = gifts ~= nil and gifts.dailyClaimable and not p.dailyClaimed,
+		goalDone = goalDone,
 		canBuyCar = (p.boughtCars or 1) <= 1 and nextCar ~= nil and p.cash >= nextCar.price,
 		learned = learned,
 	}
@@ -278,9 +281,9 @@ local function showKeys(action: string?)
 	end
 end
 
--- At the bottom of the screen, or the top while the garage's cards are there
+-- At the bottom of the screen, or the top while the garage's cards or the list of goals are there
 local function settle()
-	local up = Garage.page() ~= nil
+	local up = Garage.page() ~= nil or (Phone.isOpen() and Phone.page() == "Goals")
 	local at = if up then UDim2.new(0.5, 0, 0, 12) else UDim2.new(0.5, 0, 1, if Kit.touch then -5 else -16)
 	if bubble.Position ~= at then
 		bubble.AnchorPoint, bubble.Position = Vector2.new(0.5, if up then 0 else 1), at
@@ -399,10 +402,18 @@ local function learn(skill: string)
 end
 
 local function watch(dt: number)
+	if not learned.goals and Phone.isOpen() and find("DailyGoal") then
+		reading += dt
+		if reading > READ then
+			learn("goals")
+		end
+	end
 	if not DriveController.ride then
 		still = 0
+		outside = if Store.get("Cutscene") then 0 else outside + dt
 		return
 	end
+	outside = 0
 	local speed = DriveController.telemetry.forwardSpeed
 	-- only while they are trying to get somewhere
 	still = if math.abs(speed) < 4 and DriveController.throttle ~= 0 then still + dt elseif math.abs(speed) > 12 then 0 else still
@@ -412,21 +423,14 @@ local function watch(dt: number)
 		nitro = DriveController.nitroActive,
 		drift = DriveController.miniBoost,
 	}
-	for _, skill in TutorialConfig.Skills do
+	for skill in NEEDED do
 		if not learned[skill] and (doing :: any)[skill] then
 			practice[skill] = (practice[skill] or 0) + dt
-			if practice[skill] >= (NEEDED :: any)[skill] then
+			if practice[skill] >= NEEDED[skill] then
 				learn(skill)
 			end
 		end
 	end
-end
-
--- On foot, the arrows on the ground lead to the car
-local function guideToCar(state: TutorialConfig.State?)
-	local car = if state and not state.driving and not state.shopping and state.deliveries < TutorialConfig.HelpUntil then ownCar() else nil
-	local p = car and car:GetPivot().Position
-	Navigator.walk = if p then { x = p.X, z = p.Z, name = "Your car", color = C.amber, radius = 9 } else nil
 end
 
 function Coach.start()
@@ -434,6 +438,13 @@ function Coach.start()
 	Store.on("Profile", function(p)
 		for skill in p.learned or {} do
 			learned[skill] = true
+		end
+	end)
+	Store.on("Rewards", function(r)
+		for _, quest in r.quests do
+			if quest.claimed and not learned.prize and Store.get("Profile") then
+				learn("prize")
+			end
 		end
 	end)
 	-- things the server sees them do for the first time
@@ -457,7 +468,6 @@ function Coach.start()
 		end
 		timer = 0
 		local state = look()
-		guideToCar(state)
 		local step = if state then TutorialConfig.pick(state) else nil
 		local now, old = os.clock(), Coach.step
 		if now < cheering then

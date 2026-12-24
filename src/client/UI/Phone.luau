@@ -1,9 +1,9 @@
 --!strict
 --[[
-	The menu: one big window with five tabs, and the buttons on the main screen that open it. On a computer those are a
-	column of rows with their keys down the left, on a phone a line of tiles at the top.
-	The Garage button opens a screen of its own (UI/Garage), and Rewards shows the calendar first when there is
-	something to claim (UI/DailyRewards).
+	The menu: six tiles on the main screen and the window their pages open in, one page at a time. On a computer the
+	tiles are two rows of three down the left, on a phone a line at the top.
+	Garage and Map open screens of their own (UI/Garage, UI/Maps), and Rewards shows the calendar first when there is
+	something to claim (UI/DailyRewards). The job list has no tile: "Choose a job" and the track at the top open it.
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -15,27 +15,32 @@ local Net = require(script.Parent.Parent.Net)
 local Store = require(script.Parent.Parent.Store)
 local DailyRewards = require(script.Parent.DailyRewards)
 local Garage = require(script.Parent.Garage)
-local Kit = require(script.Parent.Kit)
+local Icons = require(script.Parent.Icons)
+local Kit = require(script.Parent.Plate)
+local Maps = require(script.Parent.Maps)
 local Pages = require(script.Parent.Pages)
+local Results = require(script.Parent.Results)
 local C = Kit.Color
 
 local Phone = {}
-type Tab = { name: string, icon: string, key: Enum.KeyCode, screen: boolean? } -- screen: not a page of this window
+type Tab = { name: string, icon: string, key: Enum.KeyCode, screen: boolean?, tile: boolean?, color: Color3? } -- screen: not a page of this window
 local TABS: { Tab } = {
-	{ name = "Jobs", icon = "@jobs", key = Enum.KeyCode.N },
-	{ name = "Garage", icon = "@car", key = Enum.KeyCode.G, screen = true },
-	{ name = "Rewards", icon = "@gift", key = Enum.KeyCode.B },
-	{ name = "Progress", icon = "@trophy", key = Enum.KeyCode.P },
-	{ name = "Depot", icon = "@depot", key = Enum.KeyCode.H },
-	{ name = "Shop", icon = "@cart", key = Enum.KeyCode.K },
+	{ name = "Jobs", icon = "briefcase", key = Enum.KeyCode.N, tile = false },
+	{ name = "Garage", icon = "car", key = Enum.KeyCode.G, screen = true, color = C.orange },
+	{ name = "Map", icon = "flag", key = Enum.KeyCode.M, screen = true },
+	{ name = "Goals", icon = "trophy", key = Enum.KeyCode.J },
+	{ name = "Rewards", icon = "gift", key = Enum.KeyCode.B },
+	{ name = "Depot", icon = "depot", key = Enum.KeyCode.H },
+	{ name = "Shop", icon = "cart", key = Enum.KeyCode.K, color = C.amber },
 }
-local ROW, TILE = 40, 62 -- height of a row, side of a tile on touch screens
+local TILES, ACROSS = #TABS - 1, 3
+local BETWEEN = if Kit.touch then 6 else 7
+local TILE = if Kit.touch then 62 else math.floor((Kit.Column - (ACROSS - 1) * BETWEEN) / ACROSS)
 
-local window: Kit.Window
+local window: any
 local open = false
 local reported = false -- told the server this player found the menu
 local pages: { [string]: Frame } = {}
-local tabs: { [string]: TextButton } = {}
 local rows: { [string]: TextButton } = {}
 local current = "Jobs"
 
@@ -45,36 +50,31 @@ local function unlocked(name: string): boolean
 	return profile ~= nil and profile.deliveries >= TutorialConfig.MenuAfter[name]
 end
 
--- The button of the page on show turns amber
-local function highlight()
-	for name, button in rows do
-		if name ~= "Shop" or Kit.touch then
-			local on, parts = open and name == current, button :: any
-			local color = if on then C.amber else C.text
-			parts.Title.TextColor3, parts.Picture.ImageColor3 = color, color
-			parts.Marker.Visible = on
-			button.BackgroundColor3 = if on then C.bg:Lerp(C.amber, 0.22) else C.bg
-		end
-	end
-end
-
 function Phone.show(name: string)
 	current = name
 	for _, tab in TABS do
-		if not tab.screen then
-			local active = tab.name == name
-			pages[tab.name].Visible = active
-			tabs[tab.name].BackgroundColor3 = if active then C.amber else C.slate
+		if tab.name == name then
+			window.title.Text = name:upper()
+			Icons.set(window.icon, tab.icon)
+		end
+		if pages[tab.name] then
+			pages[tab.name].Visible = tab.name == name
 		end
 	end
-	window.title.Text = name
-	highlight()
 end
 
 function Phone.open(tab: string?)
+	Results.close()
+	if tab ~= "Map" then
+		Maps.close()
+	end
 	if tab == "Garage" then
 		Phone.close()
 		Garage.open()
+		return
+	elseif tab == "Map" then
+		Phone.close()
+		Maps.open()
 		return
 	end
 	open = true
@@ -96,7 +96,6 @@ function Phone.close()
 	Store.set("PhoneOpen", false)
 	window.close()
 	pages[current].Visible = false -- hidden pages stop re-rendering
-	highlight()
 end
 
 function Phone.toggle(tab: string?)
@@ -127,15 +126,15 @@ local function alert(parent: Instance, size: number): Frame
 		Name = "Badge",
 		Parent = parent,
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(1, -3, 0, 3),
+		Position = UDim2.new(1, -10, 0, 10),
 		Size = UDim2.fromOffset(size, size),
 		BackgroundColor3 = C.red,
 		Visible = false,
 		ZIndex = 5,
 	}, {
 		Kit.corner(size),
-		Kit.stroke(C.text, 1.5),
-		Kit.label({ Text = "!", Size = UDim2.fromScale(1, 1), TextSize = size - 4, TextXAlignment = Enum.TextXAlignment.Center }),
+		Kit.stroke(C.text, 2),
+		Kit.label({ Text = "!", Font = Kit.Black, Size = UDim2.fromScale(1, 1), TextSize = size - 2, TextXAlignment = Enum.TextXAlignment.Center }),
 	})
 end
 
@@ -144,54 +143,53 @@ local function mainButton(tab: Tab, rail: Frame): TextButton
 	local function press()
 		Phone.toggle(name)
 	end
-	if name == "Shop" and not Kit.touch then -- next to the cash, see Hud
-		return Kit.button({
-			Name = name,
-			Parent = rail,
-			Text = name,
-			TextSize = 17,
-			BackgroundColor3 = C.amber,
-			Size = UDim2.fromOffset(78, 42),
-		}, press)
-	end
 	local button = Kit.button({
 		Name = name,
 		Parent = rail,
-		Radius = 8,
-		BackgroundColor3 = C.bg,
-		BackgroundTransparency = Kit.Glass,
-		Size = if Kit.touch then UDim2.fromOffset(TILE, TILE - 4) else UDim2.fromOffset(Kit.Column, ROW),
+		BackgroundColor3 = tab.color or C.bg,
+		Rim = if tab.color then nil else C.edge,
+		Size = UDim2.fromOffset(TILE, TILE),
 	}, press)
-	Kit.marker(button, 0, if Kit.touch then 14 else 6, if Kit.touch then 28 else ROW - 13).Visible = false
-	if Kit.touch then
-		Kit.icon(button, tab.icon, 17, 7, 28, { ZIndex = 3 })
-	else
-		Kit.icon(button, tab.icon, 14, 7, 25, { ZIndex = 3 })
-		Kit.key(button, tab.key.Name, 22, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -9, 0.5, -1) })
-	end
+	local side = math.floor(TILE * 0.6)
+	Kit.icon(button, tab.icon, (TILE - side) / 2, 5, side, { ZIndex = 3 })
 	Kit.label({
 		Parent = button,
 		Name = "Title",
-		Text = name,
-		TextSize = if Kit.touch then 13 else 18,
-		Position = if Kit.touch then UDim2.fromOffset(0, 36) else UDim2.fromOffset(54, 0),
-		Size = if Kit.touch then UDim2.new(1, 0, 0, 16) else UDim2.new(1, -90, 1, -2),
-		TextXAlignment = if Kit.touch then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left,
+		Text = name:upper(),
+		Font = Kit.Black,
+		Outline = 1.5,
+		TextSize = if #name > 6 then 13 else 15,
+		Position = UDim2.new(0, 0, 1, -24),
+		Size = UDim2.new(1, 0, 0, 20),
+		TextXAlignment = Enum.TextXAlignment.Center,
 		ZIndex = 4,
 	})
+	if not Kit.touch then -- just the letter: a key cap would cover the tile next door
+		Kit.label({
+			Parent = button,
+			Name = "Key",
+			Text = tab.key.Name,
+			TextSize = 16,
+			Font = Kit.Black,
+			Outline = 1.5,
+			Position = UDim2.fromOffset(7, 7),
+			Size = UDim2.fromOffset(18, 16),
+			ZIndex = 4,
+		})
+	end
 	return button
 end
 
 function Phone.start()
 	window = Kit.window(Kit.screen("Phone", 20), "Jobs", Phone.close)
-	local alerts: { Frame } = {}
+	local alerts: { [string]: Frame } = {}
 
 	local rail = Kit.new("Frame", {
 		Name = "Menu",
 		Parent = Kit.screen("Menu", 11),
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(1, 0),
-		Size = UDim2.fromOffset(#TABS * (TILE + 6), TILE),
+		Size = UDim2.fromOffset(TILES * (TILE + BETWEEN), TILE),
 	}, { Kit.scale() })
 	if Kit.touch then
 		-- the empty right-hand end of Roblox's top bar
@@ -203,59 +201,39 @@ function Phone.start()
 		Kit.dock(rail, 6)
 	end
 
-	local place = 0 -- tabs close up where a button opens a screen instead
 	for _, tab in TABS do
 		local name = tab.name
+		if tab.tile ~= false then
+			rows[name] = mainButton(tab, rail)
+			alerts[name] = alert(rows[name], 18)
+		end
 		if not tab.screen then
-			local page = Kit.new("Frame", { Name = name, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = false, Parent = window.body })
-			pages[name] = page
-			tabs[name] = Kit.button({
-				Name = name,
-				Parent = window.header,
-				Icon = tab.icon,
-				Text = name,
-				TextSize = 15,
-				BackgroundColor3 = C.slate,
-				Position = UDim2.fromOffset(188 + place * 106, 11),
-				Size = UDim2.fromOffset(100, 35),
-			}, function()
-				Phone.show(name)
-			end)
-			place += 1
-		end
-		rows[name] = mainButton(tab, rail)
-		if name == "Rewards" then
-			alerts = { alert(rows[name], 22), alert(tabs[name], 18) }
-		end
-		if pages[name] then
-			(Pages :: any)[name](pages[name], Phone)
+			pages[name] = Kit.new("Frame", { Name = name, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = false, Parent = window.body })
+			local fill = (Pages :: any)[name]
+			fill(pages[name], Phone)
 		end
 	end
-	highlight()
 
 	-- keeps the visible buttons together, and makes a new one jump out
 	local seen: { [string]: boolean }? = nil
 	Store.on("Profile", function()
 		local shown: { [string]: boolean }, count = {}, 0
-		for _, tab in TABS do
-			if unlocked(tab.name) then
-				shown[tab.name] = true
+		for name in rows do
+			if unlocked(name) then
+				shown[name] = true
 				count += 1
 			end
 		end
 		local n = 0
 		for _, tab in TABS do
 			local button = rows[tab.name]
-			button.Visible = shown[tab.name] == true
-			if tabs[tab.name] then
-				tabs[tab.name].Visible = button.Visible
+			if button then
+				button.Visible = shown[tab.name] == true
 			end
-			if button.Visible then
-				if Kit.touch then
-					button.Position = UDim2.fromOffset((#TABS - count + n) * (TILE + 6) + 6, 0)
-				elseif tab.name ~= "Shop" then
-					button.Position = UDim2.fromOffset(0, n * (ROW + 6))
-				end
+			if shown[tab.name] then
+				button.Position = if Kit.touch
+					then UDim2.fromOffset((TILES - count + n) * (TILE + BETWEEN) + BETWEEN, 0)
+					else UDim2.fromOffset(n % ACROSS * (TILE + BETWEEN), n // ACROSS * (TILE + BETWEEN))
 				n += 1
 				if seen and not seen[tab.name] then
 					Kit.pop(button, 0, 1, 0.6)
@@ -263,28 +241,34 @@ function Phone.start()
 			end
 		end
 		if not Kit.touch then
-			local tall = math.max(0, (if shown.Shop then n - 1 else n) * (ROW + 6) - 6)
-			rail.Size = UDim2.fromOffset(Kit.Column, tall)
-			rows.Shop.Position = UDim2.fromOffset(Kit.Column - 78, tall + 6)
+			rail.Size = UDim2.fromOffset(Kit.Column, math.max(0, math.ceil(count / ACROSS) * (TILE + BETWEEN) - BETWEEN))
 		end
 		seen = shown
 	end)
 
+	local function warnOn(name: string, on: boolean)
+		local dot = alerts[name]
+		if on and not dot.Visible then
+			dot.Visible = true
+			Kit.pop(dot, 0, 1, 0.4)
+		end
+		dot.Visible = on
+	end
+	-- something to spend cash on
+	Store.on("Profile", function(p)
+		local item = Results.next(p)
+		warnOn("Garage", item ~= nil and p.cash >= item.price)
+	end)
 	Store.on("Rewards", function(r)
-		local waiting = r.dailyClaimable
+		local done, gift = false, r.dailyClaimable
 		for _, quest in r.quests do
-			waiting = waiting or (quest.progress >= quest.goal and not quest.claimed)
+			done = done or (quest.progress >= quest.goal and not quest.claimed)
 		end
 		for _, m in r.playtime do
-			waiting = waiting or (r.playSeconds >= m.minutes * 60 and not m.claimed)
+			gift = gift or (r.playSeconds >= m.minutes * 60 and not m.claimed)
 		end
-		for _, dot in alerts do
-			if waiting and not dot.Visible then
-				dot.Visible = true
-				Kit.pop(dot, 0, 1, 0.4)
-			end
-			dot.Visible = waiting
-		end
+		warnOn("Goals", done)
+		warnOn("Rewards", gift)
 	end)
 
 	UserInputService.InputBegan:Connect(function(input, processed)
@@ -293,7 +277,7 @@ function Phone.start()
 		elseif input.KeyCode == Enum.KeyCode.G and Garage.page() then -- the same key shuts it again
 			Garage.close()
 			return
-		elseif Store.get("Cutscene") or Store.get("GarageOpen") or (Kit.panelOpen() and not open) then
+		elseif Store.get("Cutscene") or Store.get("GarageOpen") or (Kit.panelOpen() and not (open or Results.isOpen() or Maps.isOpen())) then
 			return
 		end
 		local key = input.KeyCode
@@ -309,8 +293,8 @@ function Phone.start()
 			return
 		end
 		for _, tab in TABS do
-			-- the job list is always a key away, even before its button appears
-			if key == tab.key and (unlocked(tab.name) or (tab.name == "Jobs" and Store.get("Profile"))) then
+			-- UI/Maps listens for its own key. The job list is always a key away, even before its button appears
+			if key == tab.key and tab.name ~= "Map" and (unlocked(tab.name) or (tab.name == "Jobs" and Store.get("Profile"))) then
 				Phone.toggle(tab.name)
 			end
 		end

@@ -23,10 +23,9 @@ rojo serve
 | Steer | A / D | Left stick | < > |
 | Drift | Space | X | DRIFT |
 | Nitro | Shift | A | NITRO |
-| Get in / out | E / F | prompt | prompt / Get out |
 | Reset car | R | | Reset |
-| Job list / garage / map | N / G / M | | Buttons, or tap the small map |
-| Rewards / progress / depot / shop | B / P / H / K | | Buttons |
+| Job list / garage / maps | N / G / M | | Buttons; tap the small map for the road map |
+| Goals and progress / rewards / depot / shop | J / B / H / K | | Buttons |
 | Time trial (on the speedway start line) | T | | Button |
 
 ## What is in it
@@ -92,7 +91,13 @@ Put `@` before the name to use one: `Kit.icon(parent, "@car", ...)`, coloured wi
 
 The server builds the car and plant meshes from data in the place file when it starts, and players receive them from there. Nothing has to be uploaded to try the game in Studio. In a **published** game this needs "Allow Mesh / Image APIs" in Experience Settings > Security; without it the cars and trees fall back to plain blocks. Uploading the meshes and listing their ids in `src/server/MeshIds.luau` removes both that need and the wait of about 15 seconds after a server starts.
 
-The icons work the same way: one picture unpacked on each player's device. Without that setting the interface falls back to emoji, unless `assets/roblox/Icons.png` has been uploaded and its id put in `SHEET_ID` in `src/client/UI/Icons.luau`. The flat icons fall back to the coloured ones, unless `assets/roblox/Glyphs.png` is uploaded and its id put in `GLYPHS_ID`.
+The icons work the same way: one picture unpacked on each player's device. Without that setting the interface falls back to emoji, unless `assets/roblox/Icons.png` has been uploaded and its id put in `SHEET_ID` in `src/client/UI/Icons.luau`. The flat icons fall back to the coloured ones, unless `assets/roblox/Glyphs.png` is uploaded and its id put in `GLYPHS_ID`. The cut corners of the panels and the pictures on the Maps screen need the same setting; without it panels are plain and the pictures stay empty.
+
+The map pictures come from screenshots:
+
+```bash
+blender -b --factory-startup -P tools/icons/photos.py -- Pinebrook=shot.jpg Manhaven=other.jpg && lune run tools/icons/bake_photos
+```
 
 To upload everything instead, run `lune run tools/link_uploads prepare`, open `build/UploadAssets.rbxl`, run `require(game.ServerStorage.UploadAssets:Clone())("upload")` in the command bar and save the file. `lune run tools/link_uploads` then puts the ids in the source.
 

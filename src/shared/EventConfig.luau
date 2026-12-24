@@ -2,7 +2,7 @@
 -- Things that shake up the routine: town-wide events and raider chases.
 return {
 	FirstEventAfter = 40,
-	Gap = { 25, 50 }, -- seconds between events
+	Every = 210, -- seconds from the start of one event to the start of the next; each must be shorter than this
 	Town = {
 		RushHour = { weight = 3, duration = 100, title = "Rush hour!", icon = "flame", body = "Every delivery pays 50% more", payMultiplier = 1.5 },
 		Surge = { weight = 3, duration = 110, title = "Surge pricing", icon = "chart", body = "%s pickups pay double", payMultiplier = 2 },
@@ -19,7 +19,7 @@ return {
 		-- everyone's parcels fill one bar; everybody who helped is paid, in full if it was filled in time and half if not
 		BigOrder = {
 			weight = 2,
-			duration = 240,
+			duration = 180,
 			title = "Big order!",
 			icon = "friends",
 			body = "Deliver together, fill the bar!",

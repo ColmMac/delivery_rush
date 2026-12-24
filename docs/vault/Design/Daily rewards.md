@@ -6,7 +6,7 @@ tags: [design]
 
 ![[daily-rewards.jpg|700]]
 
-"COME BACK EVERY DAY": a dark full screen with eight cards in a row. Days 2 and 8 are big and gold. One yellow button claims today's.
+A wide window with eight cards in a row. Day 2 is the blue "big reward", day 8 the gold "jackpot". One big green button claims today's.
 
 - Day 8 is a **car to keep**, plus cash. Anyone who has it already gets more cash instead.
 - **Missing a day loses nothing.** The calendar waits. No streak to break, no countdown.

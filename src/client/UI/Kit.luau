@@ -13,8 +13,9 @@ local Icons = require(script.Parent.Icons)
 local Kit = {}
 
 --[[
-	One look everywhere: dark see-through panels with a hairline edge, clean white lettering without outlines, flat white
-	icons, amber for what is chosen or matters most, green for "go" and money. Other colours only carry meaning.
+	The garage's look: dark see-through panels with a hairline edge, clean white lettering without outlines, flat white
+	icons, amber for what is chosen or matters most, green for "go" and money. Every other screen wears UI/Plate, which
+	is built on this.
 ]]
 Kit.Color = {
 	bg = Color3.fromRGB(24, 27, 33), -- panels and window bodies
@@ -35,7 +36,6 @@ Kit.Color = {
 	pink = Color3.fromRGB(224, 104, 158),
 	purple = Color3.fromRGB(146, 112, 226),
 	orange = Color3.fromRGB(240, 134, 52),
-	-- the full-screen garage, rewards and map
 	night = Color3.fromRGB(20, 22, 27),
 	slate = Color3.fromRGB(46, 51, 61),
 	steel = Color3.fromRGB(92, 100, 116),
@@ -262,12 +262,12 @@ local function factor(): number
 end
 
 -- Windows fill more of a small screen than the panels around its edge, so their text stays readable on a phone
-Kit.Window = Vector2.new(780, 466)
+Kit.Window = Vector2.new(800, 506)
 local windows: { [UIScale]: boolean } = {}
 local function windowFactor(): number
 	local camera = Workspace.CurrentCamera
 	local size = if camera then camera.ViewportSize else Vector2.new(1280, 720)
-	return math.clamp(math.min((size.X - 40) / Kit.Window.X, (size.Y - 40) / Kit.Window.Y, math.max(1.15, size.Y / 760)), 0.5, 1.8)
+	return math.clamp(math.min((size.X - 40) / Kit.Window.X, (size.Y - 40) / Kit.Window.Y, math.max(1.15, size.Y / 660)), 0.5, 1.8)
 end
 
 -- A screen that works out its own size says so here, so that Kit.pop settles on it
@@ -275,6 +275,12 @@ local own: { [UIScale]: number } = {}
 function Kit.setRest(scale: UIScale, value: number)
 	own[scale] = value
 	scale.Scale = value
+end
+
+function Kit.windowScale(): UIScale
+	local scale = Kit.new("UIScale", { Scale = windowFactor() })
+	windows[scale] = true
+	return scale
 end
 
 -- The size a UIScale should rest at
@@ -306,17 +312,11 @@ function Kit.onLayout(place: (number, number) -> ())
 	relayout()
 end
 
--- The goal card sits beside the wallet where there is room, else under it (which moves the minimap down on touch)
-function Kit.goalBeside(): boolean
-	local camera = Workspace.CurrentCamera
-	return Kit.touch and camera ~= nil and camera.ViewportSize.X / 2 > 24 + 675 * factor()
-end
-
 --[[
 	The left-hand column on a computer. Panels stack up from the minimap in the corner, lowest `rank` at the bottom, and
 	close up over the ones that are hidden. `least` lets a panel give up height in a short window, and hide below that.
 ]]
-Kit.Column = 236 -- width
+Kit.Column = 216 -- width
 local docked: { { object: GuiObject, rank: number, least: number?, full: number } } = {}
 local stacking = false
 local function stack()
@@ -329,7 +329,7 @@ local function stack()
 	local room = (if camera then camera.ViewportSize.Y - 66 else 654) / f
 	for _, entry in docked do
 		if entry.object.Visible and not entry.least then
-			room -= entry.object.Size.Y.Offset + 6
+			room -= entry.object.Size.Y.Offset + 8
 		end
 	end
 	for _, entry in docked do
@@ -343,7 +343,7 @@ local function stack()
 		local object = entry.object
 		if object.Visible then
 			object.Position = UDim2.new(0, 16, 1, -math.floor(y + 0.5))
-			y += (object.Size.Y.Offset + 6) * f
+			y += (object.Size.Y.Offset + 8) * f
 		end
 	end
 	stacking = false
@@ -523,67 +523,6 @@ function Kit.marker(parent: Instance, x: number, y: number, height: number, colo
 		BackgroundColor3 = color or Kit.Color.amber,
 		ZIndex = 4,
 	}, { Kit.corner(2) })
-end
-
--- The X that shuts a window or a whole screen
-function Kit.close(props: { [string]: any }, onClick: () -> ()): TextButton
-	props.Name, props.BackgroundColor3, props.Radius = "Close", Kit.Color.slate, 10
-	local button = Kit.button(props, onClick)
-	Kit.icon(button, "@cross", 0, 0, math.floor(props.Size.Y.Offset * 0.42), {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.47),
-		ZIndex = 3,
-	})
-	return button
-end
-
-export type Window = { frame: Frame, header: Frame, body: Frame, title: TextLabel, open: () -> (), close: () -> () }
-
--- A big centred window: a header with a marked title, room for tabs, and a close button
-function Kit.window(gui: ScreenGui, name: string, onClose: () -> ()): Window
-	local scale = Kit.new("UIScale", { Scale = windowFactor() })
-	windows[scale] = true
-	local frame = Kit.new("Frame", {
-		Name = name,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(Kit.Window.X, Kit.Window.Y),
-		BackgroundColor3 = Kit.Color.bg,
-		BackgroundTransparency = 0.03,
-		Visible = false,
-		Active = true,
-		Parent = gui,
-	}, { Kit.corner(16), Kit.edge(0.6), scale })
-	local header = Kit.new("Frame", { Name = "Header", Size = UDim2.new(1, 0, 0, 56), BackgroundTransparency = 1, Parent = frame })
-	Kit.marker(header, 20, 17, 24)
-	local title =
-		Kit.label({ Parent = header, Text = name, Position = UDim2.fromOffset(34, 6), Size = UDim2.fromOffset(150, 46), TextSize = 27, Font = Kit.Black })
-	Kit.close({ Parent = header, Position = UDim2.new(1, -52, 0, 10), Size = UDim2.fromOffset(38, 37), ZIndex = 6 }, onClose)
-	Kit.new("Frame", {
-		Name = "Edge",
-		Position = UDim2.fromOffset(0, 56),
-		Size = UDim2.new(1, 0, 0, 1),
-		BackgroundColor3 = Kit.Color.edge,
-		BackgroundTransparency = 0.8,
-		Parent = frame,
-	})
-	local body =
-		Kit.new("Frame", { Name = "Body", BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 68), Size = UDim2.new(1, -28, 1, -78), Parent = frame })
-	return {
-		frame = frame,
-		header = header,
-		body = body,
-		title = title,
-		open = function()
-			if not frame.Visible then
-				frame.Visible = true
-				Kit.pop(frame, 0.94, 1, 0.25)
-			end
-		end,
-		close = function()
-			frame.Visible = false
-		end,
-	}
 end
 
 -- Confetti from the middle of `parent`, for good news only

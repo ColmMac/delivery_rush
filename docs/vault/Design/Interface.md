@@ -4,21 +4,55 @@ tags: [design]
 
 # Interface
 
-One look for every screen, taken from the reference pictures.
+Two looks, from two sets of reference pictures.
 
-- **Dark glass panels** with a hairline edge and small round corners. No thick outlines, except on words straight over the town.
-- **White** words and flat icons, **grey** for the small print.
-- **Amber** for what is chosen and what to press next, **green** for accepting, buying and money, **red** only for danger.
-- Builder Sans everywhere, in sentence case.
-- Every button shows its key on a computer. See [[Controls]].
-- Colourful pictures only for things you deliver, win or drive.
+![[main-screen.jpg|700]]
+
+## Everywhere but the garage
+
+- **Near-black panels** with two corners cut off, a black outline and a rim. Orange rim for windows, grey for what is in them, gold for the best prize.
+- **Heavy italic capitals** with a black outline (Montserrat). Small print is grey.
+- **Coloured pictures** for everything you can open, win or deliver.
+- **Orange** for the way forward, **green** for accepting, buying and money, **yellow** for the shop and prizes, **blue** for a second choice, **red** to close.
+- Every button shows its key: a cap on the corner, or just the letter on the small menu tiles. See [[Controls]].
+
+## In the garage
+
+Rounded dark glass, flat white icons, amber for what is chosen, Builder Sans. The user likes it as it is. The prompts of [[Learning to play]] use it too.
 
 ## On the road
 
-On a computer everything you own is one column on the left: menu, cash and Shop, level, goal, town event, small map. It closes up when something is hidden, and in a short window the small map gives up height first. On a phone the same panels sit along the top, clear of the thumbs.
+**Keep it uncluttered.** The left side is only cash, six small tiles and the small map. The track at the top shows the way to the next stop, and clicking it opens the job. Between jobs it shows your level and, under it, what to aim for next. Jobs has no tile: **Choose a job**, N or the track open it.
 
-Prompts ring one button, with one arrow beside it, never two. See [[Learning to play]].
+[[Events and raiders|Town events]] pop up as a notification when they start and then leave. After that they show on the job list, and crates on the small map.
+
+ The dial, nitro and reset are bottom right. On a phone the menu is a line of tiles at the top, clear of the thumbs.
+
+## After a delivery
+
+![[results.jpg|700]]
+
+The pay counts up line by line, the total lands with confetti, and **Next up** sells the cheapest part the car still needs. Buying plays a sound that rises with each one, then the next part slides in. If you cannot afford it, it shows how much is missing. With every part fitted it offers the next car.
+
+It never takes the controls away: drive off and it closes.
+
+## Goals
+
+![[goals.jpg|700]]
+
+Five tabs: **Today**, **Season**, **Ranks**, **Town book** and **Titles**. See [[Progress]].
+
+Today has an easy, a medium and a hard one a day, and a gold one for the week. **Refresh** swaps the unfinished daily ones once a day.
+
+## Maps
+
+![[maps.jpg|700]]
+
+A picture of each map, what it pays and what it takes to get in. The road map is one press further, or tap the small map.
 
 ## Where to change it
 
-`src/client/UI/Kit.luau` holds the colours, panels, buttons, key hints, windows and the column (`Kit.dock`).
+- `src/client/UI/Plate.luau`: colours, cut panels, buttons, key caps and windows
+- `src/client/UI/Kit.luau`: the garage's look, and the shared column (`Kit.dock`). `Plate` has the same function names, so a screen changes look by requiring the other one
+- `Results.luau`, `Goals.luau`, `Maps.luau`, `DailyRewards.luau`, `Phone.luau` (the menu), `Hud.luau`
+- Map pictures: `tools/icons/photos.py`, from screenshots

@@ -1,5 +1,9 @@
 --!strict
--- Always-on information: cash, level, active delivery, speed, nitro, events and raid meter. Prompts are in Coach.
+--[[
+	Always-on information. Down the left: cash, the menu (UI/Phone), goal, event and small map. Along the top: the
+	delivery as a track with a stop for every address, or the way to the next level when there is none. Bottom right:
+	the speedometer. Prompts are in Coach.
+]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TextChatService = game:GetService("TextChatService")
@@ -19,17 +23,15 @@ local DriveController = require(script.Parent.Parent.Drive.DriveController)
 local Navigator = require(script.Parent.Parent.World.Navigator)
 local Store = require(script.Parent.Parent.Store)
 local Icons = require(script.Parent.Icons)
-local DailyRewards = require(script.Parent.DailyRewards)
-local Garage = require(script.Parent.Garage)
-local Kit = require(script.Parent.Kit)
+local Kit = require(script.Parent.Plate)
 local Phone = require(script.Parent.Phone)
 local C = Kit.Color
 
 local Hud = {}
 
-local function pill(props: { [string]: any }, children: { Instance }): Frame
+local function pill(props: { [string]: any }, children: { Instance }, rim: Color3?): Frame
 	props.BackgroundColor3, props.BackgroundTransparency = C.bg, Kit.Glass
-	local frame = Kit.block(props, 10)
+	local frame = Kit.block(props, { rim = rim })
 	for _, child in children do
 		child.Parent = frame
 	end
@@ -43,37 +45,36 @@ end
 function Hud.start()
 	local gui = Kit.screen("Hud", 10)
 
-	-- cash + level ---------------------------------------------------------------------------
+	-- cash -----------------------------------------------------------------------------------
 	local wide = if Kit.touch then 212 else Kit.Column
-	local cash = Kit.label({ Text = "£0", Position = UDim2.fromOffset(46, 0), Size = UDim2.new(1, -52, 1, 0), TextSize = 23, TextColor3 = C.cash })
-	local note = Icons.new("@cash")
-	note.AnchorPoint, note.Position = Vector2.new(0, 0.5), UDim2.new(0, 13, 0.5, 0)
-	note.Size, note.ImageColor3 = UDim2.fromOffset(25, 25), C.cash
-	local wallet = pill({ Name = "Wallet", Size = UDim2.fromOffset(wide, if Kit.touch then 36 else 42), Parent = gui }, { note, cash, Kit.scale() })
-	Kit.fit(cash, wallet, 23)
-	local level = Kit.label({ Text = "Level 1", Position = UDim2.fromOffset(14, 6), Size = UDim2.new(0.6, 0, 0, 18), TextSize = 16 })
-	local streak = Kit.label({
-		Text = "",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -13, 0, 6),
-		Size = UDim2.fromOffset(60, 18),
-		TextSize = 15,
-		TextColor3 = C.amber,
-		TextXAlignment = Enum.TextXAlignment.Right,
-	})
-	Kit.tag(streak, "@flame", 15)
-	local xpBar, xpFill = Kit.bar({ AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -9), Size = UDim2.new(1, -28, 0, 7) }, C.amber)
-	local levelCard = pill({ Name = "Level", Size = UDim2.fromOffset(wide, if Kit.touch then 40 else 46), Parent = gui }, { level, streak, xpBar, Kit.scale() })
+	local cash = Kit.label({ Text = "£0", Font = Kit.Black, Outline = 2, Position = UDim2.fromOffset(52, 0), Size = UDim2.new(1, -96, 1, 0), TextSize = 27 })
+	local note = Icons.new("cash")
+	note.AnchorPoint, note.Position, note.Size = Vector2.new(0, 0.5), UDim2.new(0, 10, 0.5, 0), UDim2.fromOffset(34, 34)
+	local wallet = pill({ Name = "Wallet", Size = UDim2.fromOffset(wide, 44), Parent = gui }, { note, cash, Kit.scale() })
+	Kit.fit(cash, wallet, 22)
+	local more = Kit.button({
+		Name = "More",
+		Parent = wallet,
+		Text = "+",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -6, 0.5, 0),
+		Size = UDim2.fromOffset(36, 32),
+		TextSize = 27,
+		Visible = false,
+	}, function()
+		Phone.open("Shop")
+	end)
 	local boost = Kit.label({
 		Text = "",
 		Outline = true,
 		Parent = wallet,
-		Position = UDim2.new(1, 10, 0, 0),
-		Size = UDim2.new(0, 110, 1, 0),
-		TextSize = 17,
+		Position = UDim2.new(1, 14, 0, 0),
+		Size = UDim2.new(0, 130, 1, 0),
+		TextSize = 20,
 		TextColor3 = C.amber,
 		ZIndex = 6,
 	})
+	Kit.tag(boost, "rocket", 26)
 
 	-- "+£120" floats up out of the wallet
 	local function gained(amount: number)
@@ -97,17 +98,34 @@ function Hud.start()
 		gain:Destroy()
 	end
 
-	local together = Kit.label({
-		Text = "",
-		Parent = levelCard,
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -62, 0, 6),
-		Size = UDim2.fromOffset(66, 18),
-		TextSize = 15,
-		TextXAlignment = Enum.TextXAlignment.Right,
-		ZIndex = 3,
-	})
-	Kit.tag(together, "@friends", 16)
+	-- top right of the speedometer: what this job pays, the streak and the bonus for friends
+	local side = Kit.new("Frame", {
+		Name = "Extras",
+		Parent = gui,
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(1, 1),
+		Size = UDim2.fromOffset(220, 124),
+	}, { Kit.scale() })
+	local function extra(name: string, y: number, size: number, color: Color3, icon: string?): TextLabel
+		local label = Kit.label({
+			Name = name,
+			Text = "",
+			Parent = side,
+			Position = UDim2.new(0, 0, 1, y),
+			Size = UDim2.new(1, 0, 0, size + 6),
+			TextSize = size,
+			TextColor3 = color,
+			Font = Kit.Black,
+			Outline = 2,
+			TextXAlignment = Enum.TextXAlignment.Right,
+		})
+		if icon then
+			Kit.tag(label, icon, math.ceil(size * 1.3))
+		end
+		return label
+	end
+	local pays, payTitle = extra("Pays", -38, 34, C.cash), extra("PayTitle", -60, 17, C.text)
+	local streak, together = extra("Streak", -88, 21, C.amber, "flame"), extra("Friends", -116, 19, C.cash, "friends")
 	Store.on("Friends", function(f)
 		together.Text = if #f.names > 0 then `+{math.floor((f.bonus - 1) * 100 + 0.5)}%` else ""
 	end)
@@ -119,19 +137,15 @@ function Hud.start()
 	task.spawn(function()
 		while true do
 			local left = boostEnds - now()
-			boost.Text = if left > 0 then `2x  {Format.time(left)}` else ""
+			boost.Text = if left > 0 then `x2 {Format.time(left)}` else ""
 			task.wait(0.5)
 		end
 	end)
 
 	local shown, loaded = 0, false
 	Store.on("Profile", function(p)
-		level.Text = if p.stars > 0 then `Level {p.level}  {p.stars} star{if p.stars > 1 then "s" else ""}` else `Level {p.level}`
-		streak.Text = if p.streak > 0 then `{p.streak}` else ""
-		if not Kit.touch then -- the Shop button sits beside the cash once it has appeared
-			wallet.Size = UDim2.fromOffset(wide - (if p.deliveries >= TutorialConfig.MenuAfter.Shop then 84 else 0), 42)
-		end
-		Kit.tween(xpFill, 0.5, { Size = UDim2.fromScale(math.clamp(p.xpInto / p.xpNeeded, 0, 1), 1) })
+		streak.Text = if p.streak > 1 then `STREAK x{p.streak}` else ""
+		more.Visible = p.deliveries >= TutorialConfig.MenuAfter.Shop
 		local from = shown
 		shown = p.cash
 		if loaded and p.cash > from then
@@ -147,79 +161,137 @@ function Hud.start()
 		end
 	end)
 
-	-- active delivery ------------------------------------------------------------------------
-	local icon = Icons.new("box")
-	icon.Position, icon.Size = UDim2.fromOffset(9, 8), UDim2.fromOffset(52, 52)
-	local heading = Kit.label({ Position = UDim2.fromOffset(72, 9), Size = UDim2.new(1, -176, 0, 22), TextSize = 19, TextTruncate = Enum.TextTruncate.AtEnd })
-	local detail = Kit.label({
-		Position = UDim2.fromOffset(72, 32),
-		Size = UDim2.new(1, -176, 0, 18),
-		TextSize = 15,
-		TextColor3 = C.muted,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-	})
-	local timer = Kit.label({
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -14, 0, 6),
-		Size = UDim2.fromOffset(100, 28),
-		TextSize = 26,
-		TextXAlignment = Enum.TextXAlignment.Right,
-	})
-	local distance = Kit.label({
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -14, 0, 32),
-		Size = UDim2.fromOffset(100, 18),
-		TextSize = 15,
-		TextColor3 = C.muted,
-		TextXAlignment = Enum.TextXAlignment.Right,
-	})
-	local timeBar, timeFill = Kit.bar({ AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 72, 1, -9), Size = UDim2.new(1, -86, 0, 6) }, C.bright)
-	local card = pill(
-		{ Name = "Delivery", AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.fromOffset(410, 72), Visible = false, Parent = gui },
-		{ icon, heading, detail, timer, distance, timeBar, Kit.scale() }
-	)
-
-	-- town event -----------------------------------------------------------------------------
-	local eventTitle = Kit.label({ Position = UDim2.fromOffset(46, 5), Size = UDim2.new(1, -104, 0, 18), TextSize = 16, TextColor3 = C.amber })
-	local eventLabel = Kit.label({
-		Position = UDim2.fromOffset(46, 23),
-		Size = UDim2.new(1, -54, 0, 16),
-		TextSize = 14,
-		TextColor3 = C.muted,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-	})
-	local eventTime = Kit.label({
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -13, 0, 5),
-		Size = UDim2.fromOffset(60, 18),
-		TextSize = 15,
-		TextXAlignment = Enum.TextXAlignment.Right,
-	})
-	local eventIcon = Icons.new("@flag")
-	eventIcon.Position, eventIcon.Size, eventIcon.ImageColor3 = UDim2.fromOffset(12, 10), UDim2.fromOffset(25, 25), C.amber
-	local eventPill = pill({
-		Name = "TownEvent",
-		AnchorPoint = Vector2.new(1, 0),
-		Size = UDim2.fromOffset(Kit.Column, 45),
-		Visible = false,
+	-- the track along the top -----------------------------------------------------------------
+	local TRACK, NODE = 330, 40 -- length of the bar, size of a stop on it
+	local card = Kit.new("Frame", {
+		Name = "Delivery",
 		Parent = gui,
-	}, { eventTitle, eventLabel, eventTime, eventIcon, Kit.scale() });
-	(eventPill:FindFirstChildOfClass("UIStroke") :: UIStroke).Color = C.amber;
-	(eventPill:FindFirstChildOfClass("UIStroke") :: UIStroke).Transparency = 0.35
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Size = UDim2.fromOffset(TRACK + 360, 98),
+		Visible = false,
+	}, { Kit.scale() })
+	local function word(name: string, props: { [string]: any }): TextLabel
+		props.Name, props.Parent, props.Text = name, card, ""
+		props.Font, props.Outline = props.Font or Kit.Black, props.Outline or 2.5
+		return Kit.label(props)
+	end
+	local heading = word("Heading", { Size = UDim2.new(0.5, -TRACK / 2 - 30, 0, 44), TextSize = 28, TextXAlignment = Enum.TextXAlignment.Right })
+	local distance = word("Distance", { Position = UDim2.new(0.5, TRACK / 2 + 30, 0, 0), Size = UDim2.new(0.5, -TRACK / 2 - 30, 0, 44), TextSize = 28 })
+	local detail = word("Detail", {
+		Position = UDim2.fromOffset(0, 45),
+		Size = UDim2.new(1, 0, 0, 22),
+		TextSize = 18,
+		Outline = 2,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	})
+	local timer =
+		word("Timer", { Position = UDim2.fromOffset(0, 65), Size = UDim2.new(1, 0, 0, 36), TextSize = 34, TextXAlignment = Enum.TextXAlignment.Center })
+	Kit.tag(timer, "express", 32)
+	local rail, railFill = Kit.bar(
+		{ Name = "Track", Parent = card, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 13), Size = UDim2.fromOffset(TRACK, 18) },
+		C.orange
+	)
+	-- the track opens the job: where it goes, and the way to cancel it
+	local open = Kit.new("TextButton", {
+		Name = "Details",
+		Parent = card,
+		Text = "",
+		AutoButtonColor = false,
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0),
+		Size = UDim2.fromOffset(TRACK + 60, 68),
+		Visible = false,
+		ZIndex = 8,
+	})
+	open.Activated:Connect(function()
+		Phone.open("Jobs")
+	end)
+	local nodes: { Frame } = {}
+	-- one round stop per picture, spread over the bar; the ones reached get an orange rim
+	local function setNodes(pictures: { string }, reached: number)
+		for i = 1, math.max(#pictures, #nodes) do
+			local node = nodes[i]
+			if not node then
+				node = Kit.new("Frame", {
+					Name = "Stop",
+					Parent = rail,
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Size = UDim2.fromOffset(NODE, NODE),
+					BackgroundColor3 = C.bg,
+					ZIndex = 3,
+				}, {
+					Kit.corner(NODE),
+					Kit.stroke(C.edge, 3),
+					Icons.new("box"),
+				})
+				node.Picture.Position, node.Picture.Size, node.Picture.ZIndex = UDim2.fromOffset(6, 6), UDim2.fromOffset(NODE - 12, NODE - 12), 4
+				nodes[i] = node
+			end
+			node.Visible = i <= #pictures
+			if node.Visible then
+				node.Position = UDim2.fromScale(if #pictures > 1 then (i - 1) / (#pictures - 1) else 1, 0.5);
+				(node :: any).UIStroke.Color = if i <= reached then C.orange else C.edge
+				Icons.set((node :: any).Picture, pictures[i])
+			end
+		end
+	end
+	local dot = Kit.new(
+		"Frame",
+		{ Name = "You", Parent = rail, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(20, 20), BackgroundColor3 = C.text, ZIndex = 6 },
+		{
+			Kit.corner(20),
+			Kit.stroke(C.black, 2),
+		}
+	)
+	local function setProgress(share: number)
+		share = math.clamp(share, 0, 1)
+		railFill.Size = UDim2.fromScale(share, 1)
+		dot.Position = UDim2.fromScale(share, 0.5)
+		open.Visible = not not Store.get("Delivery")
+		dot.Visible = open.Visible -- for levels the filled bar says enough
+	end
+	-- between jobs the line under the track says what to aim for: starter goals, then the next car or the next rank
+	local function aim(p: any): string
+		local goal, car = GoalConfig.current(p), GoalConfig.nextCar(p)
+		if car and p.cash >= car.price and (not goal or goal.id == "car" or (p.boughtCars or 1) <= 1) then
+			return `You can afford the {car.name}!` -- a first new car beats any goal; the prompt points to it
+		elseif goal and goal.id ~= "car" then
+			return `Goal: {goal.text}  +{Format.money(goal.cash)}`
+		end
+		local track, count, needed = RankConfig.nearest(p)
+		if not goal and track and (not car or count / needed > p.cash / car.price) then
+			return `Next rank: {track.name}  {count} / {needed}`
+		end
+		return if car then `Next car: {car.name}  {Format.money(p.cash)} / {Format.money(car.price)}` else ""
+	end
+	local function showLevel()
+		local p = Store.get("Profile")
+		if Store.get("Delivery") or not p then
+			return
+		end
+		card.Visible = p.deliveries > 0
+		heading.Text = `LEVEL {p.level}`
+		distance.Text = `{Format.commas(p.xpInto)} / {Format.commas(p.xpNeeded)} XP` .. (if p.stars > 0 then `  x{p.stars}` else "")
+		detail.Text, timer.Text = aim(p):upper(), ""
+		payTitle.Text, pays.Text = "", ""
+		setNodes({ "star", "trophy" }, 1)
+		setProgress(p.xpInto / p.xpNeeded)
+	end
+	Store.on("Profile", showLevel)
 
 	-- raid -----------------------------------------------------------------------------------
 	local raidText =
 		Kit.label({ Position = UDim2.fromOffset(12, 5), Size = UDim2.new(1, -24, 0, 22), TextSize = 18, TextXAlignment = Enum.TextXAlignment.Center })
-	Kit.tag(raidText, "@raider", 20)
+	Kit.tag(raidText, "raider", 26)
 	local raidBar, raidFill = Kit.bar({ Position = UDim2.new(0, 14, 0, 32), Size = UDim2.new(1, -28, 0, 7) }, C.red)
 	local raidPill = pill(
 		{ Name = "Raid", AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.fromOffset(330, 48), Visible = false, Parent = gui },
-		{ raidText, raidBar, Kit.scale() }
+		{ raidText, raidBar, Kit.scale() },
+		C.red
 	)
-	do
-		local rim = raidPill:FindFirstChildOfClass("UIStroke") :: UIStroke
-		rim.Color, rim.Thickness, rim.Transparency = C.red, 1.5, 0.1
-	end
 
 	-- Roblox's chat window defaults to the corner the wallet is in; the right-hand side is free
 	local chat = TextChatService:FindFirstChildOfClass("ChatWindowConfiguration")
@@ -231,192 +303,216 @@ function Hud.start()
 
 	-- the way into the job list while there is no delivery (N does the same, see Phone) ----------------
 	local nextButton = Kit.button({
-		Icon = "@jobs",
+		Icon = "box",
 		Key = "N",
 		Name = "NextJob",
 		Parent = gui,
 		AnchorPoint = Vector2.new(0.5, 1),
-		Size = UDim2.fromOffset(250, if Kit.touch then 54 else 46),
+		Size = UDim2.fromOffset(290, 56),
 		Text = "Choose a job",
-		TextSize = 20,
-		BackgroundColor3 = C.amber,
+		TextSize = 25,
+		BackgroundColor3 = C.orange,
 		Visible = false,
 	}, function()
 		Phone.open("Jobs")
 	end)
 	Kit.scale().Parent = nextButton
 
-	-- what to do next: starter goals, then the next car ------------------------------------------------
-	local goalAction: string? = nil
-	local goalTitle = Kit.label({ Position = UDim2.fromOffset(46, 6), Size = UDim2.new(1, -58, 0, 15), TextSize = 13, TextColor3 = C.amber, ZIndex = 3 })
-	local goalText = Kit.label({
-		Position = UDim2.fromOffset(46, 20),
-		Size = UDim2.new(1, -58, 0, 18),
-		TextSize = 15,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-		ZIndex = 3,
-	})
-	local goalIcon = Icons.new("@flag")
-	goalIcon.Position, goalIcon.Size, goalIcon.ZIndex = UDim2.fromOffset(13, 13), UDim2.fromOffset(24, 24), 3
-	local goalBar, goalFill = Kit.bar({ Position = UDim2.new(0, 46, 0, 41), Size = UDim2.new(1, -60, 0, 5) }, C.amber)
-	local goalCard = Kit.button(
-		{ Name = "Goal", Parent = gui, Size = UDim2.fromOffset(wide, 53), BackgroundColor3 = C.bg, BackgroundTransparency = Kit.Glass, Visible = false },
-		function()
-			if goalAction == "upgrade" then
-				Garage.open("Performance")
-			elseif goalAction == "daily" then
-				DailyRewards.open()
-			elseif goalAction == "rank" then
-				Phone.open("Progress")
-			elseif goalAction == "car" then
-				Garage.open("Cars")
-			end
-		end
-	)
-	for _, item in { goalIcon, goalTitle, goalText, goalBar, Kit.scale() } do
-		item.Parent = goalCard
-	end
-	Store.on("Profile", function(p)
-		local goal, car = GoalConfig.current(p), GoalConfig.nextCar(p)
-		if car and p.cash >= car.price and (p.boughtCars or 1) <= 1 then
-			goal = nil -- a first new car beats any goal; the prompt points here
-		end
-		goalAction = if goal then goal.id else "car"
-		-- after the starter goals: whichever is closer, the next car or the next rank
-		local track, count, needed = RankConfig.nearest(p)
-		if not goal and track and (not car or (p.cash < car.price and count / needed > p.cash / car.price)) then
-			goalAction = "rank"
-			goalTitle.Text = "Next rank"
-			goalText.Text = `{track.name}  {count} / {needed}`
-			goalFill.Size = UDim2.fromScale(math.clamp(count / needed, 0, 1), 1)
-		elseif goalAction == "car" and car then
-			local ready = p.cash >= car.price
-			goalTitle.Text = if ready then "You can afford it" elseif goal then `Goal  +{Format.money(goal.cash)}` else "Next car"
-			goalText.Text = if ready then `Buy the {car.name}` else `{car.name}  {Format.money(p.cash)} / {Format.money(car.price)}`
-			goalFill.Size = UDim2.fromScale(math.clamp(p.cash / car.price, 0, 1), 1)
-		elseif goal then
-			goalTitle.Text = `Goal  +{Format.money(goal.cash)}`
-			goalText.Text = goal.text
-			goalFill.Size = UDim2.fromScale(GoalConfig.progress(goal, p) / goal.goal, 1)
-		end
-		Icons.set(
-			goalIcon,
-			if goalAction == "rank" and track
-				then Icons.flat(track.icon)
-				elseif goalAction == "car" then "@car"
-				elseif goalAction == "upgrade" then "@wrench"
-				elseif goalAction == "daily" then "@gift"
-				else "@flag"
+	-- speedometer: a dial with a needle, or just the numbers where thumbs need the room --------------
+	local DIAL = 214
+	local ticks: { Frame } = {}
+	local speedo: Frame
+	local speedText: TextLabel
+	local nitroFill: Frame
+	local needle: Frame
+	local nitroTile: any = nil
+	if Kit.touch then
+		speedText = Kit.label({
+			Position = UDim2.fromOffset(0, 2),
+			Size = UDim2.new(1, -62, 0, 46),
+			TextSize = 44,
+			Font = Kit.Black,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			Text = "0",
+		})
+		local mph = Kit.label({ Text = "MPH", Position = UDim2.new(1, -54, 0, 22), Size = UDim2.fromOffset(50, 20), TextSize = 16, TextColor3 = C.muted })
+		local bar, fill = Kit.bar({ Position = UDim2.new(0, 14, 1, -18), Size = UDim2.new(1, -28, 0, 8) }, C.blue)
+		nitroFill = fill
+		speedo = pill(
+			{ Name = "Speed", AnchorPoint = Vector2.new(1, 1), Size = UDim2.fromOffset(170, 74), Visible = false, Parent = gui },
+			{ speedText, mph, bar, Kit.scale() }
 		)
-		goalCard.Visible = p.deliveries > 0 and (goal ~= nil or car ~= nil or track ~= nil)
-	end)
-
-	-- speed + nitro ----------------------------------------------------------------------------
-	local speedText = Kit.label({
-		Position = UDim2.fromOffset(0, 3),
-		Size = UDim2.new(1, -62, 0, 50),
-		TextSize = 50,
-		Font = Kit.Black,
-		TextXAlignment = Enum.TextXAlignment.Right,
-		Text = "0",
-	})
-	local mph = Kit.label({
-		Text = "mph",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -14, 0, 25),
-		Size = UDim2.fromOffset(50, 20),
-		TextSize = 17,
-		TextColor3 = C.muted,
-		TextXAlignment = Enum.TextXAlignment.Right,
-	})
-	local nitroBar, nitroFill = Kit.bar({ Position = UDim2.new(0, 14, 1, -15), Size = UDim2.new(1, -28, 0, 7) }, C.amber)
-	local nitroText = Kit.label({ Text = "Nitro", Position = UDim2.fromOffset(14, 54), Size = UDim2.fromOffset(100, 18), TextSize = 14, TextColor3 = C.muted })
-	Kit.tag(nitroText, "@nitro", 15)
-	local nitroKey = if Kit.touch then nil else Kit.key(gui, "Shift", 19, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 53) })
-	local speedo = pill(
-		{ Name = "Speed", AnchorPoint = Vector2.new(1, 1), Size = UDim2.fromOffset(190, 98), Visible = false, Parent = gui },
-		{ speedText, mph, nitroText, nitroBar, Kit.scale() }
-	)
-	if nitroKey then
-		nitroKey.Parent = speedo
-	end
-
-	if not Kit.touch then
-		for rank, panel in { eventPill, goalCard, levelCard, wallet } :: { GuiObject } do
-			Kit.dock(panel, 1 + rank) -- the minimap is 1, the menu 6
+	else
+		speedo = Kit.new("Frame", {
+			Name = "Speed",
+			Parent = gui,
+			AnchorPoint = Vector2.new(1, 1),
+			Size = UDim2.fromOffset(DIAL, DIAL),
+			BackgroundColor3 = C.bg,
+			BackgroundTransparency = 0.12,
+			Visible = false,
+		}, { Kit.corner(DIAL), Kit.stroke(C.black, 5), Kit.scale() })
+		Kit.new("Frame", {
+			Parent = speedo,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.new(1, -2, 1, -2),
+			BackgroundTransparency = 1,
+		}, { Kit.corner(DIAL), Kit.stroke(C.orange, 2) })
+		-- a mark on the dial: a clear square turned about the middle, with the mark at its top
+		local function mark(name: string, thick: number, long: number, color: Color3, z: number): Frame
+			local arm = Kit.new("Frame", {
+				Name = name,
+				Parent = speedo,
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+				Size = UDim2.new(1, -20, 1, -20),
+				BackgroundTransparency = 1,
+				ZIndex = z,
+			})
+			Kit.new("Frame", {
+				Name = "Mark",
+				Parent = arm,
+				AnchorPoint = Vector2.new(0.5, 0),
+				Position = UDim2.fromScale(0.5, 0),
+				Size = UDim2.fromOffset(thick, long),
+				BackgroundColor3 = color,
+			})
+			return arm
 		end
+		for i = 0, 40 do
+			ticks[i + 1] = mark("Tick", if i % 5 == 0 then 4 else 3, if i % 5 == 0 then 20 else 13, C.edge, 2)
+			ticks[i + 1].Rotation = -135 + i * 270 / 40
+		end
+		needle = mark("Needle", 6, 34, C.orange, 4)
+		speedText = Kit.label({
+			Parent = speedo,
+			Position = UDim2.fromOffset(0, 66),
+			Size = UDim2.new(1, 0, 0, 66),
+			TextSize = 72,
+			Font = Kit.Black,
+			Text = "0",
+			TextXAlignment = Enum.TextXAlignment.Center,
+			ZIndex = 5,
+		})
+		Kit.label({
+			Parent = speedo,
+			Text = "MPH",
+			Position = UDim2.fromOffset(0, 132),
+			Size = UDim2.new(1, 0, 0, 22),
+			TextSize = 22,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			ZIndex = 5,
+		})
+		-- the nitro button next to it fills up like a tank
+		nitroTile = Kit.block({
+			Name = "NitroTile",
+			Parent = gui,
+			AnchorPoint = Vector2.new(1, 1),
+			Size = UDim2.fromOffset(78, 78),
+			BackgroundColor3 = Color3.fromRGB(38, 62, 120),
+			Visible = false,
+		}, { rim = Color3.fromRGB(140, 180, 255) })
+		nitroFill = Kit.new("Frame", {
+			Name = "Tank",
+			Parent = nitroTile,
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.new(0, 5, 1, -5),
+			BackgroundColor3 = C.blue,
+			BackgroundTransparency = 0.1,
+		})
+		Kit.icon(nitroTile, "nitro", 17, 6, 44, { ZIndex = 3 })
+		Kit.label({
+			Parent = nitroTile,
+			Text = "NITRO",
+			Font = Kit.Black,
+			Outline = 2,
+			TextSize = 19,
+			Position = UDim2.fromOffset(0, 51),
+			Size = UDim2.new(1, 0, 0, 22),
+			TextXAlignment = Enum.TextXAlignment.Center,
+			ZIndex = 4,
+		})
+		Kit.key(nitroTile, "Shift", 22, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(10, 3) })
+		Kit.scale().Parent = nitroTile
+		Kit.dock(wallet, 7) -- the minimap is 1, the menu 6
 	end
 	Kit.onLayout(function(inset, scale)
 		local top = 12 + inset
-		card.Position = UDim2.new(0.5, 0, 0, top)
-		raidPill.Position = UDim2.new(0.5, 0, 0, top + 80 * scale)
+		card.Position = UDim2.new(0.5, 0, 0, if Kit.touch then top - 4 else 8) -- a computer has room between Roblox's own buttons
+		raidPill.Position = UDim2.new(0.5, 0, 0, card.Position.Y.Offset + 110 * scale)
 		if Kit.touch then -- across the top, because the thumbs need the bottom corners; a computer has Kit.dock
 			wallet.Position = UDim2.fromOffset(16, top)
-			levelCard.Position = UDim2.fromOffset(16, top + 41 * scale)
-			goalCard.Position = if Kit.goalBeside() then UDim2.fromOffset(16 + 220 * scale, top) else UDim2.fromOffset(16, top + 87 * scale)
-			eventPill.Position = UDim2.new(1, -14, 0, top)
+			side.Position = UDim2.new(1, -196 * scale, 1, -8 - 312 * scale)
+		else
+			side.Position = UDim2.new(1, -20, 1, -26 - DIAL * scale)
+			nitroTile.Position = UDim2.new(1, -30 - DIAL * scale, 1, -18)
 		end
 		nextButton.Position = UDim2.new(0.5, 0, 1, if Kit.touch then -18 - 122 * scale else -36 - 66 * scale)
-		speedo.Position = if Kit.touch then UDim2.new(1, -14, 1, -8 - 318 * scale) else UDim2.new(1, -16, 1, -16)
+		speedo.Position = if Kit.touch then UDim2.new(1, -14, 1, -8 - 318 * scale) else UDim2.new(1, -18, 1, -18)
 	end)
 
+	local legKey, legLength = "", 0 -- how far the leg was when it began, to place the dot between two stops
+	local legFrom, legs = 0, 1
 	Store.on("Delivery", function(d)
-		card.Visible = d ~= false
 		if not d then
+			legKey = ""
+			showLevel()
 			return
 		end
+		card.Visible = true
 		local t = DeliveryConfig.Types[d.job.type]
 		local target = RoadNetwork.LocationById[d.target]
-		Icons.set(icon, DeliveryConfig.icon(d.job))
+		local many = #d.job.dropoffs > 1
 		if d.stage == "ToPickup" then
-			heading.Text = `Collect {d.job.item:lower()}`
-			detail.Text = target.name
+			heading.Text = "COLLECT"
+			detail.Text = (`{d.job.item} from {target.name}`):upper()
 		else
-			local many = #d.job.dropoffs > 1
-			heading.Text = if many then `Drop {d.stop} of {#d.job.dropoffs}` else `Deliver {d.job.item:lower()}`
-			detail.Text = target.name .. (if t.fragile then `  ·  {math.floor(d.integrity * 100)}% intact` else "")
+			heading.Text = if many then `DROP {d.stop}/{#d.job.dropoffs}` else "DELIVER"
+			detail.Text = (`{d.job.item} to {target.name}` .. (if t.fragile then `  ·  {math.floor(d.integrity * 100)}% intact` else "")):upper()
+		end
+		payTitle.Text, pays.Text = "THIS JOB", Format.money(d.job.payment * d.job.mapPay)
+		local pictures = { "car", DeliveryConfig.icon(d.job) }
+		for i in d.job.dropoffs do
+			table.insert(pictures, if i == #d.job.dropoffs then "flag" else "multi")
+		end
+		legFrom, legs = if d.stage == "ToPickup" then 0 else d.stop, #pictures - 1
+		setNodes(pictures, legFrom + 1)
+		local key = `{d.job.id}{d.stage}{d.stop}`
+		if key ~= legKey then
+			legKey, legLength = key, 0
+			Kit.pop(nodes[legFrom + 1], 1.5, 1, 0.4)
 		end
 	end)
 
-	local lastTick = 0
+	local lastTick, shownTicks = 0, -1
 	RunService.Heartbeat:Connect(function()
 		local d = Store.get("Delivery")
 		if d then
 			if d.loading then
-				distance.Text = if d.stage == "ToPickup" then "Loading…" else "Unloading…"
+				distance.Text = if d.stage == "ToPickup" then "LOADING…" else "UNLOADING…"
 			else
-				distance.Text = Format.distance(Navigator.distance)
+				distance.Text = Format.distance(Navigator.distance):upper()
 			end
+			legLength = math.max(legLength, Navigator.distance)
+			setProgress((legFrom + (if legLength > 0 then 1 - Navigator.distance / legLength else 0)) / legs)
 			if d.deadline then
 				local left = d.deadline - now()
-				timer.Text = if left >= 0 then Format.time(left) else "Late"
+				timer.Text = if left >= 0 then Format.time(left) else "LATE"
 				local f = math.clamp(left / d.job.timeLimit, 0, 1)
-				timeFill.Size = UDim2.fromScale(f, 1)
 				local color = if f > 0.4 then C.bright elseif f > 0.15 then C.amber else C.red
-				timeFill.BackgroundColor3 = color
 				timer.TextColor3 = if f > 0.4 then C.text else color
 				if left > 0 and left < 10 and math.ceil(left) ~= lastTick then
 					lastTick = math.ceil(left)
 					Audio.play("Tick")
 				end
 			else
-				timer.Text = Format.money(d.job.payment * d.job.mapPay)
-				timer.TextColor3 = C.cash
-				timeFill.Size = UDim2.fromScale(0, 1)
+				timer.Text = ""
 			end
 		end
 
-		local event = Store.get("TownEvent")
 		local profile = Store.get("Profile")
 		local started = profile ~= nil and profile.deliveries > 0 -- the first delivery has the screen to itself
-		eventPill.Visible = started and event and event.endsAt > now() or false
-		if eventPill.Visible then
-			Icons.set(eventIcon, `@{event.icon}`)
-			eventTitle.Text = event.title
-			eventLabel.Text = if event.goal then `{event.done} of {event.goal} delivered` else event.body
-			eventTime.Text = Format.time(event.endsAt - now())
-		end
-
 		local raid = Store.get("Raid")
 		raidPill.Visible = raid and not raid.over or false
 		if raidPill.Visible then
@@ -427,20 +523,34 @@ function Hud.start()
 
 		local ride = DriveController.ride
 		speedo.Visible = ride ~= nil
+		if nitroTile then
+			nitroTile.Visible = speedo.Visible
+		end
 		if ride then
-			speedText.Text = tostring(math.floor(math.abs(DriveController.telemetry.forwardSpeed) * GameConfig.SpeedDisplayFactor + 0.5))
-			nitroFill.Size = UDim2.fromScale(DriveController.nitro, 1)
-			nitroFill.BackgroundColor3 = if DriveController.nitroActive
-					or DriveController.miniBoost
-					or DriveController.driftCharge >= 1
-				then C.orange
-				else C.amber
+			local speed = math.abs(DriveController.telemetry.forwardSpeed)
+			speedText.Text = tostring(math.floor(speed * GameConfig.SpeedDisplayFactor + 0.5))
+			local hot = DriveController.nitroActive or DriveController.miniBoost or DriveController.driftCharge >= 1
+			nitroFill.BackgroundColor3 = if hot then C.orange else C.blue
+			if nitroTile then
+				nitroFill.Size = UDim2.new(1, -10, DriveController.nitro, -10 * DriveController.nitro)
+				local share = math.clamp(speed / (ride.stats.topSpeed * 1.25), 0, 1)
+				needle.Rotation = -135 + 270 * share
+				local lit = math.floor(share * 40 + 0.5)
+				if lit ~= shownTicks then
+					shownTicks = lit
+					for i, tick in ticks do
+						(tick :: any).Mark.BackgroundColor3 = if i > lit + 1 then C.edge elseif i > 33 then C.red elseif i > 25 then C.amber else C.text
+					end
+				end
+			else
+				nitroFill.Size = UDim2.fromScale(DriveController.nitro, 1)
+			end
 		end
 
 		local lesson = Store.get("Lesson")
 		local basics = lesson == "drive" or lesson == "steer" -- one thing at a time
 		local offers = Store.get("Offers")
-		nextButton.Visible = ride ~= nil and not d and not basics and not Store.get("PhoneOpen") and offers ~= nil and #offers.jobs > 0
+		nextButton.Visible = (ride ~= nil or started) and not d and not basics and not Kit.panelOpen() and offers ~= nil and #offers.jobs > 0
 	end)
 
 	-- near-miss callout
@@ -460,8 +570,8 @@ function Hud.start()
 	missStroke.Transparency = 1
 	Kit.scale().Parent = miss
 	Store.on("NearMiss", function(combo)
-		miss.Text = if combo > 1 then `Near miss x{combo}!` else "Near miss!"
-		miss.TextTransparency, missStroke.Transparency = 0, 0.35
+		miss.Text = if combo > 1 then `NEAR MISS x{combo}!` else "NEAR MISS!"
+		miss.TextTransparency, missStroke.Transparency = 0, 0
 		Kit.pop(miss, 0.5, 1, 0.3)
 		Kit.tween(miss, 1.1, { TextTransparency = 1 })
 		Kit.tween(missStroke, 1.1, { Transparency = 1 })

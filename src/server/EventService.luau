@@ -1,5 +1,5 @@
 --!strict
--- Town-wide events on a loose timer: rush hour, surge pricing, rain, supply crates and big orders.
+-- Town-wide events at a steady pace: rush hour, surge pricing, rain, supply crates and big orders.
 local Players = game:GetService("Players")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
@@ -203,12 +203,13 @@ function EventService.start()
 				end
 			end
 			last = pool[rng:NextInteger(1, #pool)]
+			local started = os.clock()
 			EventService.begin(last)
 			while current do
 				task.wait(0.15)
 				EventService.step()
 			end
-			task.wait(rng:NextInteger(EventConfig.Gap[1], EventConfig.Gap[2]))
+			task.wait(math.max(0, EventConfig.Every - (os.clock() - started)))
 		end
 	end)
 end

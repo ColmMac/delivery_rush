@@ -15,7 +15,7 @@ export type Step = {
 }
 export type State = {
 	driving: boolean,
-	nearCar: boolean,
+	thrownOut: boolean, -- not in the car for a few seconds, which should never happen
 	deliveries: number,
 	stage: string?, -- "ToPickup" | "ToDropoff" while on a delivery
 	loading: boolean,
@@ -28,6 +28,7 @@ export type State = {
 	hasOffer: boolean,
 	canUpgrade: boolean, -- has never upgraded, and can pay for one
 	canClaim: boolean, -- the daily gift is waiting and has never been claimed
+	goalDone: boolean, -- a daily goal is finished, its prize is waiting and none was ever collected
 	canBuyCar: boolean, -- still on the starter car, and can pay for the next one
 	learned: { [string]: boolean },
 }
@@ -35,20 +36,19 @@ export type State = {
 local TutorialConfig = {}
 
 -- Things only the player's own device can see them do. Everything else is worked out from their save.
-TutorialConfig.Skills = { "drive", "steer", "nitro", "drift" }
+TutorialConfig.Skills = { "drive", "steer", "nitro", "drift", "goals", "prize" }
 TutorialConfig.IsSkill = {} :: { [string]: boolean }
 for _, skill in TutorialConfig.Skills do
 	TutorialConfig.IsSkill[skill] = true
 end
 
 -- How many deliveries before each menu button appears, so a new player only sees what they can use
-TutorialConfig.MenuAfter = { Jobs = 1, Garage = 1, Rewards = 2, Progress = 3, Depot = 3, Shop = 3 } :: { [string]: number }
+TutorialConfig.MenuAfter = { Jobs = 1, Garage = 1, Map = 1, Rewards = 2, Goals = 3, Depot = 3, Shop = 3 } :: { [string]: number }
 TutorialConfig.HelpUntil = 5 -- deliveries; from then on only things never done before are prompted
 TutorialConfig.FirstJobTime = 2 -- the first delivery gets this many times the usual limit, so nobody starts by being late
 TutorialConfig.Praise = { "Nice!", "Great!", "Awesome!", "Well done!" }
 
 TutorialConfig.Keys = {
-	enter = { keys = { "E" }, pad = { "X" } },
 	go = { keys = { "W" }, pad = { "RT" }, touch = { "gas" } },
 	steer = { keys = { "A", "D" }, pad = { "L" }, touch = { "left", "right" } },
 	stop = { keys = { "S" }, pad = { "LT" }, touch = { "brake" } },
@@ -67,7 +67,9 @@ function TutorialConfig.pick(s: State): Step?
 
 	-- with the menu open, only ever point at the button that matters on that page
 	if s.page then
-		if s.page == "Garage" and s.canUpgrade then
+		if s.page == "Results" then -- they can buy it right there
+			return if s.canUpgrade then { id = "upgrade", text = "Make it faster!", icon = "wrench", point = { "QuickBuy" } } else nil
+		elseif s.page == "Garage" and s.canUpgrade then
 			return { id = "upgrade", text = "Make it faster!", icon = "wrench", point = { "Upgrade" } }
 		elseif s.page == "Garage" and s.canBuyCar then
 			return { id = "pick", text = "Pick a new car!", icon = "car", point = { "Cars" } }
@@ -79,17 +81,16 @@ function TutorialConfig.pick(s: State): Step?
 			return { id = "choose", text = "Pick a job you like!", icon = "jobs", point = { "Accept" } }
 		elseif s.page == "Rewards" and s.canClaim then
 			return { id = "claim", text = "Tap to open!", icon = "gift", point = { "Claim" } }
+		elseif s.page == "Goals" and s.goalDone and not s.learned.prize then
+			return { id = "prize", text = "Tap to get your prize!", icon = "gift", point = { "ClaimGoal" } }
+		elseif s.page == "Goals" and not s.learned.goals then
+			return { id = "goals", text = "Finish these for big prizes!", icon = "flag", point = { "DailyGoal" } }
 		end
 		return nil
 	end
 
 	if not s.driving then
-		if not new then
-			return nil
-		elseif s.nearCar then
-			return { id = "enter", text = "Get in!", icon = "car", action = "enter" }
-		end
-		return { id = "walk", text = "Go to your car!", icon = "car" }
+		return if s.thrownOut then { id = "back", text = "Get back in your car!", icon = "car", action = "reset", point = { "Reset" } } else nil
 	end
 	if not s.learned.drive and s.deliveries == 0 then
 		return { id = "drive", text = "Drive!", icon = "car", action = "go" }
@@ -104,8 +105,12 @@ function TutorialConfig.pick(s: State): Step?
 			return { id = "garage", text = "Make your car faster!", icon = "wrench", point = { "Garage" } }
 		elseif s.deliveries >= TutorialConfig.MenuAfter.Rewards and s.canClaim then
 			return { id = "gift", text = "You got a gift!", icon = "gift", point = { "Rewards" } }
+		elseif s.deliveries >= TutorialConfig.MenuAfter.Goals and not s.learned.goals then
+			return { id = "dailygoals", text = "See your daily goals!", icon = "flag", point = { "Goals" } }
+		elseif s.deliveries >= TutorialConfig.MenuAfter.Goals and s.goalDone and not s.learned.prize then
+			return { id = "goaldone", text = "You finished a daily goal!", icon = "gift", point = { "Goals" } }
 		elseif s.canBuyCar then
-			return { id = "newcar", text = "Time for a new car!", icon = "car", point = { "Goal", "Garage" } }
+			return { id = "newcar", text = "Time for a new car!", icon = "car", point = { "Garage" } }
 		elseif s.hasOffer and s.deliveries < 3 then
 			return { id = "job", text = if s.deliveries == 0 then "Get a job!" else "Get another job!", icon = "jobs", action = "job", point = { "NextJob" } }
 		end
