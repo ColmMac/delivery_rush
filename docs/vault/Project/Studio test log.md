@@ -267,3 +267,22 @@ Played by script in Roblox Studio, in a copy of the game file.
 **Not tested yet**
 - Several players in wraps at once, and any of it on a phone
 - A real purchase of any gamepass
+
+## 24 December 2026, shop, season pass and settings
+
+Real mouse clicks at 1600 by 900, and at the size of an iPhone 13.
+
+**Checked in Studio**
+- Shop: all six jumps, the wheel, Buy, Try it, Listen, trying on the Airmail wrap and coming back, and how it looks with things already owned
+- Gift window, number plate window and horn window open and close
+- Season pass: from the shop and from Goals, the arrow, a prize tried on, the pass button, and with the pass owned
+- Settings: every graphics, sound and game choice changes what it should, sliders drag, frame rate shows, reset puts it back
+
+**Found and fixed**
+- The cars vanished from the shop after looking at the season pass
+- The shop stayed in gift mode after leaving it
+- Menu keys changed the page underneath an open gift, plate or horn window
+
+**Not tested yet**
+- A real purchase, a gift between two people, a real phone and a real controller
+- The cars still carry the old name, RUSH, on the roof sign and the doors

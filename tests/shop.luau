@@ -460,19 +460,48 @@ part("screens", "screens", function()
 		UI("Phone").open("Shop")
 		Engine.run(1)
 		local shop = screens.Phone
+		local Style = serverEnv.require(Shared.StyleConfig)
 		for _, item in MC.Passes do
-			check(`{item.name} is in the shop`, shop:FindFirstChild(item.key, true) ~= nil or (item.starter and has(item.key)))
+			local there = shop:FindFirstChild(item.key, true) ~= nil or (item.starter == true and has(item.key))
+			local look = Style.lookOf(item.key) ~= nil and item.key ~= "CourierPlus" and not item.starter
+			check(`{item.name} {if look then "is left to the garage" else "is in the shop"}`, there == not look)
 		end
 		for _, item in MC.Products do
 			local card = shop:FindFirstChild(item.key, true)
 			local kept = item.key == "StreakSaver" or item.ad
 			check(`{item.name} {if kept then "is not listed" else "is in the shop"}`, (card ~= nil) == not kept)
 		end
+		for _, item in { MC.ByKey.CashSmall, MC.ByKey.Overdrive, MC.ByKey.RainbowPack, MC.ByKey.VoltEV } do
+			local card = shop:FindFirstChild(item.key, true)
+			press(card, "Buy")
+			check(`buying {item.name} asks for the right thing`, Engine.prompted[#Engine.prompted] == item.id, Engine.prompted[#Engine.prompted])
+		end
 		check(
 			"the club is there, ads and private servers are not",
 			shop:FindFirstChild("Club", true) and not shop:FindFirstChild("Ad", true) and not shop:FindFirstChild("Private", true)
 		)
+		press(shop, "OpenPass")
+		check("the season pass opens from the shop", UI("Phone").page() == "Season")
+		press(shop, "BuyPass")
+		check("and is sold there", Engine.prompted[#Engine.prompted] == MC.ByKey.SeasonPass.id)
+		press(shop, "PassBack")
+		check("Back leads to the shop", UI("Phone").page() == "Shop")
+		check("with the cars still on the banners", shop:FindFirstChild("RainbowPack", true).Hero:FindFirstChild("Look") ~= nil)
+		check("nothing is a present yet", not shop:FindFirstChild("GiftOverdrive", true))
+		press(shop, "GiftMode")
+		check("what cannot be given is put away", not shop:FindFirstChild("TownTreat", true))
+		UI("Phone").open("Goals")
+		UI("Phone").open("Shop")
+		Engine.run(0.5)
+		check(
+			"coming back later, things are bought again and not given",
+			not shop:FindFirstChild("GiftOverdrive", true) and shop:FindFirstChild("TownTreat", true)
+		)
+		press(shop, "GiftMode")
 		press(shop, "GiftNebulaWrap")
+		Engine.fire(service("UserInputService"), "InputBegan", { KeyCode = roblox.Enum.KeyCode.J, UserInputType = roblox.Enum.UserInputType.Keyboard }, false)
+		Engine.run(0.4)
+		check("menu keys leave the shop alone under the gift window", UI("Phone").isOpen() and UI("Phone").page() == "Shop")
 		press(screens.Gifts, "To2")
 		press(screens.Gifts, "Note4")
 		local before = #Engine.prompted
@@ -484,6 +513,7 @@ part("screens", "screens", function()
 			data.shop.giving.NebulaWrap and data.shop.giving.NebulaWrap.to == 2 and data.shop.giving.NebulaWrap.note == 4
 		)
 		check("and the window is gone", not screens.Gifts.Enabled)
+		press(shop, "GiftMode")
 		press(shop:FindFirstChild("HornPack", true) or shop, "Buy")
 		UI("Personal").close()
 		UI("Personal").open("Horns")

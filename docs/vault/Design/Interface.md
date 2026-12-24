@@ -42,7 +42,7 @@ It never takes the controls away: drive off and it closes.
 
 ![[goals.jpg|700]]
 
-Five tabs: **Today**, **Season**, **Ranks**, **Town book** and **Titles**. See [[Progress]].
+Five tabs: **Today**, **Season**, **Ranks**, **Town book** and **Titles**. See [[Progress]]. Season opens the season pass on a page of its own.
 
 Today has an easy, a medium and a hard one a day, and a gold one for the week. **Refresh** swaps the unfinished daily ones once a day.
 
@@ -54,10 +54,20 @@ A picture of each map, what it pays and what it takes to get in. The road map is
 
 ## Settings
 
-A small cog beside Roblox's own buttons at the top, with its key next to it. It is not a tile, so the left side stays as it was. See [[Settings]].
+A round cog beside Roblox's own buttons at the top left. It is not a tile, so the left side stays as it was. See [[Settings]].
+
+## Shop and season pass
+
+These two are brighter than the rest on purpose, from pictures the user gave: wide banners with the car standing out of the frame, sun rays, round heavy letters, ribbons and fat green price buttons. What is sold and the rules are in [[Shop and fairness]].
+
+- **Shop:** Featured, Bundles, Boosts, Cash, Passes and Cars along the top, each a jump down one long page. **Gift** turns every price into a present button until it is pressed again or the shop is shut
+- **Season pass:** step and points, a free row and a pass row, and every prize standing out of its tile. A press on a look tries it on in the garage. Its colours follow the season
+- Wraps and effects sold one by one are in the garage only
 
 ## Where to change it
 
+- `ShopPage.luau`, `SeasonPage.luau`, `SeasonLook.luau` (colours per season), `PackArt.luau` (bundle banners)
+- `Shiny.luau`: the bright cards, buttons, ribbons and stickers. `Looks.luau`: pictures of cars wearing things
 - `src/client/UI/Plate.luau`: colours, cut panels, buttons, key caps and windows
 - `src/client/UI/Kit.luau`: the garage's look, and the shared column (`Kit.dock`). `Plate` has the same function names, so a screen changes look by requiring the other one
 - `Results.luau`, `Goals.luau`, `Maps.luau`, `DailyRewards.luau`, `Phone.luau` (the menu), `Hud.luau`

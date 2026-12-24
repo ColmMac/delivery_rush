@@ -1725,7 +1725,10 @@ do
 			slots[slot or ""] = true
 			apart += MC.ByKey[inside].robux
 		end
-		check(`the {key} is 299 Robux and brings all four effects`, pack.robux == 299 and whole and slots.glowStyle and slots.smoke and slots.flame and slots.marks)
+		check(
+			`the {key} is 299 Robux and brings all four effects`,
+			pack.robux == 299 and whole and slots.glowStyle and slots.smoke and slots.flame and slots.marks
+		)
 		check(`the {key} really is cheaper than one by one`, apart > pack.robux)
 		check(`the {key} brings nothing of the other`, not Economy.hasPass(buyer, other.gives[1]))
 		Economy.removePlayer(buyer)
@@ -1811,7 +1814,7 @@ do -- the paid season track
 			label = screens.Garage:FindFirstChild("Main", true)
 			check(`{key}: free to fit once won`, label and label.Label.Text == "Fit it", label and label.Label.Text)
 			press(screens.Garage, "Back")
-			check(`{key}: back to the season`, not Garage.page() and Phone.isOpen() and Phone.page() == "Goals")
+			check(`{key}: back to the season`, not Garage.page() and Phone.isOpen() and Phone.page() == "Season")
 		end
 		press(screens.Phone, "TryPass")
 		check("the whole set can be tried on at once", Garage.page() == "Looks")
@@ -1837,18 +1840,22 @@ do -- the paid season track
 			Garage.close()
 			Phone.open("Shop")
 			Engine.run(1)
-			local packs = screens.Phone:FindFirstChild("Packs", true)
-			check("two packs stand side by side in the shop", packs and packs:FindFirstChild("RainbowPack") and packs:FindFirstChild("ThunderPack"))
+			local packs = screens.Phone:FindFirstChild("List", true)
+			check("both packs are in the shop", packs and packs:FindFirstChild("RainbowPack", true) and packs:FindFirstChild("ThunderPack", true))
 			local count = 0
 			for _, key in { "RainbowPack", "ThunderPack" } do
 				for _, slot in { "glowStyle", "smoke", "flame", "marks" } do
-					local plate = packs[key]:FindFirstChild(slot)
+					local plate = packs:FindFirstChild(key, true):FindFirstChild(slot)
 					count += if plate and #plate.Look:GetChildren() > 1 then 1 else 0
 				end
 			end
 			check("with a picture of all eight effects", count == 8, count)
 			press(screens.Phone, "TryThunderSmoke")
-			check("an effect can be tried on from the shop", Garage.page() == "Effects" and Workshop.model():GetAttribute("smoke") ~= nil, `{Garage.page()} {Workshop.model() and Workshop.model():GetAttribute("smoke")}`)
+			check(
+				"an effect can be tried on from the shop",
+				Garage.page() == "Effects" and Workshop.model():GetAttribute("smoke") ~= nil,
+				`{Garage.page()} {Workshop.model() and Workshop.model():GetAttribute("smoke")}`
+			)
 			press(screens.Garage, "Back")
 			check("and Back leads to the shop again", Phone.isOpen() and Phone.page() == "Shop")
 			Phone.close()

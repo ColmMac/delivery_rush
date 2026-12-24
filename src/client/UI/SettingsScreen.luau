@@ -1,8 +1,8 @@
 --!strict
 --[[
-	Settings: graphics, sound, game and the controls for whatever the player is holding. A small cog beside Roblox's own
-	buttons opens it, with its key next to it: P, or D-pad left. What each setting does is in the module it belongs to: World/Quality, Audio,
-	Drive/FollowCamera and Hud.
+	Settings: graphics, sound, game and the controls for whatever the player is holding. A round cog beside Roblox's own
+	buttons opens it. There is no key for it; a controller, which cannot press the cog, has D-pad left. What each setting
+	does is in the module it belongs to: World/Quality, Audio, Drive/FollowCamera and Hud.
 ]]
 local GuiService = game:GetService("GuiService")
 local RunService = game:GetService("RunService")
@@ -63,7 +63,7 @@ local KEYS: { [string]: { Section } } = {
 				{ "Rewards", { "B" } },
 				{ "Depot", { "H" } },
 				{ "Shop", { "K" } },
-				{ "Settings", { "P" } },
+				{ "Settings", { "Click the cog" } },
 				{ "Road map", { "Click the small map" } },
 				{ "Close a window", { "Backspace" } },
 			},
@@ -135,6 +135,7 @@ local KEYS: { [string]: { Section } } = {
 				{ "Jobs", { "Tap Choose a job" } },
 				{ "Current job", { "Tap the track at the top" } },
 				{ "Everything else", { "Buttons at the top" } },
+				{ "Settings", { "Tap the cog" } },
 				{ "Road map", { "Tap the small map" } },
 				{ "Zoom the road map", { "Pinch" } },
 				{ "Turn the car in the garage", { "Drag it" } },
@@ -492,48 +493,39 @@ local function toggle()
 	end
 end
 
--- The cog in the free part of Roblox's top bar with the key that opens it, then the frame rate
+-- The cog in the free part of Roblox's top bar, the same size and colour as Roblox's own round buttons, then the frame rate
+local BUTTON = 44
 local function corner()
 	local gui = Kit.screen("SettingsButton", 11)
 	gui.ScreenInsets = Enum.ScreenInsets.TopbarSafeInsets
 	local button = Kit.new("TextButton", {
 		Name = "Open",
 		Parent = gui,
-		BackgroundTransparency = 1,
+		BackgroundColor3 = Color3.fromRGB(18, 18, 21),
+		BackgroundTransparency = 0.08,
 		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 6, 0.5, 0),
-		Size = UDim2.new(0, 44, 1, 0), -- the whole height of the bar, for thumbs
-	}) :: TextButton
-	Cog.new(26, { Parent = button, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, 0) })
+		Position = UDim2.new(0, 8, 0.5, 0),
+		Size = UDim2.fromOffset(BUTTON, BUTTON),
+	}, { Kit.corner(BUTTON / 2) }) :: TextButton
+	Cog.new(24, { Parent = button, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) })
+	button.MouseEnter:Connect(function()
+		button.BackgroundColor3 = Color3.fromRGB(52, 53, 60)
+	end)
+	button.MouseLeave:Connect(function()
+		button.BackgroundColor3 = Color3.fromRGB(18, 18, 21)
+	end)
 	Kit.press(button, toggle)
 	local rate = Kit.label({
 		Name = "Fps",
 		Parent = gui,
 		Text = "",
 		Outline = 2,
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, BUTTON + 18, 0.5, 0),
 		Size = UDim2.fromOffset(80, 20),
 		TextSize = 17,
 		Visible = false,
 	})
-	local function name()
-		local old = button:FindFirstChild("Key")
-		if old then
-			old:Destroy()
-		end
-		local kind, wide = device(), 44
-		if kind ~= "Touch" then
-			local cap = Kit.key(button, if kind == "Gamepad" then "D-pad left" else "P", 20, {
-				AnchorPoint = Vector2.new(0, 0.5),
-				Position = UDim2.new(0, 41, 0.5, 0),
-			})
-			wide += cap.Size.X.Offset + 6
-		end
-		button.Size = UDim2.new(0, wide, 1, 0)
-		-- clear of the level bar, which starts beside the cog on a computer and below it on a phone
-		rate.Position = if kind == "Touch" then UDim2.new(0, wide + 12, 0.5, -10) else UDim2.new(0, 14, 1, -10)
-	end
-	UserInputService:GetPropertyChangedSignal("PreferredInput" :: any):Connect(name)
-	name()
 
 	local frames, elapsed = 0, 0
 	Settings.on("showFps", function(on)
@@ -596,7 +588,7 @@ function SettingsScreen.start()
 		-- B counts even while a button is selected
 		if open and (key == Enum.KeyCode.ButtonB or (key == Enum.KeyCode.Backspace and not processed)) then
 			SettingsScreen.close()
-		elseif not processed and (key == Enum.KeyCode.P or (key == Enum.KeyCode.DPadLeft and not open)) then
+		elseif not processed and key == Enum.KeyCode.DPadLeft and not open then
 			toggle()
 		end
 	end)

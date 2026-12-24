@@ -4,12 +4,12 @@ tags: [design]
 
 # Settings
 
-Open with the small cog at the top of the screen, **P**, or D-pad left. The key is shown next to the cog, and changes to the controller button when one is in use. Touch screens show only the cog. Changes work at once and are saved with the player.
+Click or tap the round cog at the top left, beside Roblox's own buttons. There is no key for it and no label. A controller, which has no pointer, uses D-pad left. Changes work at once and are saved with the player.
 
 | Page | Setting | Choices |
 |---|---|---|
 | Graphics | Graphics | Auto, Low, Medium, High |
-| | Show frame rate | On, Off. Under the cog on a computer, beside it on a phone |
+| | Show frame rate | On, Off. Beside the cog |
 | Sound | Volume | 0 to 100, for everything |
 | | Music, Cars and town, Menus and rewards | 0 to 100 each |
 | Game | Camera distance | Close, Normal, Far |
@@ -22,7 +22,7 @@ Open with the small cog at the top of the screen, **P**, or D-pad left. The key 
 
 The same as the rest of the menus ([[Interface]]): cut panels with an orange rim, a coloured picture and a heavy title on every row, yellow for the open tab, orange for what is chosen. The slider handle is the white dot from the delivery track.
 
-The cog is an open white outline with a dark edge, from a picture the user gave. It is drawn by code, so nothing has to be uploaded.
+The cog is solid white on a round dark button, the same size and shape as Roblox's own, from a picture the user gave. It is drawn by code, so nothing has to be uploaded.
 
 ## What graphics changes
 
