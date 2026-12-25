@@ -120,7 +120,7 @@ function DepotService.start()
 		while true do
 			task.wait(5)
 			for _, player in Players:GetPlayers() do
-				DepotService.tick(player, 5)
+				task.spawn(DepotService.tick, player, 5) -- an error for one player must not end the pay of all
 			end
 		end
 	end)

@@ -546,52 +546,57 @@ local function plausible(player: Player, active: Active, target: Vector3): boole
 	return now() - active.legStart >= minimum
 end
 
-function DeliveryService.step(dt: number)
-	for player, session in sessions do
-		local active = session.active
-		local vehicle = active and VehicleService.get(player)
-		if active and vehicle and not Moments.racing(player) then
-			local location = RoadNetwork.LocationById[targetId(active)]
-			local target = Vector3.new(location.x, 0, location.z)
-			local p, v = vehicle.chassis.Position, vehicle.chassis.AssemblyLinearVelocity
-			local inside = (Vector2.new(p.X, p.Z) - Vector2.new(target.X, target.Z)).Magnitude <= DeliveryConfig.ZoneRadius
-				and math.abs(p.Y) < 25
-				and Vector3.new(v.X, 0, v.Z).Magnitude <= DeliveryConfig.RollSpeed
-				and vehicle.seat.Occupant ~= nil
-				and plausible(player, active, target)
+local function turn(player: Player, session: Session, dt: number)
+	local active = session.active
+	local vehicle = active and VehicleService.get(player)
+	if active and vehicle and not Moments.racing(player) then
+		local location = RoadNetwork.LocationById[targetId(active)]
+		local target = Vector3.new(location.x, 0, location.z)
+		local p, v = vehicle.chassis.Position, vehicle.chassis.AssemblyLinearVelocity
+		local inside = (Vector2.new(p.X, p.Z) - Vector2.new(target.X, target.Z)).Magnitude <= DeliveryConfig.ZoneRadius
+			and math.abs(p.Y) < 25
+			and Vector3.new(v.X, 0, v.Z).Magnitude <= DeliveryConfig.RollSpeed
+			and vehicle.seat.Occupant ~= nil
+			and plausible(player, active, target)
 
-			if active.stage == "ToDropoff" and DeliveryConfig.Types[active.job.type].fragile then
-				checkCrash(player, session, active, vehicle, v.Magnitude, dt)
-				if session.active ~= active then
-					continue
-				end
-			end
-			if BreakdownService.isHelping(player) then
-				continue
-			end
-			local before = active.dwell
-			active.dwell = if inside then active.dwell + dt else math.max(0, active.dwell - dt * DeliveryConfig.DwellDrain)
-			if active.dwell >= DeliveryConfig.DwellTime then
-				if active.stage == "ToPickup" then
-					active.stage = "ToDropoff"
-					active.legStart, active.legFrom, active.dwell = now(), target, 0
-					surprise(player, session, active, vehicle) -- may change where it goes and how long there is
-					active.deadline = now() + active.job.timeLimit
-					VehicleService.setCargo(player, active.job.type, #active.job.dropoffs)
-					Analytics.delivery(player, 2, active.job.type)
-					pushActive(player, session)
-				elseif active.stop < #active.job.dropoffs then
-					active.stop += 1
-					VehicleService.setCargo(player, active.job.type, #active.job.dropoffs - active.stop + 1)
-					active.legStart, active.legFrom, active.dwell = now(), target, 0
-					pushActive(player, session)
-				else
-					complete(player, session, active, vehicle)
-				end
-			elseif (before > 0) ~= (active.dwell > 0) then
-				pushActive(player, session) -- start / stop the loading ring on the client
+		if active.stage == "ToDropoff" and DeliveryConfig.Types[active.job.type].fragile then
+			checkCrash(player, session, active, vehicle, v.Magnitude, dt)
+			if session.active ~= active then
+				return
 			end
 		end
+		if BreakdownService.isHelping(player) then
+			return
+		end
+		local before = active.dwell
+		active.dwell = if inside then active.dwell + dt else math.max(0, active.dwell - dt * DeliveryConfig.DwellDrain)
+		if active.dwell >= DeliveryConfig.DwellTime then
+			if active.stage == "ToPickup" then
+				active.stage = "ToDropoff"
+				active.legStart, active.legFrom, active.dwell = now(), target, 0
+				surprise(player, session, active, vehicle) -- may change where it goes and how long there is
+				active.deadline = now() + active.job.timeLimit
+				VehicleService.setCargo(player, active.job.type, #active.job.dropoffs)
+				Analytics.delivery(player, 2, active.job.type)
+				pushActive(player, session)
+			elseif active.stop < #active.job.dropoffs then
+				active.stop += 1
+				VehicleService.setCargo(player, active.job.type, #active.job.dropoffs - active.stop + 1)
+				active.legStart, active.legFrom, active.dwell = now(), target, 0
+				pushActive(player, session)
+			else
+				complete(player, session, active, vehicle)
+			end
+		elseif (before > 0) ~= (active.dwell > 0) then
+			pushActive(player, session) -- start / stop the loading ring on the client
+		end
+	end
+end
+
+-- Each player takes a turn of their own, so an error in one is reported and never holds up the rest
+function DeliveryService.step(dt: number)
+	for player, session in sessions do
+		task.spawn(turn, player, session, dt)
 	end
 end
 
@@ -698,8 +703,9 @@ function DeliveryService.start()
 	RunService.Heartbeat:Connect(function(dt)
 		acc += dt
 		if acc >= 0.1 then
-			DeliveryService.step(acc)
+			local passed = acc
 			acc = 0
+			DeliveryService.step(passed)
 		end
 	end)
 end

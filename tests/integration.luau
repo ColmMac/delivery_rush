@@ -49,6 +49,10 @@ local CL = function(...)
 end
 
 print("boot")
+if process.args[1] == "faults" then -- no waiting for the town events
+	local events = serverEnv.require(Shared.EventConfig)
+	events.FirstEventAfter, events.Every = 20, 5
+end
 Engine.task.spawn(Engine.load(Server, serverEnv))
 local player = Engine.addPlayer("Tester", 1001, true)
 Engine.fire(service("Players"), "PlayerAdded", player)
@@ -339,7 +343,7 @@ print("deliveries")
 local half = process.args[1]
 local count = if half == "throws"
 	then 0
-	elseif half == "rest" or half == "raids" or half == "events" or half == "chances" or half == "invasion" then 1
+	elseif half == "rest" or half == "raids" or half == "events" or half == "chances" or half == "invasion" or half == "faults" then 1
 	else tonumber(half) or 4
 local cash0 = Data.get(player).cash
 local total, onTime = 0, 0
@@ -1152,6 +1156,61 @@ local function streaming()
 	post:Destroy()
 end
 
+-- A script error for one player must be felt by nobody else on the server
+local function faults()
+	print("faults")
+	local Events, Deliveries = S("EventService"), S("DeliveryService")
+	local others = {}
+	for i, name in { "Bad", "Good" } do
+		local p = Engine.addPlayer(name, 12 + i, false)
+		Engine.fire(service("Players"), "PlayerAdded", p)
+		Engine.spawnCharacter(p, Points.player.x + 30 * i, Points.player.z)
+		others[i] = p
+	end
+	local bad, good = others[1], others[2]
+	Engine.run(1.5)
+	check("both are on a delivery", Deliveries.test(good, "Standard", false) and Deliveries.test(bad, "Standard", false))
+	Data.get(good).depot.couriers = 1
+	local depot, get, reported, asked = Data.get(bad).depot, Vehicles.get, #Engine.errors, 0
+	local clock, bank = Data.get(good).playtime.seconds, Data.get(good).depot.banked
+	Data.get(bad).depot = nil
+	Vehicles.get = function(p)
+		if p == bad then
+			error("injected")
+		elseif p == good then
+			asked += 1
+		end
+		return get(p)
+	end
+	Engine.run(6)
+	Vehicles.get, Data.get(bad).depot = get, depot
+	check("a fault for one player is reported", #Engine.errors > reported + 20, #Engine.errors - reported)
+	check("the deliveries of the others go on", asked >= 50, asked)
+	check("and so do their clock and their depot", Data.get(good).playtime.seconds >= clock + 5 and Data.get(good).depot.banked > bank)
+
+	local push, begin, begun = Events.push, Events.begin, 0
+	Events.begin = function(kind)
+		begun += 1
+		if begun == 1 then
+			Events.push = function() -- the first event cannot be told to anybody
+				error("injected")
+			end
+		end
+		begin("RushHour")
+	end
+	Events.finish()
+	Engine.run(30)
+	Events.push = push
+	local first = begun
+	Engine.run(30)
+	Events.begin = begin
+	check("a fault in one town event is not the end of them all", first >= 1 and begun > first and Events.current() ~= nil, `{first} {begun}`)
+	for i = #Engine.errors, reported + 1, -1 do -- made on purpose
+		table.remove(Engine.errors, i)
+	end
+	check("nothing else went wrong", #Engine.errors == 0, Engine.errors[1])
+end
+
 if half == "raids" then
 	raids()
 elseif half == "events" then
@@ -1164,8 +1223,10 @@ elseif half == "throws" then
 	throws()
 elseif half == "drive" then
 	streaming()
+elseif half == "faults" then
+	faults()
 end
-if half == "drive" or half == "raids" or half == "events" or half == "chances" or half == "invasion" or half == "throws" then
+if half == "drive" or half == "faults" or half == "raids" or half == "events" or half == "chances" or half == "invasion" or half == "throws" then
 	print(`{passed} passed, {failed} failed`)
 	process.exit(if failed == 0 then 0 else 1)
 end

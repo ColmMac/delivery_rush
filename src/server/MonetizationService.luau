@@ -397,7 +397,7 @@ function MonetizationService.start()
 				task.wait(60) -- for whoever plays past midnight
 				for _, player in Players:GetPlayers() do
 					if EconomyService.hasPass(player, Config.Club.key) then
-						clubDay(player)
+						task.spawn(clubDay, player)
 					end
 				end
 			end

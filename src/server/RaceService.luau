@@ -675,8 +675,9 @@ function RaceService.start()
 	RunService.Heartbeat:Connect(function(dt)
 		acc += dt
 		if acc >= 0.1 then
-			RaceService.step(math.min(acc, 0.25))
+			local passed = math.min(acc, 0.25)
 			acc = 0
+			RaceService.step(passed)
 		end
 	end)
 end

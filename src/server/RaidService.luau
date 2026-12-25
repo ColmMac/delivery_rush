@@ -147,57 +147,62 @@ local function deploy(r: RaiderBrain.Raider, x: number, z: number, vx: number, v
 	r.heading = math.atan2(-(x - r.x), -(z - r.z))
 end
 
+local function turn(player: Player, raid: Raid, now: number, dt: number)
+	local vehicle = VehicleService.get(player)
+	if not vehicle or now < raid.startsAt then
+		return
+	end
+	local p, v = vehicle.chassis.Position, vehicle.chassis.AssemblyLinearVelocity
+	local slow = v.Magnitude < Config.SlowSpeed and not Moments.held(player)
+	raid.slow = if slow then raid.slow + dt else math.max(0, raid.slow - dt * 0.5) -- being shoved about is not driving
+	if raid.slow > Config.BackupAfter and #raid.raiders < (if raid.gentle then 2 else Config.Most) then
+		raid.slow = 0
+		add(raid)
+	end
+	if raid.reinforceAt and now >= raid.reinforceAt then
+		raid.reinforceAt = nil
+		if #raid.raiders < Config.Most then
+			add(raid)
+			Network.send(player, "Notice", { icon = "raider", title = "Here comes another one!", body = "Watch the road ahead", tone = "warn" })
+		end
+	end
+	local packed = {}
+	local look = vehicle.chassis.CFrame.LookVector
+	local body = RaiderBrain.body(vehicle.chassis.Size, math.atan2(-look.X, -look.Z))
+	local beside = false
+	local held = Moments.held(player) -- by a saucer: they wait below
+	local armoured = EconomyService.hasPass(player, "ArmouredCargo")
+	local damage = (if raid.gentle then Config.FirstDamage else Config.Damage) * (if armoured then Config.ArmouredDamage else 1)
+	for _, r in raid.raiders do
+		if r.speed == 0 and r.x == 0 then
+			deploy(r, p.X, p.Z, v.X, v.Z)
+		end
+		local gap = RaiderBrain.step(r, p.X, p.Z, v.X, v.Z, vehicle.stats.topSpeed, body, dt)
+		if not held and RaiderBrain.shoot(r, p.X, p.Z, gap, slow, now - raid.hitAt < Config.HitPause, dt, rng) and r.hit then
+			raid.hitAt = now
+			raid.health = math.max(0, raid.health - damage)
+		end
+		beside = beside or RaiderBrain.beside(r, p.X, p.Z, body, Config.GrabReach)
+		table.insert(packed, { r.x, r.z, r.heading, r.id, r.shots, if r.hit then 1 else 0 })
+	end
+	RaiderBrain.spread(raid.raiders)
+	RaiderBrain.regroup(raid.raiders, rng)
+	raid.grab = RaiderBrain.grab(raid.grab, beside and not held, raid.gentle, dt, armoured)
+	Positions:FireAllClients(player.UserId, packed, p.X, p.Z)
+	if raid.health < 0.001 or raid.grab >= 1 then
+		RaidService.stop(player, "stolen")
+	elseif now >= raid.endsAt then
+		RaidService.stop(player, "escaped")
+	elseif raid.health < raid.told or math.abs(raid.grab - raid.toldGrab) > 0.03 or (raid.grab == 0) ~= (raid.toldGrab == 0) then
+		push(player)
+	end
+end
+
+-- Each chase takes a turn of its own, so an error in one is reported and never holds up the rest
 function RaidService.step(dt: number)
 	local now = workspace:GetServerTimeNow()
 	for player, raid in raids do
-		local vehicle = VehicleService.get(player)
-		if not vehicle or now < raid.startsAt then
-			continue
-		end
-		local p, v = vehicle.chassis.Position, vehicle.chassis.AssemblyLinearVelocity
-		local slow = v.Magnitude < Config.SlowSpeed and not Moments.held(player)
-		raid.slow = if slow then raid.slow + dt else math.max(0, raid.slow - dt * 0.5) -- being shoved about is not driving
-		if raid.slow > Config.BackupAfter and #raid.raiders < (if raid.gentle then 2 else Config.Most) then
-			raid.slow = 0
-			add(raid)
-		end
-		if raid.reinforceAt and now >= raid.reinforceAt then
-			raid.reinforceAt = nil
-			if #raid.raiders < Config.Most then
-				add(raid)
-				Network.send(player, "Notice", { icon = "raider", title = "Here comes another one!", body = "Watch the road ahead", tone = "warn" })
-			end
-		end
-		local packed = {}
-		local look = vehicle.chassis.CFrame.LookVector
-		local body = RaiderBrain.body(vehicle.chassis.Size, math.atan2(-look.X, -look.Z))
-		local beside = false
-		local held = Moments.held(player) -- by a saucer: they wait below
-		local armoured = EconomyService.hasPass(player, "ArmouredCargo")
-		local damage = (if raid.gentle then Config.FirstDamage else Config.Damage) * (if armoured then Config.ArmouredDamage else 1)
-		for _, r in raid.raiders do
-			if r.speed == 0 and r.x == 0 then
-				deploy(r, p.X, p.Z, v.X, v.Z)
-			end
-			local gap = RaiderBrain.step(r, p.X, p.Z, v.X, v.Z, vehicle.stats.topSpeed, body, dt)
-			if not held and RaiderBrain.shoot(r, p.X, p.Z, gap, slow, now - raid.hitAt < Config.HitPause, dt, rng) and r.hit then
-				raid.hitAt = now
-				raid.health = math.max(0, raid.health - damage)
-			end
-			beside = beside or RaiderBrain.beside(r, p.X, p.Z, body, Config.GrabReach)
-			table.insert(packed, { r.x, r.z, r.heading, r.id, r.shots, if r.hit then 1 else 0 })
-		end
-		RaiderBrain.spread(raid.raiders)
-		RaiderBrain.regroup(raid.raiders, rng)
-		raid.grab = RaiderBrain.grab(raid.grab, beside and not held, raid.gentle, dt, armoured)
-		Positions:FireAllClients(player.UserId, packed, p.X, p.Z)
-		if raid.health < 0.001 or raid.grab >= 1 then
-			RaidService.stop(player, "stolen")
-		elseif now >= raid.endsAt then
-			RaidService.stop(player, "escaped")
-		elseif raid.health < raid.told or math.abs(raid.grab - raid.toldGrab) > 0.03 or (raid.grab == 0) ~= (raid.toldGrab == 0) then
-			push(player)
-		end
+		task.spawn(turn, player, raid, now, dt)
 	end
 end
 
@@ -232,8 +237,9 @@ function RaidService.start()
 	game:GetService("RunService").Heartbeat:Connect(function(dt)
 		acc += dt
 		if acc >= 0.1 then
-			RaidService.step(math.min(acc, 0.25))
+			local passed = math.min(acc, 0.25)
 			acc = 0
+			RaidService.step(passed)
 		end
 	end)
 end
