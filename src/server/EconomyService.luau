@@ -155,6 +155,7 @@ function EconomyService.pushProfile(player: Player)
 		map = data.map,
 		plate = data.shop.plate,
 		horn = data.shop.horn,
+		track = data.shop.track,
 		bestPay = EconomyService.bestPay(player),
 	}
 	Network.send(player, "Profile", profile)

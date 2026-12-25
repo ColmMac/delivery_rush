@@ -12,6 +12,7 @@ local TutorialConfig = require(ReplicatedStorage:WaitForChild("Shared").Tutorial
 
 local Audio = require(script.Parent.Parent.Audio)
 local Net = require(script.Parent.Parent.Net)
+local Purchases = require(script.Parent.Parent.Purchases)
 local Store = require(script.Parent.Parent.Store)
 local DailyRewards = require(script.Parent.DailyRewards)
 local Garage = require(script.Parent.Garage)
@@ -171,6 +172,17 @@ function Phone.isOpen(): boolean
 	return open
 end
 
+-- Green tag on the shop while the next step of the cash track costs nothing
+local function freeTag(parent: Instance): Frame
+	return Shiny.ribbon(parent, "FREE", Shiny.Green, {
+		Name = "Badge",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(1, -18, 0, 8),
+		Size = UDim2.fromOffset(48, 22),
+		Visible = false,
+	})
+end
+
 -- Red dot with an exclamation mark
 local function alert(parent: Instance, size: number): Frame
 	return Kit.new("Frame", {
@@ -270,7 +282,7 @@ function Phone.start()
 		local name = tab.name
 		if tab.tile ~= false then
 			rows[name] = mainButton(tab, rail)
-			alerts[name] = alert(rows[name], 18)
+			alerts[name] = if name == "Shop" then freeTag(rows[name]) else alert(rows[name], 18)
 		end
 		if not tab.screen then
 			pages[name] = Kit.new("Frame", { Name = name, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = false, Parent = window.body })
@@ -323,6 +335,7 @@ function Phone.start()
 	Store.on("Profile", function(p)
 		local item = Results.next(p)
 		warnOn("Garage", item ~= nil and p.cash >= item.price)
+		warnOn("Shop", Purchases.trackFree(p))
 	end)
 	Store.on("Rewards", function(r)
 		local done, gift = false, r.dailyClaimable

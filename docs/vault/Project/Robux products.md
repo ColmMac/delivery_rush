@@ -33,7 +33,7 @@ What to create on the Creator Hub, and where each number goes. Prices are sugges
 | Rainbow Pack | 299 | `RainbowPack` |
 | Thunder Pack | 299 | `ThunderPack` |
 
-## Developer products (14)
+## Developer products (20)
 
 | Name | Robux | Key |
 |---|---|---|
@@ -51,8 +51,14 @@ What to create on the Creator Hub, and where each number goes. Prices are sugges
 | Start a Supply Drop | 79 | `StartCrates` |
 | Start a UFO Invasion | 79 | `StartInvasion` |
 | Ad reward | 15 | `AdBoost` |
+| Track: Cash Roll | 39 | `Track2` |
+| Track: 2x Cash | 59 | `Track3` |
+| Track: Long 2x Cash | 99 | `Track5` |
+| Track: Full Safe | 199 | `Track6` |
+| Track: Gold Stack | 399 | `Track7` |
+| Track: Volt EV and Cash | 799 | `Track8` |
 
-`AdBoost` is only needed for reward ads.
+`AdBoost` is only needed for reward ads. The cash track appears once all six of its products have a number. Leave those out of the Store tab, so nobody buys a step out of turn. Steps 1 and 4 are free and need no product.
 
 ## Gift products (22)
 

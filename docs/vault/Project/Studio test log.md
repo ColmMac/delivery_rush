@@ -345,3 +345,20 @@ Played by script in Studio, in a copy of the game file.
 **Not tested yet**
 - The badge beside a busy chat window, which Roblox also puts on the right
 - A throw in Manhaven, and a multi-drop, in Studio
+
+## The cash track, 25 December 2026
+
+Played by script in Studio, in a copy of the game file.
+
+**Checked in Studio**
+- The FREE tag on the Shop button, and claiming the first step with a click: £1,500, the tag goes and step 2 opens
+- All eight steps, with the paid ones handed over by the test command, up to the Volt EV and £300,000. Then the track leaves the shop
+- The last step shows £389,800 to somebody who has the Volt EV
+- U still opens the shop on the Starter Pack
+- The track on a computer and at the size of an iPhone 13
+
+**Found and fixed**
+- The bottom of the second row was cut off
+
+**Not tested yet**
+- Paying with real Robux, which needs the six products

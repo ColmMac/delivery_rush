@@ -8,7 +8,7 @@
 	race (everybody straight to the grid) |
 	next raid|rush|breakdown|none (what happens at the next pickup) | offer <JobType> | car <VehicleId> | map <MapId> |
 	season N (points) | pass (the Season Pass, free) | robux <key in MonetizationConfig> (as if it was bought) |
-	gift <key> (as if a friend sent it)
+	gift <key> (as if a friend sent it) | track N (steps of the cash track already taken; "robux Track5" buys one)
 	(An attribute works where require() does not: the command bar gets its own copy of every module.)
 ]]
 local Players = game:GetService("Players")
@@ -76,6 +76,9 @@ local function run(player: Player, command: string, argument: string): boolean
 		SeasonService.settle(player)
 	elseif command == "robux" and MonetizationConfig.ByKey[argument] then
 		MonetizationService.receive(player, MonetizationConfig.ByKey[argument], true)
+	elseif command == "track" and n then
+		data.shop.track = math.clamp(math.floor(n), 0, #MonetizationConfig.Track)
+		EconomyService.pushProfile(player)
 	elseif command == "gift" and MonetizationConfig.GiftFor[argument] then
 		local _, cash = MonetizationService.receive(player, MonetizationConfig.ByKey[argument])
 		Network.send(player, "Gifts", { { key = argument, from = "Studio", note = 1, cash = cash } })

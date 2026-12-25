@@ -4,6 +4,7 @@
 local AdService = game:GetService("AdService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.MonetizationConfig)
@@ -148,12 +149,34 @@ function MonetizationService.addPlayer(player: Player)
 	end
 end
 
-local function apply(player: Player, item: Config.Item): boolean
+-- One step of the cash track. Whatever was paid for is handed over, even a step bought twice or out of turn; only the next
+-- one in the row moves the track on. Gives back what to tell the player.
+local function takeStep(player: Player, data: DataService.SaveData, item: Config.Item): string
+	local text = item.text
+	data.cash += item.cash or 0
+	data.boostLeft += (item.boostMinutes or 0) * 60
+	if item.step == data.shop.track + 1 then
+		data.shop.track += 1
+	end
+	if item.brings then
+		local _, instead = MonetizationService.receive(player, Config.ByKey[item.brings])
+		if instead then
+			text = `{Format.money((item.cash or 0) + instead)}. You had the {Config.ByKey[item.brings].name} already`
+		end
+	end
+	Analytics.custom(player, "CashTrack", item.step or 0)
+	return text
+end
+
+-- The second value is what to tell the player, if it is not the item's own text
+local function apply(player: Player, item: Config.Item): (boolean, string?)
 	local data = DataService.get(player)
 	if not data then
 		return false
 	end
-	if item.cash then
+	if item.step then
+		return true, takeStep(player, data, item)
+	elseif item.cash then
 		data.cash += item.cash
 	elseif item.season then
 		SeasonService.addPass(data)
@@ -233,8 +256,12 @@ function MonetizationService.processReceipt(info: { PlayerId: number, ProductId:
 				return NotYet
 			end
 			text = if cash then `You had it already, so you got {Format.money(cash)}` else text
-		elseif not apply(player, item) then
-			return NotYet
+		else
+			local done, told = apply(player, item)
+			if not done then
+				return NotYet
+			end
+			text = told or text
 		end
 		table.insert(data.receipts, info.PurchaseId)
 		while #data.receipts > MAX_RECEIPTS do
@@ -249,6 +276,21 @@ function MonetizationService.processReceipt(info: { PlayerId: number, ProductId:
 	end
 	-- if this save fails Roblox calls again, and the receipt list stops a double grant
 	return if DataService.save(player) then Granted else NotYet
+end
+
+-- The next step of the cash track, if it is a free one
+function MonetizationService.claimTrack(player: Player): (boolean, string?)
+	local data = DataService.get(player)
+	local item = data and Config.Track[data.shop.track + 1]
+	if not data or not item or item.robux > 0 or not (Config.TrackOpen or RunService:IsStudio()) then
+		return false, "Nothing free to claim right now"
+	end
+	local _, text = apply(player, item)
+	EconomyService.pushProfile(player)
+	QuestService.push(player)
+	Network.send(player, "Purchased", { name = item.name, text = text or item.text })
+	task.spawn(DataService.save, player)
+	return true
 end
 
 -- The reward itself comes as a receipt for AdBoost, once the ad has been watched to the end
@@ -275,6 +317,7 @@ function MonetizationService.start()
 	GiftService.receive = MonetizationService.receive
 	GiftService.start()
 	Network.handle("WatchAd", 5, MonetizationService.watchAd)
+	Network.handle("ClaimTrack", 0.5, MonetizationService.claimTrack)
 	MarketplaceService.ProcessReceipt = MonetizationService.processReceipt
 	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
 		local item = Config.PassById[passId]

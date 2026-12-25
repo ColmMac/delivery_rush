@@ -18,6 +18,7 @@ local VehicleConfig = require(Shared.VehicleConfig)
 local Net = require(script.Parent.Parent.Net)
 local Purchases = require(script.Parent.Parent.Purchases)
 local Store = require(script.Parent.Parent.Store)
+local CashTrack = require(script.Parent.CashTrack)
 local Garage = require(script.Parent.Garage)
 local Gifts = require(script.Parent.Gifts)
 local Kit = require(script.Parent.Plate)
@@ -556,13 +557,17 @@ return function(container: Frame, phone: any)
 		end
 
 		-- offers
+		if Purchases.trackShown(p) and not giving then
+			count += 1
+			CashTrack(list, 1, WIDTH, p)
+		end
 		if shown(byKey.StarterPack) and (giving or not p.passes.StarterPack) then
 			count += 1
-			starter(list, byKey.StarterPack, 1)
+			starter(list, byKey.StarterPack, 2)
 		end
 		if season and Purchases.passShown() and (not giving or Gifts.can(byKey.SeasonPass)) then
 			count += 1
-			seasonBanner(list, byKey.SeasonPass, 2, season, phone)
+			seasonBanner(list, byKey.SeasonPass, 3, season, phone)
 		end
 		local club = MonetizationConfig.Club
 		if Purchases.clubShown() and not giving then
@@ -570,7 +575,7 @@ return function(container: Frame, phone: any)
 			local member = p.passes[club.key] == true
 			local open = club.subscription ~= ""
 			local words = if member then "Member" elseif open then `{Purchases.clubPrice()} a month` else "Not open yet"
-			strip(list, 3, club.key, club.icon, club.name, club.text, words, open and not member, function()
+			strip(list, 4, club.key, club.icon, club.name, club.text, words, open and not member, function()
 				if not member then
 					Purchases.joinClub()
 				end
@@ -579,7 +584,7 @@ return function(container: Frame, phone: any)
 		if adReady and not giving then
 			count += 1
 			local reward = byKey.AdBoost
-			strip(list, 4, "Ad", reward.icon, "Watch an ad", `{reward.text}. Up to {MonetizationConfig.Ads.perDay} a day`, "Watch", true, function()
+			strip(list, 5, "Ad", reward.icon, "Watch an ad", `{reward.text}. Up to {MonetizationConfig.Ads.perDay} a day`, "Watch", true, function()
 				adReady = false
 				local ok, message = Net.call("WatchAd")
 				if ok then
@@ -750,7 +755,7 @@ return function(container: Frame, phone: any)
 		if not p then
 			return ""
 		end
-		local parts = { p.equipped, tostring(giving), tostring(adReady) }
+		local parts = { p.equipped, tostring(giving), tostring(adReady), tostring(p.track) }
 		if season then
 			table.insert(parts, `{season.id} {season.tier} {season.daysLeft} {season.pass}`)
 		end
@@ -758,6 +763,9 @@ return function(container: Frame, phone: any)
 			table.insert(parts, `{p.passes[item.key] == true}{Purchases.robux(item)}`)
 		end
 		for _, item in MonetizationConfig.Products do
+			table.insert(parts, tostring(Purchases.robux(item)))
+		end
+		for _, item in MonetizationConfig.Track do
 			table.insert(parts, tostring(Purchases.robux(item)))
 		end
 		table.insert(parts, tostring(p.passes[MonetizationConfig.Club.key]))
@@ -780,12 +788,15 @@ return function(container: Frame, phone: any)
 			giving = false
 			adReady = Purchases.adReady()
 			update()
-			if Store.get("ShopTop") then -- opened from the Starter Pack on the main screen, which is the first thing here
+			local p, offer = Store.get("Profile"), Store.get("ShopTop") -- opened from the Starter Pack on the main screen
+			if offer or (p and Purchases.trackFree(p)) then
 				Store.set("ShopTop", nil)
-				list.CanvasPosition = Vector2.zero
-				task.delay(0, function() -- once more, after a redraw has put back where the page was
-					list.CanvasPosition = Vector2.zero
-				end)
+				local function jump()
+					local starterRow = offer and list:FindFirstChild("StarterPackRow")
+					list.CanvasPosition = Vector2.new(0, if starterRow then math.max(0, top(starterRow) - 4) else 0)
+				end
+				jump()
+				task.delay(0, jump) -- once more, after a redraw has put back where the page was
 			end
 		end
 	end)

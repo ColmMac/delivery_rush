@@ -27,6 +27,8 @@ export type Item = {
 	event: string?, -- a town event (EventConfig.Town) this starts
 	ad: boolean?, -- the reward for watching an ad; never shown as something to buy
 	giftOf: string?, -- buys the item with this key for somebody else
+	step: number?, -- its place on the cash track
+	brings: string?, -- a step that also gives the pass with this key
 }
 
 local Passes: { Item } = {
@@ -188,6 +190,21 @@ local Products: { Item } = {
 	{ key = "AdBoost", id = 0, robux = 15, name = "Ad reward", icon = "double", text = "2x cash for 10 minutes", boostMinutes = 10, ad = true },
 }
 
+-- The cash track: a row of prizes taken in order, each once per player. A step with FREE for an id is claimed for nothing,
+-- the others are developer products. Saved as the number of steps taken, so only add to the end. Hidden until every paid
+-- step has an id, or the row would stop half way. Each paid step is better value than the plain packs above.
+local FREE = -1
+local Track: { Item } = {
+	{ key = "Track1", id = FREE, robux = 0, name = "Pocket Money", icon = "coin", text = "£1,500", cash = 1500 },
+	{ key = "Track2", id = 0, robux = 39, name = "Cash Roll", icon = "cash", text = "£9,000", cash = 9000 },
+	{ key = "Track3", id = 0, robux = 59, name = "2x Cash", icon = "double", text = "2x cash, 45 min", boostMinutes = 45 },
+	{ key = "Track4", id = FREE, robux = 0, name = "Free Briefcase", icon = "briefcase", text = "£15,000", cash = 15000 },
+	{ key = "Track5", id = 0, robux = 99, name = "Long 2x Cash", icon = "double", text = "2x cash, 90 min", boostMinutes = 90 },
+	{ key = "Track6", id = 0, robux = 199, name = "Full Safe", icon = "safe", text = "£60,000", cash = 60000 },
+	{ key = "Track7", id = 0, robux = 399, name = "Gold Stack", icon = "gold", text = "£150,000", cash = 150000 },
+	{ key = "Track8", id = 0, robux = 799, name = "Volt EV and Cash", icon = "ev", text = "Volt EV + £300,000", cash = 300000, brings = "VoltEV" },
+}
+
 -- Gifts: Roblox only sells a gamepass to the person who will own it, so each thing that can be given away needs a developer
 -- product of its own, at the same price. Leave them out of the Store tab ("Listed" off): a gift needs somebody to go to.
 local Gifts: { { key: string, id: number } } = {
@@ -252,6 +269,17 @@ for _, item in Products do
 	end
 end
 
+local trackOpen = true
+for i, item in Track do
+	item.step = i
+	byKey[item.key] = item
+	if item.id > 0 then
+		productById[item.id] = item
+	elseif item.robux > 0 then
+		trackOpen = false
+	end
+end
+
 local giftFor: { [string]: Item } = {} -- by the key of what is given
 for _, gift in Gifts do
 	local item = byKey[gift.key]
@@ -285,6 +313,8 @@ end
 return {
 	Passes = Passes,
 	Products = Products,
+	Track = Track,
+	TrackOpen = trackOpen,
 	ByKey = byKey,
 	PassById = passById,
 	ProductById = productById,

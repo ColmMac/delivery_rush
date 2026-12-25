@@ -186,6 +186,52 @@ part("gifts", "cash packs", function()
 	end
 end)
 
+part("gifts", "the cash track", function()
+	local track = MC.Track
+	local prices, last, best = {}, 0, 0
+	for _, item in MC.Products do
+		if item.cash and item.robux <= 799 then
+			best = math.max(best, item.cash / item.robux)
+		end
+	end
+	for _, item in track do
+		if item.robux > 0 then
+			table.insert(prices, item.robux)
+		end
+		if item.cash then
+			check(`{item.name} is more cash than the one before`, item.cash > last)
+			last = item.cash
+		end
+	end
+	check("the prices climb as agreed", table.concat(prices, " ") == "39 59 99 199 399 799", table.concat(prices, " "))
+	check("the last step beats the plain pack of that price", track[8].cash > MC.ByKey.CashMega.cash and track[8].brings == "VoltEV")
+	local cash, boost = data.cash, data.boostLeft
+	check("the first is free", remote("ClaimTrack") and data.cash == cash + 1500 and data.shop.track == 1)
+	Engine.run(1)
+	check("once, and the next has to be paid for", not remote("ClaimTrack") and data.cash == cash + 1500)
+	check("the shop is told", Store.get("Profile").track == 1)
+	check("the second is paid out", receipt(me, track[2].id, "k2") and data.cash == cash + 10500 and data.shop.track == 2)
+	receipt(me, track[2].id, "k2")
+	check("the same receipt pays once", data.cash == cash + 10500 and data.shop.track == 2)
+	receipt(me, track[6].id, "k6")
+	check("one bought out of turn is handed over, but skips nothing", data.cash == cash + 70500 and data.shop.track == 2)
+	receipt(me, track[3].id, "k3")
+	check("2x cash", data.boostLeft > boost + 2600 and data.shop.track == 3, data.boostLeft - boost)
+	Engine.run(1)
+	check("the second free one", remote("ClaimTrack") and data.cash == cash + 85500 and data.shop.track == 4)
+	for i = 5, 7 do
+		receipt(me, track[i].id, `kk{i}`)
+	end
+	check("up to the last", data.shop.track == 7 and data.cash == cash + 295500, data.cash - cash)
+	check("which brings the car and cash", receipt(me, track[8].id, "k8") and Economy.owns(me, "VoltEV") and data.cash == cash + 595500)
+	local kept = Data.reconcile(data).shop
+	check("all of it is saved", kept.track == 8 and kept.gifted.VoltEV == true)
+	Engine.run(1)
+	check("nothing comes after it", not remote("ClaimTrack"))
+	receipt(me, track[8].id, "k9")
+	check("a car they have turns into cash", data.cash == cash + 895500 + 449 * MC.GiftCash and data.shop.track == 8)
+end)
+
 part("gifts", "pay of Robux cars", function()
 	do
 		Economy.setPass(me, "BigRig", "BigStomper")
@@ -498,9 +544,20 @@ part("screens", "screens", function()
 		Store.set("Profile", mine)
 		Engine.run(1)
 
+		local tag = screens.Menu:FindFirstChild("Shop", true).Badge
+		check("the shop button says there is something free", tag.Visible)
 		UI("Phone").open("Shop")
 		Engine.run(1)
 		local shop = screens.Phone
+		check(
+			"the free step can be claimed, the others are locked",
+			shop:FindFirstChild("Track1", true):FindFirstChild("Take") and shop:FindFirstChild("Track4", true):FindFirstChild("Locked")
+		)
+		press(shop:FindFirstChild("Track1", true), "Take")
+		Engine.run(1)
+		check("claiming it clears the tag", data.shop.track == 1 and not tag.Visible)
+		press(shop:FindFirstChild("Track2", true), "Take")
+		check("the next one is bought", Engine.prompted[#Engine.prompted] == MC.Track[2].id)
 		local Style = serverEnv.require(Shared.StyleConfig)
 		for _, item in MC.Passes do
 			local there = shop:FindFirstChild(item.key, true) ~= nil or (item.starter == true and has(item.key))
@@ -513,7 +570,7 @@ part("screens", "screens", function()
 			check(`{item.name} {if kept then "is not listed" else "is in the shop"}`, (card ~= nil) == not kept)
 		end
 		for _, item in { MC.ByKey.CashSmall, MC.ByKey.Overdrive, MC.ByKey.RainbowPack, MC.ByKey.VoltEV } do
-			local card = shop:FindFirstChild(item.key, true)
+			local card = (if item.vehicle then shop:FindFirstChild("CarRow", true) else shop):FindFirstChild(item.key, true) -- the track shows the car too
 			press(card, "Buy")
 			check(`buying {item.name} asks for the right thing`, Engine.prompted[#Engine.prompted] == item.id, Engine.prompted[#Engine.prompted])
 		end

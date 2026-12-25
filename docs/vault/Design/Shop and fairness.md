@@ -53,6 +53,30 @@ The **Rainbow Pack** and **Thunder Pack** cost 299 Robux and bring all four effe
 
 The **Streak Saver** is offered on the job list after a streak of three or more is lost, until the next delivery is finished.
 
+## The cash track
+
+Eight prizes at the top of the shop, taken in order, each once per player. Pet Simulator's forever pack was the starting point.
+
+| Step | Robux | Prize |
+|---|---|---|
+| 1 | Free | £1,500 |
+| 2 | 39 | £9,000 |
+| 3 | 59 | 45 minutes of 2x cash |
+| 4 | Free | £15,000 |
+| 5 | 99 | 90 minutes of 2x cash |
+| 6 | 199 | £60,000 |
+| 7 | 399 | £150,000 |
+| 8 | 799 | The Volt EV and £300,000 |
+
+- Every prize and price can be seen from the start, there is no countdown, and nothing is random
+- Each paid step is better value than the plain packs
+- While the next step is free, the Shop button wears a green FREE tag and the shop opens on the track
+- Somebody who has the Volt EV already gets £89,800 more instead, and the step says so before they pay
+- It leaves the shop after the last step
+- It stays hidden in the published game until **all six** paid steps have a number, or it would stop half way
+
+Code: `UI/CashTrack.luau`, `MonetizationConfig.Track` and `MonetizationService`. In Studio, `track 3` sets how many steps are taken and `robux Track5` buys one.
+
 ## The Starter Pack badge
 
 A round picture on the right edge, above the speedometer: the player's own car in the Airmail wrap, the price, and what is in the pack. A press or **U** opens the shop on the pack, so everything in it is seen before paying.
