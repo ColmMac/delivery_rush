@@ -133,13 +133,17 @@ function BreakdownService.isHelping(player: Player): boolean
 	return b ~= nil and b.startedAt ~= nil
 end
 
+local function beside(player: Player, b: Breakdown): boolean
+	local vehicle = VehicleService.get(player)
+	local p = if vehicle then vehicle.chassis.Position else nil
+	return p ~= nil and (Vector2.new(p.X, p.Z) - Vector2.new(b.x, b.z)).Magnitude <= Config.Reach
+end
+
 function BreakdownService.help(player: Player): (boolean, string?)
-	local b, vehicle = waiting[player], VehicleService.get(player)
-	if not b or not vehicle then
+	local b = waiting[player]
+	if not b then
 		return false, "They have already gone"
-	end
-	local p = vehicle.chassis.Position
-	if (Vector2.new(p.X, p.Z) - Vector2.new(b.x, b.z)).Magnitude > Config.Reach then
+	elseif not beside(player, b) then
 		return false, "Pull over next to them"
 	end
 	if not b.startedAt then
@@ -165,6 +169,8 @@ function BreakdownService.done(player: Player, fixed: unknown): (boolean, string
 		return true
 	elseif took < Config.Least then
 		return false, "That was a bit too quick"
+	elseif not beside(player, b) then
+		return false, "Pull over next to them"
 	end
 	local quick = took <= Config.Quick
 	local cash = b.cash + (if quick then EconomyService.scale(player, Config.QuickCash) else 0)

@@ -721,6 +721,10 @@ local function moments(chances)
 		Engine.run(0.5)
 		check("no instant repair", not remote("BreakdownDone", true) and data.cash == before)
 		Engine.run(8)
+		goTo(b.x + 300, b.z + 300)
+		check("nor from somewhere else", not remote("BreakdownDone", true) and data.cash == before)
+		goTo(b.x, b.z)
+		Engine.run(0.5)
 		check("fixing it pays", remote("BreakdownDone", true) and data.cash > before, data.cash - before)
 		before = data.cash
 		Engine.run(0.5)
@@ -2517,10 +2521,6 @@ do -- saves of one player never overtake each other, even when some of them fail
 	check("a refused save is not called saved", answer == false and Data.waitForProfile(third, 1).persistent == false)
 	stored.Player_9.lock = nil
 
-	local fourth = join("Last", 10)
-	Engine.run(1)
-	Data.get(fourth).cash = 4321
-	Engine.storeFailures = 1
 	local stale = join("Stale", 11)
 	Engine.run(1)
 	Data.get(stale).cash = 5
@@ -2542,6 +2542,10 @@ do -- saves of one player never overtake each other, even when some of them fail
 	Raid.removePlayer = tidy
 	check("a fault on the way out never costs the save", stored.Player_12.data.cash == 2468 and stored.Player_12.lock == nil)
 
+	local fourth = join("Last", 10)
+	Engine.run(1)
+	Data.get(fourth).cash = 4321
+	Engine.storeFailures = 1
 	leave(fourth)
 	local closed = false
 	Engine.task.spawn(function()
