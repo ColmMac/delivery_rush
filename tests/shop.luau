@@ -430,8 +430,13 @@ part("town", "plates and horns", function()
 			select(2, plates())
 		)
 		Engine.run(2.5)
+		do
+			local ok, message = remote("SetPlate", "HELLO")
+			check("one plate a minute, or people would chat with them", not ok and tostring(message):find("seconds") and data.shop.plate == "ANNA 1", message)
+		end
+		Engine.skip(60)
 		check("rude ones are refused", not remote("SetPlate", "RUDE 1") and data.shop.plate == "ANNA 1")
-		Engine.run(2.5)
+		Engine.skip(60)
 		Engine.filterDown = true
 		check("none get through while the filter is down", not remote("SetPlate", "BEN 2") and data.shop.plate == "ANNA 1")
 		Engine.filterDown = false
