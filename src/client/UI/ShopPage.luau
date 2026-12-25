@@ -780,6 +780,13 @@ return function(container: Frame, phone: any)
 			giving = false
 			adReady = Purchases.adReady()
 			update()
+			if Store.get("ShopTop") then -- opened from the Starter Pack on the main screen, which is the first thing here
+				Store.set("ShopTop", nil)
+				list.CanvasPosition = Vector2.zero
+				task.delay(0, function() -- once more, after a redraw has put back where the page was
+					list.CanvasPosition = Vector2.zero
+				end)
+			end
 		end
 	end)
 end

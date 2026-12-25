@@ -344,6 +344,20 @@ for i = 1, count do
 	local cashBefore = Data.get(player).cash
 	local ok, seconds = deliver(job)
 	local result = Store.get("Completed")
+	if i == 1 then
+		local thrown = service("Workspace").ThrownParcels
+		check("the parcel is thrown to the door", #thrown:GetChildren() == #job.dropoffs, #thrown:GetChildren())
+		check("and the results wait for it", not player.PlayerGui.Results.Enabled)
+		Engine.run(1.6)
+		local stops = job.dropoffs
+		local step = clientEnv.require(Client.World.ParcelToss).doorstep(stops[#stops], 0)
+		local nearest = math.huge
+		for _, box in thrown:GetChildren() do
+			nearest = math.min(nearest, (box:GetPivot().Position - step).Magnitude)
+		end
+		check("it lands on the doorstep", nearest < 4, nearest)
+		check("then the pay is counted", player.PlayerGui.Results.Enabled)
+	end
 	total += seconds
 	if ok and result.payout.onTime then
 		onTime += 1

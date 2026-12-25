@@ -60,7 +60,7 @@ None of this has been measured with real players yet.
 **House rules.** Many players are children, so:
 
 - Everything needed to progress can be earned by playing.
-- Offers never appear while driving, and closing one is always easy.
+- Offers never open while driving, and closing one is always easy.
 - Prices are always shown. No fake discounts, false countdowns or paid random boxes.
 - No punishment for logging off.
 

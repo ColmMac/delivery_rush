@@ -60,6 +60,7 @@ def rot(rx=0, ry=0, rz=0):
 class Asset:
     def __init__(self, name, category="Props"):
         self.name, self.category, self.prims, self.meta = name, category, [], {}
+        self.doors = []      # where people go in: x, z and yaw, for the parcels thrown onto the doorstep
         self.slots = {}      # default colour of each "@slot"; a placement may repaint them
 
     def _add(self, shape, size, pos, r, color, mat, **kw):
@@ -170,6 +171,7 @@ class Asset:
         """The same model with left and right swapped (no text)."""
         out = Asset(name, self.category)
         out.slots = dict(self.slots)
+        out.doors = [(-x, z, -ry) for x, z, ry in self.doors]
         for p in self.prims:
             q = dict(p)
             q["pos"] = [-p["pos"][0], p["pos"][1], p["pos"][2]]
@@ -255,6 +257,9 @@ class Asset:
             if sign and q.get("key") == "sign":
                 q["text"] = sign
             self.prims.append(q)
+        for dx, dz, dry in other.doors:
+            v = mat_vec(R, (dx, 0, dz))
+            self.doors.append((v[0] + x, v[2] + z, dry + ry))
         return self
 
 

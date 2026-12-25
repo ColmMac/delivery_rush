@@ -29,6 +29,7 @@ local clock, entering = 0, 0
 local enterFrom = CFrame.identity
 local touching: InputObject? = nil
 local params: RaycastParams? = nil
+local glanceAt, glanceFor, glanced = Vector3.zero, 0, 0 -- something beside the road worth a look
 local calm = false -- the player asked their device for less motion
 
 local function headingOf(cf: CFrame): number
@@ -47,6 +48,13 @@ local function turn(dx: number, dy: number)
 	orbit = wrap(orbit - dx * 0.006)
 	orbitPitch = math.clamp(orbitPitch + dy * 0.004, -0.25, 0.7)
 	lastOrbit = os.clock()
+end
+
+-- Turns the view a little towards something for a moment, only as far as it takes to see it. The player keeps driving
+function FollowCamera.glance(at: Vector3, seconds: number)
+	if not calm then
+		glanceAt, glanceFor = at, seconds
+	end
 end
 
 -- 1 when nothing is between the car and the camera, less when a wall is. Poles and signs do not count.
@@ -120,7 +128,15 @@ local function update(dt: number)
 	local distance = g.length * 1.25 + 3 + g.clearance * 0.6 + fraction * 3.8 + math.clamp(pull * 0.014, -0.9, 1.2)
 	distance *= REACH[Settings.get("camera")]
 	local focus = Vector3.new(position.X, height + 3.4, position.Z)
-	local rotation = CFrame.Angles(0, yaw + look + orbit, 0) * CFrame.Angles(-0.2 - orbitPitch, 0, 0)
+	local aside = 0
+	if glanceFor > 0 then
+		glanceFor -= dt
+		local way = glanceAt - position
+		local off = wrap(math.atan2(-way.X, -way.Z) - yaw)
+		aside = math.sign(off) * math.clamp(math.abs(off) - 0.35, 0, 0.7) * math.clamp(1.15 - math.abs(speed) / 90, 0.3, 1) -- less at speed
+	end
+	glanced += (aside - glanced) * ease(4, dt)
+	local rotation = CFrame.Angles(0, yaw + look + orbit + glanced, 0) * CFrame.Angles(-0.2 - orbitPitch, 0, 0)
 	local offset = rotation * Vector3.new(0, 0, distance)
 	local free = clearance(focus, offset)
 	zoom += (free - zoom) * ease(if free < zoom then 24 else 4, dt)

@@ -27,6 +27,7 @@ local Net = require(script.Parent.Parent.Net)
 local Purchases = require(script.Parent.Parent.Purchases)
 local Settings = require(script.Parent.Parent.Settings)
 local Store = require(script.Parent.Parent.Store)
+local ParcelToss = require(script.Parent.Parent.World.ParcelToss)
 local Kit = require(script.Parent.Plate)
 local Preview = require(script.Parent.Preview)
 local C = Kit.Color
@@ -43,6 +44,7 @@ local scale: UIScale
 local shop: Frame -- the "Next up" plate
 local offer: Frame -- what is in it, thrown out and replaced after each purchase
 local open, counted = false, false
+local coming: any = nil -- the result that is shown once the parcel has landed
 local visit = 0 -- counts showings, so an old animation can tell it is no longer wanted
 local combo = 0 -- purchases in a row, each a note higher
 local hovering = false
@@ -589,8 +591,9 @@ local function build(result: any)
 	end)
 end
 
+-- Also while it is about to open, so nothing else takes its place meanwhile
 function Results.isOpen(): boolean
-	return open
+	return open or coming ~= nil
 end
 
 -- Calls back whenever the screen has been put away
@@ -599,6 +602,7 @@ function Results.onClose(callback: () -> ())
 end
 
 function Results.show(result: any)
+	coming = nil
 	open, counted, combo, hovering = true, false, 0, false
 	visit += 1
 	build(result)
@@ -610,10 +614,10 @@ function Results.show(result: any)
 end
 
 function Results.close()
-	if not open then
+	if not open and not coming then
 		return
 	end
-	open = false
+	open, coming = false, nil
 	gui.Enabled = false
 	Kit.panel("Results", false)
 	for _, callback in onClose do
@@ -647,7 +651,20 @@ function Results.start()
 		local size = if camera then camera.ViewportSize else Vector2.new(1280, 720)
 		Kit.setRest(scale, math.clamp(math.min((size.X - 40) / WIDE, (size.Y - 36) / TALL), 0.4, 1.35))
 	end)
-	Store.on("Completed", Results.show)
+	Store.on("Completed", function(result)
+		-- the parcel is on its way to the door; the pay is counted once it is there
+		local stops = result.job.dropoffs
+		local wait = ParcelToss.throw(stops[#stops], true)
+		if wait <= 0 then
+			Results.show(result)
+			return
+		end
+		coming = result
+		task.wait(wait + 0.35)
+		if coming == result then
+			Results.show(result)
+		end
+	end)
 	Store.on("Profile", function() -- cash that arrives while it is open can make the next part affordable
 		if open and not buying then
 			renderOffer(false)

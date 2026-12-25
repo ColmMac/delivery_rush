@@ -473,6 +473,31 @@ part("screens", "screens", function()
 		end
 		Economy.pushProfile(me)
 		Engine.run(1)
+
+		-- the Starter Pack on the main screen
+		local offer = screens.StarterOffer.Holder
+		local ride = clientEnv.require(Client.Drive.DriveController)
+		check("somebody with the Starter Pack is not offered it", not has("StarterPack") or not offer.Visible)
+		local mine = Store.get("Profile")
+		local without = table.clone(mine)
+		without.passes = table.clone(mine.passes)
+		without.passes.StarterPack = nil
+		Store.set("Profile", without)
+		Engine.run(2)
+		check("the Starter Pack is offered", offer.Visible)
+		check("with the live price on it", offer:FindFirstChild("Price", true).Text:find("42") ~= nil, offer:FindFirstChild("Price", true).Text)
+		Engine.keys.W = true
+		Engine.run(3)
+		check("it stays while driving", offer.Visible and ride.telemetry.forwardSpeed > 20, ride.telemetry.forwardSpeed)
+		Engine.keys.W = false
+		Engine.fire(service("UserInputService"), "InputBegan", { KeyCode = roblox.Enum.KeyCode.U, UserInputType = roblox.Enum.UserInputType.Keyboard }, false)
+		Engine.run(1)
+		check("U opens the shop on it", UI("Phone").isOpen() and UI("Phone").page() == "Shop" and screens.Phone:FindFirstChild("StarterPack", true) ~= nil)
+		check("and it makes way for the shop", not offer.Visible)
+		UI("Phone").close()
+		Store.set("Profile", mine)
+		Engine.run(1)
+
 		UI("Phone").open("Shop")
 		Engine.run(1)
 		local shop = screens.Phone
@@ -551,6 +576,7 @@ part("screens", "screens", function()
 		Engine.run(1)
 		S("Network").send(me, "Gifts", { { key = "NebulaWrap", from = "Ben", note = 1 } })
 		Engine.run(4)
+		check("the Starter Pack stays up during a delivery", has("StarterPack") or screens.StarterOffer.Holder.Visible)
 		check("a present waits while there is a delivery", not screens.Gifts.Enabled and Store.get("Delivery"))
 		remote("CancelJob")
 		Engine.run(3)

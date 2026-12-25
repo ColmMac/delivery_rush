@@ -327,3 +327,21 @@ Played by script in Studio, in a copy of the game file. A script steered the car
 **Not tested yet**
 - Several real players in one race, a real phone, and a real controller
 - The race driven by hand: how hard it is to win
+
+## Starter Pack badge and the parcel throw, 25 December 2026
+
+Played by script in Studio, in a copy of the game file.
+
+**Checked in Studio**
+- The badge stays up while driving and during a delivery, above the pay of the job, and stays away once the pack is owned. U opens the shop on the pack
+- The badge at the size of an iPhone 13
+- The parcel thrown from the car to the Fire Station and to Pinebrook Savings, by night. The results come after it lands
+- Landing spots of all 281 addresses: only the Tank Farm Gatehouse is not clear, where the parcel touches a storage tank
+
+**Found and fixed**
+- The badge sat too high, where Roblox's player list goes
+- On the left of the road the parcel landed behind the small map, so the camera glances further
+
+**Not tested yet**
+- The badge beside a busy chat window, which Roblox also puts on the right
+- A throw in Manhaven, and a multi-drop, in Studio

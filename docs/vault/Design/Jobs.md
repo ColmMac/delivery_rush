@@ -12,6 +12,12 @@ Three offers at a time, each a tall card with a picture of the parcel, the way, 
 
 The car does not have to stop. Anything up to a gentle roll (45 studs a second) counts, and it takes 0.6 seconds. A shove out of the ring only drains the progress slowly, so raiders cannot keep resetting it. Racing straight through does not count.
 
+## At the door
+
+The parcel leaps off the roof, turns over twice and thumps down on the doorstep, where it stays for 14 seconds. A multi-drop throws one at every door. It is not a cutscene: the player keeps driving, the camera only glances over (less at speed, and not at all with reduced motion), and the pay is counted once the parcel has landed. Only the player who delivered it sees it.
+
+The doorsteps are worked out from the building models when the map is built (`step` in `CityData.luau`). Manhaven's blocks have no doors of their own, so there it lands at the foot of the wall. Code: `src/client/World/ParcelToss.luau`.
+
 ## What a job pays
 
 - Base pay, plus distance, plus a little for the empty drive to the pickup
