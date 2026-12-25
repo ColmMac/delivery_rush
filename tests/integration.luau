@@ -2369,7 +2369,11 @@ do -- bonuses
 end
 check("unknown product refused", receipt(5, "p3"):find("NotProcessedYet"))
 Engine.fire(service("MarketplaceService"), "PromptGamePassPurchaseFinished", player, MC.ByKey.VoltEV.id, true)
-check("gamepass car owned immediately", Economy.owns(player, "VoltEV"))
+Engine.run(1)
+check("a gamepass car needs more than a word that it was paid for", not Economy.owns(player, "VoltEV"))
+Engine.owned[`1001:{MC.ByKey.VoltEV.id}`] = true
+Engine.run(2)
+check("and is there as soon as Roblox agrees", Economy.owns(player, "VoltEV"))
 check("gamepass car never written to the save", data.owned.VoltEV == nil)
 Engine.run(4)
 check("gamepass car drives", remote("SpawnVehicle", "VoltEV"))

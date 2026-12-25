@@ -62,8 +62,17 @@ local function grantPass(player: Player, item: Config.Item, trial: boolean?)
 end
 
 -- Asks Roblox until there is an answer: a pass that was paid for must never be missing because one request failed.
--- `bought` = the player has just pressed buy, so a "no" is only Roblox being slow.
+-- `bought` = the player's own computer says they have just paid, so a "no" may only be Roblox being slow. It may also be a
+-- lie, so nothing is handed over before Roblox agrees.
 local function confirm(player: Player, item: Config.Item, bought: boolean?)
+	local told = not bought
+	local function give(trial: boolean?)
+		grantPass(player, item, trial)
+		if not told then
+			told = true
+			Network.send(player, "Purchased", { name = item.name, text = item.text })
+		end
+	end
 	for _, delay in RETRY do
 		task.wait(delay)
 		if not player.Parent then
@@ -73,23 +82,49 @@ local function confirm(player: Player, item: Config.Item, bought: boolean?)
 			return (MarketplaceService :: any):GetPassOwnershipAsync(player, item.id)
 		end)
 		if ok and state.Owned then
-			grantPass(player, item)
+			give()
 			return
 		elseif ok and state.Active then
-			grantPass(player, item, true)
+			give(true)
 			if not bought then
 				return
 			end
 		elseif ok and not bought then
 			return
-		elseif not ok then -- the older question still says whether they may use it
+		elseif not EconomyService.hasPass(player, item.key) then
+			-- the older question still says whether they may use it, and Roblox renews its answer after every purchase
 			local fine, has = pcall(function()
 				return MarketplaceService:UserOwnsGamePassAsync(player.UserId, item.id)
 			end)
-			if fine and has and not EconomyService.hasPass(player, item.key) then
-				grantPass(player, item, true)
+			if fine and has then
+				give(true)
 			end
 		end
+	end
+	if not told then
+		Network.send(
+			player,
+			"Notice",
+			{ title = "Still waiting for Roblox", body = `If you bought {item.name}, it will be here when you rejoin`, tone = "warn" }
+		)
+	end
+end
+
+-- The purchase window has closed. A cheater can send this without paying, and as often as they like.
+local checking: { [Player]: { [string]: boolean } } = {}
+local function passBought(player: Player, item: Config.Item)
+	local busy = checking[player] or {}
+	if busy[item.key] or EconomyService.keeps(player, item.key) then
+		return
+	end
+	checking[player], busy[item.key] = busy, true
+	local ok, problem = pcall(confirm, player, item, true)
+	busy[item.key] = nil
+	if not next(busy) then
+		checking[player] = nil
+	end
+	if not ok then
+		warn(`[Shop] {item.key} for {player.Name}: {problem}`)
 	end
 end
 
@@ -322,9 +357,7 @@ function MonetizationService.start()
 	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
 		local item = Config.PassById[passId]
 		if purchased and item then
-			grantPass(player, item, true) -- usable at once; confirm() finds out if it was a free trial
-			Network.send(player, "Purchased", { name = item.name, text = item.text })
-			confirm(player, item, true)
+			passBought(player, item)
 		end
 	end)
 	-- a gift that was not bought after all is forgotten, so it can never turn up later

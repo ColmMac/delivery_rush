@@ -137,6 +137,18 @@ part("gifts", "passes", function()
 	check("but its cash is not paid out", not data.shop.starter and data.cash < 2000, data.cash)
 	check("and it still counts as something to give", not Economy.keeps(me, "StarterPack") and Economy.keeps(me, "DepotManager"))
 	check("nothing they do not own", not has("CourierPlus") and not has("HornPack"))
+	do -- anybody can send the signal that a purchase went through
+		local plus = MC.ByKey.CourierPlus
+		sent[me].Purchased = nil
+		for _ = 1, 5 do
+			Engine.fire(service("MarketplaceService"), "PromptGamePassPurchaseFinished", me, plus.id, true)
+		end
+		Engine.run(4)
+		check("saying that you paid is not enough", not has("CourierPlus") and sent[me].Purchased == nil)
+		Engine.owned[`1:{plus.id}`] = true
+		Engine.run(5)
+		check("but one that Roblox is slow about does arrive", has("CourierPlus") and sent[me].Purchased.name == plus.name)
+	end
 	do
 		local rate = Depot.rate(10)
 		local owed = math.min(rate * 600 * Depot.OfflineShare, Depot.cap(10, true))
