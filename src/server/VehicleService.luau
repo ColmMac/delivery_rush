@@ -65,7 +65,7 @@ local function assemble(id: string): (Model, BasePart, Seat)
 	local model = VehicleTemplates.clone(id)
 	local chassis = model:FindFirstChild("Chassis") :: BasePart
 	local seat = model:FindFirstChild("Seat") :: Seat
-	chassis.CustomPhysicalProperties = PhysicalProperties.new(1.6, 0.05, 0.1, 100, 1)
+	chassis.CustomPhysicalProperties = PhysicalProperties.new(1.6, 0.05, 0.1, 100, 100) -- metal: hardly bounces, whatever it hits
 	chassis.RootPriority = 127
 	chassis.CollisionGroup = CAR_GROUP
 	chassis.Anchored = true

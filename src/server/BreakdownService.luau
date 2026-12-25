@@ -33,6 +33,7 @@ local waiting: { [Player]: Breakdown } = {}
 local rng = Random.new()
 
 local KERB = 5 -- studs beyond the edge of the road, so that it is clear of the traffic
+local CLOSE = { 220, 420 } -- studs ahead when one is asked for with a test command
 local ROOM = Vector3.new(9, 6, 19)
 
 local function push(player: Player)
@@ -62,9 +63,9 @@ local function free(x: number, z: number, heading: number): boolean
 end
 
 -- A place on the left of the road, somewhere in the middle of the trip
-local function findSpot(route: { RoadNetwork.Point }, length: number): (number?, number?, number?)
+local function findSpot(route: { RoadNetwork.Point }, length: number, close: boolean): (number?, number?, number?)
 	for _ = 1, 24 do
-		local wanted, walked = length * rng:NextNumber(0.35, 0.7), 0
+		local wanted, walked = if close then rng:NextNumber(CLOSE[1], CLOSE[2]) else length * rng:NextNumber(0.35, 0.7), 0
 		for i = 1, #route - 1 do
 			local a, b = route[i], route[i + 1]
 			local dx, dz = b.x - a.x, b.z - a.z
@@ -89,14 +90,14 @@ local function findSpot(route: { RoadNetwork.Point }, length: number): (number?,
 end
 
 -- For a trip that has just begun; false if there is no room for one. `paused` is called when the delivery clock should
--- stop and go on.
-function BreakdownService.begin(player: Player, fromId: string, toId: string, paused: (number?) -> ()): boolean
+-- stop and go on. `near`: for test commands, just ahead of here instead of somewhere on the trip.
+function BreakdownService.begin(player: Player, fromId: string, toId: string, paused: (number?) -> (), near: Vector3?): boolean
 	local from, to = RoadNetwork.LocationById[fromId], RoadNetwork.LocationById[toId]
-	local route, length = RoadNetwork.route(from.x, from.z, to.x, to.z)
+	local route, length = RoadNetwork.route(if near then near.X else from.x, if near then near.Z else from.z, to.x, to.z)
 	if length < Config.MinRoute then
 		return false
 	end
-	local x, z, heading = findSpot(route, length)
+	local x, z, heading = findSpot(route, length, near ~= nil)
 	if not x or not z or not heading then
 		return false
 	end

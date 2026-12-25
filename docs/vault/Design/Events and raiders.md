@@ -54,7 +54,7 @@ The server moves the raiders as plain numbers. Only the player being chased gets
 
 Now and then a car stands smoking beside the way, with a wrench over it and on the minimap. Pull over and press **E** to help, or drive on: nothing is lost. The delivery clock waits for up to a minute.
 
-A repair is two of three small jobs: join the wires, tighten the bolts, top up the coolant. It pays more when it takes under 16 seconds. The server times it and pays once.
+A repair is two of three small jobs: join the wires (A to D on the left, jumbled on the right, never straight across), tighten the bolts, top up the coolant. It pays more when it takes under 16 seconds. The server times it and pays once.
 
 ## Next minute delivery
 

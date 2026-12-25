@@ -15,6 +15,13 @@ Traffic and parked cars get a real body when you are near. A crash is an ordinar
 - After a moment it waits until you are 24 studs clear, then pulls back into its lane.
 - Each body stands on four round skids, so it rides up kerbs. A flat box stopped dead against them like a wall.
 
+## Your own car after a hit
+
+- Walls hardly throw you back: about a tenth of your speed, where it used to be nearly a third.
+- Scraping a wall leads the nose along it. Off-centre hits on a car only swing you a little.
+- A thud or a heavy crash, sparks, and dust on the hard ones.
+- With a fragile parcel, meeting another car at more than 28 cracks it. See [[Jobs]].
+
 ## Measured in Studio
 
 | Test | Result |
@@ -33,6 +40,7 @@ Speeds are studs per second. Multiply by 0.85 for the speedometer.
 - `src/client/World/Traffic.luau`, `ParkedBodies.luau`: who gets one, and when
 - `src/client/World/Breakables.luau`: street furniture
 - `src/client/Drive/DriveController.luau`: how your own car takes a hit
+- `src/client/World/Impacts.luau`: noise, sparks and fragile parcels
 
 > [!note]
 > Shoved cars are worked out on each player's own device. Two friends can see the same traffic car in different places after a crash.

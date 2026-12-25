@@ -255,6 +255,7 @@ local function push(racer: Racer, dt: number)
 	local closing = (ours - now).Magnitude
 	if body.CanCollide and deep > -0.4 and closing > 9 and os.clock() - lastBump > 0.8 then
 		lastBump = os.clock()
+		DriveController.thudAt = lastBump
 		Audio.play("Bump")
 		DriveController.impact = math.max(DriveController.impact, math.clamp(closing / 60, 0.2, 0.5))
 	end

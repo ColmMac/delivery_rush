@@ -553,6 +553,57 @@ local function moments()
 	check("the second loses the delivery", Store.get("Delivery") == false)
 	check("and the streak, but no cash", data.streak == 0 and data.cash == cashThen, data.streak)
 
+	-- cars give way, so the client says when it ran into one
+	check("a car cannot crack a parcel that is not there", not remote("CargoHit", 80))
+	local devTools = Delivery.test
+	check("the fragile command loads one at once", devTools(player, "Fragile", false))
+	Engine.run(0.5)
+	d = Store.get("Delivery")
+	check("and it is on its way", d and d.stage == "ToDropoff" and d.job.type == "Fragile" and d.integrity == 1)
+	check("brushing a car is let off", not remote("CargoHit", 15) and Store.get("Delivery").integrity == 1)
+	check("nonsense is refused", not remote("CargoHit", 0 / 0) and not remote("CargoHit", "80") and Store.get("Delivery").integrity == 1)
+	Engine.run(0.5)
+	check("hitting a car breaks half of it", remote("CargoHit", 60) and Store.get("Delivery").integrity == 0.5)
+	Engine.run(0.5)
+	check("one crash counts once", not remote("CargoHit", 60) and Store.get("Delivery").integrity == 0.5)
+	Engine.run(2)
+	check("a second car loses it", remote("CargoHit", 60) and Store.get("Delivery") == false)
+
+	check("the breakdown command", devTools(player, "LongDistance", true))
+	Engine.run(0.5)
+	local ahead = Store.get("Breakdown")
+	local here = Vehicles.get(player).chassis.Position
+	check("puts one close by", ahead and V3.new(ahead.x - here.X, 0, ahead.z - here.Z).Magnitude < 460)
+	goTo(ahead.x, ahead.z)
+	Engine.run(1)
+	local seen, orders, straight, sorted = 0, {}, false, true
+	for _ = 1, 30 do -- the wires come first one time in three
+		remote("HelpBreakdown")
+		Engine.run(0.4)
+		local page = player.PlayerGui.Repair.Panel:FindFirstChild("Body")
+		if page and page:FindFirstChild("Wire1") then
+			seen += 1
+			local order = ""
+			for i = 1, 4 do
+				local wire, socket = page[`Wire{i}`].Position.Y.Offset, page[`Socket{i}`].Position.Y.Offset
+				straight = straight or wire == socket
+				sorted = sorted and wire == (i - 1) * 66 + 8
+				order ..= `{socket} `
+			end
+			orders[order] = true
+		end
+		remote("BreakdownDone", false)
+		Engine.run(0.4)
+	end
+	local different = 0
+	for _ in orders do
+		different += 1
+	end
+	check(`the wires never run straight across: {seen} games, {different} orders`, seen > 0 and not straight and sorted)
+	check("and are not always the same", seen < 4 or different > 1)
+	remote("CancelJob")
+	Engine.run(1.1)
+
 	local b
 	for _ = 1, 4 do -- a short trip has no room for one
 		d = load("LongDistance", "breakdown")
