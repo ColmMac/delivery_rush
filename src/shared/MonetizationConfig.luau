@@ -62,7 +62,7 @@ local Passes: { Item } = {
 		robux = 449,
 		name = "Volt EV",
 		icon = "ev",
-		text = "Exclusive electric coupe. Always pays as well as the best car you have bought",
+		text = "Legendary electric coupe with legendary pay. Never falls behind the best car you have bought",
 		vehicle = "VoltEV",
 	},
 	{
@@ -71,7 +71,7 @@ local Passes: { Item } = {
 		robux = 599,
 		name = "Big Stomper",
 		icon = "monster",
-		text = "Exclusive monster truck. Always pays as well as the best car you have bought",
+		text = "Legendary monster truck with legendary pay. Never falls behind the best car you have bought",
 		vehicle = "BigStomper",
 	},
 	{ key = "NumberPlate", id = 0, robux = 149, name = "Custom number plate", icon = "tag", text = "Your own words on the plates of every car you drive" },

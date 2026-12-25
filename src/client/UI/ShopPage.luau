@@ -13,6 +13,7 @@ local MonetizationConfig = require(Shared.MonetizationConfig)
 local SeasonConfig = require(Shared.SeasonConfig)
 local StyleConfig = require(Shared.StyleConfig)
 local UnlockConfig = require(Shared.UnlockConfig)
+local VehicleConfig = require(Shared.VehicleConfig)
 
 local Net = require(script.Parent.Parent.Net)
 local Purchases = require(script.Parent.Parent.Purchases)
@@ -425,7 +426,7 @@ local function carCard(row: Instance, item: Item, x: number, p: any)
 	Shiny.ribbon(f, "ROBUX ONLY", Shiny.Gold, { Position = UDim2.fromOffset(16, 52), Size = UDim2.fromOffset(122, 26) })
 	Shiny.text(
 		f,
-		"Pays as well as the best car you have bought",
+		`Legendary pay: +{math.floor((VehicleConfig.ById[item.vehicle :: string].payBonus - 1) * 100 + 0.5)}% on every delivery`,
 		16,
 		BANNER - 58,
 		210,

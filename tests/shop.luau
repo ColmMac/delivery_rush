@@ -196,6 +196,21 @@ part("gifts", "pay of Robux cars", function()
 			end
 		end
 		check("its own bonus at first", Economy.payBonus(me, "BigStomper") == own)
+		local Goals = serverEnv.require(Shared.GoalConfig)
+		for i, car in VehicleConfig.List do
+			if car.pass then
+				local before, after = VehicleConfig.List[i - 1], VehicleConfig.List[i + 1]
+				check(
+					`{car.name} is a legendary car, and pays like the ones beside it`,
+					car.tier == 5 and before.tier == 5 and car.payBonus >= before.payBonus and car.payBonus <= after.payBonus,
+					car.payBonus
+				)
+				local nextCar, better = Goals.nextCar({ owned = { Hatchback = true, [car.id] = true } })
+				check("the next car after it is the one above it", nextCar == after and better, nextCar.id)
+			end
+		end
+		local lesser, step = Goals.nextCar({ owned = { Hatchback = true, EclipseLM = true } })
+		check("with the best car, one that was skipped is no step up", lesser.id == "Bean" and not step)
 		data.owned[best.id] = true
 		check("then that of the best car bought", best.payBonus > own and Economy.payBonus(me, "BigStomper") == best.payBonus)
 		check("a bought car keeps its own", Economy.payBonus(me, "Hatchback") == VehicleConfig.ById.Hatchback.payBonus)

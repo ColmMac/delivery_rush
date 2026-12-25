@@ -286,3 +286,13 @@ Real mouse clicks at 1600 by 900, and at the size of an iPhone 13.
 **Not tested yet**
 - A real purchase, a gift between two people, a real phone and a real controller
 - The cars still carry the old name, RUSH, on the roof sign and the doors
+
+## Legendary Robux cars, underglow and the next car, 24 December 2026
+
+**Checked in Studio**
+- Underglow parked and at 51 mph, at night and at noon, in one colour, Molten and Starlight, and on the garage stand
+- After a job with enough money: Next up offers the Bubble 500, and buying it brings the car round
+- Volt EV stands between the Ion Saloon and the Razor 88 in the garage, and the shop shows the new pay
+
+**Found and fixed**
+- The light on the road was laid again and again on top of itself until it looked like paint

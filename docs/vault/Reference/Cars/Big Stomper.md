@@ -1,22 +1,22 @@
 ---
 tags: [car]
 id: BigStomper
-order: 31
+order: 29
 price: 0
-tier: 4
-top_speed_mph: 100
-tuned_mph: 115
-launch: 62
-grip: 140
-brakes: 105
-pay_bonus_percent: 75
+tier: 5
+top_speed_mph: 138
+tuned_mph: 158
+launch: 90
+grip: 186
+brakes: 150
+pay_bonus_percent: 145
 robux_pass: true
 ---
 
 *Kerbs are a suggestion*
 
 Comes with an optional game pass; it cannot be bought with cash.
-Earns 25% more on Secure cargo jobs.
+Earns 35% more on Secure cargo jobs.
 
 | Stage | Price for each part |
 |---|---|

@@ -1,8 +1,8 @@
 --!strict
 --[[
 	The pay-off after every delivery. The pay counts up line by line, the total lands with a stamp and confetti, and
-	"Next up" sells the cheapest part the car still needs, then the one after that, without leaving the screen. Until a
-	player has fitted their first part it sends them to the garage instead.
+	"Next up" sells the next car as soon as there is money for it. Until then it sells the cheapest part the car still
+	needs, then the one after that, without leaving the screen. A first part is fitted in the garage instead.
 
 	It never takes the controls away: the game stays visible behind it, and driving off puts it away once the money
 	has been counted.
@@ -18,6 +18,7 @@ local Format = require(Shared.Format)
 local GoalConfig = require(Shared.GoalConfig)
 local MonetizationConfig = require(Shared.MonetizationConfig)
 local RoadNetwork = require(Shared.RoadNetwork)
+local VehicleConfig = require(Shared.VehicleConfig)
 local VehicleStats = require(Shared.VehicleStats)
 
 local Audio = require(script.Parent.Parent.Audio)
@@ -106,8 +107,22 @@ end
 -- Next up ----------------------------------------------------------------------------------------
 type Offer = { kind: "part" | "car", id: string, name: string, line: string, text: string, icon: string, price: number, stage: number }
 
--- The cheapest part the car in use still needs, or the next car once it has them all
+local function carOffer(p: any, car: any, line: string): Offer
+	local now, new = VehicleConfig.ById[p.equipped].payBonus, car.payBonus
+	local text = car.tagline
+	if new > now then
+		text = `+{math.floor((new - 1) * 100 + 0.5)}% pay on every delivery`
+		text ..= if now > 1 then `. Yours has +{math.floor((now - 1) * 100 + 0.5)}%` else ""
+	end
+	return { kind = "car", id = car.id, name = car.name, line = line, text = text, icon = "car", price = car.price, stage = 0 }
+end
+
+-- The next car if there is money for it, else the cheapest part the car in use still needs, else that car to save for
 function Results.next(p: any): Offer?
+	local car, better = GoalConfig.nextCar(p)
+	if car and better and p.cash >= car.price then
+		return carOffer(p, car, "Time for a new car")
+	end
 	local levels, best = p.upgrades[p.equipped] or {}, nil :: Offer?
 	for _, id in VehicleStats.UpgradeOrder do
 		local part, level = VehicleStats.Upgrades[id], levels[id] or 0
@@ -127,17 +142,13 @@ function Results.next(p: any): Offer?
 			end
 		end
 	end
-	local car = if best then nil else GoalConfig.nextCar(p)
-	if car then
-		best = { kind = "car", id = car.id, name = car.name, line = "Your car is maxed out. New car", text = "", icon = "car", price = car.price, stage = 0 }
-	end
-	return best
+	return best or if car then carOffer(p, car, "Your car is maxed out. New car") else nil
 end
 
 -- The very first part is fitted in the garage, not here, so that everyone finds out it is there and how it works
 local function garageFirst(p: any): boolean
 	local item = Results.next(p)
-	return item ~= nil and p.cash >= item.price and not GoalConfig.upgraded(p)
+	return item ~= nil and item.kind == "part" and p.cash >= item.price and not GoalConfig.upgraded(p)
 end
 
 local function toGarage()
@@ -190,7 +201,7 @@ local function buy(item: Offer)
 	end
 	local done = Kit.label({
 		Parent = old,
-		Text = if combo > 1 then `FITTED! x{combo}` else "FITTED!",
+		Text = if item.kind == "car" then "ALL YOURS!" elseif combo > 1 then `FITTED! x{combo}` else "FITTED!",
 		Font = Kit.Black,
 		TextSize = 34,
 		TextColor3 = C.bright,

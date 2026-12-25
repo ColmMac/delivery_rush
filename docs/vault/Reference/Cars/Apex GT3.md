@@ -1,7 +1,7 @@
 ---
 tags: [car]
 id: ApexGT3
-order: 27
+order: 28
 price: 1100000
 tier: 5
 top_speed_mph: 160

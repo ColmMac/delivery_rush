@@ -54,20 +54,19 @@ function GoalConfig.progress(goal: Goal, profile: any): number
 	return math.min(value, goal.goal)
 end
 
--- The next step up from the best car they have bought, else any they skipped, or nil once they have them all
-function GoalConfig.nextCar(profile: any): any
+-- The next step up from the best car they have, else any they skipped, or nil once they have them all. The second answer is
+-- true for a step up. A gamepass car counts as the place it stands at, but is never what is next.
+function GoalConfig.nextCar(profile: any): (any, boolean)
 	local skipped, nextUp = nil, nil
 	for _, stats in VehicleConfig.List do -- cheapest first
-		if not stats.pass then
-			if profile.owned[stats.id] then
-				nextUp = nil
-			else
-				skipped = skipped or stats
-				nextUp = nextUp or stats
-			end
+		if profile.owned[stats.id] then
+			nextUp = nil
+		elseif not stats.pass then
+			skipped = skipped or stats
+			nextUp = nextUp or stats
 		end
 	end
-	return nextUp or skipped
+	return nextUp or skipped, nextUp ~= nil
 end
 
 return GoalConfig

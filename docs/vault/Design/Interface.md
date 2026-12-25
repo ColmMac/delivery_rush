@@ -32,9 +32,9 @@ Rounded dark glass, flat white icons, amber for what is chosen, Builder Sans. Th
 
 ![[results.jpg|700]]
 
-The pay counts up line by line, the total lands with confetti, and **Next up** sells the cheapest part the car still needs. Buying plays a sound that rises with each one, then the next part slides in. If you cannot afford it, it shows how much is missing. With every part fitted it offers the next car.
+The pay counts up line by line, the total lands with confetti, and **Next up** sells the next car as soon as there is money for it, else the cheapest part the car still needs. Buying plays a sound that rises with each one, then the next part slides in. If you cannot afford it, it shows how much is missing. With every part fitted it offers the next car.
 
-A new player is sent to the garage for their first part instead. See [[Learning to play]].
+A new player is sent to the garage for their first part, unless they can already afford a car. See [[Learning to play]].
 
 It never takes the controls away: drive off and it closes.
 

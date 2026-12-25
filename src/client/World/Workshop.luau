@@ -19,6 +19,7 @@ local VehicleGeometry = require(Shared.VehicleGeometry)
 local VehicleTemplates = require(Shared.VehicleTemplates)
 local Store = require(script.Parent.Parent.Store)
 local CarEffects = require(script.Parent.Parent.Drive.CarEffects)
+local Underglow = require(script.Parent.Parent.Drive.Underglow)
 
 local Workshop = {}
 
@@ -247,7 +248,7 @@ local function step(dt: number)
 	end
 	if car then
 		car:PivotTo(ORIGIN * CFrame.new(0, TABLE_TOP, 0) * CFrame.Angles(0, yaw + math.pi, 0))
-		CarEffects.glow(car, os.clock(), 0.5 - 0.5 * math.cos(os.clock() * 1.4)) -- as if someone were playing with the throttle
+		Underglow.step(car, shown :: string, os.clock(), 0.5 - 0.5 * math.cos(os.clock() * 1.4), true, true) -- as if someone were playing with the throttle
 		if demo and effect == "flame" then
 			CarEffects.writhe(demo.flames, os.clock())
 		end

@@ -1,7 +1,7 @@
 ---
 tags: [car]
 id: Razor
-order: 26
+order: 27
 price: 880000
 tier: 5
 top_speed_mph: 158

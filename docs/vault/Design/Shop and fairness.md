@@ -44,7 +44,7 @@ The **Rainbow Pack** and **Thunder Pack** cost 299 Robux and bring all four effe
 | Courier+ VIP | 399 | +25% cash, gold name tag, VIP title and the Gilded wrap |
 | Depot Manager | 199 | The safe holds three times as much, couriers work 12 hours while you are away. See [[Depot]] |
 | Armoured Cargo | 149 | Half damage, and raiders need 60% longer to grab |
-| Volt EV, Big Stomper | 449, 599 | Pay as well as the best car you have bought, so they never fall behind |
+| Volt EV, Big Stomper | 449, 599 | Legendary cars with legendary pay, +120% and +145%. They never fall behind the best car you have bought |
 | Custom number plate | 149 | Up to 8 letters and numbers, checked by Roblox's filter |
 | Horn Pack | 99 | Four horns. The classic horn is free for everyone |
 | Cash packs | up to 2,999 | £8,000 to £1,600,000. Each bigger one is a better deal |

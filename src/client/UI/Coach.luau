@@ -126,6 +126,7 @@ local function look(): TutorialConfig.State?
 		goalDone = goalDone or (not quest.weekly and not quest.claimed and quest.progress >= quest.goal)
 	end
 	local nextCar = GoalConfig.nextCar(p)
+	local richEnough = nextCar ~= nil and p.cash >= nextCar.price
 	local target = Navigator.target
 	return {
 		driving = ride ~= nil,
@@ -140,11 +141,11 @@ local function look(): TutorialConfig.State?
 		chased = raid ~= nil and not raid.over and p.raidsEscaped == 0,
 		page = if garage then GARAGE[garage] elseif rewards then "Rewards" elseif results then "Results" elseif Phone.isOpen() then Phone.page() else nil,
 		hasOffer = offers ~= nil and #offers.jobs > 0,
-		canUpgrade = not upgraded and p.cash >= cheapestUpgrade(p.equipped),
+		canUpgrade = not upgraded and not richEnough and p.cash >= cheapestUpgrade(p.equipped),
 		upgraded = upgraded,
 		canClaim = gifts ~= nil and gifts.dailyClaimable and not p.dailyClaimed,
 		goalDone = goalDone,
-		canBuyCar = (p.boughtCars or 1) <= 1 and nextCar ~= nil and p.cash >= nextCar.price,
+		canBuyCar = (p.boughtCars or 1) <= 1 and richEnough,
 		learned = learned,
 	}
 end

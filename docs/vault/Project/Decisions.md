@@ -45,5 +45,7 @@ tags: [project]
 | Every gift is its own developer product | Roblox does not let one player buy a gamepass for another |
 | Gifts go through a mailbox in the save store | Nothing is lost if either player leaves in the middle |
 | Gift messages are ready-made | Many players are children |
-| Robux cars pay as well as the best car bought | They were left behind by later cars, and felt like a waste |
+| Robux cars are legendary, in pay, speed and place in the car list | Asked for: otherwise there is no point in buying them. They also never fall behind the best car bought |
+| After a job, an affordable next car comes before parts | Asked for |
+| Underglow is lamps and a soft light laid on the road, with no solid parts | The neon tubes looked like a block carried around by the car |
 | Molten and Starlight effects cost cash, £25,000 to £30,000 | Asked for: something just as special as Rainbow to earn by playing |

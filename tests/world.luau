@@ -378,7 +378,7 @@ if part == parts then
 	local car = nil
 	for _, nextCar in Vehicles.List do
 		if nextCar.pass then
-			break
+			continue
 		end
 		if car then
 			local earned, minutes = 0, 0
