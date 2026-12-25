@@ -1211,6 +1211,55 @@ local function faults()
 	check("nothing else went wrong", #Engine.errors == 0, Engine.errors[1])
 end
 
+local function queueing()
+	print("stopping in front of traffic")
+	local Traffic, Paths = CL("World", "Traffic"), clientEnv.require(Shared.TrafficPaths)
+	local v = Vehicles.get(player)
+	-- the straightest stretch, so the line behind the player is a line
+	local first
+	for _, car in Traffic.cars do
+		if car.loop.map == "Pinebrook" then
+			for s = 0, car.loop.length, 40 do
+				local _, _, h0 = Paths.at(car.loop, s)
+				local _, _, h1 = Paths.at(car.loop, s + 110)
+				local _, _, h2 = Paths.at(car.loop, s + 220)
+				local free = true
+				for _, stop in car.loop.stops do
+					free = free and (stop.at - s) % car.loop.length > 230
+				end
+				if free and math.abs(h1 - h0) < 0.02 and math.abs(h2 - h1) < 0.02 then
+					first = first or { loop = car.loop, s = s }
+				end
+			end
+		end
+	end
+	check("there is a straight to stop on", first ~= nil)
+	local line = {}
+	for _, car in Traffic.cars do
+		if first and car.loop == first.loop then
+			table.insert(line, car)
+			car.s, car.speed, car.waited, car.state = first.s + 130 - #line * 45, 0, 0, "drive"
+		end
+	end
+	local x, z, heading = Paths.at(first.loop, first.s + 170)
+	v.model:PivotTo(roblox.CFrame.new(x, v.model:GetPivot().Y, z) * roblox.CFrame.Angles(0, heading, 0))
+	v.chassis.AssemblyLinearVelocity = roblox.Vector3.zero
+	Engine.run(2)
+	local at, moved = v.chassis.Position, 0
+	for _ = 1, 25 do
+		Engine.run(1)
+		moved = math.max(moved, (v.chassis.Position - at).Magnitude)
+	end
+	check("nobody drives into a player who has stopped", moved < 1 and line[1].state == "drive", moved)
+	local gap = (line[1].pose.Position - at).Magnitude - line[1].length / 2
+	check("the first car leaves room for the camera", line[1].speed < 1 and gap > 24 and gap < 45, gap)
+	local between = (line[2].pose.Position - line[1].pose.Position).Magnitude - (line[1].length + line[2].length) / 2
+	check("the next one waits behind it", line[2].speed < 1 and between > 4 and between < 20, between)
+	v.model:PivotTo(roblox.CFrame.new(x + 60, v.model:GetPivot().Y, z + 60))
+	Engine.run(4)
+	check("and they drive on when the player does", line[1].speed > 12, line[1].speed)
+end
+
 if half == "raids" then
 	raids()
 elseif half == "events" then
@@ -1220,6 +1269,7 @@ elseif half == "chances" then
 elseif half == "invasion" then
 	invasion()
 elseif half == "throws" then
+	queueing()
 	throws()
 elseif half == "drive" then
 	streaming()

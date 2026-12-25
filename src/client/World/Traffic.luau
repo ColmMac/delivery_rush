@@ -30,10 +30,12 @@ local DRAW, SOLID = 560, 60 -- studs: seen from the camera, and given a body nea
 local MISS_LONG, MISS_WIDE = 14, 11
 local ACCEL, BRAKE = 17, 46
 local GAP = 9 -- studs left behind whatever is in front
+local VIEW = 12 -- and this much more behind the player, whose camera is there: a van would fill the screen
 local REST, LONGEST = 1.6, 8 -- seconds a struck car lies still, and is left loose at most
 local RETURN = 2.4 -- seconds it takes to pull back into its lane
 local CLEARANCE = 24 -- studs of room it wants before pulling out
-local PATIENCE = 5 -- seconds before a car squeezes past something that will not move
+local PATIENCE = 5 -- seconds before a car squeezes past another that will not move. Never past the player
+local QUEUE = 12 -- the longest line of cars behind the player
 
 type Car = {
 	model: Model,
@@ -45,6 +47,7 @@ type Car = {
 	s: number, -- studs along the loop
 	speed: number,
 	waited: number,
+	queue: number, -- its place in the line behind a player (or a struck car), 1 at the front; math.huge outside one
 	turned: number, -- how far the wheels have rolled, radians
 	visible: boolean,
 	state: string, -- "drive", "loose" or "return"
@@ -84,14 +87,17 @@ local function nearMiss(car: Car, cf: CFrame, chassis: BasePart)
 	end
 end
 
--- Studs of clear road ahead: other traffic, the player and red lights
-local function clearAhead(car: Car, index: number, cf: CFrame, chassis: BasePart?, now: number): number
-	local clear = math.huge
+-- Studs of clear road ahead: other traffic, the player and red lights. Also its place in the line
+local function clearAhead(car: Car, index: number, cf: CFrame, chassis: BasePart?, now: number): (number, number)
+	local clear, queue = math.huge, math.huge
 	local nose = car.length / 2
-	local function block(at: Vector3, length: number)
+	local function block(at: Vector3, length: number, place: number)
 		local offset = cf:PointToObjectSpace(at)
 		if offset.Z < 0 and offset.Z > -70 and math.abs(offset.X) < 5.5 + math.min(3, -offset.Z * 0.03) then
-			clear = math.min(clear, -offset.Z - nose - length / 2 - GAP)
+			local room = -offset.Z - nose - length / 2 - GAP
+			if room < clear then
+				clear, queue = room, place
+			end
 		end
 	end
 	if car.waited < PATIENCE then
@@ -100,13 +106,14 @@ local function clearAhead(car: Car, index: number, cf: CFrame, chassis: BasePart
 				-- at a junction the lower number goes first, so two cars never wait for each other
 				local same = other.pose.LookVector:Dot(cf.LookVector) > 0.5
 				if same or i < index or other.state ~= "drive" then
-					block(other.pose.Position, other.length)
+					block(other.pose.Position, other.length, if other.state == "drive" then other.queue + 1 else 1)
 				end
 			end
 		end
-		if chassis then
-			block(chassis.Position, chassis.Size.Z)
-		end
+	end
+	if chassis then
+		local behind = chassis.CFrame.LookVector:Dot(cf.LookVector) > 0.5
+		block(chassis.Position, chassis.Size.Z + (if behind then VIEW * 2 else 0), 1)
 	end
 	for _, stop in car.loop.stops do
 		local d = (stop.at - car.s) % car.loop.length
@@ -117,21 +124,23 @@ local function clearAhead(car: Car, index: number, cf: CFrame, chassis: BasePart
 			end
 		end
 	end
-	return clear
+	return clear, queue
 end
 
 local function drive(car: Car, index: number, dt: number, chassis: BasePart?, now: number)
 	local cf = lane(car, car.s)
 	local _, _, _, radius = TrafficPaths.at(car.loop, car.s + car.speed * 0.5)
 	local want = if radius > 0 then math.min(car.loop.speed, math.sqrt(26 * radius)) else car.loop.speed
-	local clear = clearAhead(car, index, cf, chassis, now)
+	local clear, queue = clearAhead(car, index, cf, chassis, now)
 	if clear < 1 then
 		want = 0
 	elseif clear < 200 then
 		want = math.min(want, math.sqrt(2 * BRAKE * 0.7 * clear))
 	end
 	car.speed += math.clamp(want - car.speed, -BRAKE * dt, ACCEL * dt)
-	car.waited = if car.speed < 0.5 then car.waited + dt elseif car.speed > 12 then 0 else car.waited
+	-- two cars that wait for each other count up to the end of the line, and so run out of patience again
+	car.queue = if queue <= QUEUE then queue else math.huge
+	car.waited = if car.speed > 12 or queue <= QUEUE then 0 elseif car.speed < 0.5 then car.waited + dt else car.waited
 	car.s = (car.s + car.speed * dt) % car.loop.length
 end
 
@@ -288,6 +297,7 @@ function Traffic.start()
 					s = loop.length * k / count,
 					speed = loop.speed * 0.8,
 					waited = 0,
+					queue = math.huge,
 					turned = 0,
 					visible = false,
 					state = "drive",
