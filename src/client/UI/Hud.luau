@@ -496,7 +496,7 @@ function Hud.start()
 		raidPill.Position = UDim2.new(0.5, 0, 0, card.Position.Y.Offset + 110 * scale)
 		if Kit.touch then -- across the top, because the thumbs need the bottom corners; a computer has Kit.dock
 			wallet.Position = UDim2.fromOffset(16, top)
-			side.Position = UDim2.new(1, -196 * scale, 1, -8 - 312 * scale)
+			side.Position = UDim2.new(1, -14 - 182 * scale, 1, -8 - 312 * scale) -- beside the speed, clear of it at any size
 		else
 			side.Position = UDim2.new(1, -20, 1, -26 - DIAL * scale)
 			nitroTile.Position = UDim2.new(1, -30 - DIAL * scale, 1, -18)
