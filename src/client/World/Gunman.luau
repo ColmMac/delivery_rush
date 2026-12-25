@@ -5,6 +5,8 @@
 
 	Everything is placed in the car's own space (x right, y up from the road, -z forwards).
 ]]
+local Faces = require(script.Parent.Faces)
+
 local Gunman = {}
 
 type Piece = { part: BasePart, at: CFrame }
@@ -63,39 +65,28 @@ function Gunman.new(parent: Instance): Gunman
 	end
 
 	-- body, bent out over the sill
-	limb(HIP, SHOULDER - Vector3.new(0.25, 0.35, 0), 1.55, JACKET, Enum.Material.Fabric)
+	limb(HIP, SHOULDER - Vector3.new(0.25, 0.35, 0), 1.55, JACKET)
 	local across = Vector3.new(-0.55, 0.2, 0.75) -- from the near shoulder to the far one
-	limb(SHOULDER - across * 0.75, SHOULDER + across * 0.75, 1.05, JACKET, Enum.Material.Fabric)
-	limb(SHOULDER, HEAD, 0.62, MASK, Enum.Material.Fabric)
+	limb(SHOULDER - across * 0.75, SHOULDER + across * 0.75, 1.05, JACKET)
+	limb(SHOULDER, HEAD, 0.62, MASK)
 
 	-- both arms out in front, meeting on the pistol
 	for _, side in { -1, 1 } do
 		local shoulder = SHOULDER - across * 0.75 * side
 		local hand = HANDS + Vector3.new(0.13 * side, 0, 0.12)
 		local elbow = shoulder:Lerp(hand, 0.5) + Vector3.new(0.3 * side, -0.35, 0)
-		limb(shoulder, elbow, 0.66, SLEEVE, Enum.Material.Fabric)
-		limb(elbow, hand:Lerp(elbow, 0.12), 0.54, SLEEVE, Enum.Material.Fabric)
+		limb(shoulder, elbow, 0.66, SLEEVE)
+		limb(elbow, hand:Lerp(elbow, 0.12), 0.54, SLEEVE)
 		egg(Vector3.new(0.5, 0.62, 0.6), CFrame.new(hand), MASK)
 	end
 
 	-- the ski mask covers everything but a slit for the eyes
 	local face = CFrame.new(HEAD) * CFrame.Angles(math.rad(-4), 0, math.rad(-7))
-	egg(Vector3.new(1.32, 1.62, 1.5), face, MASK, Enum.Material.Fabric)
-	egg(Vector3.new(1.02, 0.4, 0.5), face * CFrame.new(0, 0.12, -0.55), SKIN)
-	for _, side in { -1, 1 } do
-		egg(Vector3.new(0.3, 0.25, 0.14), face * CFrame.new(0.25 * side, 0.12, -0.76), Color3.new(1, 1, 1))
-		egg(Vector3.new(0.14, 0.16, 0.08), face * CFrame.new(0.23 * side, 0.11, -0.825), Color3.fromRGB(30, 24, 22))
-		-- the edge of the slit, angled into a scowl
-		egg(
-			Vector3.new(0.56, 0.15, 0.16),
-			face * CFrame.Angles(0, -0.38 * side, 0) * CFrame.new(0, 0.3, -0.645) * CFrame.Angles(0, 0, math.rad(13) * side),
-			MASK,
-			Enum.Material.Fabric
-		)
+	for _, bit in Faces.robber(model, MASK, SKIN) do
+		add(bit.part, face * bit.at)
 	end
-	egg(Vector3.new(0.98, 0.16, 0.4), face * CFrame.new(0, -0.09, -0.62), MASK, Enum.Material.Fabric)
 	for i = 0, 1 do -- the ribbed cuff of the mask at the neck
-		egg(Vector3.new(0.98 + 0.1 * i, 0.24, 1.02 + 0.1 * i), face * CFrame.new(0, -0.74 - 0.18 * i, 0.04), MASK, Enum.Material.Fabric)
+		egg(Vector3.new(0.98 + 0.1 * i, 0.24, 1.02 + 0.1 * i), face * CFrame.new(0, -0.74 - 0.18 * i, 0.04), MASK)
 	end
 
 	-- pistol

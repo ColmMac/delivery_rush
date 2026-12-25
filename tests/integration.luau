@@ -2,10 +2,11 @@
 	Boots the real server and client from the built place and drives real deliveries end to end.
 	Driving takes most of the time, so it can be shared out: "integration drive" makes the four deliveries and stops,
 	"integration raids" makes one and is robbed, "integration events" plays what can
-	happen on the way, "integration rest" makes one and runs everything else.
+	happen on the way, "integration throws" loads and unloads every kind of parcel, "integration rest" makes one and runs everything else.
 ]]
 local roblox = require("@lune/roblox")
 local Engine = require("./engine")
+local Surface = require("../tools/cars/surface")
 local process = require("@lune/process")
 
 local passed, failed = 0, 0
@@ -336,7 +337,7 @@ end
 
 print("deliveries")
 local half = process.args[1]
-local count = if half == "rest" or half == "raids" or half == "events" or half == "invasion" then 1 else tonumber(half) or 4
+local count = if half == "throws" then 0 elseif half == "rest" or half == "raids" or half == "events" or half == "invasion" then 1 else tonumber(half) or 4
 local cash0 = Data.get(player).cash
 local total, onTime = 0, 0
 for i = 1, count do
@@ -346,13 +347,19 @@ for i = 1, count do
 	local result = Store.get("Completed")
 	if i == 1 then
 		local thrown = service("Workspace").ThrownParcels
-		check("the parcel is thrown to the door", #thrown:GetChildren() == #job.dropoffs, #thrown:GetChildren())
+		local boxes = {}
+		for _, box in thrown:GetChildren() do
+			if box.Name == "ThrownParcel" then
+				table.insert(boxes, box)
+			end
+		end
+		check("the parcel is thrown to the door", #boxes == #job.dropoffs, #boxes)
 		check("and the results wait for it", not player.PlayerGui.Results.Enabled)
 		Engine.run(1.6)
 		local stops = job.dropoffs
 		local step = clientEnv.require(Client.World.ParcelToss).doorstep(stops[#stops], 0)
 		local nearest = math.huge
-		for _, box in thrown:GetChildren() do
+		for _, box in boxes do
 			nearest = math.min(nearest, (box:GetPivot().Position - step).Magnitude)
 		end
 		check("it lands on the doorstep", nearest < 4, nearest)
@@ -748,14 +755,248 @@ local function invasion()
 	check("no script errors on the way", #Engine.errors == 0, #Engine.errors)
 end
 
+-- Every kind of job has its own parcel and its own throw, at both ends
+local function throws()
+	print("throws")
+	local kinds = {}
+	for kind in serverEnv.require(Shared.DeliveryConfig).Types do
+		table.insert(kinds, kind)
+	end
+	table.sort(kinds)
+	-- every parcel stands on the real roof of every car: not in it, and not above it
+	local Parcels, cars, wrong = serverEnv.require(Shared.Parcels), 0, {}
+	for id in serverEnv.require(Shared.VehicleGeometry) do
+		cars += 1
+		local spot, top = Parcels.spot(id), Surface.read(id)
+		for _, kind in kinds do
+			local body = Parcels.load(kind, 3, spot):GetChildren()[1]:FindFirstChildWhichIsA("BasePart")
+			local gap = body.Position.Y - body.Size.Y / 2 - (Surface.under(top, body.Position.Z, body.Size.X, body.Size.Z))
+			if gap > 0.05 or gap < -0.1 then
+				table.insert(wrong, string.format("%s %s %.2f", id, kind, gap))
+			end
+		end
+	end
+	check(`parcels rest on the roof of all {cars} cars`, cars == 32 and #wrong == 0, table.concat(wrong, ", "))
+	-- a hat stands on the parcel of every car, and stays where it is when the parcel is somewhere else
+	local Style, off, moved = serverEnv.require(Shared.StyleConfig), {}, 0
+	for id, g in serverEnv.require(Shared.VehicleGeometry) do
+		for _, kind in if g.open then {} else kinds do
+			for doors = 1, 3 do
+				local hat = Style.hatSpot(id)
+				local lift = Parcels.hatLift(id, kind, doors, hat)
+				local load = Parcels.load(kind, doors, Parcels.spot(id)):GetChildren()
+				local body = load[#load]:FindFirstChildWhichIsA("BasePart")
+				local apart = math.abs(hat.Z - body.Position.Z) > 1 + body.Size.Z / 2
+				local lid = if kind == "VIP" then 0.4 else 0 -- its first part is the box under the lid
+				local gap = (hat + lift).Y - (body.Position.Y + body.Size.Y / 2) - lid
+				moved += if lift.Magnitude > 0 then 1 else 0
+				if if lift.Magnitude == 0 then not apart else math.abs(gap) > 0.07 or math.abs((hat + lift).Z - body.Position.Z) > 0.01 then
+					table.insert(off, string.format("%s %s %d %.2f", id, kind, doors, gap))
+				end
+			end
+		end
+	end
+	check(`hats stand on the parcel ({moved} times)`, moved > 400 and #off == 0, table.concat(off, ", "))
+	-- on the car being driven
+	local function hatAt()
+		for _, weld in vehicle.model.Kit_topper:GetDescendants() do
+			if weld:IsA("Weld") then
+				return weld.C0.Position.Y - weld:GetAttribute("Rest").Position.Y
+			end
+		end
+		return nil
+	end
+	serverEnv.Instance.new("Part").Parent = service("ReplicatedStorage").Assets.Parts.TopperCone -- hats have no meshes here
+	Style.apply(vehicle.model, vehicle.stats.id, { topper = 1 })
+	check("a hat starts on the roof", hatAt() == 0, hatAt())
+	local RN = serverEnv.require(Shared.RoadNetwork)
+	local Toss, tossed = clientEnv.require(Client.World.ParcelToss), service("Workspace").ThrownParcels
+	local at, far = vehicle.chassis.Position, nil
+	for _, l in RN.LocationById do
+		if l.step and (not far or math.abs(l.x - at.X) + math.abs(l.z - at.Z) < math.abs(far.x - at.X) + math.abs(far.z - at.Z)) then
+			far = l
+		end
+	end
+	local pickup, watch = far, nil
+	local function onRoof() -- 0 when the parcel on the car can be seen, nil without one
+		for _, part in vehicle.model:FindFirstChild("Cargo") and vehicle.model.Cargo:GetDescendants() or {} do
+			if part:IsA("BasePart") then
+				return part.LocalTransparencyModifier
+			end
+		end
+		return nil
+	end
+	local function roll(fromX, toX, speed)
+		local x = fromX
+		while x < toX do
+			x += speed / 60
+			vehicle.model:PivotTo(Engine.roblox.CFrame.new(far.x + x, 0.1, far.z) * Engine.roblox.CFrame.Angles(0, -math.pi / 2, 0))
+			vehicle.chassis.AssemblyLinearVelocity = Engine.roblox.Vector3.new(speed, 0, 0)
+			Engine.step(1 / 60)
+			if watch then
+				watch()
+			end
+		end
+	end
+	-- the shopkeeper: how many boxes they still have, where those in their hands are, and the highest their right hand is
+	local function keeper()
+		local model = tossed:FindFirstChild("Shopkeeper")
+		local boxes, held, hand, feet = 0, nil, -math.huge, math.huge
+		for _, each in model and model:GetChildren() or {} do
+			if each:IsA("Model") then
+				boxes += 1
+				held = held or each:GetPivot().Position
+			elseif each.Name == "LowerR" then
+				hand = math.max(hand, each.Position.Y)
+			elseif each.Name == "FootR" then
+				feet = math.min(feet, each.Position.Y)
+			end
+		end
+		return model, boxes, held, hand - feet
+	end
+	for _, kind in kinds do
+		remote("CancelJob")
+		Engine.run(1.1)
+		far = pickup
+		vehicle.model:PivotTo(Engine.roblox.CFrame.new(far.x - 60, 0.1, far.z))
+		Delivery.forceNext = "none"
+		Delivery.offer(player, kind)
+		Engine.run(0.2)
+		local job
+		for _, each in Store.get("Offers").jobs do
+			job = if each.type == kind then each else job
+		end
+		job.pickup = far.id
+		remote("AcceptJob", job.id)
+		Engine.run(1.5)
+		local most, early = 0, false
+		local _, holding = keeper()
+		local held, left, highest = nil, nil, 0
+		watch = function()
+			local flying = 0
+			local _, boxes, hands, hand = keeper()
+			local box = tossed:FindFirstChild("CaughtParcel")
+			if box and not left then
+				left = held and (box:GetPivot().Position - held).Magnitude
+			end
+			held = hands or held
+			highest = if boxes == 0 then math.max(highest, hand) else highest
+			for _, box in tossed:GetChildren() do
+				flying += if box.Name == "CaughtParcel" then 1 else 0
+			end
+			most = math.max(most, flying)
+			early = early or (flying > 0 and (onRoof() == 0 or hatAt() ~= 0))
+		end
+		roll(-40, 75, 35)
+		watch = nil
+		Engine.run(0.6)
+		local want = if kind == "MultiDrop" then #job.dropoffs else 1
+		check(`{kind}: the hat is on the parcel`, hatAt() > 1.4 and hatAt() < 3.5, hatAt())
+		local cargo = vehicle.model:FindFirstChild("Cargo")
+		local loaded = cargo and #cargo:GetChildren()
+		check(
+			`{kind}: {want} thrown, {want} on the roof`,
+			most == want and loaded == want and onRoof() == 0 and not early and not tossed:FindFirstChild("CaughtParcel"),
+			`{most} {loaded} {onRoof()} {early}`
+		)
+		local _, still = keeper()
+		check(
+			`{kind}: the shopkeeper holds it, throws it and waves`,
+			holding == want and still == 0 and left and left < 4 and highest > 5,
+			`{holding} {still} {left} {highest}`
+		)
+		for _, box in tossed:GetChildren() do
+			box:Destroy()
+		end
+		if kind == "MultiDrop" then
+			far = RN.LocationById[job.dropoffs[1]]
+			vehicle.model:PivotTo(Engine.roblox.CFrame.new(far.x - 60, 0.1, far.z))
+			Engine.run(20)
+			roll(-40, 20, 35)
+			cargo = vehicle.model:FindFirstChild("Cargo")
+			check("the first door takes one off the stack", cargo and #cargo:GetChildren() == want - 1, cargo and #cargo:GetChildren())
+			check("and one is thrown there", tossed:FindFirstChild("ThrownParcel") ~= nil)
+		else
+			job.dropoffs = { far.id }
+			local wait = Toss.throw(job, 1)
+			Engine.run(wait + 0.1)
+			local box = tossed:FindFirstChild("ThrownParcel")
+			local gap = box and (box:GetPivot().Position - Toss.doorstep(far.id, 0)).Magnitude
+			check(`{kind}: lands at the door within 2 s`, wait > 0 and wait < 2 and gap and gap < 2, `{wait} {gap}`)
+		end
+	end
+
+	-- places without a door or a wall: the parcel comes off a pallet, and nowhere else is there one
+	for _, id in { "L41", "L42", "L22", "L33", "M98" } do
+		remote("CancelJob")
+		Engine.run(1.1)
+		far = RN.LocationById[id]
+		Data.get(player).map = if id:sub(1, 1) == "M" then "Manhaven" else "Pinebrook"
+		vehicle.model:PivotTo(Engine.roblox.CFrame.new(far.x - 60, 0.1, far.z))
+		Delivery.forceNext = "none"
+		Delivery.offer(player, "Standard")
+		Engine.run(0.2)
+		local job = Store.get("Offers").jobs[1]
+		job.pickup = id
+		remote("AcceptJob", job.id)
+		Engine.run(1.5)
+		local pallet, from = tossed:FindFirstChild("PickupPallet"), nil
+		watch = function()
+			local box = tossed:FindFirstChild("CaughtParcel")
+			from = from or (box and box:GetPivot().Position)
+		end
+		roll(-40, 50, 35)
+		watch = nil
+		local open = far.step == nil -- the test world has no walls, so city blocks are checked in Studio
+		local gap = pallet and from and (from - pallet:GetPivot().Position).Magnitude
+		check(
+			`{id}: {if open then "off a pallet" else "from the building"}`,
+			from and (pallet ~= nil) == open and (not open or gap < 9) and keeper() ~= nil,
+			`{pallet} {gap}`
+		)
+	end
+
+	-- the job ends while the parcel is still in the air
+	remote("CancelJob")
+	Engine.run(1.1)
+	far = pickup
+	Data.get(player).map = "Pinebrook"
+	vehicle.model:PivotTo(Engine.roblox.CFrame.new(far.x - 60, 0.1, far.z))
+	Delivery.offer(player, "Fragile")
+	Engine.run(0.2)
+	local last = Store.get("Offers").jobs[1]
+	last.pickup = far.id
+	remote("AcceptJob", last.id)
+	Engine.run(1.5)
+	local flew = false
+	for x = -20, 20 do
+		roll(x, x + 1, 35)
+		if tossed:FindFirstChild("CaughtParcel") then
+			flew = true
+			break
+		end
+	end
+	remote("CancelJob")
+	Engine.run(0.3)
+	Data.get(player).map = "Pinebrook"
+	vehicle.model:PivotTo(Engine.roblox.CFrame.new(far.x - 700, 0.1, far.z))
+	Engine.run(1.2)
+	check("the shopkeeper is gone once out of sight", keeper() == nil)
+	check("without a parcel the hat is back on the roof", hatAt() == 0, hatAt())
+	check("cancelled in mid-air: the parcel goes", flew and not tossed:FindFirstChild("CaughtParcel"), flew)
+	check("no script errors on the way", #Engine.errors == 0, #Engine.errors)
+end
+
 if half == "raids" then
 	raids()
 elseif half == "events" then
 	moments()
 elseif half == "invasion" then
 	invasion()
+elseif half == "throws" then
+	throws()
 end
-if half == "drive" or half == "raids" or half == "events" or half == "invasion" then
+if half == "drive" or half == "raids" or half == "events" or half == "invasion" or half == "throws" then
 	print(`{passed} passed, {failed} failed`)
 	process.exit(if failed == 0 then 0 else 1)
 end
@@ -817,6 +1058,7 @@ vehicle.model:PivotTo(Engine.roblox.CFrame.new(far.x, 0.1, far.z))
 vehicle.chassis.AssemblyLinearVelocity = Engine.roblox.Vector3.zero
 Engine.run(3)
 check("teleporting does not load the parcel", Store.get("Delivery").stage == "ToPickup", Store.get("Delivery").stage)
+local watch = nil -- called after every step of a roll
 -- rolls along x past the middle of the ring, from one offset to the other
 local function roll(fromX, toX, speed)
 	local x = fromX
@@ -825,14 +1067,46 @@ local function roll(fromX, toX, speed)
 		vehicle.model:PivotTo(Engine.roblox.CFrame.new(far.x + x, 0.1, far.z) * Engine.roblox.CFrame.Angles(0, -math.pi / 2, 0))
 		vehicle.chassis.AssemblyLinearVelocity = Engine.roblox.Vector3.new(speed, 0, 0)
 		Engine.step(1 / 60)
+		if watch then
+			watch()
+		end
 	end
 end
 vehicle.model:PivotTo(Engine.roblox.CFrame.new(far.x - 60, 0.1, far.z))
 Engine.run(14)
 roll(-60, 60, 90)
 check("racing through the ring does not load", Store.get("Delivery").stage == "ToPickup", Store.get("Delivery").stage)
+local tossed = service("Workspace").ThrownParcels
+local function onRoof() -- how much of the parcel on the car is hidden, or nil without one
+	for _, part in vehicle.model:FindFirstChild("Cargo") and vehicle.model.Cargo:GetDescendants() or {} do
+		if part:IsA("BasePart") then
+			return part.LocalTransparencyModifier
+		end
+	end
+	return nil
+end
+local leftDoor, hiddenOnRoof, lastGap = false, true, math.huge
+local pickupDoor = clientEnv.require(Client.World.ParcelToss).doorstep(far.id, 0)
+local lowest = 0 -- how fast the car is pushed down when it lands
+watch = function()
+	local box = tossed:FindFirstChild("CaughtParcel")
+	if box then
+		local roof = (vehicle.model:GetPivot() * serverEnv.require(Shared.Parcels).spot(vehicle.stats.id)).Position
+		leftDoor = leftDoor or (box:GetPivot().Position - pickupDoor).Magnitude < 7
+		hiddenOnRoof = hiddenOnRoof and onRoof() ~= 0
+		lastGap = (box:GetPivot().Position - roof).Magnitude
+	end
+	lowest = math.min(lowest, vehicle.chassis.AssemblyLinearVelocity.Y)
+end
 roll(-40, 40, 35)
 check("rolling through the ring loads without stopping", Store.get("Delivery").stage == "ToDropoff", Store.get("Delivery").stage)
+roll(40, 75, 35)
+watch = nil
+check("the parcel comes out of the door", leftDoor)
+check("it is not on the roof until it lands there", hiddenOnRoof)
+check("it catches up with the moving car", lastGap < 4, lastGap)
+check("the car dips under it", lowest < -4, lowest)
+check("then the one on the roof takes over", onRoof() == 0 and not tossed:FindFirstChild("CaughtParcel"), onRoof())
 Engine.run(1)
 local streakBefore = Data.get(player).streak
 check("cancel", remote("CancelJob") and Data.get(player).streak == 0 and streakBefore > 0)

@@ -132,6 +132,15 @@ function DriveController.ease(speed: number, dt: number)
 	end
 end
 
+-- Something lands on the car: it is pushed down at `speed` and the springs bring it back up
+function DriveController.dip(speed: number)
+	local ride = DriveController.ride
+	if ride and not ride.chassis.Anchored and not DriveController.floating and DriveController.telemetry.grounded >= 3 then
+		ride.chassis.AssemblyLinearVelocity -= ride.chassis.CFrame.UpVector * speed
+		ride.expected = nil -- this was not a knock
+	end
+end
+
 local function resolve(id: string): any
 	local profile = Store.get("Profile")
 	local stats = VehicleStats.effective(id, profile and profile.upgrades and profile.upgrades[id])

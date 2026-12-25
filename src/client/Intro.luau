@@ -15,6 +15,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared.GameConfig)
+local Parcels = require(Shared.Parcels)
 local VehicleGeometry = require(Shared.VehicleGeometry)
 local VehicleTemplates = require(Shared.VehicleTemplates)
 
@@ -179,7 +180,8 @@ local function play(isSkipped: () -> boolean)
 		end
 	end
 	parcel.Parent = stage
-	local cargo = VehicleGeometry[COURIER].cargo
+	local middle, size = parcel:GetBoundingBox()
+	local cargo = Parcels.spot(COURIER) * CFrame.new(0, size.Y / 2, 0) * middle:ToObjectSpace(parcel:GetPivot())
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = { Workspace:WaitForChild("City"), Workspace.Terrain }
@@ -288,10 +290,9 @@ local function play(isSkipped: () -> boolean)
 
 		-- parcel: strapped to the roof, then tossed to the doorstep
 		local toss = math.clamp((t - STOP - 0.3) / 0.8, 0, 1)
-		local roof = car * CFrame.new(cargo[1], cargo[2], cargo[3])
+		local roof = car * cargo
 		if toss > 0 then
 			local base = parcel:GetPivot()
-			local size = parcel:GetExtentsSize()
 			local landing = doorstep + Vector3.new(0, size.Y / 2, 0)
 			base = CFrame.new(roof.Position:Lerp(landing, toss) + Vector3.new(0, math.sin(toss * math.pi) * 5, 0))
 			parcel:PivotTo(base * CFrame.Angles(toss * 2 * math.pi, 0, 0))
