@@ -296,12 +296,18 @@ local function move(player: Player, at: Vector3): boolean
 		task.wait(0.1) -- on their way to the other map
 	end
 	VehicleService.moving[player] = true
-	local there = VehicleService.relocate(player, at.X, at.Z)
-	if player.Parent then
-		VehicleService.callEquipped(player, true)
-	end
+	local ok, there = pcall(function()
+		local done = VehicleService.relocate(player, at.X, at.Z)
+		if player.Parent then
+			VehicleService.callEquipped(player, true)
+		end
+		return done
+	end)
 	VehicleService.moving[player] = nil
-	return there
+	if not ok then -- the race has to go on, and to end, whatever happens to one car
+		warn(`[Race] {player.Name} could not be moved: {there}`)
+	end
+	return ok and there
 end
 
 -- Their car is not on the track any more, so nobody has to steer round it
