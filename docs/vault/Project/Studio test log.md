@@ -400,3 +400,49 @@ Played by script in Studio, in a copy of the game file.
 **Not tested yet**
 - How it sounds
 - Three boxes on the roof of a low car, seen while driving
+
+## Final pass before publishing, 25 December 2026
+
+Played by script in Studio, in copies of the game file, on one computer. Phone sizes are Studio's device simulator, not phones. Saving was off, because the game is not published.
+
+**Checked in Studio**
+- A new player from the opening scene to the first deliveries, first part, first chase and first car
+- All seven kinds of job: finished, cancelled before and after the pickup, late, robbed, and with the car reset partway
+- Raids, roadside repairs, every town event, the UFO invasion and being caught by it, a raid while a race was called
+- A three-lap race, and a time trial: 37.95 seconds, gold, paid once
+- Garage (car, parts, wheels, paint, wraps, body kit), depot, shop, daily and play time rewards, quests, goals, season to step 10, town book, titles, settings
+- Manhaven bought, travelled to, three jobs and a raid there, and back
+- Two players on a local server, in a copy without houses to fit in memory: they saw each other's car within a stud, drove in the same town and in different ones, and raced with six others. One left in the middle of the race. A third joined during it, was told it had started, did two jobs and left with a parcel on the roof
+- Galaxy A06 and iPad 10 sizes with touch buttons, and a controller for the menus
+- A poor connection (about 0.4 seconds of delay): every job paid, no jumps
+- Dying: back in the car after 6 seconds, one car, next job paid
+- No script errors in any of it
+
+**Found and fixed**
+- Traffic drove into you if you stopped in the road for more than about 5 seconds, and then stood on the camera
+- A controller could not press anything in most menus
+- On phones, Roblox's own buttons covered the way out of the garage, and the job's pay covered the speed
+- "Locked" was broken over two lines on the titles page
+- Parts of town left behind were never dropped, so memory kept growing: from 106,000 things to 170,000 in ten minutes. Now it stays near 100,000
+- Effects doubled up on cars that went out of view and came back
+
+**Speed, before and after**
+
+This computer in Studio, milliseconds. A phone will be slower.
+
+| | Before | After |
+|---|---|---|
+| Moving traffic, each frame | 2.8 | 1.3 |
+| All of the game's scripts on the device, each frame | 4.3 | 2.8 |
+| Physics, each frame | 4.4 | 2.8 |
+| Laying out the screen because of the small map | 0.5 to 0.8 | 0.3 |
+| Things in memory after ten minutes | 137,000 to 170,000 | 99,000 to 111,000 |
+| Building parts in memory | 351 to 402 MB | 303 to 323 MB |
+
+Frame time after, typical and slowest 1%: driving in Pinebrook 17.2 and 26.5, a raid in rush hour 16.6 and 19.6, a race 16.6 and 21.7, Manhaven with a raid 16.7 and 26.7. At the size of a Galaxy A06 Pinebrook needs about 270 draw calls and 340,000 triangles.
+
+**Not tested yet**
+- A real phone, a real controller, a second real person
+- Saving, coming back, and buying with real Robux: these need the published game
+- How it sounds, and how it feels to drive: this was a script driving
+- Several players in wraps on a phone, and two players in one invasion

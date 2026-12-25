@@ -22,6 +22,8 @@ Traffic and parked cars get a real body when you are near. A crash is an ordinar
 - A thud or a heavy crash, sparks, and dust on the hard ones.
 - With a fragile parcel, meeting another car at more than 28 cracks it. See [[Jobs]].
 
+- Traffic waits behind you when you stop in the road, far enough back for the camera. It used to lose patience after 5 seconds and drive into you.
+
 ## Measured in Studio
 
 | Test | Result |
@@ -38,6 +40,7 @@ Speeds are studs per second. Multiply by 0.85 for the speedometer.
 
 - `src/client/World/Bodies.luau`: the body itself
 - `src/client/World/Traffic.luau`, `ParkedBodies.luau`: who gets one, and when
+- `src/client/World/Rig.luau`: joins a drawn car into one piece, so moving it is cheap
 - `src/client/World/Breakables.luau`: street furniture
 - `src/client/Drive/DriveController.luau`: how your own car takes a hit
 - `src/client/World/Impacts.luau`: noise, sparks and fragile parcels

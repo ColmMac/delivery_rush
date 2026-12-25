@@ -7,13 +7,14 @@ tags: [project]
 ## Before players see it
 
 - [ ] Play it on a real mid-range phone, and check it stays smooth
-- [ ] Play with a second person and check each sees the other's car
+- [ ] Play with a second person on another computer. On one computer, two players saw each other's cars, raced together and played on different maps (25 December 2026)
 - [ ] Join a [[Speedway#The race|race]] with a second person, one of you from [[Manhaven]]
+- [ ] Answer the age questionnaire, and decide whether to go for players under 16 ([[Publishing#Age ratings]])
 - [ ] Upload `Icons.png` again: the UFO and 2x cash icons are not in the uploaded one yet
 - [x] Upload the sounds and music ([[Sound and music]]). Done 25 December 2026, owned by the group
 - [ ] Upload the new cars, part and body kit models, and the new trees ([[Publishing]])
 - [ ] Check the new town on a phone: it has 15% more parts than the old one, plus terrain and tall grass ([[Map]])
-- [ ] Check [[Manhaven]] on a phone: it adds about 30,000 parts to the file, though only nearby ones are sent
+- [ ] Check [[Manhaven]] on a phone: it adds about 30,000 parts to the file, though only nearby ones are sent, and devices now drop the ones left behind
 - [ ] Check that Manhaven stays unlocked after leaving and coming back, once published
 - [ ] Check the new cars and garage cards on a phone: they have more detail than before ([[Car look]])
 - [ ] Create the [[Robux products]] and buy one of each kind in a private test
@@ -26,7 +27,15 @@ tags: [project]
 
 - [ ] Try the new menus on a real phone. They were only checked at phone size in Studio ([[Interface]])
 
-- [ ] Try [[Settings]] with a real controller, and check that choices are still there after leaving and coming back to the published game
+- [ ] Try the menus and [[Settings]] with a real controller, and check that choices are still there after leaving and coming back to the published game. A controller could not press anything in most menus until 25 December 2026
+
+## Can wait
+
+- [ ] A race invitation or town event covers the title of an open menu for up to 15 seconds
+- [ ] On a small phone the arrow that points at a button can cover the one above it
+- [ ] M does nothing while another page is open
+- [ ] On a controller there is no way to leave a race early, and the time trial still says T
+- [ ] Parked cars are the dearest thing left to draw: about a fifth of it. Simpler ones further away would help phones, and would show a little
 
 ## Feel
 

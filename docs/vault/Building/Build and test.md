@@ -10,15 +10,18 @@ Needs `rojo`, `lune`, `stylua` and `selene`.
 |---|---|
 | Build the game file | `rojo build -o build/DeliveryRush.rbxl` |
 | Every check | `bash tools/check.sh` |
-| Only the game rules and menus | `lune run tests/integration` |
+| Only the game rules and menus | `lune run tests/integration rest`. Other parts: `drive`, `throws`, `raids`, `events`, `chances`, `invasion`, `faults` |
 | Raider chases and next minute trips | `lune run tests/raids` |
 | Whole [[Speedway]] races | `lune run tests/race one`, then `two` |
 | Are our racers fair, for every car | `lune run tests/racecheck` |
 | The settings page | `lune run tests/settings` |
 | Rebuild the map | `bash tools/assets/build.sh` |
 | One of six parts of the world checks | `lune run tests/world 1/6` |
+| The shop | `lune run tests/shop gifts`, then `town` and `screens` |
 | How cars drift | `lune run tests/driftcheck` |
 | Refresh the tables in this vault | `lune run tools/vault` |
+
+Except for `check.sh`, build the game file first: the checks play the built file, not the scripts in `src`.
 
 The checks run the real scripts in a small imitation of Roblox. They find broken rules and errors. They cannot tell you how it feels or looks, so play it in Studio too: [[Studio test log]].
 
@@ -32,4 +35,4 @@ workspace:SetAttribute("Dev", "cash 100000")
 
 `fragile` puts a fragile parcel on your roof at once. `breakdown` gives you a long trip with somebody stranded 220 to 420 studs ahead. Both replace the delivery you are on.
 
-Also `xp 5000`, `deliveries 10`, `raid 1`, `car Supercar`, `map Manhaven` (or `map Pinebrook`), and `event` with `RushHour`, `Surge`, `Rain`, `CrateDrop`, `BigOrder` or `Race`. `race` skips the invitation and goes straight to the grid. They do nothing in the published game.
+Also `xp 5000`, `deliveries 10`, `raid 1`, `car Supercar`, `map Manhaven` (or `map Pinebrook`), and `event` with `RushHour`, `Surge`, `Rain`, `CrateDrop`, `BigOrder`, `Invasion` or `Race`. `race` skips the invitation and goes straight to the grid. They do nothing in the published game.
