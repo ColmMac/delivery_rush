@@ -1090,6 +1090,68 @@ local function throws()
 	check("no script errors on the way", #Engine.errors == 0, #Engine.errors)
 end
 
+-- Roblox takes far things off a player's device and later puts the same objects back, with all that was hung on them
+local function streaming()
+	print("streaming")
+	local CF, Color3, Instance = roblox.CFrame, roblox.Color3, clientEnv.Instance
+	local folder = service("Workspace").Vehicles
+	local car = Vehicles.get(player).model:Clone()
+	for _, item in car.Chassis:GetChildren() do -- what our own car has already been given
+		if item:IsA("Attachment") or item:IsA("Trail") or item:IsA("Sound") then
+			item:Destroy()
+		end
+	end
+	local plain = #car.Chassis:GetChildren()
+	car.Parent = folder
+	Engine.run(0.3)
+	local dressed = #car.Chassis:GetChildren()
+	check("a car that comes near is given its smoke, marks and sound", dressed > plain + 8, dressed)
+	for _ = 1, 3 do
+		car.Parent = nil
+		Engine.run(0.3)
+		check("they come off when it streams out", #car.Chassis:GetChildren() == plain, #car.Chassis:GetChildren())
+		car.Parent = folder
+		Engine.run(0.3)
+		check("and there is one set of them when it is back", #car.Chassis:GetChildren() == dressed, #car.Chassis:GetChildren())
+	end
+	car:Destroy()
+
+	local DARK = { Red = Color3.fromRGB(60, 10, 10), Amber = Color3.fromRGB(60, 40, 10), Green = Color3.fromRGB(10, 60, 20) }
+	local group = service("Workspace").City:GetChildren()[2]
+	local post = Instance.new("Model")
+	post:SetAttribute("Asset", "Signal")
+	post:SetAttribute("Base", CF.new(0, 0, 0))
+	local lamps = {}
+	for name, color in DARK do
+		local lamp = Instance.new("Part")
+		lamp.Name, lamp.Color = name, color
+		lamp.Parent = post
+		lamps[name] = lamp
+	end
+	local function lit(): number
+		local count = 0
+		for name, lamp in lamps do
+			count += if lamp.Color == DARK[name] then 0 else 1
+		end
+		return count
+	end
+	post.Parent = group
+	local wrong = 0
+	for _ = 1, 4 do
+		for _ = 1, 9 do -- a whole round of the lights
+			Engine.run(2.7)
+			wrong += if lit() == 1 then 0 else 1
+		end
+		post.Parent = nil
+		Engine.run(0.6)
+		wrong += lit()
+		post.Parent = group
+		Engine.run(0.6)
+	end
+	check("a traffic light that comes back still shows one light at a time", wrong == 0, wrong)
+	post:Destroy()
+end
+
 if half == "raids" then
 	raids()
 elseif half == "events" then
@@ -1100,6 +1162,8 @@ elseif half == "invasion" then
 	invasion()
 elseif half == "throws" then
 	throws()
+elseif half == "drive" then
+	streaming()
 end
 if half == "drive" or half == "raids" or half == "events" or half == "chances" or half == "invasion" or half == "throws" then
 	print(`{passed} passed, {failed} failed`)

@@ -7,6 +7,7 @@ local CityModels = {}
 -- Calls back for each matching model. With `once`, a model that streams out and back in is not repeated.
 function CityModels.each(asset: string, callback: (Model) -> (), once: boolean?)
 	local seen: { [string]: boolean } = {}
+	local watched: { [Instance]: boolean } = {} -- a group that streams out comes back as the same object
 	local function visit(model: Instance)
 		if model:IsA("Model") and model:GetAttribute("Asset") == asset then
 			local key = tostring(model:GetAttribute("Base"))
@@ -20,7 +21,10 @@ function CityModels.each(asset: string, callback: (Model) -> (), once: boolean?)
 		if folder.Name == "Ground" then
 			return
 		end
-		folder.ChildAdded:Connect(visit)
+		if not watched[folder] then
+			watched[folder] = true
+			folder.ChildAdded:Connect(visit)
+		end
 		for _, model in folder:GetChildren() do
 			visit(model)
 		end

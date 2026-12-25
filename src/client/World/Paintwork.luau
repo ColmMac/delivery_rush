@@ -331,7 +331,7 @@ function Paintwork.finished(model: Instance)
 end
 
 -- A car dressed by the server: dress what is there now, and again whenever its look changes
-function Paintwork.follow(model: Model)
+function Paintwork.follow(model: Model): RBXScriptConnection
 	local function dress()
 		local body = model:FindFirstChild("Body")
 		local paint = body and body:FindFirstChild("Paint")
@@ -340,7 +340,7 @@ function Paintwork.follow(model: Model)
 		end
 	end
 	dress()
-	model:GetAttributeChangedSignal("Look"):Connect(dress)
+	return model:GetAttributeChangedSignal("Look"):Connect(dress)
 end
 
 function Paintwork.start()
