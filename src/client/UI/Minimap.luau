@@ -110,7 +110,7 @@ function Minimap.start()
 	end
 
 	-- Roblox lays out and draws the whole map again after the smallest change to anything on it. So everything keeps to
-	-- whole pixels, and most frames change nothing.
+	-- whole pixels and moves at the same moment as the map does, or ten times a second, and most frames change nothing.
 	local function across(x: number): number
 		return math.round((x - map.bounds.x0) * SCALE)
 	end
@@ -121,7 +121,8 @@ function Minimap.start()
 		spot.Position = UDim2.fromOffset(across(x), down(z))
 	end
 
-	RunService.RenderStepped:Connect(function()
+	local lastX, lastZ, since = 0, 0, 0
+	RunService.RenderStepped:Connect(function(dt)
 		local character = Players.LocalPlayer.Character
 		local root = character and character.PrimaryPart
 		if not root or not world or not gui.Enabled then
@@ -129,8 +130,13 @@ function Minimap.start()
 		end
 		local p, look = root.Position, root.CFrame.LookVector
 		local x, z, half, tall = across(p.X), down(p.Z), WIDE // 2, frame.Size.Y.Offset // 2
-		world.Position = UDim2.fromOffset(half - x, tall - z)
 		me.Rotation = math.round(math.deg(math.atan2(look.X, -look.Z)))
+		since += dt
+		if x == lastX and z == lastZ and since < 0.1 then
+			return
+		end
+		lastX, lastZ, since = x, z, 0
+		world.Position = UDim2.fromOffset(half - x, tall - z)
 
 		local t = Navigator.target
 		target.Visible = t ~= nil
