@@ -284,7 +284,7 @@ end)
 part("gifts", "gifts", function()
 	meet()
 	local function give(key, userId, note)
-		Engine.run(1.2)
+		Engine.run(3.2) -- a gift can be prepared every three seconds
 		return remote("PrepareGift", key, userId, note or 1)
 	end
 	check("not to yourself", not give("Overdrive", 1))
