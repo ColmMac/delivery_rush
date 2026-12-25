@@ -473,6 +473,40 @@ part("screens", "screens", function()
 		end
 		Economy.pushProfile(me)
 		Engine.run(1)
+
+		-- the Starter Pack on the main screen
+		local offer = screens.StarterOffer.Holder
+		local ride = clientEnv.require(Client.Drive.DriveController)
+		check("somebody with the Starter Pack is not offered it", not has("StarterPack") or not offer.Visible)
+		local mine = Store.get("Profile")
+		local without = table.clone(mine)
+		without.passes = table.clone(mine.passes)
+		without.passes.StarterPack = nil
+		Store.set("Profile", without)
+		Engine.run(2)
+		check("standing between jobs, the Starter Pack is offered", offer.Visible)
+		check("with the live price on it", offer:FindFirstChild("Price", true).Text:find("42") ~= nil, offer:FindFirstChild("Price", true).Text)
+		Engine.keys.W = true
+		Engine.run(3)
+		check("it leaves when the car drives off", not offer.Visible and ride.telemetry.forwardSpeed > 20, ride.telemetry.forwardSpeed)
+		Engine.keys.W, Engine.keys.S = false, true
+		for _ = 1, 60 do
+			Engine.run(0.1)
+			if ride.telemetry.forwardSpeed < 4 then
+				break
+			end
+		end
+		Engine.keys.S = false
+		Engine.run(2)
+		check("and is back once it stands still", offer.Visible, ride.telemetry.forwardSpeed)
+		Engine.fire(service("UserInputService"), "InputBegan", { KeyCode = roblox.Enum.KeyCode.U, UserInputType = roblox.Enum.UserInputType.Keyboard }, false)
+		Engine.run(1)
+		check("U opens the shop on it", UI("Phone").isOpen() and UI("Phone").page() == "Shop" and screens.Phone:FindFirstChild("StarterPack", true) ~= nil)
+		check("and it makes way for the shop", not offer.Visible)
+		UI("Phone").close()
+		Store.set("Profile", mine)
+		Engine.run(1)
+
 		UI("Phone").open("Shop")
 		Engine.run(1)
 		local shop = screens.Phone

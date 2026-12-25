@@ -1,5 +1,5 @@
 """Step 1: evaluate the DSL and write build/assets.json (for bake.luau) and build/world.json (for terrain.py)."""
-import json, os
+import json, math, os
 import library, vehicles, city, metro
 from dsl import PALETTE, rgb, dump
 
@@ -16,6 +16,22 @@ for l in isle["locations"]:
     l["edge"] = [i + base for i in l["edge"]]
 town["locations"] += isle["locations"]
 os.makedirs(ROOT + "/build", exist_ok=True)
+
+# the doorstep of every address: just outside the nearest door that faces the stop. Some city blocks have no door of their
+# own; there the game looks for the wall (client/World/ParcelToss)
+DOOR_REACH, STEP = 75, 2.8
+doors = []
+for p in town["placements"]:
+    a, k = lib.get(p["asset"]), p.get("scale") or 1
+    if a and a.category not in ("Props", "Roadside"):
+        s, c = math.sin(math.radians(p["ry"])), math.cos(math.radians(p["ry"]))
+        for x, z, ry in a.doors:
+            t = math.radians(ry + p["ry"])
+            doors.append((p["x"] + (x * c + z * s) * k, p["z"] + (z * c - x * s) * k, -math.sin(t), -math.cos(t)))
+for l in town["locations"]:
+    near = [(math.hypot(l["x"] - x, l["z"] - z), x + nx * STEP, z + nz * STEP) for x, z, nx, nz in doors if (l["x"] - x) * nx + (l["z"] - z) * nz > 8]
+    far, x, z = min(near)
+    l["step"] = (x, z) if far < DOOR_REACH else None
 
 
 for place in town["placements"]:
@@ -35,7 +51,8 @@ L += ["\t\t{ x = %g, z = %g }," % (n["x"], n["z"]) for n in town["nodes"]]
 L += ["\t},", "\tEdges = {"] + ["\t\t{ %d, %d, %g }," % tuple(e) for e in town["edges"]]
 L += ["\t},", "\tLocations = {"]
 for l in town["locations"]:
-    L.append('\t\t{ id = "%s", name = "%s", kind = "%s", x = %g, z = %g, edge = { %d, %d } },' % (l["id"], l["name"], l["kind"], l["x"], l["z"], *l["edge"]))
+    step = ", step = { %.1f, %.1f }" % l["step"] if l["step"] else ""
+    L.append('\t\t{ id = "%s", name = "%s", kind = "%s", x = %g, z = %g, edge = { %d, %d }%s },' % (l["id"], l["name"], l["kind"], l["x"], l["z"], *l["edge"], step))
 L += ["\t},", "\tPoints = {"]
 L += ["\t\t%s = { x = %g, z = %g }," % (s["kind"], s["x"], s["z"]) for s in town["spawns"]]
 m = town["map"]
@@ -68,4 +85,5 @@ kinds = {}
 for l in town["locations"]:
     kinds[l["kind"]] = kinds.get(l["kind"], 0) + 1
 print("city parts", sum(cnt.values()), cnt)
+print("doorsteps", sum(1 for l in town["locations"] if l["step"]), "without", [l["id"] + l["name"] for l in town["locations"] if not l["step"]])
 print("placements", len(town["placements"]), "locations", len(town["locations"]), kinds)

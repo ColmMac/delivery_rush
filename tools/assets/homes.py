@@ -97,6 +97,7 @@ def door(a, x, y, z, w=3.7, h=7.4, col="@door", trim="trim", ry=0, glass=False, 
             s.ball(cx + lw * 0.36 * (-1 if pair and cx > 0 else 1), h * 0.42, -0.55, 0.38, "mustard", "Metal", **DS)
     if step:
         s.box(0, -0.8, -1.6, w + 2.6, 0.62, 3.2, "slabgrey", "Concrete")
+    s.doors.append((0, 0, 0))
     a.add(s, x, y, z, ry)
 
 

@@ -17,6 +17,7 @@ tags: [design]
 | Goals and progress, rewards, depot, shop | J, B, H, K | | Buttons at the top |
 | Maps | M | Back | Map |
 | [[Settings]] | P | D-pad left | The cog at the top |
+| Starter Pack, while its badge shows | U | | Tap the badge |
 | Road map | Click the small map | | Tap the small map |
 | Time trial, on the [[Speedway]] line | T | | Time trial |
 | Join or decline a [[Speedway#The race|race]] | Y / X | RB / LB | Join / Decline |
