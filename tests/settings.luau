@@ -89,6 +89,19 @@ check("Backspace closes it", not Screen.isOpen())
 
 local junk = Config.clean({ volume = 0 / 0, Music = 1e9, World = "x", units = {}, shake = 1, nope = true })
 check("junk is repaired", junk.volume == 100 and junk.Music == 100 and junk.World == 100 and junk.units == "MPH" and junk.shake == true and junk.nope == nil)
+
+-- The same screens on a phone, where Roblox's own buttons fill the top left corner and take every tap there
+do
+	local input, corner = Engine.raw[service("UserInputService")].props, Engine.raw[service("GuiService")].props
+	input.TouchEnabled, input.MouseEnabled = true, false
+	corner.TopbarInset = { Min = roblox.Vector2.new(164, 0), Max = roblox.Vector2.new(705, 58) }
+	Engine.raw[service("Workspace").CurrentCamera].props.ViewportSize = roblox.Vector2.new(705, 338)
+	local phoneEnv = Engine.environment({})
+	player.PlayerGui.Garage:Destroy()
+	phoneEnv.require(Client.UI.Garage).start()
+	Engine.run(0.2)
+	check("a phone's way out of the garage is clear of Roblox's buttons", player.PlayerGui.Garage.Top.Position.X.Offset >= 164)
+end
 check("no script errors", #Engine.errors == 0, Engine.errors[1])
 print(`{passed} passed, {failed} failed`)
 process.exit(if failed == 0 then 0 else 1)

@@ -6,6 +6,7 @@
 	a colour only changes what is on show, and the price is always on the button that buys it. The server checks
 	every purchase again (EconomyService).
 ]]
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -1588,7 +1589,8 @@ local function build()
 		end
 		-- Roblox's own buttons sit in the top corners
 		local y = if Kit.touch then math.max(8, inset * 0.35) else inset + 6
-		top.Position = UDim2.fromOffset(if Kit.touch then 120 else 20, y)
+		-- on a phone the way back stands beside them, in the same row: under them, Roblox would take every tap meant for it
+		top.Position = UDim2.fromOffset(if Kit.touch then GuiService.TopbarInset.Min.X + 8 else 20, y)
 		wallet.Position = UDim2.new(1, -24, 0, y)
 		stats.Position = UDim2.new(1, -24, 0, y + 60 * scale)
 		mixer.Position = UDim2.new(0, 24, 0, y + 68 * scale)
