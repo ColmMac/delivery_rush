@@ -1,5 +1,6 @@
 --!strict
--- Which map the player is on. The server decides; this passes it on to whatever has to look different.
+-- Which map the player is on. The server decides; this passes it on to whatever has to look different. A race takes place at the
+-- speedway in the first town, wherever somebody works.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local MapConfig = require(ReplicatedStorage:WaitForChild("Shared").MapConfig)
@@ -20,8 +21,12 @@ function Here.on(callback: (MapConfig.Map) -> ())
 end
 
 function Here.start()
-	Store.on("Profile", function(profile)
-		local map = MapConfig.ById[profile.map] or MapConfig.Home
+	local function look()
+		local profile = Store.get("Profile")
+		if not profile then
+			return
+		end
+		local map = if Store.get("Race") then MapConfig.Home else MapConfig.ById[profile.map] or MapConfig.Home
 		if known and map == Here.map then
 			return
 		end
@@ -29,7 +34,9 @@ function Here.start()
 		for _, callback in listeners do
 			task.spawn(callback, map)
 		end
-	end)
+	end
+	Store.on("Profile", look)
+	Store.on("Race", look)
 end
 
 return Here

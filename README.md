@@ -28,6 +28,7 @@ rojo serve
 | Job list / garage / maps | N / G / M | | Buttons; tap the small map for the road map |
 | Goals and progress / rewards / depot / shop | J / B / H / K | | Buttons |
 | Time trial (on the speedway start line) | T | | Button |
+| Join / decline a race | Y / X | RB / LB | Buttons |
 
 ## What is in it
 
@@ -35,8 +36,8 @@ rojo serve
 - **Cars:** 29 to earn, from the free Pip to the £1,500,000 Eclipse LM, plus two optional gamepass cars. Six parts for each, in three stages with their own models.
 - **Style:** any paint colour, 26 wraps in ten sets of colours (seven of them animated), wheel designs, window tint, body kits, hats, and moving effects: underglow, tyre smoke, nitro flames and skid marks. Trying a look is free; you pay once, and it is yours for every car.
 - **Drifting:** hold A or D at speed, or tap Space while steering. Taps and slight turns grip. A long drift gives a boost when you straighten up.
-- **World:** Pinebrook, a small country town with hills, a river and woods round it, a motorway ring, docks, a factory, farmland, and a speedway with a weekly time trial. From level 20 players can unlock Manhaven, a New York style city where deliveries pay double.
-- **Events:** AI raiders who box you in, grab for your parcel and shoot at your car, rush hour, surge pricing, supply drops, rain, traffic with near-miss nitro, a big order the whole server fills together, a rare UFO invasion, broken-down cars to repair, and next minute deliveries.
+- **World:** Pinebrook, a small country town with hills, a river and woods round it, a motorway ring, docks, a factory, farmland, and a speedway with races and a weekly time trial. From level 20 players can unlock Manhaven, a New York style city where deliveries pay double.
+- **Events:** AI raiders who box you in, grab for your parcel and shoot at your car, rush hour, surge pricing, supply drops, rain, traffic with near-miss nitro, a big order the whole server fills together, three-lap races at the speedway, a rare UFO invasion, broken-down cars to repair, and next minute deliveries.
 - **Reasons to return:** an eight-day calendar that waits for you and ends in a free car, a five-stamp weekly shift card, quests that pay out even if you forget to collect them, playtime rewards and +10% pay while a friend is in town.
 - **Progress:** 28-day seasons with a free track and an optional paid one, ranks for every kind of delivery, a town book of 112 front doors with a daily regular who tips 50%, and titles worn over your head. The extra season track and two titles cost Robux.
 - **Depot:** from level 5, hire couriers who earn a small income. The long-term use for cash.

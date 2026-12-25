@@ -296,3 +296,34 @@ Real mouse clicks at 1600 by 900, and at the size of an iPhone 13.
 
 **Found and fixed**
 - The light on the road was laid again and again on top of itself until it looked like paint
+
+## The new race track and the race, 25 December 2026
+
+Played by script in Studio, in a copy of the game file. A script steered the car, with the ordinary driving model.
+
+**Checked in Studio**
+- The whole race from a starter car by day: invitation with £1,320, joined with Y, grid, countdown, three laps, 2nd in 2:02.9, £790 and 80 XP, then back in the car on the road outside the track
+- The same from [[Manhaven]] at level 26, at night: £3,000 for 1st in 1:59.9, then back in Manhaven
+- Once more on the finished build, from the invitation on: 1st in 2:01.1, the £1,320 it had promised, and back outside the track
+- 54 to 60 frames a second with eight cars on this computer
+- The finish by day and by night, in 1st to 6th place
+- The wrong way plate, leaving a race with two presses, and time running out. For these the race was cut to one lap
+- Invitation, race and finish at the size of an iPhone 13, joined with a tap
+- The big screen shows the quickest lap
+
+**Found and fixed**
+- The barrier across the way in stood four studs too low and stopped nobody
+- The starting lamps lit up from right to left
+- The track was nearly black at night
+- White cars glowed under the first floodlights
+- In the finish picture a board, or the car alongside, could hide the player's car, and two others could drive through each other
+- Reset moved the car in the middle of the finish picture
+- The result covered the small map when time ran out
+- FINAL LAP was gone within a second. It now stands where the countdown was
+
+**Worth knowing**
+- Coming from far away at night, the floodlights come on a moment after arriving on the grid. Roblox needs that long to light a new place
+
+**Not tested yet**
+- Several real players in one race, a real phone, and a real controller
+- The race driven by hand: how hard it is to win

@@ -1,5 +1,5 @@
 --!strict
--- Background music that follows the action: relaxed while driving, quieter on foot or in menus, urgent in a chase.
+-- Background music that follows the action: relaxed while driving, quieter on foot or in menus, urgent in a chase or a race.
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local Workspace = game:GetService("Workspace")
@@ -23,8 +23,8 @@ function Music.start()
 	end
 	local cruise, changeAt = CRUISE[math.random(1, #CRUISE)], 0
 	RunService.Heartbeat:Connect(function(dt)
-		local raid = Store.get("Raid")
-		local chased = raid and not raid.over and Workspace:GetServerTimeNow() >= raid.startsAt - 1 and Workspace:GetServerTimeNow() < raid.endsAt
+		local raid, race, now = Store.get("Raid"), Store.get("Race"), Workspace:GetServerTimeNow()
+		local chased = (raid and not raid.over and now >= raid.startsAt - 1 and now < raid.endsAt) or (race and race.startsAt and race.stage ~= "Back")
 		if changeAt == 0 then
 			changeAt = os.clock() + LOOPS * 40
 		elseif os.clock() > changeAt then

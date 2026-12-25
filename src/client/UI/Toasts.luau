@@ -18,6 +18,8 @@ local order = 0
 type Notice = { title: string, body: string?, tone: string?, icon: string?, endsAt: number? } -- endsAt: a town event, bigger and up for longer
 local waiting: { Notice } = {}
 local showing = 0
+local room = 0 -- pixels the stack leaves free above it
+local place: () -> ()
 local show: (Notice) -> ()
 
 -- Notices take turns, so a level-up cannot push a goal reward off the screen before it is read
@@ -25,7 +27,7 @@ local function pump()
 	while #waiting > 0 and showing < 3 and not Store.get("Cutscene") do
 		-- the results of a delivery have the screen to themselves; only answers to a button get through
 		local urgent = waiting[1].tone == "warn" or waiting[1].tone == "bad"
-		if Results.isOpen() and not urgent then
+		if (Results.isOpen() or Store.get("Race")) and not urgent then
 			return
 		end
 		-- town events wait outside the garage, where nobody can act on them and they would cover the prompts
@@ -51,6 +53,14 @@ function Toasts.notice(title: string, body: string?, tone: string?, icon: string
 		table.insert(waiting, notice)
 	end
 	pump()
+end
+
+-- For a plate that takes the place of the first notice (UI/RaceInvite)
+function Toasts.room(pixels: number)
+	if room ~= pixels then
+		room = pixels
+		place()
+	end
 end
 
 function show(notice: Notice)
@@ -131,18 +141,25 @@ function Toasts.start()
 		BackgroundTransparency = 1,
 		Parent = gui,
 	}, { Kit.list(8, false, Enum.HorizontalAlignment.Center), Kit.scale() })
-	Kit.onLayout(function(inset, scale)
+	local top, size = 0, 1
+	function place()
 		-- below the delivery track and the status strip, or at the very top while a window is open
-		stack.Position = UDim2.new(0.5, 0, 0, if Kit.panelOpen() then 8 elseif Kit.touch then inset + 12 + 204 * scale else 20 + 200 * scale)
+		stack.Position = UDim2.new(0.5, 0, 0, room + (if Kit.panelOpen() then 8 elseif Kit.touch then top + 12 + 204 * size else 20 + 200 * size))
+	end
+	Kit.onLayout(function(inset, scale)
+		top, size = inset, scale
+		place()
 	end)
 	Results.onClose(pump)
 	Store.on("Cutscene", pump)
+	Store.on("Race", pump)
 	Store.on("GarageOpen", pump)
-	-- A town event is announced once, when it starts. After that it shows on the job list and the small map.
+	-- A town event is announced once, when it starts. After that it shows on the job list and the small map. A race asks a
+	-- question and has a plate of its own (UI/RaceInvite).
 	local told = 0
 	Store.on("TownEvent", function(event)
 		local p = Store.get("Profile")
-		if event and event.endsAt ~= told and p and p.deliveries > 0 then -- a first delivery has the screen to itself
+		if event and event.kind ~= "Race" and event.endsAt ~= told and p and p.deliveries > 0 then -- a first delivery has the screen to itself
 			told = event.endsAt
 			Audio.play("Notify")
 			table.insert(waiting, { title = event.title, body = event.body, icon = event.icon, endsAt = event.endsAt })

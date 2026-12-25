@@ -10,7 +10,7 @@ import numpy as np
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../.."))
 sys.path.insert(0, ROOT + "/tools/assets")
-from region import GROUND, RIVER, TRACK, X0, X1, Z0, Z1
+from region import GROUND, RIVER, X0, X1, Z0, Z1
 
 W = json.load(open(ROOT + "/build/world.json"))
 started = time.time()
@@ -77,8 +77,7 @@ def rects(items):
 
 
 blank = lambda: np.full(X.shape, FAR, np.float32)
-track = [(*p, *q, TRACK) for p, q in zip(W["track"], W["track"][1:] + W["track"][:1])]
-road = nearest(blank(), segments(W["edges"] + track), FAR, to_segment)
+road = nearest(blank(), segments(W["edges"] + W["track"]), FAR, to_segment)
 pad = nearest(blank(), rects(W["pads"]), 260, to_rect)
 bed = nearest(blank(), rects(W["beds"]), 260, to_rect)
 circle = lambda px, pz, cx, cz, r: np.hypot(px - cx, pz - cz) - r

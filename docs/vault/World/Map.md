@@ -28,7 +28,7 @@ graph TD
 | Motorway | A fast ring road with ramps |
 | Docks | Cranes, containers and warehouses by the water |
 | Motor Works | The factory |
-| [[Speedway]] | The race track, north of town |
+| [[Speedway]] | The race track, north of town. No delivery goes there |
 | Farmland, Forest Way, North Ridge, Lakeside | Homes, farms and scenic roads |
 
 ![[docks.jpg|420]] ![[factory.jpg|420]]

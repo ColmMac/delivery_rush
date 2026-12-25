@@ -24,6 +24,7 @@ local VehicleTemplates = require(Shared.VehicleTemplates)
 local Analytics = require(script.Parent.Analytics)
 local DataService = require(script.Parent.DataService)
 local EconomyService = require(script.Parent.EconomyService)
+local Moments = require(script.Parent.Moments)
 local Network = require(script.Parent.Network)
 
 export type Vehicle = {
@@ -37,6 +38,7 @@ export type Vehicle = {
 
 local VehicleService = {}
 VehicleService.moving = {} :: { [Player]: boolean } -- between maps, see TravelService
+VehicleService.spots = {} :: { [Player]: () -> CFrame } -- where their car goes instead of the nearest road (RaceService)
 local CAR_GROUP = "PlayerCars"
 local FAR = 150 -- studs; the ground around the car may not have reached a player further away than this
 local vehicles: { [Player]: Vehicle } = {}
@@ -124,7 +126,7 @@ local function groundHeight(x: number, z: number): number
 end
 
 -- Nearest free kerbside spot on the road
-local function findSpot(x: number, z: number, ignore: Player): CFrame
+function VehicleService.road(ignore: Player, x: number, z: number): CFrame
 	local fallback: CFrame? = nil
 	for i = 0, 12 do
 		local along = (if i % 2 == 0 then 1 else -1) * ((i + 1) // 2) * GameConfig.Vehicle.SpawnClearance
@@ -144,6 +146,15 @@ local function findSpot(x: number, z: number, ignore: Player): CFrame
 		end
 	end
 	return fallback :: CFrame
+end
+
+local function findSpot(player: Player, x: number, z: number): CFrame
+	local own = VehicleService.spots[player]
+	if own then
+		local cf = own()
+		return cf.Rotation + Vector3.new(cf.X, groundHeight(cf.X, cf.Z), cf.Z)
+	end
+	return VehicleService.road(player, x, z)
 end
 
 local function park(vehicle: Vehicle)
@@ -258,7 +269,7 @@ function VehicleService.spawn(player: Player, id: string, sit: boolean, standIn:
 	VehicleService.dress(player, model, id)
 
 	local vehicle: Vehicle = { model = model, chassis = chassis, seat = seat, stats = stats, owner = player, cargo = nil }
-	model:PivotTo(findSpot(origin.X, origin.Z, player))
+	model:PivotTo(findSpot(player, origin.X, origin.Z))
 	model.Parent = folder
 	vehicles[player] = vehicle
 
@@ -291,6 +302,26 @@ function VehicleService.spawn(player: Player, id: string, sit: boolean, standIn:
 		VehicleService.seat(player)
 	end
 	return true
+end
+
+-- Puts the character somewhere else, once the ground there has been sent to them. False if there is no character.
+function VehicleService.place(player: Player, x: number, z: number): boolean
+	pcall(function()
+		player:RequestStreamAroundAsync(Vector3.new(x, 4, z), 5)
+	end)
+	local character = player.Character
+	if not player.Parent or not character or not character.PrimaryPart then
+		return false
+	end
+	character:PivotTo(CFrame.new(x, 4, z))
+	return true
+end
+
+-- The same for somebody in a car. The car does not come along: call one afterwards.
+function VehicleService.relocate(player: Player, x: number, z: number): boolean
+	VehicleService.remove(player)
+	task.wait(0.15) -- the player's own computer has to let go of the seat before the character can be moved
+	return VehicleService.place(player, x, z)
 end
 
 -- The car last used, or the starter car while a gamepass one is still being confirmed
@@ -330,7 +361,7 @@ function VehicleService.reset(player: Player, outside: unknown): (boolean, strin
 	local p = chassis.Position
 	chassis.Anchored = true
 	chassis.AssemblyLinearVelocity, chassis.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
-	vehicle.model:PivotTo(findSpot(p.X, p.Z, player))
+	vehicle.model:PivotTo(findSpot(player, p.X, p.Z))
 	if outside == true or vehicle.seat.Occupant ~= livingHumanoid(player) then
 		empty(vehicle)
 		task.wait(0.1)
@@ -370,7 +401,7 @@ end
 
 function VehicleService.removePlayer(player: Player)
 	VehicleService.remove(player)
-	lastSpawn[player], VehicleService.moving[player] = nil, nil
+	lastSpawn[player], VehicleService.moving[player], VehicleService.spots[player] = nil, nil, nil
 end
 
 function VehicleService.start()
@@ -389,6 +420,8 @@ function VehicleService.start()
 	Network.handle("SpawnVehicle", 0.5, function(player, id)
 		if type(id) ~= "string" then
 			return false, "Unknown vehicle"
+		elseif Moments.racing(player) then
+			return false, "Finish the race first"
 		end
 		local t = os.clock()
 		if lastSpawn[player] and t - lastSpawn[player] < GameConfig.Vehicle.SpawnCooldown then
@@ -403,6 +436,9 @@ function VehicleService.start()
 	end)
 	-- a car just bought is brought round straight away, wherever the old one was
 	Network.handle("BuyVehicle", 0.5, function(player, id)
+		if Moments.racing(player) then
+			return false, "Finish the race first"
+		end
 		local ok, message = EconomyService.buy(player, id)
 		if ok and type(id) == "string" then
 			lastSpawn[player] = os.clock()

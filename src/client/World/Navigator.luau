@@ -96,7 +96,9 @@ function Navigator.guiding(): boolean
 end
 
 local function chooseTarget(): Target?
-	if override then
+	if Store.get("Race") then
+		return nil -- the delivery waits
+	elseif override then
 		return override
 	end
 	local delivery = Store.get("Delivery")

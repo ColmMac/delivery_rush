@@ -48,7 +48,7 @@ local STAND_IN: { [string]: string } = {
 	letter = "💌",
 	friends = "👥",
 	courier = "🛵",
-	rocket = "🚀",
+	double = "💵",
 	flame = "🔥",
 	nitro = "🔥",
 	wrench = "🔧",
@@ -77,7 +77,7 @@ local coloured: Sheet = { value = "Icons", id = SHEET_ID, height = 1024, channel
 local flat: Sheet = { value = "Glyphs", id = GLYPHS_ID, height = 768, channels = 1, places = {}, content = nil, failed = false }
 -- Drawn since Icons.png was last uploaded, so these come from the copy in the place file. After uploading it again and
 -- putting the new id in SHEET_ID, empty this list.
-local LATER: { [string]: boolean } = { ufo = true }
+local LATER: { [string]: boolean } = { ufo = true, double = true }
 local later: Sheet = { value = "Icons", id = 0, height = 1024, channels = 4, places = {}, content = nil, failed = false }
 local waiting: { [ImageLabel]: boolean } = {}
 

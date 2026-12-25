@@ -11,6 +11,7 @@ local DataService = require(script.Parent.DataService)
 local DeliveryService = require(script.Parent.DeliveryService)
 local EconomyService = require(script.Parent.EconomyService)
 local EventService = require(script.Parent.EventService)
+local Moments = require(script.Parent.Moments)
 local Network = require(script.Parent.Network)
 local SpeedwayService = require(script.Parent.SpeedwayService)
 local VehicleService = require(script.Parent.VehicleService)
@@ -41,19 +42,6 @@ function TravelService.unlock(player: Player, id: unknown): (boolean, string?)
 	return true
 end
 
--- Puts the character at the arrival point of the map in their save
-local function place(player: Player, map: MapConfig.Map): boolean
-	pcall(function()
-		player:RequestStreamAroundAsync(Vector3.new(map.arrive.x, 4, map.arrive.z), 5)
-	end)
-	local character = player.Character
-	if not player.Parent or not character or not character.PrimaryPart then
-		return false
-	end
-	character:PivotTo(CFrame.new(map.arrive.x, 4, map.arrive.z))
-	return true
-end
-
 function TravelService.travel(player: Player, id: unknown): (boolean, string?)
 	local data = DataService.get(player)
 	local map = if type(id) == "string" then MapConfig.ById[id] else nil
@@ -69,15 +57,15 @@ function TravelService.travel(player: Player, id: unknown): (boolean, string?)
 		return false, "Finish your delivery first"
 	elseif SpeedwayService.isRunning(player) then
 		return false, "Finish your time trial first"
+	elseif Moments.racing(player) then
+		return false, "Finish the race first"
 	elseif not humanoid or humanoid.Health <= 0 then
 		return false, "Respawn first"
 	end
 	moving[player] = true
-	VehicleService.remove(player)
-	task.wait(0.15) -- the player's own computer has to let go of the seat before the character can be moved
 	local before = data.map
 	data.map = map.id
-	local ok, placed = pcall(place, player, map)
+	local ok, placed = pcall(VehicleService.relocate, player, map.arrive.x, map.arrive.z)
 	if ok and placed then
 		VehicleService.callEquipped(player, true)
 	else
@@ -98,12 +86,13 @@ function TravelService.travel(player: Player, id: unknown): (boolean, string?)
 	return true
 end
 
--- Characters always appear in Pinebrook. Someone who was working elsewhere is taken back there.
+-- Characters always appear in Pinebrook. Someone who was working elsewhere is taken back there, unless they are in a race.
 function TravelService.spawned(player: Player)
 	local data = DataService.get(player)
 	local root = player.Character and player.Character.PrimaryPart
-	if data and root and MapConfig.at(root.Position.X).id ~= data.map then
-		place(player, MapConfig.ById[data.map])
+	if data and root and MapConfig.at(root.Position.X).id ~= data.map and not Moments.racing(player) then
+		local arrive = MapConfig.ById[data.map].arrive
+		VehicleService.place(player, arrive.x, arrive.z)
 	end
 end
 

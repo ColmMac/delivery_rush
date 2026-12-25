@@ -90,7 +90,7 @@ function UfoService.step()
 	end
 	for _, player in Players:GetPlayers() do
 		local vehicle, data = VehicleService.get(player), DataService.get(player)
-		if not vehicle or not data then
+		if not vehicle or not data or Moments.racing(player) then
 			continue
 		end
 		local visit: Visit = visits[player] or { at = nil, safeUntil = 0, near = {}, done = {}, dodged = 0, caught = 0 }

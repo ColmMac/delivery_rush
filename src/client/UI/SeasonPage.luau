@@ -77,7 +77,7 @@ local function prize(track: Instance, tier: any, n: number, y: number, paid: boo
 		Looks.picture(f, { unlock }, 2, 0, CELL - 4, 92)
 		Looks.tryOn(f, unlock.id, { unlock }, UDim2.fromScale(1, 1), "Season")
 	else
-		Kit.icon(f, if unlock then "tag" elseif tier.boost > 0 then "rocket" else "cash", CELL / 2 - 47, -2, 94, { ZIndex = 3 })
+		Kit.icon(f, if unlock then "tag" elseif tier.boost > 0 then "double" else "cash", CELL / 2 - 47, -2, 94, { ZIndex = 3 })
 	end
 	Shiny.text(f, if unlock then unlock.name else rewardText(tier), 2, 74, CELL - 4, 18, {
 		Size = UDim2.fromOffset(CELL - 4, 40),

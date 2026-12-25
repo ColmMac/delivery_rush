@@ -8,8 +8,9 @@ tags: [project]
 
 - [ ] Play it on a real mid-range phone, and check it stays smooth
 - [ ] Play with a second person and check each sees the other's car
-- [ ] Upload `Icons.png` again: the UFO icon is not in the uploaded one yet
-- [ ] Upload the sounds and music ([[Sound and music]])
+- [ ] Join a [[Speedway#The race|race]] with a second person, one of you from [[Manhaven]]
+- [ ] Upload `Icons.png` again: the UFO and 2x cash icons are not in the uploaded one yet
+- [x] Upload the sounds and music ([[Sound and music]]). Done 25 December 2026, owned by the group
 - [ ] Upload the new cars, part and body kit models, and the new trees ([[Publishing]])
 - [ ] Check the new town on a phone: it has 15% more parts than the old one, plus terrain and tall grass ([[Map]])
 - [ ] Check [[Manhaven]] on a phone: it adds about 30,000 parts to the file, though only nearby ones are sent
@@ -17,7 +18,7 @@ tags: [project]
 - [ ] Check the new cars and garage cards on a phone: they have more detail than before ([[Car look]])
 - [ ] Create the [[Robux products]] and buy one of each kind in a private test
 - [ ] Send a gift between two real accounts, once with the other player leaving first
-- [ ] Upload the five horn sounds: they are silent until then
+- [x] Upload the five horn sounds
 - [ ] Check the number plates on every car in Studio
 - [ ] Decide what the roof sign and doors of the cars should say: they still carry the old name, RUSH
 - [ ] Publish privately and check that saving works
@@ -31,6 +32,7 @@ tags: [project]
 
 - [ ] Drive for ten minutes and note anything still stiff ([[Driving]] lists what to change)
 - [ ] Time a few speedway laps by hand, and check gold is hard but fair
+- [ ] Drive a few [[Speedway#The race|races]] by hand, and check that winning is hard but fair. `PACE` in `RaceService.luau` changes how quick the others are
 
 ## Ideas set aside
 

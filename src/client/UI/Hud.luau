@@ -29,6 +29,12 @@ local Phone = require(script.Parent.Phone)
 local C = Kit.Color
 
 local Hud = {}
+local alert: Frame
+
+-- True while there is a warning under the delivery
+function Hud.warning(): boolean
+	return alert ~= nil and alert.Visible
+end
 
 local function pill(props: { [string]: any }, children: { Instance }, rim: Color3?): Frame
 	props.BackgroundColor3, props.BackgroundTransparency = C.bg, Kit.Glass
@@ -75,7 +81,7 @@ function Hud.start()
 		TextColor3 = C.amber,
 		ZIndex = 6,
 	})
-	Kit.tag(boost, "rocket", 26)
+	Kit.tag(boost, "double", 26)
 
 	-- "+£120" floats up out of the wallet
 	local function gained(amount: number)
@@ -317,6 +323,8 @@ function Hud.start()
 		C.red
 	)
 
+	alert = raidPill
+
 	local function status(icon: string, words: string, share: number, color: Color3, inside: string?, grab: number?)
 		raidPill.Visible = true
 		-- a taller bar when it is worth reading, with its words inside
@@ -531,7 +539,11 @@ function Hud.start()
 
 	local lastTick, shownTicks = 0, -1
 	RunService.Heartbeat:Connect(function()
-		local d = Store.get("Delivery")
+		local d, profile = Store.get("Delivery"), Store.get("Profile")
+		local started = profile ~= nil and profile.deliveries > 0 -- the first delivery has the screen to itself
+		local racing = not not Store.get("Race") -- UI/Race has the top of the screen, and nothing else matters
+		card.Visible = not racing and (started or not not d)
+		wallet.Visible, side.Visible = not racing, not racing
 		if d then
 			if d.loading then
 				distance.Text = if d.stage == "ToPickup" then "LOADING…" else "UNLOADING…"
@@ -556,9 +568,10 @@ function Hud.start()
 			end
 		end
 
-		local profile = Store.get("Profile")
-		local started = profile ~= nil and profile.deliveries > 0 -- the first delivery has the screen to itself
-		local raid = Store.get("Raid")
+		local raid, job = Store.get("Raid"), d
+		if racing then
+			raid, job = nil, nil
+		end
 		if raid and not raid.over then
 			local left = raid.health
 			status(
@@ -572,10 +585,10 @@ function Hud.start()
 				`Car health {math.ceil(left * 100)}%`,
 				raid.grab
 			)
-		elseif d and d.job.rush and d.deadline and d.deadline > now() then
-			status("express", `Next minute delivery: {EventConfig.NextMinute.Pay}x pay`, (d.deadline - now()) / d.job.timeLimit, C.orange)
-		elseif d and d.stage == "ToDropoff" and DeliveryConfig.Types[d.job.type].fragile then
-			local whole = d.integrity
+		elseif job and job.job.rush and job.deadline and job.deadline > now() then
+			status("express", `Next minute delivery: {EventConfig.NextMinute.Pay}x pay`, (job.deadline - now()) / job.job.timeLimit, C.orange)
+		elseif job and job.stage == "ToDropoff" and DeliveryConfig.Types[job.job.type].fragile then
+			local whole = job.integrity
 			status("fragile", if whole >= 1 then "Fragile! Do not crash" else "One more crash and it is lost!", whole, if whole >= 1 then C.bright else C.red)
 		else
 			raidPill.Visible = false
@@ -610,7 +623,7 @@ function Hud.start()
 		local lesson = Store.get("Lesson")
 		local basics = lesson == "drive" or lesson == "steer" or (lesson == "garage" and profile ~= nil and profile.deliveries == 1) -- one thing at a time
 		local offers = Store.get("Offers")
-		nextButton.Visible = (ride ~= nil or started) and not d and not basics and not Kit.panelOpen() and offers ~= nil and #offers.jobs > 0
+		nextButton.Visible = (ride ~= nil or started) and not d and not racing and not basics and not Kit.panelOpen() and offers ~= nil and #offers.jobs > 0
 	end)
 
 	-- callouts: near misses, saucer beams

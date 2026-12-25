@@ -205,7 +205,7 @@ function Maps.isOpen(): boolean
 end
 
 function Maps.open()
-	if open or Store.get("Cutscene") or Store.get("GarageOpen") or not Store.get("Profile") then
+	if open or Store.busy() or Store.get("GarageOpen") or not Store.get("Profile") then
 		return
 	end
 	require(script.Parent.Results).close()

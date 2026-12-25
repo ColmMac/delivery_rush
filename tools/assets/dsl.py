@@ -29,7 +29,7 @@ PALETTE = {
     "oldbrick": "7D4A3C", "redbrick": "8C4B3B", "tanbrick": "A88468", "palebrick": "C4B5A1", "timber": "8A5A38", "timberdark": "5E4030", "timberpale": "B08A62",
     "shingle": "3E4246", "shinglebrown": "4F443C", "shinglegreen": "3F4F4A", "metalroof": "5F6B70", "edge": "24272A", "garage": "4A5654", "garagepale": "C7C8C2",
     "navyblue": "2E4160", "forest": "2F4B3F", "wine": "6E2A2E", "mustard": "C9973A", "enamel": "B3262B", "enamelgreen": "1F6B58", "ink": "1D2A2C", "bluesteel": "37536B",
-    "panelow": "4C6068", "concrete": "9C9C97", "slabgrey": "A9A8A2", "gravel": "8E8A82", "earth": "6A4636", "snow": "E8EEF4", "foliage": "4F6A44",
+    "racetar": "2B2E33", "panelow": "4C6068", "concrete": "9C9C97", "slabgrey": "A9A8A2", "gravel": "8E8A82", "earth": "6A4636", "snow": "E8EEF4", "foliage": "4F6A44",
     "townlawn": "5F7A48", "farland": "5C6B4C", "farsea": "4C7285", "ridgenear": "5D7066", "ridgemid": "75878A", "ridgefar": "8E9FA8", "ridgeair": "A6B4BF",
 }
 

@@ -13,10 +13,47 @@ local process = require("@lune/process")
 
 -- speed: share of the top speed held on average. late: deliveries that miss the clock. escape / rush / fragile: how often
 -- those go well. crates: collected per supply drop. goals: how many of the day's quests they go out of their way for.
+-- race: how often they join one, then the chance to be first, in the first two and in the first three.
 local PLAYERS = {
-	casual = { minutes = 20, playDays = 0.6, speed = 0.45, gap = 30, late = 0.25, escape = 0.6, rush = 0.5, fragile = 0.45, crates = 1, goals = 0.6 },
-	regular = { minutes = 40, playDays = 0.8, speed = 0.55, gap = 25, late = 0.15, escape = 0.8, rush = 0.75, fragile = 0.6, crates = 1.5, goals = 0.85 },
-	keen = { minutes = 90, playDays = 1, speed = 0.62, gap = 20, late = 0.08, escape = 0.95, rush = 0.9, fragile = 0.8, crates = 2.5, goals = 1 },
+	casual = {
+		minutes = 20,
+		playDays = 0.6,
+		speed = 0.45,
+		gap = 30,
+		late = 0.25,
+		escape = 0.6,
+		rush = 0.5,
+		fragile = 0.45,
+		crates = 1,
+		goals = 0.6,
+		race = { 0.5, 0.15, 0.35, 0.55 },
+	},
+	regular = {
+		minutes = 40,
+		playDays = 0.8,
+		speed = 0.55,
+		gap = 25,
+		late = 0.15,
+		escape = 0.8,
+		rush = 0.75,
+		fragile = 0.6,
+		crates = 1.5,
+		goals = 0.85,
+		race = { 0.6, 0.35, 0.6, 0.75 },
+	},
+	keen = {
+		minutes = 90,
+		playDays = 1,
+		speed = 0.62,
+		gap = 20,
+		late = 0.08,
+		escape = 0.95,
+		rush = 0.9,
+		fragile = 0.8,
+		crates = 2.5,
+		goals = 1,
+		race = { 0.7, 0.6, 0.8, 0.9 },
+	},
 }
 -- Minutes of play each car should take a regular player, for "solve": a flurry in the first hour, then about one a
 -- session, then a few sessions each for the dream cars
@@ -157,7 +194,7 @@ end
 
 -- Town events run on the same clock for everyone
 local town, townFrom, lastKind = nil, 0, ""
-local function townEvent()
+local function townEvent(car)
 	while clock >= townFrom + Events.Every or not town do
 		townFrom = if town then townFrom + Events.Every else Events.FirstEventAfter
 		local kinds, total = {}, 0
@@ -189,6 +226,16 @@ local function townEvent()
 			gainXP(Events.Town.BigOrder.xp)
 		elseif town == "Invasion" then
 			earn("town events", scale(Events.Town.Invasion.cash * 3))
+		elseif town == "Race" and rng:NextNumber() < P.race[1] then
+			local def, luck, place = Events.Town.Race, rng:NextNumber(), 1
+			while place < 4 and luck > P.race[place + 1] do
+				place += 1
+			end
+			gainXP(def.xp[place])
+			if def.shares[place] then
+				earn("races", math.min(def.cap, scale(def.cash)) * def.shares[place])
+			end
+			clock += def.laps * City.Track.length / (car.topSpeed * 0.9) + 25 -- with the way there and back
 		end
 	end
 	return if clock >= townFrom and clock < townFrom + Events.Town[town].duration then town else nil
@@ -338,7 +385,9 @@ while at < #ladder and totalDays < 900 do
 			streak = 0
 			continue
 		end
-		local event = townEvent()
+		local from = clock
+		local event = townEvent(car)
+		played += clock - from -- an event takes time too
 		local plain = {
 			vehicle = car,
 			timeLeft = if onTime then job.timeLimit * 0.25 else -5,

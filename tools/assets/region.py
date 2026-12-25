@@ -11,7 +11,6 @@ import homes
 X0, X1, Z0, Z1 = -2200, 2060, -2300, 2000
 RIVER = 52                                          # half width of the river
 MOTORWAY, MAIN, ROAD, STREET, LANE = 34, 26, 22, 20, 17         # road half widths
-TRACK = 23
 GROUND = -0.45                                      # height of flat land
 
 
@@ -88,7 +87,8 @@ class Region:
         self.fx = random.Random(4242)
         self.solid = []                                   # (x, z, radius) already taken by buildings
         self.trees = []
-        self.roads, self.track, self.motorway = [], [], []
+        self.roads, self.motorway = [], []
+        self.track = []                                   # stretches of the race track: x, z, x, z, half width with run-off and walls
         # for terrain.py
         self.pads, self.beds, self.lawns, self.lakes, self.fields, self.bridges = [], [], [], [], [], []
         self.signals = set()
@@ -136,10 +136,12 @@ class Region:
             for a, b, half in self.edges:
                 if seg((x, z), self.at(a), self.at(b)) < half + r:
                     return False
-            for p, q in zip(self.track, self.track[1:] + self.track[:1]):
-                if seg((x, z), p, q) < TRACK + r:
-                    return False
+            if self.on_track(x, z, r):
+                return False
         return not buildings or all(math.hypot(x - a, z - b) > r + c for a, b, c in self.solid)
+
+    def on_track(self, x, z, r=0):
+        return any(seg((x, z), (ax, az), (bx, bz)) < half + r for ax, az, bx, bz, half in self.track)
 
     def crossings(self):
         """Roads that cross without a junction: the plan must not have any."""
@@ -230,6 +232,7 @@ class Region:
     def stop(self, name, kind, a, b, t, side):
         """A kerbside delivery stop."""
         x, z, _ = self.beside(a, b, t, side, self.half(a, b) - 9)
+        assert not self.on_track(x, z, 30), (name, "is on the race track, where nothing is ever delivered")
         edge = next([e[0], e[1]] for e in self.edges if e[:2] in ((a, b), (b, a)))
         self.locations.append(dict(id="L%02d" % (len(self.locations) + 1), name=name, kind=kind, x=round(x, 1), z=round(z, 1), edge=edge))
 

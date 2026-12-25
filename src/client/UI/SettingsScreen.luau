@@ -51,6 +51,7 @@ local KEYS: { [string]: { Section } } = {
 				{ "Look around", { "Hold right mouse button" } },
 				{ "Help at a breakdown", { "E" } },
 				{ "Time trial, at the line", { "T" } },
+				{ "Join or decline a race", { "Y", "X" } },
 			},
 		},
 		{
@@ -93,6 +94,7 @@ local KEYS: { [string]: { Section } } = {
 				{ "Horn", { "Press the left stick" } },
 				{ "Reset the car", { "D-pad down" } },
 				{ "Help at a breakdown", { "D-pad up" } },
+				{ "Join or decline a race", { "ButtonR1", "ButtonL1" } },
 			},
 		},
 		{
@@ -165,7 +167,7 @@ local PRINTED = {
 }
 local SONY = { ButtonL1 = "L1", ButtonR1 = "R1", ButtonL2 = "L2", ButtonR2 = "R2" }
 
-local function printed(button: string): string
+function SettingsScreen.printed(button: string): string
 	if button:sub(1, 6) ~= "Button" then
 		return button
 	end
@@ -202,7 +204,7 @@ local function control(plate: Frame, x: number, y: number, row: Row)
 	local right = x + HALF
 	local keys = row[2] :: { string }
 	for i = #keys, 1, -1 do
-		local words = printed(keys[i])
+		local words = SettingsScreen.printed(keys[i])
 		if #words > 9 then
 			Kit.label({
 				Parent = plate,

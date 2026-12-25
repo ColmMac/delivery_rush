@@ -1243,7 +1243,7 @@ end
 function Garage.open(to: string?): boolean
 	local p = profile()
 	local raid = Store.get("Raid")
-	if open or not p or Store.get("Cutscene") then
+	if open or not p or Store.busy() then
 		return false
 	elseif raid and not raid.over then
 		Toasts.notice("Shake off the raiders first", nil, "warn")

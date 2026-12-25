@@ -51,6 +51,26 @@ return {
 			cash = 60, -- for every beam dodged, paid at the end
 			xp = 6,
 		},
+		-- three laps of the speedway for everybody who joins, from either map. Racers of our own fill the grid (RaceService)
+		Race = {
+			weight = 4,
+			duration = 60, -- seconds to join in; then it starts, with however many there are
+			title = "Speedway race!",
+			icon = "flag",
+			body = "3 laps, 8 cars. Your own car, your own pace",
+			laps = 3,
+			cars = 8, -- on the grid, or more when more players join
+			most = 12, -- players; there are this many boxes on the tarmac
+			countdown = 5, -- seconds of lights once everybody is in place
+			-- For first place, scaled with level and best car like other rewards, but never more than `cap`
+			cash = 1000,
+			cap = 5000,
+			shares = { 1, 0.6, 0.35 }, -- of that, for first, second and third
+			xp = { 120, 80, 60, 30 }, -- the last one goes to everybody else who finishes
+			longest = 300, -- seconds; whoever is still driving then is placed where they are
+			after = 75, -- the same, from the moment the first car is home
+			show = 5, -- seconds from a player's finish until they are taken back
+		},
 	},
 	FriendBonus = 1.1, -- pay while a Roblox friend is in the same server, however many there are
 
