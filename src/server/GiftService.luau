@@ -174,7 +174,7 @@ function GiftService.prepare(player: Player, key: unknown, userId: unknown, note
 end
 
 function GiftService.start()
-	Network.handle("PrepareGift", 1, GiftService.prepare)
+	Network.handle("PrepareGift", 3, GiftService.prepare) -- it saves every time, and Roblox allows a server only so many saves
 end
 
 return GiftService
