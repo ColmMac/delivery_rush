@@ -264,8 +264,10 @@ function MonetizationService.receive(player: Player, item: Config.Item, bought: 
 	return true, cash
 end
 
-function MonetizationService.processReceipt(info: { PlayerId: number, ProductId: number, PurchaseId: string }): Enum.ProductPurchaseDecision
-	local NotYet, Granted = Enum.ProductPurchaseDecision.NotProcessedYet, Enum.ProductPurchaseDecision.PurchaseGranted
+type Receipt = { PlayerId: number, ProductId: number, PurchaseId: string }
+local NotYet, Granted = Enum.ProductPurchaseDecision.NotProcessedYet, Enum.ProductPurchaseDecision.PurchaseGranted
+
+local function process(info: Receipt): Enum.ProductPurchaseDecision
 	local player = Players:GetPlayerByUserId(info.PlayerId)
 	local item = Config.ProductById[info.ProductId]
 	if not player or not item then
@@ -311,6 +313,22 @@ function MonetizationService.processReceipt(info: { PlayerId: number, ProductId:
 	end
 	-- if this save fails Roblox calls again, and the receipt list stops a double grant
 	return if DataService.save(player) then Granted else NotYet
+end
+
+-- Posting a gift takes a moment. If Roblox asks about the same purchase again meanwhile, it has to wait for the first answer.
+local processing: { [string]: boolean } = {}
+function MonetizationService.processReceipt(info: Receipt): Enum.ProductPurchaseDecision
+	if processing[info.PurchaseId] then
+		return NotYet
+	end
+	processing[info.PurchaseId] = true
+	local ok, decision = pcall(process, info)
+	processing[info.PurchaseId] = nil
+	if not ok then
+		warn(`[Shop] receipt {info.PurchaseId}: {decision}`)
+		return NotYet
+	end
+	return decision
 end
 
 -- The next step of the cash track, if it is a free one
