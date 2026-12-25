@@ -42,6 +42,7 @@ export type Shop = {
 	adDay: number, -- UTC day of the last ad, and how many that day
 	ads: number,
 	clubDay: number, -- UTC day of the last Courier Club pay packet
+	track: number, -- steps of the cash track taken
 }
 export type SaveData = {
 	version: number,
@@ -146,7 +147,19 @@ local function default(): SaveData
 		lastDay = 0,
 		daysPlayed = 0,
 		settings = SettingsConfig.clean(nil),
-		shop = { starter = false, gifted = {}, got = {}, giving = {}, events = {}, plate = "", horn = HornConfig.List[1].key, adDay = 0, ads = 0, clubDay = 0 },
+		shop = {
+			starter = false,
+			gifted = {},
+			got = {},
+			giving = {},
+			events = {},
+			plate = "",
+			horn = HornConfig.List[1].key,
+			adDay = 0,
+			ads = 0,
+			clubDay = 0,
+			track = 0,
+		},
 		receipts = {},
 	}
 end
@@ -323,6 +336,7 @@ function DataService.reconcile(raw: any): SaveData
 	data.shop.plate = if type(shop.plate) == "string" then NumberPlates.clean(shop.plate) or "" else ""
 	data.shop.horn = if HornConfig.ByKey[shop.horn or ""] then shop.horn else data.shop.horn
 	data.shop.adDay, data.shop.ads, data.shop.clubDay = whole(shop.adDay, 1e6), whole(shop.ads, 100), whole(shop.clubDay, 1e6)
+	data.shop.track = whole(shop.track, #MonetizationConfig.Track)
 	for _, id in DeliveryConfig.Order do
 		data.jobs[id] = whole(group(raw.jobs)[id], 1e9)
 	end

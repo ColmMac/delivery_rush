@@ -41,7 +41,7 @@ rojo serve
 - **Reasons to return:** an eight-day calendar that waits for you and ends in a free car, a five-stamp weekly shift card, quests that pay out even if you forget to collect them, playtime rewards and +10% pay while a friend is in town.
 - **Progress:** 28-day seasons with a free track and an optional paid one, ranks for every kind of delivery, a town book of 112 front doors with a daily regular who tips 50%, and titles worn over your head. The extra season track and two titles cost Robux.
 - **Depot:** from level 5, hire couriers who earn a small income. The long-term use for cash.
-- **Shop:** gamepasses, cash packs, gifts for other players, treats for the whole town, number plates and horns, all hidden until you add their IDs.
+- **Shop:** a cash track with free steps, gamepasses, cash packs, gifts for other players, treats for the whole town, number plates and horns, all hidden until you add their IDs.
 
 ## Layout
 

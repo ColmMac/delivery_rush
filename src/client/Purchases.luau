@@ -74,6 +74,16 @@ function Purchases.passShown(): boolean
 	return Purchases.shown(Config.ByKey.SeasonPass)
 end
 
+-- The cash track is in the shop until its last step is taken
+function Purchases.trackShown(profile: any): boolean
+	return (Config.TrackOpen or RunService:IsStudio()) and profile.track < #Config.Track
+end
+
+-- Its next step costs nothing
+function Purchases.trackFree(profile: any): boolean
+	return Purchases.trackShown(profile) and Config.Track[profile.track + 1].robux == 0
+end
+
 function Purchases.start()
 	if Config.Club.subscription ~= "" then
 		task.spawn(function()
@@ -87,7 +97,7 @@ function Purchases.start()
 	for _, gift in Config.GiftFor do
 		table.insert(gifts, gift)
 	end
-	for _, list in { Config.Passes, Config.Products, gifts } do
+	for _, list in { Config.Passes, Config.Products, Config.Track, gifts } do
 		for _, item in list do
 			if item.id > 0 then
 				task.spawn(function()

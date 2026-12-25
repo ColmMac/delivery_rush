@@ -52,3 +52,4 @@ tags: [project]
 | Our racers are matched to the player's own car, and the player starts at the back | A starter car can win, and there is always somebody to catch. See [[Speedway]] |
 | A barrier closes the track during a race | Somebody just driving round would be in the way |
 | Molten and Starlight effects cost cash, £25,000 to £30,000 | Asked for: something just as special as Rainbow to earn by playing |
+| The cash track is eight steps, once per player, with a second free one after step 3 | Asked for, after Pet Simulator. It keeps the shop rules: every price in view, no countdown, nothing random |
