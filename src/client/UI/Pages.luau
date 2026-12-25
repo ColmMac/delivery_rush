@@ -556,8 +556,8 @@ local function titlesPage(list: ScrollingFrame, p: any)
 				Parent = f,
 				Icon = if owned then nil else "@lock",
 				Text = if worn then "Take off" elseif owned then "Wear" else "Locked",
-				Position = UDim2.fromOffset(HALF - 102, 16),
-				Size = UDim2.fromOffset(90, 42),
+				Position = UDim2.fromOffset(HALF - 130, 16),
+				Size = UDim2.fromOffset(118, 42), -- the padlock and the word both fit on a small phone
 				TextSize = 17,
 				BackgroundColor3 = if owned then C.accent else C.raised,
 			}, function()
