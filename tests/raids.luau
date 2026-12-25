@@ -206,5 +206,16 @@ do
 	check(string.format("about %d s away for every car: %.0f to %.0f s over %d trips", goal, short, long, tried), short > goal - 9 and long < goal + 6)
 	check(string.format("found without a hitch (%.0f ms at worst)", slowest * 1000), slowest < 0.12)
 end
+print("the first chase")
+do
+	local stats, short, long, doors = Stats.effective("Hatchback", nil), math.huge, 0, 0
+	for _, from in places do
+		if from.kind == "Shop" or from.kind == "Restaurant" then
+			local plan = Plan.find(rng, from.id, stats, C.FirstDrive, 1)
+			short, long, doors = math.min(short, plan.seconds), math.max(long, plan.seconds), math.max(doors, #plan.stops)
+		end
+	end
+	check(string.format("one door, %.0f to %.0f s away in the first car", short, long), doors == 1 and short > 40 and long < C.FirstDrive * 1.3)
+end
 print(`{passed} passed, {failed} failed`)
 process.exit(if failed == 0 then 0 else 1)

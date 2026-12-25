@@ -70,10 +70,15 @@ function RaidService.firstDue(player: Player): boolean
 		and workspace:GetServerTimeNow() - (lastRaid[player] or 0) >= Config.Cooldown
 end
 
+-- Whether the next chase would still be the gentle one
+function RaidService.isFirst(player: Player): boolean
+	local data = DataService.get(player)
+	return data ~= nil and data.raidsEscaped == 0
+end
+
 -- Sends the raiders after a parcel. True if it is a player's gentle first chase.
 function RaidService.send(player: Player, finish: Finish): boolean
-	local data = DataService.get(player)
-	local gentle = data ~= nil and data.raidsEscaped == 0
+	local gentle = RaidService.isFirst(player)
 	RaidService.begin(player, if gentle then 1 else 2, finish, gentle)
 	return gentle
 end

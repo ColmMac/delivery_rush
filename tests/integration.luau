@@ -660,6 +660,39 @@ local function moments()
 	Engine.run(4)
 	check("and it goes away by itself", not news.Enabled and #news:GetChildren() == 0)
 
+	-- a new player's first chase is about one parcel
+	data.raidsEscaped, data.deliveries, data.eventIn = 0, 1, 3
+	local chased, single, longest = 0, 0, 0
+	for _ = 1, 8 do
+		Engine.skip(160) -- past the cooldown
+		d = load("Standard", nil)
+		chased += if Raids.isActive(player) then 1 else 0
+		single += if #d.job.dropoffs == 1 then 1 else 0
+		longest = math.max(longest, #d.job.dropoffs)
+		remote("CancelJob")
+		Engine.run(1.1)
+	end
+	check("the first chase is for one parcel", chased == 8 and single == 8, `{chased} chased, up to {longest} doors`)
+	Engine.skip(160)
+	d = load("MultiDrop", nil)
+	check("and never lands on a multi-drop", #d.job.dropoffs > 1 and not Raids.isActive(player))
+	remote("CancelJob")
+	data.raidsEscaped, data.deliveries = 1, 10
+	Engine.run(1.1)
+	d = load("MultiDrop", "raid")
+	check("later ones can", #d.job.dropoffs >= 1 and Raids.isActive(player))
+	remote("CancelJob")
+	Engine.run(1.1)
+	local offersOf, multis = S("JobGenerator").offers, { [true] = 0, [false] = 0 }
+	for newcomer in multis do
+		for seed = 1, 200 do
+			for _, job in offersOf(serverEnv.Random.new(seed), 0, 0, 2, 1, 3, newcomer) do
+				multis[newcomer] += if #job.dropoffs > 1 then 1 else 0
+			end
+		end
+	end
+	check("multi-drops are offered from the third delivery", multis[true] == 0 and multis[false] > 0, multis[true])
+
 	-- something happens every 5 to 7 deliveries, whatever they are
 	local Moments = S("Moments")
 	local since, gaps = 0, {}

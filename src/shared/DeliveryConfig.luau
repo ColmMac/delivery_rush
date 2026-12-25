@@ -184,7 +184,7 @@ return {
 	OfferCount = 3,
 	RefreshCooldown = 15,
 	PickupDistance = { 150, 1000 }, -- preferred road distance from player to pickup
-	Newcomer = { deliveries = 2, pickup = { 100, 420 }, distance = { 300, 600 } }, -- the first jobs are short hops
+	Newcomer = { deliveries = 2, pickup = { 100, 420 }, distance = { 300, 600 } }, -- the first jobs are short hops with one parcel
 
 	ZoneRadius = 24, -- studs from the kerbside stop
 	RollSpeed = 45, -- loading works while rolling through the ring, up to this speed
