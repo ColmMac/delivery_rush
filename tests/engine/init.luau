@@ -193,7 +193,7 @@ local RUNTIME = {
 	MarketplaceService = { "ProcessReceipt" },
 	GuiObject = { "AbsoluteSize", "AbsolutePosition" },
 	LayerCollector = { "AbsoluteSize" },
-	ScrollingFrame = { "AbsoluteCanvasSize" },
+	ScrollingFrame = { "AbsoluteCanvasSize", "AbsoluteWindowSize" },
 	ViewportFrame = { "CurrentCamera" },
 	Part = { "Shape" },
 	GuiService = { "TopbarInset" },
@@ -339,6 +339,8 @@ meta.__index = function(self, key)
 		return roblox.Vector2.new(0, 0)
 	elseif key == "AbsoluteSize" and isA(class, "LayerCollector") then
 		return roblox.Vector2.new(1280, 720)
+	elseif (key == "AbsoluteCanvasSize" or key == "AbsoluteWindowSize") and class == "ScrollingFrame" then
+		return self.AbsoluteSize
 	elseif key == "AbsoluteSize" and isA(class, "GuiObject") then -- no layout here: the offsets are near enough
 		return roblox.Vector2.new(self.Size.X.Offset, self.Size.Y.Offset)
 	elseif key == "TextBounds" then
@@ -988,11 +990,13 @@ method("MarketplaceService", "GetProductInfo", function()
 	task.wait(0.1)
 	return { PriceInRobux = 42 }
 end)
-Engine.prompted = {} -- product ids the player was asked to pay for
+Engine.prompted = {} -- product and pass ids the player was asked to pay for
 method("MarketplaceService", "PromptProductPurchase", function(_, _, id)
 	table.insert(Engine.prompted, id)
 end)
-method("MarketplaceService", "PromptGamePassPurchase", function() end)
+method("MarketplaceService", "PromptGamePassPurchase", function(_, _, id)
+	table.insert(Engine.prompted, id)
+end)
 method("TweenService", "Create", function(_, object, info, goal)
 	assert(info and info.Time, "Create needs a TweenInfo")
 	for k, v in goal do

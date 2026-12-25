@@ -31,9 +31,9 @@ tags: [reference]
 | [[Bel Fin 59]] | £430,000 | 136 mph | 156 mph | +105% |
 | [[Regent]] | £560,000 | 143 mph | 164 mph | +115% |
 | [[Ion Saloon]] | £710,000 | 155 mph | 178 mph | +115% |
+| [[Volt EV]] | Game pass | 156 mph | 180 mph | +120% |
 | [[Razor 88]] | £880,000 | 158 mph | 182 mph | +125% |
 | [[Apex GT3]] | £1,100,000 | 160 mph | 184 mph | +135% |
+| [[Big Stomper]] | Game pass | 138 mph | 158 mph | +145% |
 | [[Nebula]] | £1,300,000 | 167 mph | 192 mph | +155% |
 | [[Eclipse LM]] | £1,500,000 | 170 mph | 196 mph | +180% |
-| [[Volt EV]] | Game pass | 117 mph | 135 mph | +50% |
-| [[Big Stomper]] | Game pass | 100 mph | 115 mph | +75% |

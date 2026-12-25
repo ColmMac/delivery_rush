@@ -20,10 +20,23 @@ local Kit = require(script.Parent.Plate)
 local Maps = require(script.Parent.Maps)
 local Pages = require(script.Parent.Pages)
 local Results = require(script.Parent.Results)
+local SeasonLook = require(script.Parent.SeasonLook)
+local Shiny = require(script.Parent.Shiny)
 local C = Kit.Color
 
 local Phone = {}
-type Tab = { name: string, icon: string, key: Enum.KeyCode, screen: boolean?, tile: boolean?, color: Color3? } -- screen: not a page of this window
+-- screen: not a page of this window. wide: width of the window, if not the usual. band: colours behind the title
+type Tab = {
+	name: string,
+	title: string?,
+	icon: string,
+	key: Enum.KeyCode?,
+	screen: boolean?,
+	tile: boolean?,
+	color: Color3?,
+	wide: number?,
+	band: (() -> { Color3 })?,
+}
 local TABS: { Tab } = {
 	{ name = "Jobs", icon = "briefcase", key = Enum.KeyCode.N, tile = false },
 	{ name = "Garage", icon = "car", key = Enum.KeyCode.G, screen = true, color = C.orange },
@@ -31,9 +44,32 @@ local TABS: { Tab } = {
 	{ name = "Goals", icon = "trophy", key = Enum.KeyCode.J },
 	{ name = "Rewards", icon = "gift", key = Enum.KeyCode.B },
 	{ name = "Depot", icon = "depot", key = Enum.KeyCode.H },
-	{ name = "Shop", icon = "cart", key = Enum.KeyCode.K, color = C.amber },
+	{
+		name = "Shop",
+		icon = "cart",
+		key = Enum.KeyCode.K,
+		color = C.amber,
+		wide = 1000,
+		band = function()
+			return { Color3.fromRGB(98, 40, 214), Color3.fromRGB(196, 92, 255) }
+		end,
+	},
+	{ -- opened from the shop and from Goals
+		name = "Season",
+		title = "Season Pass",
+		icon = "trophy",
+		tile = false,
+		wide = 1000,
+		band = function()
+			local season = Store.get("Season")
+			return SeasonLook.of(if season then season.id else 1).band
+		end,
+	},
 }
-local TILES, ACROSS = #TABS - 1, 3
+local TILES, ACROSS = 0, 3
+for _, tab in TABS do
+	TILES += if tab.tile == false then 0 else 1
+end
 local BETWEEN = if Kit.touch then 6 else 7
 local TILE = if Kit.touch then 62 else math.floor((Kit.Column - (ACROSS - 1) * BETWEEN) / ACROSS)
 
@@ -43,6 +79,9 @@ local reported = false -- told the server this player found the menu
 local pages: { [string]: Frame } = {}
 local rows: { [string]: TextButton } = {}
 local current = "Jobs"
+local before = "Goals" -- the page the season pass was opened from
+local band: Frame? = nil
+local backButton: TextButton
 
 -- New players only get the buttons they can already use; the rest pop up as they play
 local function unlocked(name: string): boolean
@@ -51,11 +90,23 @@ local function unlocked(name: string): boolean
 end
 
 function Phone.show(name: string)
+	if name == "Season" and current ~= "Season" then
+		before = if current == "Shop" then "Shop" else "Goals"
+	end
 	current = name
+	backButton.Visible = name == "Season"
 	for _, tab in TABS do
 		if tab.name == name then
-			window.title.Text = name:upper()
+			window.title.Text = (tab.title or name):upper()
 			Icons.set(window.icon, tab.icon)
+			Kit.setWide(window.frame, tab.wide or Kit.Window.X)
+			if band then
+				band:Destroy()
+				band = nil
+			end
+			if tab.band then
+				band = Shiny.band(window.frame, tab.band(), 64)
+			end
 		end
 		if pages[tab.name] then
 			pages[tab.name].Visible = tab.name == name
@@ -168,7 +219,7 @@ local function mainButton(tab: Tab, rail: Frame): TextButton
 		Kit.label({
 			Parent = button,
 			Name = "Key",
-			Text = tab.key.Name,
+			Text = (tab.key :: Enum.KeyCode).Name,
 			TextSize = 16,
 			Font = Kit.Black,
 			Outline = 1.5,
@@ -182,6 +233,20 @@ end
 
 function Phone.start()
 	window = Kit.window(Kit.screen("Phone", 20), "Jobs", Phone.close)
+	backButton = Kit.button({
+		Name = "PassBack",
+		Parent = window.frame,
+		Text = "Back",
+		TextSize = 20,
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -78, 0, 10),
+		Size = UDim2.fromOffset(110, 44),
+		BackgroundColor3 = C.slate,
+		Visible = false,
+		ZIndex = 6,
+	}, function()
+		Phone.open(before)
+	end)
 	local alerts: { [string]: Frame } = {}
 
 	local rail = Kit.new("Frame", {
@@ -277,7 +342,7 @@ function Phone.start()
 		elseif input.KeyCode == Enum.KeyCode.G and Garage.page() then -- the same key shuts it again
 			Garage.close()
 			return
-		elseif Store.get("Cutscene") or Store.get("GarageOpen") or (Kit.panelOpen() and not (open or Results.isOpen() or Maps.isOpen())) then
+		elseif Store.get("Cutscene") or Store.get("GarageOpen") or Kit.covered() or (Kit.panelOpen() and not (open or Results.isOpen() or Maps.isOpen())) then
 			return
 		end
 		local key = input.KeyCode

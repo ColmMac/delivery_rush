@@ -758,7 +758,10 @@ local function fitWheels(model: Model, id: string, name: string)
 	end
 end
 
--- Neon tubes along the sills and a soft pool of light on the road
+StyleConfig.GlowLamp = 1.6 -- brightness of each lamp under a car
+
+-- Four small lamps under the body, one towards each side. Nothing solid: the soft light on the road is laid there by each
+-- player's own device, see Underglow
 local function fitGlow(model: Model, id: string, tone: Color3?, moves: number)
 	model:SetAttribute("GlowTone", tone)
 	local old = model:FindFirstChild("Underglow")
@@ -776,58 +779,26 @@ local function fitGlow(model: Model, id: string, tone: Color3?, moves: number)
 	folder.Name = "Underglow"
 	folder:SetAttribute("Tone", tone)
 	folder:SetAttribute("Moves", moves)
-	local pivot = model:GetPivot()
-	local function part(size: Vector3, at: Vector3): Part
-		local p = Instance.new("Part")
-		p.Size = size
-		p.CFrame = pivot * CFrame.new(at)
-		p.CanCollide, p.CanTouch, p.CanQuery, p.Massless, p.CastShadow = false, false, false, true, false
-		p.Material, p.Color = Enum.Material.Neon, tone
-		p.Anchored = false
-		p.Parent = folder
-		local weld = Instance.new("WeldConstraint")
-		weld.Part0, weld.Part1 = chassis, p
-		weld.Parent = p
-		return p
+	local base = Instance.new("Part")
+	base.Name = "Lamps"
+	base.Size = Vector3.new(1, 0.1, 1)
+	base.CFrame = model:GetPivot() * CFrame.new(0, 0.6, (g.front + g.back) / 2)
+	base.CanCollide, base.CanTouch, base.CanQuery, base.Massless, base.CastShadow = false, false, false, true, false
+	base.Transparency = 1
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0, weld.Part1 = chassis, base
+	weld.Parent = base
+	local x, z = g.width / 2 - 0.4, g.length / 2 - 1.2
+	for _, at in { Vector3.new(x, 0, 0), Vector3.new(-x, 0, 0), Vector3.new(0, 0, z), Vector3.new(0, 0, -z) } do
+		local point = Instance.new("Attachment")
+		point.Position = at
+		point:SetAttribute("Angle", math.deg(math.atan2(at.Z, at.X)))
+		local lamp = Instance.new("PointLight")
+		lamp.Color, lamp.Brightness, lamp.Range, lamp.Shadows = tone, StyleConfig.GlowLamp, 9, false
+		lamp.Parent = point
+		point.Parent = base
 	end
-	local from, to = g.axles[1] + g.wheel / 2 + 0.7, g.axles[2] - g.wheel / 2 - 0.7
-	local y, x = g.clearance - 0.02, g.width / 2 - 0.75
-	for _, side in { -1, 1 } do
-		part(Vector3.new(0.14, 0.14, to - from), Vector3.new(side * x, y, (from + to) / 2))
-	end
-	part(Vector3.new(x * 1.5, 0.14, 0.14), Vector3.new(0, y, g.front + 1.1))
-	part(Vector3.new(x * 1.5, 0.14, 0.14), Vector3.new(0, y, g.back - 1.1))
-
-	local reach = 2.4
-	local pool = part(Vector3.new(g.width + reach * 2, 0.05, g.length + reach * 2), Vector3.new(0, 0.2, (g.front + g.back) / 2))
-	pool.Transparency = 1
-	pool.Name = "Pool"
-	local gui = Instance.new("SurfaceGui")
-	gui.Face = Enum.NormalId.Top
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 10
-	gui.LightInfluence = 0
-	gui.Brightness = 2.5
-	gui.MaxDistance = 260
-	local rings = 7
-	for i = 1, rings do -- stacked rounded sheets fade out towards the edge
-		local sheet = Instance.new("Frame")
-		local inset = (i - 1) / rings * reach * 20
-		sheet.AnchorPoint = Vector2.new(0.5, 0.5)
-		sheet.Position = UDim2.fromScale(0.5, 0.5)
-		sheet.Size = UDim2.new(1, -inset, 1, -inset)
-		sheet.BackgroundColor3 = tone
-		sheet.BackgroundTransparency = 0.88
-		sheet.BorderSizePixel = 0
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0, 34)
-		corner.Parent = sheet
-		sheet.Parent = gui
-	end
-	gui.Parent = pool
-	local light = Instance.new("PointLight")
-	light.Color, light.Brightness, light.Range, light.Shadows = tone, 2.5, 14, false
-	light.Parent = pool
+	base.Parent = folder
 	folder.Parent = model
 end
 

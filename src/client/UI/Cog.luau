@@ -1,7 +1,7 @@
 --!strict
 --[[
-	The settings cog: an open white outline with eight teeth and a ring in the middle, and a dark line round it so it shows
-	against any sky. Drawn here because neither icon sheet has one. Like the plates, it needs "Allow Mesh / Image APIs" in a
+	The settings cog: solid white with eight teeth and a hole in the middle, like Roblox's own symbols. Drawn here because
+	neither icon sheet has one. Like the plates, it needs "Allow Mesh / Image APIs" in a
 	published game; without that a plain symbol takes its place.
 ]]
 local AssetService = game:GetService("AssetService")
@@ -11,8 +11,8 @@ local Cog = {}
 -- Half of one tooth, from its middle to the middle of the gap beside it. x points outwards, and 1000 is about the radius.
 local TIP, TIP_HALF = 926, 189
 local OUTLINE = { Vector2.new(TIP, 0), Vector2.new(TIP, TIP_HALF), Vector2.new(653, 236), Vector2.new(641, 266) }
-local LINE, HUB, DARK = 125, 343, 75 -- thickness of the white line, outside of the ring, thickness of the dark edge
-local REACH = 1040 -- from the middle of the picture to its side
+local HOLE = 330 -- radius of the hole
+local REACH = 960 -- from the middle of the picture to its side
 local TOOTH = math.pi / 4
 
 -- How far a point is inside the cog's outline; below 0 is outside
@@ -44,13 +44,9 @@ function Cog.pixels(side: number): buffer
 			-- the picture has a gap at the top, so turn it by half a tooth
 			local turn = TOOTH / 2
 			local tx, ty = x * math.cos(turn) - y * math.sin(turn), x * math.sin(turn) + y * math.cos(turn)
-			local rim = math.abs(depth(tx, ty) - LINE / 2) - LINE / 2
-			local ring = math.abs(math.sqrt(x * x + y * y) - HUB + LINE / 2) - LINE / 2
-			local outside = math.min(rim, ring) -- from the white line
-			local white = math.clamp(0.5 - outside / step, 0, 1)
-			local alpha = math.clamp(0.5 - (outside - DARK) / step, 0, 1)
-			local shade = math.floor(white * 249 + 6)
-			buffer.writeu32(pixels, (row * side + column) * 4, shade * 0x10101 + math.floor(alpha * 255 + 0.5) * 0x1000000)
+			local inside = math.min(depth(tx, ty), math.sqrt(x * x + y * y) - HOLE)
+			local alpha = math.clamp(0.5 + inside / step, 0, 1)
+			buffer.writeu32(pixels, (row * side + column) * 4, 0xFFFFFF + math.floor(alpha * 255 + 0.5) * 0x1000000)
 		end
 	end
 	return pixels

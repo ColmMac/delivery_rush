@@ -22,15 +22,26 @@ local Preview = {}
 local VIEW = CFrame.lookAt(Vector3.new(-0.66, 0.32, -0.78), Vector3.zero).Rotation
 local FOV = 24
 
--- Surface lights do not draw inside a ViewportFrame, so the pool under the car becomes a glowing disc
+-- Lights and pictures on the road do not draw inside a ViewportFrame, so the light there is thin discs that grow and fade
 local function dress(model: Model, id: string, style: StyleConfig.Style?)
 	StyleConfig.apply(model, id, style)
-	local pool = model:FindFirstChild("Pool", true)
-	if pool and pool:IsA("BasePart") and not pool:FindFirstChildOfClass("SpecialMesh") then
-		local disc = Instance.new("SpecialMesh")
-		disc.MeshType = Enum.MeshType.Sphere
-		disc.Parent = pool
-		pool.Transparency = 0.15
+	local tone = model:FindFirstChild("Underglow") and model:GetAttribute("GlowTone")
+	if not tone then
+		return
+	end
+	local g, rings = VehicleGeometry[id], 7
+	for i = 1, rings do
+		local spread = 0.4 + (i / rings) ^ 1.3 * 4.6
+		local disc = Instance.new("Part")
+		disc.Name = "Shine"
+		disc.Anchored, disc.CastShadow = true, false
+		disc.Material, disc.Color, disc.Transparency = Enum.Material.Neon, tone :: Color3, 0.94
+		disc.Size = Vector3.new(g.width + spread, 0.02, g.length + spread)
+		disc.CFrame = model:GetPivot() * CFrame.new(0, 0.12 - i * 0.015, (g.front + g.back) / 2)
+		local round = Instance.new("SpecialMesh")
+		round.MeshType = Enum.MeshType.Sphere
+		round.Parent = disc
+		disc.Parent = model
 	end
 end
 

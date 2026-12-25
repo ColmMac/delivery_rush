@@ -263,11 +263,11 @@ end
 
 -- Windows fill more of a small screen than the panels around its edge, so their text stays readable on a phone
 Kit.Window = Vector2.new(800, 506)
-local windows: { [UIScale]: boolean } = {}
-local function windowFactor(): number
+local windows: { [UIScale]: number } = {} -- how wide each one is
+local function windowFactor(width: number): number
 	local camera = Workspace.CurrentCamera
 	local size = if camera then camera.ViewportSize else Vector2.new(1280, 720)
-	return math.clamp(math.min((size.X - 40) / Kit.Window.X, (size.Y - 40) / Kit.Window.Y, math.max(1.15, size.Y / 660)), 0.5, 1.8)
+	return math.clamp(math.min((size.X - 40) / width, (size.Y - 40) / Kit.Window.Y, math.max(1.15, size.Y / 660)), 0.5, 1.8)
 end
 
 -- A screen that works out its own size says so here, so that Kit.pop settles on it
@@ -278,14 +278,24 @@ function Kit.setRest(scale: UIScale, value: number)
 end
 
 function Kit.windowScale(): UIScale
-	local scale = Kit.new("UIScale", { Scale = windowFactor() })
-	windows[scale] = true
+	local scale = Kit.new("UIScale", { Scale = windowFactor(Kit.Window.X) })
+	windows[scale] = Kit.Window.X
 	return scale
+end
+
+-- Makes a window wider or narrower than Kit.Window
+function Kit.setWide(window: GuiObject, width: number)
+	local scale = window:FindFirstChildOfClass("UIScale") :: UIScale
+	if windows[scale] ~= width then
+		windows[scale] = width
+		scale.Scale = windowFactor(width)
+		window.Size = UDim2.fromOffset(width, window.Size.Y.Offset)
+	end
 end
 
 -- The size a UIScale should rest at
 local function resting(scale: UIScale): number
-	return if own[scale] then own[scale] elseif windows[scale] then windowFactor() elseif table.find(scaled, scale) then factor() else 1
+	return if own[scale] then own[scale] elseif windows[scale] then windowFactor(windows[scale]) elseif table.find(scaled, scale) then factor() else 1
 end
 
 function Kit.scale(): UIScale
@@ -366,8 +376,8 @@ function Kit.watchViewport()
 		for _, s in scaled do
 			s.Scale = own[s] or f
 		end
-		for s in windows do
-			s.Scale = windowFactor()
+		for s, width in windows do
+			s.Scale = windowFactor(width)
 		end
 		relayout()
 	end
@@ -392,6 +402,11 @@ end
 
 function Kit.panelOpen(): boolean
 	return next(openPanels) ~= nil
+end
+
+-- True while one of these is on the screen: small windows that open over the menu
+function Kit.covered(): boolean
+	return openPanels.Gifts or openPanels.Personal or false
 end
 
 function Kit.tween(object: Instance, seconds: number, goal: { [string]: any }, style: Enum.EasingStyle?): Tween

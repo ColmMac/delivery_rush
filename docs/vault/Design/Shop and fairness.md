@@ -31,7 +31,7 @@ Hex pulse and Nebula cost 199 Robux each and cannot be bought with cash. They ar
 
 ## Packs
 
-The **Rainbow Pack** and **Thunder Pack** cost 299 Robux and bring all four effects of their set, which are 396 one by one. They are two bright cartoon blocks at the top of the shop, with a picture of everything inside; a press on a picture tries it on. Pet Simulator's packs were the starting point: one loud colour, sun rays, everything in view and one price button. Left out on purpose: its countdowns, "limited" labels and random contents.
+The **Rainbow Pack** and **Thunder Pack** cost 299 Robux and bring all four effects of their set, which are 396 one by one. They are two bright banners in the shop, with a picture of everything inside; a press on a picture tries it on. The single effects and wraps are sold in the garage, not in the shop. Pet Simulator's packs were the starting point: one loud colour, sun rays, everything in view and one price button. Left out on purpose: its countdowns, "limited" labels and random contents.
 
 - The saving is worked out from the real prices, never typed in
 - Someone who already has part of a set is not sold the pack, because buying the rest one by one costs less
@@ -44,7 +44,7 @@ The **Rainbow Pack** and **Thunder Pack** cost 299 Robux and bring all four effe
 | Courier+ VIP | 399 | +25% cash, gold name tag, VIP title and the Gilded wrap |
 | Depot Manager | 199 | The safe holds three times as much, couriers work 12 hours while you are away. See [[Depot]] |
 | Armoured Cargo | 149 | Half damage, and raiders need 60% longer to grab |
-| Volt EV, Big Stomper | 449, 599 | Pay as well as the best car you have bought, so they never fall behind |
+| Volt EV, Big Stomper | 449, 599 | Legendary cars with legendary pay, +120% and +145%. They never fall behind the best car you have bought |
 | Custom number plate | 149 | Up to 8 letters and numbers, checked by Roblox's filter |
 | Horn Pack | 99 | Four horns. The classic horn is free for everyone |
 | Cash packs | up to 2,999 | £8,000 to £1,600,000. Each bigger one is a better deal |
@@ -55,7 +55,7 @@ The **Streak Saver** is offered on the job list after a streak of three or more 
 
 ## Gifts
 
-A gift button on most things lets a player buy it for somebody **in the same server**.
+**Gift** at the top of the shop turns the prices into present buttons, which lets a player buy it for somebody **in the same server**.
 
 - The card has seven ready-made messages. Children never write or read free text here
 - The present opens when the other player stops or is in the menu, never during a delivery
@@ -71,4 +71,4 @@ A gift button on most things lets a player buy it for somebody **in the same ser
 
 Everything is listed in `src/shared/MonetizationConfig.luau`, and **all of it is hidden** until the Roblox numbers are filled in. The full list to create is in [[Robux products]].
 
-Code: `MonetizationService`, `GiftService`, `Treat` and `Personal` on the server; `UI/Gifts`, `UI/Personal` and `Pages.Shop` on the client. Test: `lune run tests/shop`.
+Code: `MonetizationService`, `GiftService`, `Treat` and `Personal` on the server; `UI/Gifts`, `UI/Personal` `UI/ShopPage` and `UI/SeasonPage` on the client. Test: `lune run tests/shop`.

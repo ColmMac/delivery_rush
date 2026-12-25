@@ -20,6 +20,7 @@ local Audio = require(script.Parent.Parent.Audio)
 local Horn = require(script.Parent.Parent.Horn)
 local Paintwork = require(script.Parent.Parent.World.Paintwork)
 local CarEffects = require(script.Parent.CarEffects)
+local Underglow = require(script.Parent.Underglow)
 local DriveController = require(script.Parent.DriveController)
 
 local VehicleEffects = {}
@@ -289,10 +290,11 @@ local function animate(rig: Rig, dt: number, cameraPosition: Vector3): boolean
 	end
 	local anchored = chassis.Anchored
 	rig.glowing += dt
-	if rig.glowing > 0.05 and away < DETAIL then
-		rig.glowing = 0
-		local burning = rig.burning and 1 or 0
-		CarEffects.glow(rig.model, os.clock(), math.max(burning, chassis.AssemblyLinearVelocity.Magnitude / VehicleConfig.ById[rig.id].topSpeed))
+	if away < DETAIL then
+		local fresh, burning = rig.glowing > 0.05, rig.burning and 1 or 0
+		rig.glowing = if fresh then 0 else rig.glowing
+		local push = math.max(burning, chassis.AssemblyLinearVelocity.Magnitude / VehicleConfig.ById[rig.id].topSpeed)
+		Underglow.step(rig.model, rig.id, os.clock(), push, fresh)
 	end
 	if anchored and rig.parked then
 		return true -- nothing on a parked car moves

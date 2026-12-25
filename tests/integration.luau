@@ -982,6 +982,22 @@ check("body kit is on the real car", vehicle.model:FindFirstChild("Kit_topper", 
 check("new paint is on the car", painted.Color:ToHex() == "d63430" and vehicle.model:FindFirstChild("Underglow") ~= nil)
 Engine.run(0.5)
 check("same look refused", not remote("Restyle", "DeliveryVan", { paint = "d63430" }))
+do
+	local lamps, solid = 0, 0
+	for _, object in vehicle.model.Underglow:GetDescendants() do
+		lamps += if object:IsA("PointLight") then 1 else 0
+		solid += if object:IsA("BasePart") and object.Transparency < 1 then 1 else 0
+	end
+	check("underglow is lamps, with nothing solid to see", lamps == 4 and solid == 0, `{lamps} {solid}`)
+	local Glow = CL("Drive", "Underglow")
+	local smooth, last = true, 1
+	for x = 0, 8, 0.1 do
+		local now = Glow.falloff(x, 0)
+		smooth = smooth and now <= last and last - now < 0.08
+		last = now
+	end
+	check("its light on the road dies away smoothly to nothing", smooth and last == 0, last)
+end
 Engine.run(0.5)
 for _, bad in { { paint = "zzzzzz" }, { wheels = 99 }, { wheels = 1.5 }, { cash = 5 }, { tint = 0 / 0 }, { paint = {} }, "red" } do
 	if remote("Restyle", "DeliveryVan", bad) then
@@ -1177,12 +1193,20 @@ do
 	Results.show(Store.get("Completed"))
 	Engine.run(4)
 	local gui = player.PlayerGui.Results
+	local Goals = serverEnv.require(Shared.GoalConfig)
+	local wantedCar, better = Goals.nextCar(Store.get("Profile"))
+	local rich = Results.next(Store.get("Profile"))
+	check("with the money for it, the next car comes before any part", better and rich.kind == "car" and rich.id == wantedCar.id, rich.id)
+	data.cash = wantedCar.price - 1
+	Economy.pushProfile(player)
+	Engine.run(0.5)
+	local start = data.cash
 	local first = Results.next(Store.get("Profile"))
 	check("results are up with the pay counted", gui.Enabled and gui:FindFirstChild("Amount", true).Text ~= "£0", gui:FindFirstChild("Amount", true).Text)
 	check("the cheapest part is offered first", first.kind == "part" and first.price == VS.upgradeCost(car, 1), first.price)
 	Engine.fire(gui:FindFirstChild("QuickBuy", true), "Activated")
 	Engine.run(1.5)
-	check("after that, quick buy fits it and takes the price", (data.upgrades[car] or {})[first.id] == 1 and data.cash == 1e6 - first.price)
+	check("after that, quick buy fits it and takes the price", (data.upgrades[car] or {})[first.id] == 1 and data.cash == start - first.price)
 	local second = Results.next(Store.get("Profile"))
 	check("then the next one is on offer", gui.Enabled and (second.id ~= first.id or second.stage == 2) and gui:FindFirstChild("QuickBuy", true).Parent ~= nil)
 	data.cash = 1
@@ -1191,6 +1215,16 @@ do
 	Engine.fire(gui:FindFirstChild("QuickBuy", true), "Activated")
 	Engine.run(1)
 	check("too little cash buys nothing", data.cash == 1 and (second.stage == 2 or (data.upgrades[car] or {})[second.id] == nil))
+	data.cash = wantedCar.price + 5
+	Economy.pushProfile(player)
+	Engine.run(0.5)
+	Engine.fire(gui:FindFirstChild("QuickBuy", true), "Activated")
+	Engine.run(1.5)
+	check("the car is bought and driven from there", data.owned[wantedCar.id] and data.equipped == wantedCar.id and data.cash == 5, data.equipped)
+	data.owned[wantedCar.id], data.equipped = nil, car
+	Vehicles.spawn(player, car, true)
+	vehicle = Vehicles.get(player)
+	check("and the old one can be driven again", vehicle.stats.id == car, vehicle.stats.id)
 	Results.close()
 	Engine.run(0.3)
 	check("results close", not gui.Enabled)
@@ -1725,7 +1759,10 @@ do
 			slots[slot or ""] = true
 			apart += MC.ByKey[inside].robux
 		end
-		check(`the {key} is 299 Robux and brings all four effects`, pack.robux == 299 and whole and slots.glowStyle and slots.smoke and slots.flame and slots.marks)
+		check(
+			`the {key} is 299 Robux and brings all four effects`,
+			pack.robux == 299 and whole and slots.glowStyle and slots.smoke and slots.flame and slots.marks
+		)
 		check(`the {key} really is cheaper than one by one`, apart > pack.robux)
 		check(`the {key} brings nothing of the other`, not Economy.hasPass(buyer, other.gives[1]))
 		Economy.removePlayer(buyer)
@@ -1811,7 +1848,7 @@ do -- the paid season track
 			label = screens.Garage:FindFirstChild("Main", true)
 			check(`{key}: free to fit once won`, label and label.Label.Text == "Fit it", label and label.Label.Text)
 			press(screens.Garage, "Back")
-			check(`{key}: back to the season`, not Garage.page() and Phone.isOpen() and Phone.page() == "Goals")
+			check(`{key}: back to the season`, not Garage.page() and Phone.isOpen() and Phone.page() == "Season")
 		end
 		press(screens.Phone, "TryPass")
 		check("the whole set can be tried on at once", Garage.page() == "Looks")
@@ -1837,18 +1874,22 @@ do -- the paid season track
 			Garage.close()
 			Phone.open("Shop")
 			Engine.run(1)
-			local packs = screens.Phone:FindFirstChild("Packs", true)
-			check("two packs stand side by side in the shop", packs and packs:FindFirstChild("RainbowPack") and packs:FindFirstChild("ThunderPack"))
+			local packs = screens.Phone:FindFirstChild("List", true)
+			check("both packs are in the shop", packs and packs:FindFirstChild("RainbowPack", true) and packs:FindFirstChild("ThunderPack", true))
 			local count = 0
 			for _, key in { "RainbowPack", "ThunderPack" } do
 				for _, slot in { "glowStyle", "smoke", "flame", "marks" } do
-					local plate = packs[key]:FindFirstChild(slot)
+					local plate = packs:FindFirstChild(key, true):FindFirstChild(slot)
 					count += if plate and #plate.Look:GetChildren() > 1 then 1 else 0
 				end
 			end
 			check("with a picture of all eight effects", count == 8, count)
 			press(screens.Phone, "TryThunderSmoke")
-			check("an effect can be tried on from the shop", Garage.page() == "Effects" and Workshop.model():GetAttribute("smoke") ~= nil, `{Garage.page()} {Workshop.model() and Workshop.model():GetAttribute("smoke")}`)
+			check(
+				"an effect can be tried on from the shop",
+				Garage.page() == "Effects" and Workshop.model():GetAttribute("smoke") ~= nil,
+				`{Garage.page()} {Workshop.model() and Workshop.model():GetAttribute("smoke")}`
+			)
 			press(screens.Garage, "Back")
 			check("and Back leads to the shop again", Phone.isOpen() and Phone.page() == "Shop")
 			Phone.close()

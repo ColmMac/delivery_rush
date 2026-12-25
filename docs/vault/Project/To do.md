@@ -19,6 +19,7 @@ tags: [project]
 - [ ] Send a gift between two real accounts, once with the other player leaving first
 - [ ] Upload the five horn sounds: they are silent until then
 - [ ] Check the number plates on every car in Studio
+- [ ] Decide what the roof sign and doors of the cars should say: they still carry the old name, RUSH
 - [ ] Publish privately and check that saving works
 - [ ] Check on a phone, with several players in wraps, that every wrap shows. Phones have less room for pictures ([[Body kits and looks]])
 
