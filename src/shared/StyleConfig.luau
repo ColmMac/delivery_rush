@@ -817,6 +817,24 @@ local function kitPlaces(id: string, key: string): ({ CFrame }, Vector3)
 	return { CFrame.new(0, fit.roof.Y - 0.06, math.min(fit.roof.Z, 2)) }, Vector3.one * (g.width / 7)
 end
 
+-- Puts the hat of a car this far from its place on the roof. Without `by`: where the model says it belongs, which is on top
+-- of the parcel while there is one (VehicleService sets HatLift)
+function StyleConfig.liftHat(model: Model, by: Vector3?)
+	local hat = model:FindFirstChild("Kit_topper")
+	local lift = by or model:GetAttribute("HatLift") or Vector3.zero
+	for _, part in if hat then hat:GetChildren() else {} do
+		local weld = part:FindFirstChildOfClass("Weld")
+		if weld then
+			weld.C0 = (weld:GetAttribute("Rest") :: CFrame) + lift
+		end
+	end
+end
+
+-- Where the bottom of its hat is on this car, from the model's pivot
+function StyleConfig.hatSpot(id: string): Vector3
+	return kitPlaces(id, "topper")[1].Position
+end
+
 -- Bolts a spoiler, bumper, skirts or hat on, in the car's own colours
 local function fitKit(model: Model, id: string, key: string, option: any)
 	local label = `Kit_{key}`
@@ -846,15 +864,26 @@ local function fitKit(model: Model, id: string, key: string, option: any)
 					part.Size = piece.Size * scale
 					part.CFrame = pivot * place * CFrame.new(piece.Position * scale)
 					part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.Massless = false, false, false, false, true
-					local weld = Instance.new("WeldConstraint")
-					weld.Part0, weld.Part1 = chassis, part
-					weld.Parent = part
+					if key == "topper" then -- a hat can be moved: see liftHat
+						local weld = Instance.new("Weld")
+						weld.C0 = chassis.CFrame:ToObjectSpace(part.CFrame)
+						weld:SetAttribute("Rest", weld.C0)
+						weld.Part0, weld.Part1 = chassis, part
+						weld.Parent = part
+					else
+						local weld = Instance.new("WeldConstraint")
+						weld.Part0, weld.Part1 = chassis, part
+						weld.Parent = part
+					end
 					part.Parent = folder
 				end
 			end
 		end
 		folder.Parent = model
 		kit = folder
+		if key == "topper" then
+			StyleConfig.liftHat(model)
+		end
 	end
 	local paint = body:FindFirstChild("Paint") :: BasePart?
 	local accent = (body:FindFirstChild("Accent") or paint) :: BasePart?

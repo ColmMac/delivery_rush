@@ -653,8 +653,7 @@ function Results.start()
 	end)
 	Store.on("Completed", function(result)
 		-- the parcel is on its way to the door; the pay is counted once it is there
-		local stops = result.job.dropoffs
-		local wait = ParcelToss.throw(stops[#stops], true)
+		local wait = ParcelToss.throw(result.job, #result.job.dropoffs)
 		if wait <= 0 then
 			Results.show(result)
 			return

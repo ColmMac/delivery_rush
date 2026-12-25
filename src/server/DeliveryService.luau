@@ -226,7 +226,7 @@ function DeliveryService.cancel(player: Player): (boolean, string?)
 	RaidService.stop(player)
 	BreakdownService.stop(player)
 	Moments.finish(player, "Rush")
-	VehicleService.setCargo(player, false)
+	VehicleService.setCargo(player, nil)
 	EconomyService.breakStreak(player)
 	Analytics.cancelled(player)
 	pushActive(player, session)
@@ -292,7 +292,7 @@ local function complete(player: Player, session: Session, active: Active, vehicl
 	data.bestDelivery = math.max(data.bestDelivery, payout.total)
 	EconomyService.rewardDelivery(player, payout.total, xp, payout.onTime)
 	Analytics.delivery(player, 3, job.type)
-	VehicleService.setCargo(player, false)
+	VehicleService.setCargo(player, nil)
 	Network.send(player, "Completed", { job = job, payout = payout, xp = xp, streak = data.streak, timeLeft = timeLeft, best = best })
 
 	local stats: { [string]: number } = { deliveries = 1, cash = payout.total, distance = job.distance, [job.type] = 1 }
@@ -320,7 +320,7 @@ local function lose(player: Player, session: Session): number
 	local data = DataService.get(player)
 	local streak = if data then data.streak else 0
 	session.active = nil
-	VehicleService.setCargo(player, false)
+	VehicleService.setCargo(player, nil)
 	EconomyService.breakStreak(player)
 	Analytics.cancelled(player)
 	pushActive(player, session)
@@ -545,11 +545,12 @@ function DeliveryService.step(dt: number)
 					active.legStart, active.legFrom, active.dwell = now(), target, 0
 					surprise(player, session, active, vehicle) -- may change where it goes and how long there is
 					active.deadline = now() + active.job.timeLimit
-					VehicleService.setCargo(player, true)
+					VehicleService.setCargo(player, active.job.type, #active.job.dropoffs)
 					Analytics.delivery(player, 2, active.job.type)
 					pushActive(player, session)
 				elseif active.stop < #active.job.dropoffs then
 					active.stop += 1
+					VehicleService.setCargo(player, active.job.type, #active.job.dropoffs - active.stop + 1)
 					active.legStart, active.legFrom, active.dwell = now(), target, 0
 					pushActive(player, session)
 				else
@@ -565,11 +566,6 @@ end
 function DeliveryService.isBusy(player: Player): boolean
 	local session = sessions[player]
 	return session ~= nil and session.active ~= nil
-end
-
-function DeliveryService.hasCargo(player: Player): boolean
-	local session = sessions[player]
-	return session ~= nil and session.active ~= nil and session.active.stage == "ToDropoff"
 end
 
 function DeliveryService.carriesFragile(player: Player): boolean
@@ -619,8 +615,10 @@ function DeliveryService.start()
 	Network.handle("CancelJob", 1, DeliveryService.cancel)
 	Network.handle("RefreshJobs", 1, DeliveryService.refresh)
 	VehicleService.onSpawned(function(player)
-		if DeliveryService.hasCargo(player) then
-			VehicleService.setCargo(player, true)
+		local session = sessions[player]
+		local active = session and session.active
+		if active and active.stage == "ToDropoff" then
+			VehicleService.setCargo(player, active.job.type, #active.job.dropoffs - active.stop + 1)
 		end
 	end)
 	local acc = 0

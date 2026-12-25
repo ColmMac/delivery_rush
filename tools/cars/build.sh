@@ -20,5 +20,6 @@ log=build/cars-join.log run tools/cars/build.py -- --join --out build/cars
 log=build/parts.log run tools/parts/build.py --
 grep -h "tris," build/cars-[0-3].log
 lune run tools/cars/bake
+lune run tools/cars/roofs
 lune run tools/parts/bake
-stylua src/shared/VehicleGeometry.luau src/shared/KitFits.luau
+stylua src/shared/VehicleGeometry.luau src/shared/KitFits.luau src/shared/RoofSpots.luau

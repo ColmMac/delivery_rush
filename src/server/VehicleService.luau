@@ -15,10 +15,10 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared.GameConfig)
 local HornConfig = require(Shared.HornConfig)
 local NumberPlates = require(Shared.NumberPlates)
+local Parcels = require(Shared.Parcels)
 local RoadNetwork = require(Shared.RoadNetwork)
 local StyleConfig = require(Shared.StyleConfig)
 local VehicleConfig = require(Shared.VehicleConfig)
-local VehicleGeometry = require(Shared.VehicleGeometry)
 local VehicleTemplates = require(Shared.VehicleTemplates)
 
 local Analytics = require(script.Parent.Analytics)
@@ -45,8 +45,6 @@ local vehicles: { [Player]: Vehicle } = {}
 local lastSpawn: { [Player]: number } = {}
 local spawnListeners: { (Player) -> () } = {}
 local folder: Folder
-
-local Assets = ReplicatedStorage:WaitForChild("Assets")
 
 function VehicleService.get(player: Player): Vehicle?
 	return vehicles[player]
@@ -374,7 +372,8 @@ function VehicleService.reset(player: Player, outside: unknown): (boolean, strin
 	return true
 end
 
-function VehicleService.setCargo(player: Player, loaded: boolean)
+-- The parcel of this kind of job on the roof, with `doors` still to go. No kind takes it off
+function VehicleService.setCargo(player: Player, kind: string?, doors: number?)
 	local vehicle = vehicles[player]
 	if not vehicle then
 		return
@@ -383,20 +382,22 @@ function VehicleService.setCargo(player: Player, loaded: boolean)
 		vehicle.cargo:Destroy()
 		vehicle.cargo = nil
 	end
-	if loaded then
-		local box = Assets.Props.DeliveryBox:Clone() :: Model
-		local offset = VehicleGeometry[vehicle.stats.id].cargo
-		box:PivotTo(vehicle.model:GetPivot() * CFrame.new(offset[1], offset[2], offset[3]))
+	if kind then
+		local box = Parcels.load(kind, doors or 1, vehicle.model:GetPivot() * Parcels.spot(vehicle.stats.id))
 		for _, part in box:GetDescendants() do
 			if part:IsA("BasePart") then
-				part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.Massless = false, false, false, false, true
 				weld(vehicle.chassis, part)
+				part.Anchored = false
 			end
 		end
 		box.Name = "Cargo"
 		box.Parent = vehicle.model
 		vehicle.cargo = box
 	end
+	-- a hat rides on top of the load, and goes back to the roof after it
+	local id = vehicle.stats.id
+	vehicle.model:SetAttribute("HatLift", if kind then Parcels.hatLift(id, kind, doors or 1, StyleConfig.hatSpot(id)) else nil)
+	StyleConfig.liftHat(vehicle.model)
 end
 
 function VehicleService.removePlayer(player: Player)

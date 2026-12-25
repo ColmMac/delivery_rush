@@ -362,3 +362,41 @@ Played by script in Studio, in a copy of the game file.
 
 **Not tested yet**
 - Paying with real Robux, which needs the six products
+
+## The parcel thrown onto the car, 25 December 2026
+
+Played by script in Studio, in a copy of the game file.
+
+**Checked in Studio**
+- Pickups on Main Street at a steady 25 to 30 studs a second: the parcel leaves the shop door and lands on the roof 0.7 seconds later
+- The dip (a third of a stud) and the dust, which is gone again afterwards
+- The parcel on the roof stays hidden until the thrown one lands
+
+**Found and fixed**
+- The dust was hidden behind the parcel, so on a car there is more of it and it spreads faster
+
+**Also checked, with a parcel for every job**
+- One moving pickup each of express, fragile, multi-drop, secure and VIP: the right parcel flies, lands and stays on the roof
+- A VIP delivery: the gift box is thrown to the door
+
+**Pickups at warehouses and in Manhaven**
+- The two kinds of Pinebrook warehouse doors, all eight Manhaven warehouses and a Manhaven restaurant: the parcel comes out of the building, and nothing is in its way
+- The thirteen pickups without a building beside the road: it comes off a pallet
+
+**Found and fixed**
+- At those thirteen, two warehouses among them, the parcel came out of thin air or a storage tank
+- A job that ended while the parcel was in the air left the box hanging there, with an error
+
+**The shopkeeper and the new faces**
+- A real Fragile job from Pinebrook Clinic: waits at the door with the parcel, throws it, waves
+- Beside the pallet at Rush Motor Works, and at the shutter of Pier 4 Cold Store in Manhaven
+- Faces of the shopkeepers and the robber looked at up close, and the robber again during a real raid
+
+**Parcels on the roof**
+- All 32 cars side by side with a load on: it rests on the roof, in the bed of the pickups and on the deck of the open car
+- Fixed: it sank a stud into the roof of many cars (Bean) and floated over others (Hatchback). The roof is now measured from the meshes by `tools/cars/roofs.luau`
+- A hat from the garage used to poke through the parcel. Now it stays on the roof while the parcel flies, rides on top of it, and goes back when the job ends. Seen with the snowman on the Hatchback
+
+**Not tested yet**
+- How it sounds
+- Three boxes on the roof of a low car, seen while driving
