@@ -22,6 +22,7 @@ local Store = require(script.Parent.Parent.Store)
 local Bodies = require(script.Parent.Bodies)
 local Here = require(script.Parent.Here)
 local Quality = require(script.Parent.Quality)
+local Rig = require(script.Parent.Rig)
 
 local Traffic = {}
 local WHEELS_SEEN = 130 -- wheels only turn on cars nearer than this
@@ -36,7 +37,7 @@ local PATIENCE = 5 -- seconds before a car squeezes past something that will not
 
 type Car = {
 	model: Model,
-	wheels: { { model: Model, rest: CFrame } },
+	rig: Rig.Rig,
 	radius: number,
 	length: number,
 	body: Bodies.Body,
@@ -188,28 +189,13 @@ local function pullBack(car: Car, dt: number, chassis: BasePart?): CFrame
 end
 
 -- A parked-looking car whose wheels can be turned; waits for the model if the server is still making it
-local function build(seed: number, cab: boolean): (Model, { { model: Model, rest: CFrame } }, string)
+local function build(seed: number, cab: boolean): (Model, Rig.Rig, string)
 	local id, style = StreetCars.pick(seed, seed % 5 == 0)
 	if cab then
 		id, style = StreetCars.cab(seed)
 	end
 	local model = VehicleTemplates.clone(id)
 	StyleConfig.apply(model, id, style)
-	local wheels = {}
-	for _, item in model:GetDescendants() do
-		if item:IsA("BasePart") then
-			item.Anchored, item.CanCollide, item.CanQuery, item.CanTouch = true, false, false, false
-		end
-	end
-	local folder = model:FindFirstChild("Wheels")
-	for _, wheel in if folder then folder:GetChildren() else {} do
-		local tyre = wheel:FindFirstChild("Tyre")
-		if wheel:IsA("Model") and tyre and tyre:IsA("BasePart") then
-			wheel.PrimaryPart = nil
-			wheel.WorldPivot = CFrame.new(tyre.Position)
-			table.insert(wheels, { model = wheel, rest = wheel.WorldPivot })
-		end
-	end
 	for _, name in { "Seat", "Chassis" } do
 		local part = model:FindFirstChild(name)
 		if part then
@@ -217,7 +203,7 @@ local function build(seed: number, cab: boolean): (Model, { { model: Model, rest
 		end
 	end
 	model.WorldPivot = CFrame.identity
-	return model, wheels, id
+	return model, Rig.join(model), id
 end
 
 local function update(car: Car, index: number, dt: number, eye: Vector3, chassis: BasePart?, now: number, folder: Folder, hidden: boolean)
@@ -263,14 +249,11 @@ local function update(car: Car, index: number, dt: number, eye: Vector3, chassis
 	local moved = pose ~= car.pose
 	car.pose = pose
 	if moved then
-		car.model:PivotTo(pose)
-		if car.state ~= "loose" and (pose.Position - eye).Magnitude < WHEELS_SEEN then
+		local rolling = car.state ~= "loose" and (pose.Position - eye).Magnitude < WHEELS_SEEN
+		if rolling then
 			car.turned = (car.turned + car.speed * dt / car.radius) % (2 * math.pi)
-			local spin = CFrame.Angles(-car.turned, 0, 0)
-			for _, wheel in car.wheels do
-				wheel.model:PivotTo(pose * wheel.rest * spin)
-			end
 		end
+		Rig.move(car.rig, pose, if rolling then car.turned else nil)
 	end
 end
 
@@ -292,12 +275,12 @@ function Traffic.start()
 			end
 			local count = math.clamp(math.floor(loop.length / (if city then 560 else 800)), 2, 8)
 			for k = 1, count do
-				local model, wheels, id = build(i * 100 + k, city and k % 5 < 2)
+				local model, rig, id = build(i * 100 + k, city and k % 5 < 2)
 				task.wait()
 				local g = VehicleGeometry[id]
 				table.insert(cars, {
 					model = model,
-					wheels = wheels,
+					rig = rig,
 					radius = g.wheel / 2,
 					length = g.length,
 					body = Bodies.create(id),

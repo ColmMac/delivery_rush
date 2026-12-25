@@ -21,12 +21,12 @@ local Audio = require(script.Parent.Parent.Audio)
 local DriveController = require(script.Parent.Parent.Drive.DriveController)
 local Store = require(script.Parent.Parent.Store)
 local Kit = require(script.Parent.Parent.UI.Plate)
+local Rig = require(script.Parent.Rig)
 
 local Racers = {}
 Racers.s = nil :: number? -- how far round our own car is while we are racing (RaceRun)
 Racers.show = nil :: number? -- while our finish is shown in slow motion: the speed our car comes past with
 
-type Wheel = { model: Model, rest: CFrame, front: boolean }
 type Racer = {
 	id: number,
 	name: string,
@@ -46,7 +46,7 @@ type Racer = {
 	steer: number,
 	pace: number, -- times our own speed, while the finish is filmed
 	model: Model?,
-	wheels: { Wheel },
+	rig: Rig.Rig?,
 	low: Sound?,
 	high: Sound?,
 	note: number,
@@ -75,23 +75,7 @@ local function build(racer: Racer)
 	local model = VehicleTemplates.clone(racer.car)
 	model.Name = racer.name
 	StyleConfig.apply(model, racer.car, racer.style)
-	for _, item in model:GetDescendants() do
-		if item:IsA("BasePart") then
-			item.Anchored, item.CanCollide, item.CanQuery, item.CanTouch = true, false, false, false
-		end
-	end
-	local g = VehicleGeometry[racer.car]
-	local pivot = model:GetPivot()
-	local wheels = model:FindFirstChild("Wheels")
-	for _, wheel in if wheels then wheels:GetChildren() else {} do
-		local tyre = wheel:FindFirstChild("Tyre")
-		if wheel:IsA("Model") and tyre and tyre:IsA("BasePart") then
-			wheel.PrimaryPart = nil
-			wheel.WorldPivot = pivot.Rotation + tyre.Position
-			local rest = pivot:ToObjectSpace(wheel.WorldPivot)
-			table.insert(racer.wheels, { model = wheel, rest = rest, front = rest.Z < (g.front + g.back) / 2 })
-		end
-	end
+	racer.rig = Rig.join(model)
 	local chassis = model:FindFirstChild("Chassis") :: BasePart?
 	if chassis then -- the engine and the name go with it
 		local low, high = "SmallLow", "SmallHigh"
@@ -108,7 +92,7 @@ local function build(racer: Racer)
 		local tag = Instance.new("BillboardGui")
 		tag.Name = "Name"
 		tag.Size = UDim2.fromOffset(140, 24)
-		tag.StudsOffsetWorldSpace = Vector3.new(0, g.bodyTop + 2.6, 0)
+		tag.StudsOffsetWorldSpace = Vector3.new(0, VehicleGeometry[racer.car].bodyTop + 2.6, 0)
 		tag.MaxDistance = 170
 		tag.Adornee = chassis
 		Kit.label({
@@ -123,7 +107,6 @@ local function build(racer: Racer)
 		tag.Parent = model
 		racer.tag = tag
 	end
-	model.WorldPivot = pivot
 	model.Parent = folder
 	racer.model = model
 end
@@ -280,8 +263,8 @@ local function sing(racer: Racer, dt: number)
 end
 
 local function draw(racer: Racer, dt: number)
-	local model = racer.model
-	if not model then
+	local rig = racer.rig
+	if not rig then
 		return
 	end
 	local pose = road(racer)
@@ -291,11 +274,8 @@ local function draw(racer: Racer, dt: number)
 		local at = hull.CFrame * CFrame.new(0, -HULL_Y, -(g.front + g.back) / 2)
 		pose = CFrame.new(at.X, 0, at.Z) * at.Rotation
 	end
-	model:PivotTo(pose * CFrame.new(0, 1, 0) * CFrame.Angles(racer.pitch, 0, racer.roll) * CFrame.new(0, -1, 0))
 	racer.spin += (if Racers.show then Racers.show * racer.pace else racer.speed) * dt / (VehicleGeometry[racer.car].wheel / 2)
-	for _, wheel in racer.wheels do
-		wheel.model:PivotTo(pose * wheel.rest * CFrame.Angles(0, if wheel.front then -racer.steer else 0, 0) * CFrame.Angles(-racer.spin, 0, 0))
-	end
+	Rig.move(rig, pose, racer.spin, racer.steer, CFrame.new(0, 1, 0) * CFrame.Angles(racer.pitch, 0, racer.roll) * CFrame.new(0, -1, 0))
 	sing(racer, dt)
 end
 
@@ -405,7 +385,7 @@ function Racers.start()
 					steer = 0,
 					pace = 1,
 					model = nil,
-					wheels = {},
+					rig = nil,
 					low = nil,
 					high = nil,
 					note = 1,
