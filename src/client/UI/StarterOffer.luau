@@ -3,9 +3,9 @@
 	The Starter Pack on the right edge of the screen: a round picture of the player's own car in the pack's wrap, with the
 	price above it. A press, or U, opens the shop on the pack.
 
-	It keeps the shop's rules (docs/vault/Design/Shop and fairness.md): it slides in only while the car is standing between
-	jobs and away again when it drives off, the price is always on it, and there is no countdown or made-up discount.
-	It is gone for good once the pack is owned.
+	It stays there while driving, and steps aside for menus and races. It keeps the shop's rules (docs/vault/Design/Shop and
+	fairness.md): it never opens anything by itself, the price is always on it, and there is no countdown or made-up
+	discount. It is gone for good once the pack is owned.
 ]]
 local UserInputService = game:GetService("UserInputService")
 
@@ -16,7 +16,6 @@ local StyleConfig = require(Shared.StyleConfig)
 local TutorialConfig = require(Shared.TutorialConfig)
 
 local Audio = require(script.Parent.Parent.Audio)
-local DriveController = require(script.Parent.Parent.Drive.DriveController)
 local Purchases = require(script.Parent.Parent.Purchases)
 local Store = require(script.Parent.Parent.Store)
 local Garage = require(script.Parent.Garage)
@@ -32,8 +31,6 @@ local ITEM = MonetizationConfig.ByKey.StarterPack
 local KEY = Enum.KeyCode.U
 local WIDE, TALL = 176, 172
 local DISC, TOP = 118, 18 -- the round picture, and where it starts
-local STILL, AWAY = 6, 20 -- studs a second: slower than this it may come, faster and it goes
-local WAIT = 0.8 -- seconds of standing still first, so it does not flash up at every junction
 local CENTRE = Enum.TextXAlignment.Center
 
 local holder: Frame
@@ -53,14 +50,12 @@ local function press()
 	Phone.open("Shop")
 end
 
--- Everything but how fast the car goes
 local function wanted(): boolean
 	local p = Store.get("Profile")
 	return p ~= nil
 		and Purchases.shown(ITEM)
 		and not p.passes[ITEM.key]
 		and p.deliveries >= TutorialConfig.MenuAfter.Shop
-		and not Store.get("Delivery")
 		and not Store.busy()
 		and not Store.get("GarageOpen")
 		and not Kit.panelOpen()
@@ -173,16 +168,20 @@ function StarterOffer.start()
 		Kit.key(button, KEY.Name, 24, { Position = UDim2.fromOffset(18, 14), ZIndex = 8 })
 	end
 
-	-- just above the speedometer, and on a computer above the streak and the bonus for friends when they are there
+	-- just above the speedometer, and on a computer above the pay of the job, the streak and the bonus for friends
 	local size = 1
 	local function place()
 		local p, friends = Store.get("Profile"), Store.get("Friends")
-		local extras = if friends and #friends.names > 0 then 122 elseif p and p.streak > 1 then 94 else 0
+		local extras = if friends and #friends.names > 0 then 122 elseif p and p.streak > 1 then 94 elseif Store.get("Delivery") then 66 else 0
 		local up = if Kit.touch then 14 + 392 * size else 34 + (214 + extras) * size
 		local at = UDim2.new(1, if Kit.touch then -10 else -22, 1, -math.floor(up))
 		if at ~= rest then
 			rest = at
-			holder.Position = if shown then rest else away()
+			if shown then
+				Kit.tween(holder, 0.3, { Position = rest })
+			else
+				holder.Position = away()
+			end
 		end
 	end
 	Kit.onLayout(function(_, scale)
@@ -191,6 +190,7 @@ function StarterOffer.start()
 	end)
 	Store.on("Profile", place)
 	Store.on("Friends", place)
+	Store.on("Delivery", place)
 
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if not processed and shown and input.KeyCode == KEY then
@@ -200,12 +200,10 @@ function StarterOffer.start()
 	end)
 
 	task.spawn(function()
-		local still, beat = 0, 0
+		local beat = 0
 		while true do
 			local passed = task.wait(0.1)
-			local speed = if DriveController.ride then math.abs(DriveController.telemetry.forwardSpeed) else 0
-			still = if speed < STILL then still + passed elseif speed > AWAY then 0 else still
-			show(still >= WAIT and wanted())
+			show(wanted())
 			-- a small beat now and then, so it is noticed without flashing
 			beat = if shown then beat + passed else 0
 			if beat > 5 then

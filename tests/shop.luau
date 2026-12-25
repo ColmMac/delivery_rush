@@ -484,21 +484,12 @@ part("screens", "screens", function()
 		without.passes.StarterPack = nil
 		Store.set("Profile", without)
 		Engine.run(2)
-		check("standing between jobs, the Starter Pack is offered", offer.Visible)
+		check("the Starter Pack is offered", offer.Visible)
 		check("with the live price on it", offer:FindFirstChild("Price", true).Text:find("42") ~= nil, offer:FindFirstChild("Price", true).Text)
 		Engine.keys.W = true
 		Engine.run(3)
-		check("it leaves when the car drives off", not offer.Visible and ride.telemetry.forwardSpeed > 20, ride.telemetry.forwardSpeed)
-		Engine.keys.W, Engine.keys.S = false, true
-		for _ = 1, 60 do
-			Engine.run(0.1)
-			if ride.telemetry.forwardSpeed < 4 then
-				break
-			end
-		end
-		Engine.keys.S = false
-		Engine.run(2)
-		check("and is back once it stands still", offer.Visible, ride.telemetry.forwardSpeed)
+		check("it stays while driving", offer.Visible and ride.telemetry.forwardSpeed > 20, ride.telemetry.forwardSpeed)
+		Engine.keys.W = false
 		Engine.fire(service("UserInputService"), "InputBegan", { KeyCode = roblox.Enum.KeyCode.U, UserInputType = roblox.Enum.UserInputType.Keyboard }, false)
 		Engine.run(1)
 		check("U opens the shop on it", UI("Phone").isOpen() and UI("Phone").page() == "Shop" and screens.Phone:FindFirstChild("StarterPack", true) ~= nil)
@@ -585,6 +576,7 @@ part("screens", "screens", function()
 		Engine.run(1)
 		S("Network").send(me, "Gifts", { { key = "NebulaWrap", from = "Ben", note = 1 } })
 		Engine.run(4)
+		check("the Starter Pack stays up during a delivery", has("StarterPack") or screens.StarterOffer.Holder.Visible)
 		check("a present waits while there is a delivery", not screens.Gifts.Enabled and Store.get("Delivery"))
 		remote("CancelJob")
 		Engine.run(3)

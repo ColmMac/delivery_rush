@@ -10,7 +10,7 @@ Many players are children, so these are fixed rules.
 - No fake discounts and no false countdowns
 - The price is always shown before you press
 - Everything needed to progress can be earned by playing, see [[Progress]]
-- Offers never appear while driving. The Starter Pack badge comes only when the car stands still between jobs
+- Offers never open while driving. The one thing that stays on the screen is the Starter Pack badge, which waits to be pressed
 - Missing a day never takes anything away, see [[Daily rewards]]
 
 ## The Season Pass
@@ -57,8 +57,8 @@ The **Streak Saver** is offered on the job list after a streak of three or more 
 
 A round picture on the right edge, above the speedometer: the player's own car in the Airmail wrap, the price, and what is in the pack. A press or **U** opens the shop on the pack, so everything in it is seen before paying.
 
-- It comes from the third delivery on, like the shop, and only while the car stands still between jobs. It slides away when the car drives off
-- It is hidden during a delivery, a race, the garage and any open window
+- It comes from the third delivery on, like the shop, and stays up while driving and during a delivery
+- It is hidden in a race, the garage and any open window
 - It never comes back once the pack is owned
 - No countdown and no "best deal" label: it costs the same every day
 

@@ -26,7 +26,7 @@ Rounded dark glass, flat white icons, amber for what is chosen, Builder Sans. Th
 
 [[Events and raiders|Town events]] pop up as a notification when they start and then leave. After that they show on the job list, and crates on the small map.
 
-While the car stands still between jobs, the Starter Pack badge slides in above the dial. See [[Shop and fairness]].
+The Starter Pack badge stands above the dial until the pack is owned, and makes way for menus and races. See [[Shop and fairness]].
 
 The dial, nitro and reset are bottom right. On a phone the menu is a line of tiles at the top, clear of the thumbs.
 

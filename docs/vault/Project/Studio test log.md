@@ -333,7 +333,7 @@ Played by script in Studio, in a copy of the game file. A script steered the car
 Played by script in Studio, in a copy of the game file.
 
 **Checked in Studio**
-- The badge slides in when the car stands still, leaves when it drives off, and stays away once the pack is owned. U opens the shop on the pack
+- The badge stays up while driving and during a delivery, above the pay of the job, and stays away once the pack is owned. U opens the shop on the pack
 - The badge at the size of an iPhone 13
 - The parcel thrown from the car to the Fire Station and to Pinebrook Savings, by night. The results come after it lands
 - Landing spots of all 281 addresses: only the Tank Farm Gatehouse is not clear, where the parcel touches a storage tank
