@@ -38,6 +38,7 @@ local LEAN_OUT, LEAN_IN = 3.7, 7.6 -- when the gunman shows himself, and gives u
 -- when he shoots, and where it hits the road: studs right of and behind the courier, always clear of the car
 local SHOTS = { { 4.7, 5.6, 9 }, { 5.15, -5.4, 11 }, { 5.6, 6.2, 3 }, { 6.2, 5.8, 7 }, { 6.6, -5.6, 5 }, { 7, 6.4, -6 } }
 local CORNER = 26 -- radius the cars cut corners by
+local AD = 40 -- the longest to wait for an advert that Roblox shows before the game, seconds
 local START = 230 -- the courier begins this far along, so the raiders have road behind it
 local HOUSE = Vector3.new(182.3, 0, 251) -- kerb outside 18 Third Street, across from the spawn (tools/assets/city.py puts a house there)
 -- left-hand lanes: east along the main street, south down Elm Avenue, then home
@@ -389,6 +390,20 @@ local function startDriving()
 	end
 end
 
+-- Roblox may show an advert over the game after it has loaded. The scene waits until the player can see it.
+local function watched()
+	local til = os.clock() + AD
+	while os.clock() < til do
+		local ok, covered = pcall(function()
+			return (Players.LocalPlayer :: any).Presence == (Enum :: any).PlayerPresence.Loading
+		end)
+		if not ok or not covered then
+			return
+		end
+		task.wait(0.1)
+	end
+end
+
 -- Blocks until the cutscene has finished or been skipped
 function Intro.run()
 	local giveBack = takeOver()
@@ -427,6 +442,7 @@ function Intro.run()
 		if not game:IsLoaded() then
 			game.Loaded:Wait()
 		end
+		watched()
 		pcall(function()
 			Players.LocalPlayer:RequestStreamAroundAsync(ROUTE[2], 4)
 		end)
