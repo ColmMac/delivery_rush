@@ -450,9 +450,10 @@ local function writeNow(player: Player, data: SaveData, release: boolean): boole
 		local written = false
 		local ok, err = pcall(function()
 			(store :: any):UpdateAsync(key(player), function(old)
-				if type(old) == "table" and old.lock and old.lock.id ~= SESSION then
+				-- without our lock another server owns this save, or did and has finished with it: ours is the older one
+				if type(old) ~= "table" or not old.lock or old.lock.id ~= SESSION then
 					written = false
-					return nil -- another server owns this save now
+					return nil
 				end
 				written = true
 				return { data = data, lock = if release then nil else { id = SESSION, time = os.time() } }, { player.UserId }

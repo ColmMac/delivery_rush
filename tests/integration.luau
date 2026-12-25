@@ -2521,6 +2521,27 @@ do -- saves of one player never overtake each other, even when some of them fail
 	Engine.run(1)
 	Data.get(fourth).cash = 4321
 	Engine.storeFailures = 1
+	local stale = join("Stale", 11)
+	Engine.run(1)
+	Data.get(stale).cash = 5
+	stored.Player_11 = { data = { cash = 777 } } -- played elsewhere in the meantime, and left again
+	Engine.task.spawn(Data.save, stale)
+	Engine.run(1)
+	check("an old server never writes over a newer save", stored.Player_11.data.cash == 777 and Data.waitForProfile(stale, 1).persistent == false)
+
+	local unlucky = join("Unlucky", 12)
+	Engine.run(1)
+	Data.get(unlucky).cash = 2468
+	local Raid = S("RaidService")
+	local tidy = Raid.removePlayer
+	Raid.removePlayer = function()
+		error("injected")
+	end
+	leave(unlucky)
+	Engine.run(1)
+	Raid.removePlayer = tidy
+	check("a fault on the way out never costs the save", stored.Player_12.data.cash == 2468 and stored.Player_12.lock == nil)
+
 	leave(fourth)
 	local closed = false
 	Engine.task.spawn(function()

@@ -157,21 +157,31 @@ for _, player in Players:GetPlayers() do
 	task.spawn(onPlayer, player)
 end
 
+-- in this order
+local LEAVING: { { removePlayer: (Player) -> () } } = {
+	Analytics,
+	RaceService,
+	DeliveryService,
+	VehicleService,
+	SpeedwayService,
+	TravelService,
+	RaidService,
+	EventService,
+	BreakdownService,
+	UfoService,
+	Moments,
+	FriendService,
+	DepotService,
+	EconomyService,
+	Personal,
+}
 Players.PlayerRemoving:Connect(function(player)
-	Analytics.removePlayer(player)
-	RaceService.removePlayer(player)
-	DeliveryService.removePlayer(player)
-	VehicleService.removePlayer(player)
-	SpeedwayService.removePlayer(player)
-	TravelService.removePlayer(player)
-	RaidService.removePlayer(player)
-	EventService.removePlayer(player)
-	BreakdownService.removePlayer(player)
-	UfoService.removePlayer(player)
-	Moments.removePlayer(player)
-	FriendService.removePlayer(player)
-	DepotService.removePlayer(player)
-	EconomyService.removePlayer(player)
+	for _, service in LEAVING do
+		local ok, problem = pcall(service.removePlayer, player)
+		if not ok then -- never at the cost of their last save
+			warn(`[Server] {player.Name} leaving: {problem}`)
+		end
+	end
 	Network.forget(player)
 	started[player] = nil
 	DataService.release(player)
