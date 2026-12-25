@@ -393,7 +393,8 @@ part("town", "plates and horns", function()
 		local Horns = serverEnv.require(Shared.HornConfig)
 		local Sounds = serverEnv.require(Shared.SoundConfig)
 		for _, horn in Horns.List do
-			check(`the {horn.name} horn has a sound`, Sounds[horn.sound] ~= nil)
+			local def = Sounds[horn.sound]
+			check(`the {horn.name} horn can be heard`, def ~= nil and (def.id > 0 or def.fallback ~= nil))
 		end
 		check("the pack's horns need the pack", not remote("SetHorn", "Duck") and data.shop.horn == "Classic")
 		Economy.setPass(me, "HornPack")

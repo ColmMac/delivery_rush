@@ -61,7 +61,7 @@ local PICTURES = { -- first match wins
 	{ "Rain", "rain" },
 	{ "Rush", "chart" },
 	{ "Surge", "chart" },
-	{ "boost", "rocket" },
+	{ "boost", "double" },
 	{ "treat", "heart" },
 	{ "Courier", "crown" },
 	{ "friends", "friends" },

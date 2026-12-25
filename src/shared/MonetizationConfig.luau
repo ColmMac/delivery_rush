@@ -170,7 +170,7 @@ local Products: { Item } = {
 	{ key = "CashMega", id = 0, robux = 799, name = "Vault", icon = "gold", text = "£250,000", cash = 250000 },
 	{ key = "CashVan", id = 0, robux = 1299, name = "Bank Van", icon = "truck", text = "£600,000", cash = 600000 },
 	{ key = "CashBank", id = 0, robux = 2999, name = "Town Bank", icon = "depot", text = "£1,600,000", cash = 1600000 },
-	{ key = "Boost30", id = 0, robux = 59, name = "2x Cash", icon = "rocket", text = "Double delivery cash for 30 minutes of play", boostMinutes = 30 },
+	{ key = "Boost30", id = 0, robux = 59, name = "2x Cash", icon = "double", text = "Double delivery cash for 30 minutes of play", boostMinutes = 30 },
 	{ key = "StreakSaver", id = 0, robux = 25, name = "Streak Saver", icon = "saver", text = "Restore the streak you just lost" },
 	-- for the whole server
 	{
@@ -185,7 +185,7 @@ local Products: { Item } = {
 	{ key = "StartRush", id = 0, robux = 79, name = "Start a Rush Hour", icon = "chart", text = "Extra pay on every delivery in town", event = "RushHour" },
 	{ key = "StartCrates", id = 0, robux = 79, name = "Start a Supply Drop", icon = "gift", text = "Crates of cash land all over town", event = "CrateDrop" },
 	{ key = "StartInvasion", id = 0, robux = 79, name = "Start a UFO Invasion", icon = "ufo", text = "Saucers over the roads of the town", event = "Invasion" },
-	{ key = "AdBoost", id = 0, robux = 15, name = "Ad reward", icon = "rocket", text = "2x cash for 10 minutes", boostMinutes = 10, ad = true },
+	{ key = "AdBoost", id = 0, robux = 15, name = "Ad reward", icon = "double", text = "2x cash for 10 minutes", boostMinutes = 10, ad = true },
 }
 
 -- Gifts: Roblox only sells a gamepass to the person who will own it, so each thing that can be given away needs a developer

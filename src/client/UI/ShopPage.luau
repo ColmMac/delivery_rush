@@ -59,7 +59,7 @@ local CASH = { rgb(134, 238, 92), rgb(18, 134, 48) }
 local TABS = {
 	{ name = "Featured", icon = "star" },
 	{ name = "Bundles", icon = "gift" },
-	{ name = "Boosts", icon = "rocket" },
+	{ name = "Boosts", icon = "double" },
 	{ name = "Cash", icon = "cash" },
 	{ name = "Passes", icon = "crown" },
 	{ name = "Cars", icon = "ev" },
@@ -155,7 +155,7 @@ local function starter(list: Instance, item: Item, order: number)
 	for i, line in
 		{
 			{ "cash", Format.money(item.cash or 0) },
-			{ "rocket", `2x cash, {item.boostMinutes}m` },
+			{ "double", `2x cash, {item.boostMinutes}m` },
 			{ "spray", "Airmail wrap" },
 		}
 	do

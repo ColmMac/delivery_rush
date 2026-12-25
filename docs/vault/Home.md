@@ -35,6 +35,7 @@ A Roblox driving game. Open the courier app, pick a job, collect, race the clock
 ## The project
 
 - [[To do]], [[Decisions]], [[Cloud session merge]], [[Studio test log]], [[Publishing]], [[Robux products]]
+- [[Thumbnails]]: the ten pictures for the Roblox page, and what works on Roblox now
 
 ## Tables made from the game itself
 

@@ -81,7 +81,7 @@ function Hud.start()
 		TextColor3 = C.amber,
 		ZIndex = 6,
 	})
-	Kit.tag(boost, "rocket", 26)
+	Kit.tag(boost, "double", 26)
 
 	-- "+£120" floats up out of the wallet
 	local function gained(amount: number)

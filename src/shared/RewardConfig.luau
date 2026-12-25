@@ -11,10 +11,10 @@ return {
 		{ name = "Pocket money", icon = "coin", cash = 600 },
 		{ name = "Gold stash", icon = "gold", big = true, cash = 1600, boost = 10 },
 		{ name = "Cash bundle", icon = "cash", cash = 1000 },
-		{ name = "Double cash", icon = "rocket", cash = 500, boost = 10 },
+		{ name = "Double cash", icon = "double", cash = 500, boost = 10 },
 		{ name = "Fat parcel", icon = "gift", cash = 1300 },
 		{ name = "Full safe", icon = "safe", cash = 1800 },
-		{ name = "Double cash", icon = "rocket", cash = 900, boost = 15 },
+		{ name = "Double cash", icon = "double", cash = 900, boost = 15 },
 		{ name = "Ladybird 63", icon = "car", big = true, car = "Ladybird", cash = 3500, orCash = 3500 },
 	} :: { Reward },
 

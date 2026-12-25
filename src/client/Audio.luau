@@ -52,6 +52,18 @@ local function start(sound: Sound, name: string, volume: number?, speed: number?
 	sound.Volume = def.volume * (volume or 1)
 	sound.PlaybackSpeed = (def.speed or 1) * (speed or 1) * (1 + vary * (math.random() * 2 - 1))
 	sound:Play()
+	if def.id == 0 and def.tune then
+		local turn = os.clock() -- a new honk stops the notes of the last one
+		sound:SetAttribute("Turn", turn)
+		for _, note in def.tune do
+			task.delay(note[1], function()
+				if sound.Parent and sound:GetAttribute("Turn") == turn then
+					sound.PlaybackSpeed = note[2] * (speed or 1)
+					sound:Play()
+				end
+			end)
+		end
+	end
 end
 
 -- volume and speed multiply the values in SoundConfig

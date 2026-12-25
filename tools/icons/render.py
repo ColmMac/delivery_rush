@@ -136,9 +136,9 @@ def ring(at, R, r, color, start=0, end=360, rot=(0, 0, 0), shine=False, squash=1
     return finish(mesh(v, f, at), color, 0, rot, shine)
 
 
-def text(s, at, size, color, depth=0.06):
+def text(s, at, size, color, depth=0.06, weight=0.035):
     c = bpy.data.curves.new("t", "FONT")
-    c.body, c.size, c.extrude, c.bevel_depth, c.align_x, c.align_y, c.offset = s, size, depth, 0.01, "CENTER", "CENTER", 0.035
+    c.body, c.size, c.extrude, c.bevel_depth, c.align_x, c.align_y, c.offset = s, size, depth, 0.01, "CENTER", "CENTER", weight
     o = bpy.data.objects.new("t", c)
     o.data.materials.append(material(color))
     o.location, o.rotation_euler = at, (pi / 2, 0, 0)
@@ -365,22 +365,35 @@ def friends():
 def courier():
     person(0, 0, 1.3, ORANGE, RED)
 
-def rocket():
-    t = (0, 38, 0)
+def note(turn, y, paper="CFE3C4", ink="17613A"):
+    """One printed banknote fanned out from its lower left corner."""
     e = bpy.data.objects.new("e", None)
     bpy.context.collection.objects.link(e)
     before = set(bpy.data.objects)
-    lathe([(0.3, -0.62), (0.44, -0.3), (0.47, 0.05), (0.38, 0.45), (0.2, 0.8), (0.01, 1.05)], WHITE)
-    lathe([(0.39, 0.42), (0.215, 0.79), (0.02, 1.07)], RED)
-    for a in (0, 180):
-        poly([(0.36, -0.1), (0.8, -0.55), (0.8, -0.85), (0.34, -0.55)], 0.14, RED, (0, 0, 0), 0.04, (0, 0, a))
-    disc((0, -0.43, 0.12), 0.21, 0.1, SKY, 0.03)
-    lathe([(0.27, -0.62), (0.22, -0.85), (0.01, -1.25)], ORANGE)
-    lathe([(0.15, -0.6), (0.29, -0.7), (0.14, -0.86), (0.01, -1.0)], YELLOW, (0, -0.12, 0))
+    def sheet(shape, out, color, at=(0.95, 0.5)):
+        poly(shape, 0.012, color, (at[0], -out, at[1]), 0)
+    sheet(rounded(1.9, 1.0, 0.05), 0, paper)
+    sheet(rounded(1.76, 0.86, 0.04), 0.008, ink)
+    sheet(rounded(1.68, 0.78, 0.03), 0.016, "5FA777")
+    sheet(rounded(1.2, 0.7, 0.2), 0.024, "93C79B")
+    sheet(circle(0.29), 0.032, ink)
+    sheet(circle(0.25), 0.04, paper)
+    text("£", (0.95, -0.05, 0.49), 0.42, ink, 0.004, 0.006)
+    for x, z in ((0.26, 0.24), (1.64, 0.76), (0.26, 0.76), (1.64, 0.24)):
+        sheet(circle(0.075), 0.032, ink, (x, z))
     for o in set(bpy.data.objects) - before:
         o.parent = e
-    e.rotation_euler = (0, math.radians(38), 0)
-    e.location = (-0.03, 0, 0.0)
+    e.rotation_euler = (0, math.radians(-turn), 0)
+    e.location = (-0.95, y, -0.55)
+
+def double():
+    """2x cash: a fan of notes and a dial that says 2x"""
+    for i, turn in enumerate((46, 25, 4)):
+        note(turn, 0.3 - i * 0.13)
+    at = (0.55, -0.3, -0.5)
+    disc(at, 0.56, 0.16, "D9A441", 0.04, True)
+    disc((at[0], at[1] - 0.07, at[2]), 0.47, 0.08, "1B1F2A", 0.02)
+    text("2x", (at[0], at[1] - 0.13, at[2] + 0.02), 0.62, "FFD27A", 0.02, 0.015)
 
 FLAME = [(0, 1.05), (0.2, 0.62), (0.52, 0.28), (0.7, -0.15), (0.64, -0.6), (0.34, -0.92), (0, -1.0), (-0.34, -0.92), (-0.64, -0.6), (-0.7, -0.12), (-0.5, 0.3), (-0.34, 0.12), (-0.22, 0.5)]
 def flame():
@@ -650,7 +663,7 @@ ICONS = [
     ("cash", cash), ("coin", coin), ("box", boxicon), ("express", express), ("truck", truck), ("crown", crown), ("multi", multi), ("fragile", fragile),
     ("safe", safe), ("car", car), ("ev", ev), ("monster", monster), ("gift", gift), ("trophy", trophy), ("depot", depot), ("cart", cart),
     ("refresh", refresh), ("lock", lock), ("check", check), ("cross", cross), ("warn", warn), ("info", info), ("star", star), ("heart", heart),
-    ("bolt", boltsolo), ("letter", letter), ("friends", friends), ("courier", courier), ("rocket", rocket), ("flame", flame), ("wrench", wrench), ("tyre", tyre),
+    ("bolt", boltsolo), ("letter", letter), ("friends", friends), ("courier", courier), ("double", double), ("flame", flame), ("wrench", wrench), ("tyre", tyre),
     ("brake", brake), ("nitro", nitro), ("spray", spray), ("medal", medal), ("book", book), ("tag", tag), ("siren", siren), ("flag", flag),
     ("rain", rain), ("chart", chart), ("phone", phone), ("briefcase", briefcase), ("gold", goldbars), ("saver", saver), ("bulb", bulb), ("gauge", gauge),
     ("shield", shield), ("clipboard", clipboard), ("raider", raider), ("lunch", lunch), ("burger", burger), ("dinner", dinner), ("platter", platter), ("coffee", coffee),
