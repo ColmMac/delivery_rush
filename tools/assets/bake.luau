@@ -37,7 +37,7 @@ for _, name in
 		"SignParking",
 		"SignStop",
 		"SignPost",
-		"ChevronSign",
+		"BrakeBoard",
 		"Bench",
 		"Bin",
 		"PostBox",
@@ -72,23 +72,31 @@ do
 	BREAKS[name] = true
 end
 
--- An advert: shapes measured in heights of the board, and words. The designs are ADS in tools/assets/metro.py.
-local function screenOn(part, design)
+-- Lettering: one of Roblox's own fonts, or the slanted capitals of the game's menus
+local MENU = roblox.Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Heavy, Enum.FontStyle.Italic)
+local function lettering(name)
+	return if name == "Montserrat" then MENU else roblox.Font.fromEnum(Enum.Font[name])
+end
+
+-- An advert: shapes measured in heights of the board, and words. The designs are ADS in tools/assets/metro.py and
+-- BRANDS in tools/assets/speedway.py. A screen shines; a printed board is lit by the world, like the wall it hangs on.
+local function screenOn(part, design, printed)
+	local fine = if printed then 20 else 12 -- pixels per stud
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = "Screen"
 	gui.Face = Enum.NormalId.Front
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 12
-	gui.LightInfluence = 0
-	gui.Brightness = 1.5
-	gui.MaxDistance = 900
+	gui.PixelsPerStud = fine
+	gui.LightInfluence = if printed then 1 else 0
+	gui.Brightness = if printed then 1 else 1.5
+	gui.MaxDistance = if printed then 420 else 900
 	local board = Instance.new("Frame")
 	board.Name = "Board"
 	board.Size = UDim2.fromScale(1, 1)
 	board.BorderSizePixel = 0
 	board.BackgroundColor3 = part.Color
 	board.ClipsDescendants = true
-	local tall = part.Size.Y * 12
+	local tall = part.Size.Y * fine
 	for i, item in design do
 		local thing = Instance.new(if item.text then "TextLabel" else "Frame")
 		thing.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -96,10 +104,13 @@ local function screenOn(part, design)
 		thing.BorderSizePixel = 0
 		thing.ZIndex = i
 		if item.text then
-			thing.Name = "Words"
+			thing.Name = item.name or "Words"
 			thing.Size = UDim2.fromScale(item.w, item.h)
 			thing.BackgroundTransparency = 1
-			thing.FontFace = roblox.Font.fromEnum(Enum.Font[item.font])
+			thing.FontFace = lettering(item.font)
+			if item.left then
+				thing.TextXAlignment = Enum.TextXAlignment.Left
+			end
 			thing.TextScaled = true
 			thing.TextColor3 = Color3.fromHex(item.color)
 			thing.Text = item.text
@@ -169,7 +180,7 @@ local function partFrom(p, base, sign, paint)
 		label.BackgroundTransparency = 1
 		label.Size = UDim2.fromScale(0.94, 0.86)
 		label.Position = UDim2.fromScale(0.03, 0.07)
-		label.FontFace = roblox.Font.fromEnum(Enum.Font[p.font or "GothamBlack"])
+		label.FontFace = lettering(p.font or "GothamBlack")
 		label.TextScaled = true
 		local ink = if paint and p.fgslot and paint[p.fgslot] then paint[p.fgslot] else p.fgrgb
 		label.TextColor3 = Color3.fromRGB(ink[1], ink[2], ink[3])
@@ -178,7 +189,7 @@ local function partFrom(p, base, sign, paint)
 		gui.Parent = part
 	end
 	if p.screen then
-		screenOn(part, p.screen)
+		screenOn(part, p.screen, p.printed)
 	end
 	return part
 end

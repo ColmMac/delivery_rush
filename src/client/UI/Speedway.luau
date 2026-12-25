@@ -145,7 +145,7 @@ function Speedway.start()
 			end
 		end
 		local near = false
-		if ride and not running and not Store.get("Delivery") then
+		if ride and not running and not Store.get("Delivery") and not Store.get("RaceField") then
 			local line, p = SpeedwayConfig.Gates[1], ride.chassis.Position
 			near = (Vector2.new(p.X, p.Z) - Vector2.new(line.x, line.z)).Magnitude < SpeedwayConfig.NearStart
 		end

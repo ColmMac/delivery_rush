@@ -183,8 +183,8 @@ def parked(name, color, van=False):
 
 
 def build():
-    import outskirts
-    outskirts.models()
+    import outskirts, speedway
+    outskirts.models(); speedway.models()
     homes.build(LIB); buildings.build(LIB); props()
     parked("ParkedCoral", "coral"); parked("ParkedNavy", "navy"); parked("ParkedCream", "cream"); parked("ParkedVan", "white", True); parked("ParkedCab", "yellow")
     return LIB

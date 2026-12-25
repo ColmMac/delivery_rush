@@ -1061,6 +1061,12 @@ function RandomClass:NextInteger(a, b)
 	assert(a % 1 == 0 and b % 1 == 0 and a <= b, "NextInteger needs an integer range")
 	return a + math.floor(self:NextNumber() * (b - a + 1))
 end
+function RandomClass:Shuffle(list)
+	for i = #list, 2, -1 do
+		local j = self:NextInteger(1, i)
+		list[i], list[j] = list[j], list[i]
+	end
+end
 Engine.Random = newRandom
 
 function Engine.environment(cache)

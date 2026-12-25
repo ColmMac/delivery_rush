@@ -52,6 +52,10 @@ Today has an easy, a medium and a hard one a day, and a gold one for the week. *
 
 A picture of each map, what it pays and what it takes to get in. The road map is one press further, or tap the small map.
 
+## A race
+
+The invitation takes the place of the first notice and asks one question. In a race the wallet, the menu and the delivery make way for a board with place, lap and time, and the finish has nothing on the screen but the picture and the result. See [[Speedway]].
+
 ## Settings
 
 A round cog beside Roblox's own buttons at the top left. It is not a tile, so the left side stays as it was. See [[Settings]].
@@ -70,5 +74,6 @@ These two are brighter than the rest on purpose, from pictures the user gave: wi
 - `Shiny.luau`: the bright cards, buttons, ribbons and stickers. `Looks.luau`: pictures of cars wearing things
 - `src/client/UI/Plate.luau`: colours, cut panels, buttons, key caps and windows
 - `src/client/UI/Kit.luau`: the garage's look, and the shared column (`Kit.dock`). `Plate` has the same function names, so a screen changes look by requiring the other one
+- `RaceInvite.luau`, `Race.luau`: the invitation and what a racer sees
 - `Results.luau`, `Goals.luau`, `Maps.luau`, `DailyRewards.luau`, `Phone.luau` (the menu), `Hud.luau`
 - Map pictures: `tools/icons/photos.py`, from screenshots

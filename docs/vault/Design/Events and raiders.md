@@ -14,6 +14,7 @@ The first event comes after about 40 seconds, then a new one starts every 3 and 
 | Supply drop | Five crates to find, spread over the whole map and marked on the [[Map]] |
 | Big order | Fill one bar together, and everybody who helped is paid |
 | UFO invasion | Rare. Saucers patrol the roads and lift whoever drives through their beam |
+| Speedway race | A minute to join, then three laps at the [[Speedway]] for cash prizes. About one event in five |
 
 An event has to be shorter than the time between them, or the next one comes late.
 
@@ -72,4 +73,4 @@ Fourteen saucers come down over the roads, each patrolling one lane with a blue 
 
 A man in a black ski mask leans out of the first raider car and shoots at the courier in front. Every shot hits the road. It always plays in late afternoon light. Code: `Intro.luau` and `World/Gunman.luau`.
 
-Code: `src/shared/EventConfig.luau`, `src/server/EventService.luau`, `RaidService.luau`, `RaiderBrain.luau`, `BreakdownService.luau`, `UfoService.luau`, `Moments.luau`, `src/shared/SaucerPath.luau`, `src/client/UI/Repair.luau`, `src/client/World/Invasion.luau`, `Saucer.luau`, `Stranded.luau`.
+Code: `src/shared/EventConfig.luau`, `src/server/EventService.luau`, `RaceService.luau`, `RaidService.luau`, `RaiderBrain.luau`, `BreakdownService.luau`, `UfoService.luau`, `Moments.luau`, `src/shared/SaucerPath.luau`, `src/client/UI/Repair.luau`, `src/client/World/Invasion.luau`, `Saucer.luau`, `Stranded.luau`.

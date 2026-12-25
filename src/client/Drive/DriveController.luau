@@ -81,6 +81,7 @@ DriveController.driftCharge = 0 -- 0 to 1 while a drift boost builds up
 DriveController.miniBoost = false -- the drift boost is firing
 DriveController.floating = nil :: { at: number, seconds: number, height: number, floor: number, travel: Vector3, yaw: number, over: () -> (number, number) }?
 DriveController.impact = 0 -- strength of the latest knock, 0 to 1; the camera uses it up
+DriveController.pilot = nil :: (() -> Input.Reading)? -- drives instead of the player: on the grid and after a race (RaceRun)
 
 local listeners: { (Ride?) -> () } = {}
 function DriveController.onChanged(callback: (Ride?) -> ())
@@ -119,6 +120,16 @@ end
 -- Near misses top the nitro up
 function DriveController.addNitro(amount: number)
 	DriveController.nitro = math.clamp(DriveController.nitro + amount, 0, 1)
+end
+
+-- Takes speed off the car without anybody braking, for slow motion
+function DriveController.ease(speed: number, dt: number)
+	local ride = DriveController.ride
+	local v = if ride then ride.chassis.AssemblyLinearVelocity else Vector3.zero
+	if ride and v.Magnitude > speed then
+		ride.chassis.AssemblyLinearVelocity = v * math.max(speed / v.Magnitude, math.exp(-8 * dt))
+		ride.expected = nil -- this was not a knock
+	end
 end
 
 local function resolve(id: string): any
@@ -474,7 +485,11 @@ local function simulate(ride: Ride, dt: number)
 	if float(ride) then
 		return
 	end
-	local input = if Store.get("GarageOpen") or Store.get("Repairing") then parked(DriveController.telemetry.forwardSpeed) else Input.read()
+	local pilot = DriveController.pilot
+	local input = if pilot
+		then pilot()
+		elseif Store.get("GarageOpen") or Store.get("Repairing") then parked(DriveController.telemetry.forwardSpeed)
+		else Input.read()
 	local cf = chassis.CFrame
 	local com = chassis.AssemblyCenterOfMass
 	local velocity = chassis.AssemblyLinearVelocity

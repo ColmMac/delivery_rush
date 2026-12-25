@@ -48,4 +48,7 @@ tags: [project]
 | Robux cars are legendary, in pay, speed and place in the car list | Asked for: otherwise there is no point in buying them. They also never fall behind the best car bought |
 | After a job, an affordable next car comes before parts | Asked for |
 | Underglow is lamps and a soft light laid on the road, with no solid parts | The neon tubes looked like a block carried around by the car |
+| The old speedway was rebuilt for the races, not joined by a second track | Two tracks side by side would have been odd, and the road, the time trial and the way north were already there |
+| Our racers are matched to the player's own car, and the player starts at the back | A starter car can win, and there is always somebody to catch. See [[Speedway]] |
+| A barrier closes the track during a race | Somebody just driving round would be in the way |
 | Molten and Starlight effects cost cash, £25,000 to £30,000 | Asked for: something just as special as Rainbow to earn by playing |

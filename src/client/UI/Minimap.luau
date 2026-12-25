@@ -1,5 +1,5 @@
 --!strict
--- North-up minimap: roads, GPS route, target, crates, saucers, breakdowns, raiders and you. Tap it for the road map.
+-- North-up minimap: roads, GPS route, target, crates, saucers, breakdowns, raiders, racers and you. Tap it for the road map.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -10,6 +10,7 @@ local SaucerPath = require(Shared.SaucerPath)
 
 local Here = require(script.Parent.Parent.World.Here)
 local Navigator = require(script.Parent.Parent.World.Navigator)
+local Racers = require(script.Parent.Parent.World.Racers)
 local Raiders = require(script.Parent.Parent.World.Raiders)
 local Stranded = require(script.Parent.Parent.World.Stranded)
 local Store = require(script.Parent.Parent.Store)
@@ -71,6 +72,11 @@ function Minimap.start()
 	for i = 1, 5 do
 		crates[i] = dot(18, Kit.Color.amber, "@gift")
 		raiders[i] = dot(10, Kit.Color.red)
+	end
+	local rivals = {}
+	for i = 1, EventConfig.Town.Race.most do
+		rivals[i] = dot(11, Kit.Color.amber)
+		Kit.stroke(Kit.Color.black, 1.5).Parent = rivals[i]
 	end
 	local saucers = {}
 	for i = 1, EventConfig.Town.Invasion.saucers do
@@ -148,6 +154,14 @@ function Minimap.start()
 		stranded.Visible = breakdown ~= nil
 		if breakdown then
 			stranded.Position = MapDraw.place(map, breakdown.X, breakdown.Z)
+		end
+		local spots = Racers.spots()
+		for i, d in rivals do
+			local at = spots[i]
+			d.Visible = at ~= nil
+			if at then
+				d.Position = MapDraw.place(map, at.X, at.Z)
+			end
 		end
 		local chasing = Raiders.mine()
 		for i, d in raiders do

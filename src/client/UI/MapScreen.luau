@@ -197,7 +197,7 @@ function MapScreen.isOpen(): boolean
 end
 
 function MapScreen.open()
-	if open or Store.get("Cutscene") or Store.get("GarageOpen") then
+	if open or Store.busy() or Store.get("GarageOpen") then
 		return
 	end
 	require(script.Parent.Results).close()

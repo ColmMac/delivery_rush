@@ -8,6 +8,7 @@ tags: [project]
 
 - [ ] Play it on a real mid-range phone, and check it stays smooth
 - [ ] Play with a second person and check each sees the other's car
+- [ ] Join a [[Speedway#The race|race]] with a second person, one of you from [[Manhaven]]
 - [ ] Upload `Icons.png` again: the UFO icon is not in the uploaded one yet
 - [ ] Upload the sounds and music ([[Sound and music]])
 - [ ] Upload the new cars, part and body kit models, and the new trees ([[Publishing]])
@@ -31,6 +32,7 @@ tags: [project]
 
 - [ ] Drive for ten minutes and note anything still stiff ([[Driving]] lists what to change)
 - [ ] Time a few speedway laps by hand, and check gold is hard but fair
+- [ ] Drive a few [[Speedway#The race|races]] by hand, and check that winning is hard but fair. `PACE` in `RaceService.luau` changes how quick the others are
 
 ## Ideas set aside
 

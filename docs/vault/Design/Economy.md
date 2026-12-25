@@ -4,7 +4,7 @@ tags: [design]
 
 # Economy
 
-**Money in:** [[Jobs]], [[Daily rewards]], quests, play time, [[Speedway]] medals, crates, the [[Depot]].
+**Money in:** [[Jobs]], [[Daily rewards]], quests, play time, [[Speedway]] medals and races, crates, the [[Depot]].
 **Money out:** cars, [[Parts and stages]], [[Body kits and looks]], couriers, and [[Manhaven]] (£400,000, once).
 
 - Players start with £300 and the Pip City.
@@ -26,7 +26,7 @@ Quick at the start, then slower and slower. The targets are in `RewardConfig.Pac
 | Every car | 35 to 60 hours |
 | Share of income from gifts | under 25% |
 
-`lune run tests/economy` plays the whole game through with everything that pays: jobs, events, quests, gifts, boosts, the depot. Add `casual`, `regular` or `keen` for the kind of player, and `pass` for the paid season track. At the last count, 40 minutes a day bought every car in about 42 hours, or 75 days. **Before 24 December 2026 it took 10 hours, or 14 days.**
+`lune run tests/economy` plays the whole game through with everything that pays: jobs, events, races, quests, gifts, boosts, the depot. Add `casual`, `regular` or `keen` for the kind of player, and `pass` for the paid season track. At the last count, 40 minutes a day bought every car in about 42 hours, or 75 days. **Before 24 December 2026 it took 10 hours, or 14 days.**
 
 > [!warning] How well these players drive is a guess
 > Set the figures at the top of `tests/economy.luau` from real numbers once the game is live.

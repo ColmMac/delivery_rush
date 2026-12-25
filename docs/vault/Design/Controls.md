@@ -19,6 +19,7 @@ tags: [design]
 | [[Settings]] | P | D-pad left | The cog at the top |
 | Road map | Click the small map | | Tap the small map |
 | Time trial, on the [[Speedway]] line | T | | Time trial |
+| Join or decline a [[Speedway#The race|race]] | Y / X | RB / LB | Join / Decline |
 
 The Controls page in [[Settings]] shows this to players, for the device they are holding. Change it there too: `KEYS` in `SettingsScreen.luau`.
 

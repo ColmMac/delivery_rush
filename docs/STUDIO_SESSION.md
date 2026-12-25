@@ -43,7 +43,7 @@ To reach later content quickly, use the built-in test commands. They only exist 
 workspace:SetAttribute("Dev", "cash 100000")
 ```
 
-Other commands in place of `cash 100000`: `xp 5000`, `raid 1`, `event CrateDrop`, `event RushHour`, `event Surge`, `event Rain`, `event BigOrder`, `car VoltEV`, `car BigStomper`.
+Other commands in place of `cash 100000`: `xp 5000`, `raid 1`, `event CrateDrop`, `event RushHour`, `event Surge`, `event Rain`, `event BigOrder`, `event Race`, `race`, `car VoltEV`, `car BigStomper`.
 
 - [ ] A raid can be escaped by driving hard, and lost by sitting still.
 - [ ] Rain looks like rain, and the road feels slippery but fair.
@@ -51,6 +51,7 @@ Other commands in place of `cash 100000`: `xp 5000`, `raid 1`, `event CrateDrop`
 - [ ] Buy some cars and drive them. Each has its own weight and grip.
 - [ ] In the garage, open Performance, Looks and Body kit. Fit something from each. The car on the street changes too.
 - [ ] Drive to the speedway north of town, stop on the start line and press **T**. Drive a lap for a medal.
+- [ ] Run `event Race` and press **Y**. After a minute you are on the grid. Drive the three laps, and you end up on the road outside the track. `race` skips the minute.
 - [ ] Open Goals. The season, ranks, town book and titles all show, and a delivery moves them.
 - [ ] Jobs shows a different picture for each kind of delivery.
 - [ ] Hold A or D at speed with W held, then straighten up. You get a slide, then a short boost.

@@ -1,9 +1,10 @@
-"""Beyond the town: motorway ring, docks, factory, speedway, farmland and the southern lanes."""
+"""Beyond the town: motorway ring, docks, factory, farmland and the southern lanes. The race track is in speedway.py."""
 import math
 from dsl import Asset, rot
 from homes import D, DS, door, plain, side_ry, window
 from library import asset
-from region import (GROUND, LANE, MOTORWAY, RIVER, ROAD, TRACK, X0, X1, Z0, Z1, MAIN, curve, dist, heading, move, river_x, unit)
+import speedway
+from region import (GROUND, LANE, MOTORWAY, RIVER, ROAD, X0, X1, Z0, Z1, MAIN, curve, dist, heading, move, river_x, unit)
 
 CONIFER = ("TreePine", "TreePine", "TreeSpruce", "TreeBirch")
 MIXED = ("TreeOak", "TreeMaple", "TreePine", "TreeBirch", "TreeSpruce", "Bush")
@@ -39,19 +40,6 @@ def models():
     for x in (-5, 5):
         a.cyl(x, 0, 0.3, 0.5, 9.6, "midgrey", "Metal", **D)
     a.box(0, 5, 0.05, 15.6, 5, 0.3, "trim", **D); a.text(0, 5.25, -0.12, 15, 4.5, "TOWN", "trim", "@sign")
-    a = asset("ChevronSign")
-    for x in (-2.2, 2.2):
-        a.cyl(x, 0, 0.3, 0.4, 4, "midgrey", "Metal", **D)
-    a.box(0, 2.2, 0, 7, 3.2, 0.3, "black", **D)
-    for k in range(3):
-        for s in (-1, 1):
-            a.box(-2 + k * 2 + 0.35, 3.1 + s * 0.6, -0.2, 0.55, 1.75, 0.14, "trim", rz=s * 35, **DS)
-    a = asset("TyreWall", tyre="enamel")                     # stacked tyres by the track: light, so they scatter
-    for k in range(4):
-        for h in range(3):
-            a.cyl(-3.9 + k * 2.6, h * 0.95, 0, 2.5, 0.93, "@tyre" if (k + h) % 2 else "trim", "SmoothPlastic", **D)
-            if h == 2:
-                a.cyl(-3.9 + k * 2.6, 2.75, 0, 1.3, 0.14, "black", **DS)
     a = asset("HayBale")
     a.cyl(0, 2.3, 0, 4.6, 4.6, "C9A65A", "Grass", axis="x"); a.cyl(0, 2.3, 0, 3.6, 4.68, "B08C48", "Grass", axis="x", **DS)
     a = asset("RailFence")                                # field fence
@@ -151,41 +139,6 @@ def models():
         an = math.radians(40 + k * 12)
         a.box(math.cos(an) * 19, 1 + k * 2.2, math.sin(an) * 19, 3, 0.4, 4.6, "charcoal", "Metal", ry=-40 - k * 12, **DS)
 
-    # ---------------------------------------------------------------- speedway
-    a = asset("Grandstand", "Speedway", accent="enamel")     # the crowd looks towards -Z
-    w = 104
-    for k in range(7):
-        a.box(0, 0, -12 + k * 4.4, w, 3.4 + k * 2.6, 4.4, "ash", "Concrete"); a.box(0, 3.4 + k * 2.6, -11 + k * 4.4, w - 4, 1.2, 1.4, ("@accent", "trim")[k % 2], **DS)
-    a.box(0, 0, 20.5, w, 36, 1, "trim", "Concrete")
-    for x in range(-48, 49, 16):
-        a.cyl(x, 19, 18, 1.2, 19, "charcoal", "Metal", **D); a.tube((x, 37.6, 20), (x, 41, -16), 0.9, "charcoal", "Metal", **DS)
-    a.box(0, 38.4, 2, w + 4, 0.9, 40, "trim", "Metal", rx=5.5, **D); a.cyl(0, 40.6, -18, 1.6, w + 4, "@accent", "Metal", axis="x", **DS)
-    a.text(0, 42, -17, 60, 6, "RUSH SPEEDWAY", "trim", "@accent")
-    for x in (-w / 2, w / 2):
-        a.cyl(x, 0, 18, 7, 40, "@accent", "Metal", **D)
-    a = asset("StartGantry", "Speedway")                  # spans the straight; drivers look along +Z
-    for s in (-1, 1):
-        a.cyl(s * 29, 0, 0, 3, 25, "charcoal", "Metal"); a.cyl(s * 29, 0, 0, 5, 1.2, "slabgrey", "Concrete"); a.ball(s * 29, 25, 0, 3, "enamel", **DS)
-    a.box(0, 18, 0, 58, 7.4, 2.4, "charcoal", "Metal", **D)
-    for ry in (0, 180):
-        s = Asset("s")
-        s.text(0, 19, -1.4, 30, 5.4, "START  FINISH", "trim", "enamel", key="static")
-        for t in (-1, 1):
-            for i in range(5):
-                for j in range(3):
-                    if (i + j) % 2:
-                        s.box(t * (17.6 + i * 2.1), 18.6 + j * 2.1, -1.3, 2.1, 2.1, 0.2, "trim", **DS)
-        a.add(s, 0, 0, 0, ry)
-    for k in range(5):
-        a.ball(-6 + k * 3, 17.2, -0.4, 1.7, "neonred", "Neon", glow=True, **DS)
-    a = asset("PitBuilding", "Speedway", accent="enamel")    # garages face -Z
-    a.rbox(0, 0, 0, 132, 15, 30, 4, "trim", corners="front"); a.rbox(0, 15, -2, 136, 1.4, 36, 5, "charcoal", corners="front", **D)
-    a.rbox(0, 16.4, 2, 90, 10, 22, 5, "ash", corners="front", **D); a.box(0, 18.4, -9.2, 78, 6, 0.4, "pane", "Glass", glass=True, **DS); a.rbox(0, 26.4, 1, 96, 1.2, 28, 6, "charcoal", corners="front", **D)
-    for k in range(8):
-        x = -54.6 + k * 15.6
-        a.box(x, 0.2, -15.1, 12.4, 11.6, 0.4, "@accent" if k % 2 else "darkgrey", "Metal", **DS); a.text(x, 12, -15.4, 5, 2.2, str(k + 1), "trim", "charcoal", key="static")
-    a.cyl(56, 16.4, 2, 12, 26, "trim", **D); a.cyl(56, 36, 2, 15, 6, "pane", "Glass", glass=True, **D); a.cyl(56, 42.4, 2, 17, 1.6, "@accent", **D)
-
     # ---------------------------------------------------------------- countryside
     a = asset("WindPump", "Farm")                         # steel lattice tower with a many-bladed wheel
     for x in (-5, 5):
@@ -222,7 +175,7 @@ def lay_roads(R):
         R.road([(x, -900), (x, -480), (x, 0), (x, 480)], ROAD, "yard")
     R.road([(1500, -900), (1900, -900)], ROAD, "yard")
     # north: speedway, then the hill roads either side of it
-    R.road([(0, -m), (0, -1400), (0, -1560 + TRACK)], ROAD, "country", name="Speedway Road")
+    R.road([(0, -m), (0, -1400), (0, speedway.ROAD_END)], ROAD, "country", name="Speedway Road")
     R.road([(0, -1400), (420, -1390), (820, -1340), (1130, -1180), (1400, -1080), (1500, -900)], LANE, "country", 105, name="north east")
     R.road([(-480, -m), (-500, -1230), (-760, -1370), (-1120, -1330), (-1390, -1130), (-1480, -820), (-1500, -480)], LANE, "country", 105, name="Ridge Road")
     # west: farmland
@@ -234,9 +187,7 @@ def lay_roads(R):
     R.road([(480, 1400), (760, 1430), (1040, 1330), (1280, 1180), (1470, 860), (1500, 480)], LANE, "country", 105, name="Coast Road")
     R.road([(480, 1400), (440, 1640), (640, 1790), (900, 1740), (930, 1560), (760, 1430)], LANE, "lane", 85, name="Orchard Crescent")
     R.road([(0, 1400), (-40, 1620), (160, 1780), (300, 1640), (240, 1400)], LANE, "lane", 80, name="Cherry Close")
-    # race track: a loop of its own, joined to the road at the start line
-    R.track = curve([(330, -1560), (0, -1560), (-330, -1560), (-590, -1620), (-720, -1800), (-610, -1990), (-380, -1990), (-230, -1850), (-40, -1840), (60, -1990),
-                     (230, -2150), (500, -2170), (720, -2040), (740, -1850), (600, -1740), (640, -1620), (520, -1555)], 62, closed=True)
+    R.track = speedway.land()
 
 
 def draw_edges(R):
@@ -282,49 +233,6 @@ def draw_edges(R):
         b.ell(0, 0, 0, 9, 7, 28, "trim", shadow=False); b.cyl(0, 2, 0, 0.7, 34, "timber", **soft)
         b.wedge(0, 6, -5.2, 0.5, 27, 9.5, c, "Fabric", **soft); b.wedge(0, 6, 6.6, 0.5, 23, 12, "trim", "Fabric", ry=180, **soft)
         far.add(b, x, -3.6, z, ry)
-
-
-def draw_track(R):
-    g, pts = R.g, R.track
-    n = len(pts)
-    ring = pts + pts[:1]
-    for k, (p, q) in enumerate(zip(ring, ring[1:])):
-        R.strip(p, q, TRACK * 2, -0.02 - 0.004 * (k % 2), 0.5, "tarmacpatch", "Asphalt", "Road")
-        g.cyl(p[0], -0.535, p[1], TRACK * 2, 0.5, "tarmacpatch", "Asphalt", name="Road")
-    for s in (-1, 1):
-        R.line([pts[-1]] + ring + [pts[1]], s * (TRACK - 1.2), 0.7, "marking", top=-0.02)
-    for i in range(n):                                    # kerbs and run-off where it bends
-        a, p, b = pts[i - 1], pts[i], pts[(i + 1) % n]
-        u, v = unit(a, p), unit(p, b)
-        turn = math.asin(max(-1, min(1, u[0] * v[1] - u[1] * v[0])))
-        if abs(turn) < math.radians(9):
-            continue
-        out = -1 if turn > 0 else 1                       # +1: right of travel is outside
-        for half, d in ((a, u), (b, v)):
-            for k in range(4):
-                c = move(p, half, 3.5 + k * 7)
-                for s in (-1, 1):
-                    q = (c[0] - d[1] * s * (TRACK + 1.2), c[1] + d[0] * s * (TRACK + 1.2))
-                    g.box(q[0], -0.45, q[1], 3, 0.5, 7.1, "enamel" if k % 2 else "trim", ry=heading(*d), name="Kerb")
-        o = (p[0] - (u[1] + v[1]) / 2 * out * (TRACK + 26), p[1] + (u[0] + v[0]) / 2 * out * (TRACK + 26))
-        g.cyl(o[0], -0.75, o[1], 62, 0.5, "gravel", "Pebble", name="Runoff")
-        w = (p[0] - (u[1] + v[1]) / 2 * out * (TRACK + 50), p[1] + (u[0] + v[0]) / 2 * out * (TRACK + 50))
-        if R.clear(w[0], w[1], 8):
-            R.place("TyreWall", w[0], w[1], heading(u[0] + v[0], u[1] + v[1]) + 90, paint=dict(tyre=("enamel", "bluesteel")[i % 2]))
-            R.place("ChevronSign", w[0] - (u[1] + v[1]) * out * 4, w[1] + (u[0] + v[0]) * out * 4, heading(u[0] + v[0], u[1] + v[1]))
-    # start line, grid and buildings along the main straight (the race runs towards -X)
-    sx, sz = -70, -1560
-    for i in range(3):
-        for j in range(18):
-            g.box(sx - 3 + i * 3, -0.02, sz - TRACK + 2.6 + j * 2.4, 3, 0.055, 2.4, "white" if (i + j) % 2 else "black", collide=False, name="Marking")
-    for k in range(10):
-        g.box(sx + 26 + k * 13, -0.02, sz + (9 if k % 2 else -9), 0.6, 0.055, 9, "marking", collide=False, name="Marking")
-    R.place("StartGantry", sx, sz, 90, 0)
-    for x, c in ((-150, "enamel"), (-270, "bluesteel"), (150, "enamel"), (270, "bluesteel")):
-        R.place("Grandstand", x, sz + TRACK + 28, 0, -0.4, r=58, paint=dict(accent=c))
-    R.place("PitBuilding", 60, sz - TRACK - 44, 180, -0.4, r=66)
-    R.pad(60, sz - TRACK - 14, 190, 28, 0, "tarmacworn", top=-0.08, name="Road")
-    R.lakes += [(330, -1800, 72), (420, -1850, 82), (260, -1880, 62), (360, -1930, 58)]
 
 
 # ================================================================== places
@@ -480,5 +388,5 @@ def map_data(R):
     districts = [("Main Street", 0, 60), ("Maple Ridge", -430, -480), ("Church Hill", 440, -460), ("Willow Creek", -440, 470), ("Quarry Side", 700, 640), ("Speedway", 0, -1720), ("Docks", 1700, -230), ("Motor Works", 1700, -700),
                  ("Farmland", -1700, -230), ("Lakeside", 480, 1590), ("Forest Way", -1080, 1290), ("North Ridge", -1040, -1470)]
     river = [(round(river_x(z), 1), z) for z in range(Z0, Z1 + 1, 100)]
-    return dict(areas=areas, districts=districts, river=river, river_half=RIVER, track=[(round(x, 1), round(z, 1)) for x, z in R.track], track_half=TRACK, start=(-70, -1560),
+    return dict(areas=areas, districts=districts, river=river, river_half=RIVER, track=[(round(x, 1), round(z, 1)) for x, z in speedway.POINTS], track_half=speedway.HALF, start=speedway.START, lap=speedway.LAP.length, racing=speedway.racing_line(),
                 bounds=(X0, X1, Z0, Z1))

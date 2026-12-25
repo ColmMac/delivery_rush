@@ -201,7 +201,7 @@ function DailyRewards.isOpen(): boolean
 end
 
 function DailyRewards.open(after: (() -> ())?)
-	if open or not Store.get("Rewards") or Store.get("Cutscene") or Store.get("GarageOpen") then
+	if open or not Store.get("Rewards") or Store.busy() or Store.get("GarageOpen") then
 		return
 	end
 	open, offered, whenClosed = true, true, after

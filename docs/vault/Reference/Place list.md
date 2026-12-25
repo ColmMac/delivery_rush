@@ -52,4 +52,4 @@ tags: [reference]
 | Shop | 18 |
 | Warehouse | 8 |
 
-One lap of the [[Speedway]] is 3803 studs.
+One lap of the [[Speedway]] is 3173 studs.

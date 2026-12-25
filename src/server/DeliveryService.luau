@@ -46,7 +46,8 @@ type Active = {
 	lastSpeed: number,
 	lastAt: Vector3?,
 	hitAt: number, -- when the parcel last took a knock
-	pausedAt: number?, -- the clock is waiting while the player helps somebody
+	pausedAt: number?, -- the clock is waiting while the player helps somebody, or is in a race
+	heldAt: Vector3?, -- where the race took them from
 	raid: string?, -- "escaped"
 }
 type Session = { offers: { JobGenerator.Job }, refreshAt: number, active: Active? }
@@ -180,6 +181,9 @@ function DeliveryService.accept(player: Player, id: unknown): (boolean, string?)
 	local session = sessions[player]
 	if not session or type(id) ~= "string" then
 		return false, "Invalid job"
+	end
+	if Moments.racing(player) then
+		return false, "Finish the race first"
 	end
 	if session.active then
 		return false, "Finish your current delivery first"
@@ -514,7 +518,7 @@ function DeliveryService.step(dt: number)
 	for player, session in sessions do
 		local active = session.active
 		local vehicle = active and VehicleService.get(player)
-		if active and vehicle then
+		if active and vehicle and not Moments.racing(player) then
 			local location = RoadNetwork.LocationById[targetId(active)]
 			local target = Vector3.new(location.x, 0, location.z)
 			local p, v = vehicle.chassis.Position, vehicle.chassis.AssemblyLinearVelocity
@@ -582,6 +586,32 @@ function DeliveryService.forgive(player: Player, seconds: number)
 		active.deadline += seconds
 		pushActive(player, session)
 	end
+end
+
+--[[
+	The clock waits while the player is away at the speedway (RaceService). Back again they get that time back, and what a
+	longer way from where they are now costs them.
+]]
+function DeliveryService.hold(player: Player, on: boolean)
+	local session = sessions[player]
+	local active = session and session.active
+	if not session or not active then
+		return
+	end
+	if on then
+		active.pausedAt, active.heldAt = active.pausedAt or now(), position(player)
+	elseif active.pausedAt then
+		if active.deadline then
+			local p, goal = position(player), RoadNetwork.LocationById[targetId(active)]
+			local from = active.heldAt or p
+			local further = RoadNetwork.distance(p.X, p.Z, goal.x, goal.z) - RoadNetwork.distance(from.X, from.Z, goal.x, goal.z)
+			local vehicle = VehicleService.get(player)
+			local pace = (if vehicle then vehicle.stats.topSpeed else 80) * 0.5
+			active.deadline += now() - active.pausedAt + 4 + math.max(0, further) / pace
+		end
+		active.pausedAt, active.heldAt, active.lastAt, active.lastSpeed, active.dwell = nil, nil, nil, 0, 0
+	end
+	pushActive(player, session)
 end
 
 function DeliveryService.start()

@@ -342,7 +342,7 @@ function Phone.start()
 		elseif input.KeyCode == Enum.KeyCode.G and Garage.page() then -- the same key shuts it again
 			Garage.close()
 			return
-		elseif Store.get("Cutscene") or Store.get("GarageOpen") or Kit.covered() or (Kit.panelOpen() and not (open or Results.isOpen() or Maps.isOpen())) then
+		elseif Store.busy() or Store.get("GarageOpen") or Kit.covered() or (Kit.panelOpen() and not (open or Results.isOpen() or Maps.isOpen())) then
 			return
 		end
 		local key = input.KeyCode

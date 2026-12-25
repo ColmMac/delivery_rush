@@ -20,7 +20,9 @@ local VehicleService = require(script.Parent.VehicleService)
 type Run = { vehicle: VehicleService.Vehicle, next: number, startedAt: number, passedAt: number, expires: number }
 
 local SpeedwayService = {}
+SpeedwayService.closed = false -- while there is a race on (RaceService)
 local runs: { [Player]: Run } = {}
+local quickest = math.huge -- lap on this server
 local WARM_UP = 60 -- seconds to reach the start line
 local TOO_FAST = 1.9 -- times top speed: nitro and upgrades stay well below this
 
@@ -67,6 +69,10 @@ local function stop(player: Player, reason: string?)
 	end
 end
 
+function SpeedwayService.cancel(player: Player)
+	stop(player)
+end
+
 function SpeedwayService.toggle(player: Player): (boolean, string?)
 	local data, vehicle = DataService.get(player), VehicleService.get(player)
 	if not data then
@@ -75,6 +81,9 @@ function SpeedwayService.toggle(player: Player): (boolean, string?)
 	if runs[player] then
 		stop(player)
 		return true
+	end
+	if SpeedwayService.closed then
+		return false, "There is a race on"
 	end
 	if DeliveryService.isBusy(player) then
 		return false, "Finish your delivery first"
@@ -91,8 +100,21 @@ function SpeedwayService.toggle(player: Player): (boolean, string?)
 	return true
 end
 
+-- The big screen over the pits shows the quickest lap since the server started, from time trials and races
+function SpeedwayService.lapped(seconds: number)
+	if seconds < quickest then
+		quickest = seconds
+		local city = Workspace:FindFirstChild("City")
+		local label = city and city:FindFirstChild("LapRecord", true)
+		if label and label:IsA("TextLabel") then
+			label.Text = string.format("%d:%05.2f", seconds // 60, seconds % 60)
+		end
+	end
+end
+
 local function finish(player: Player, run: Run, seconds: number)
 	runs[player] = nil
+	SpeedwayService.lapped(seconds)
 	local data = DataService.get(player)
 	if not data then
 		return
@@ -136,6 +158,8 @@ function SpeedwayService.step()
 			stop(player, "You left your car")
 		elseif DeliveryService.isBusy(player) then
 			stop(player, "You took a delivery")
+		elseif SpeedwayService.closed then
+			stop(player, "There is a race on")
 		elseif t > run.expires then
 			stop(player, "Out of time. Have another go whenever you like")
 		else

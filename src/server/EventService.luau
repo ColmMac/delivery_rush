@@ -1,5 +1,5 @@
 --!strict
--- Town-wide events at a steady pace: rush hour, surge pricing, rain, supply crates, big orders and, rarely, saucers.
+-- Town-wide events at a steady pace: rush hour, surge pricing, rain, supply crates, big orders, races and, rarely, saucers.
 local Players = game:GetService("Players")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
@@ -17,7 +17,7 @@ local QuestService = require(script.Parent.QuestService)
 local VehicleService = require(script.Parent.VehicleService)
 
 type Crate = { id: number, map: string, x: number, z: number, cash: number }
-type TownEvent = {
+export type TownEvent = {
 	kind: string,
 	title: string,
 	icon: string,
@@ -38,6 +38,13 @@ local helpers: { [Player]: boolean } = {} -- who has delivered towards the big o
 
 local dropped: { [string]: boolean } = {} -- maps that have had their crates or saucers in this event
 
+-- A kind of event that another service runs: told when it begins and ends, and asked what to add for each player
+export type Host = { begin: (TownEvent) -> (), finish: (TownEvent) -> (), view: (Player) -> { [string]: any } }
+local hosts: { [string]: Host } = {}
+function EventService.host(kind: string, host: Host)
+	hosts[kind] = host
+end
+
 local function mapOf(player: Player): string
 	local data = DataService.get(player)
 	return if data then data.map else MapConfig.Home.id
@@ -56,6 +63,12 @@ function EventService.push(player: Player)
 			end
 			event = table.clone(event)
 			event[what] = here
+		end
+	end
+	if event and hosts[event.kind] then
+		event = table.clone(event)
+		for key, value in hosts[event.kind].view(player) do
+			event[key] = value
 		end
 	end
 	Network.send(player, "TownEvent", event or false)
@@ -189,7 +202,7 @@ function EventService.arrived(player: Player)
 	EventService.push(player)
 end
 
-local function broadcast()
+function EventService.pushAll()
 	for _, player in Players:GetPlayers() do
 		EventService.push(player)
 	end
@@ -242,7 +255,10 @@ function EventService.begin(kind: string)
 		event.done = 0
 	end
 	current = event
-	broadcast()
+	if hosts[kind] then
+		hosts[kind].begin(event)
+	end
+	EventService.pushAll()
 end
 
 -- A finished delivery counts towards the big order
@@ -251,7 +267,7 @@ function EventService.delivered(player: Player)
 	if event and event.goal and event.done and event.done < event.goal and workspace:GetServerTimeNow() < event.endsAt then
 		event.done += 1
 		helpers[player] = true
-		broadcast()
+		EventService.pushAll()
 	end
 end
 
@@ -279,7 +295,10 @@ function EventService.finish()
 			Analytics.custom(player, "BigOrder", count, if filled then "Filled" else "Not filled")
 		end
 	end
-	broadcast()
+	EventService.pushAll()
+	if event and hosts[event.kind] then
+		hosts[event.kind].finish(event)
+	end
 end
 
 function EventService.step()
@@ -307,7 +326,7 @@ function EventService.step()
 					EconomyService.grant(player, cash, 15)
 					QuestService.progress(player, "crates", 1)
 					Network.send(player, "Notice", { title = "Crate collected!", body = `+{Format.money(cash)}`, tone = "good", sound = "Pickup" })
-					broadcast()
+					EventService.pushAll()
 				end
 			end
 		end
@@ -350,6 +369,10 @@ function EventService.start()
 		pause(EventConfig.FirstEventAfter)
 		local last = ""
 		while true do
+			while current do -- started by DevTools: it is not cut short
+				task.wait(0.5)
+				EventService.step()
+			end
 			local pool = {}
 			for kind, def in EventConfig.Town :: any do
 				if kind ~= last then

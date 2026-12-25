@@ -25,7 +25,7 @@ A Roblox driving game. Open the courier app, pick a job, collect, race the clock
 - [[Map]]: the town, the ring road and what lies outside it
 - [[Manhaven]]: the late-game city, where jobs pay double. Its reference pictures are in [[City look]]
 - [[Map look]]: the reference pictures the world is built from
-- [[Speedway]]: the race track and its time trial
+- [[Speedway]]: the race track, its races and its time trial
 - [[Traffic and street life]], [[Day and night]], [[Sound and music]]
 
 ## Building it

@@ -115,7 +115,7 @@ local reading = 0 -- seconds spent looking at the daily goals
 local function look(): TutorialConfig.State?
 	local p = Store.get("Profile")
 	local garage, rewards, results = Garage.page(), DailyRewards.isOpen(), Results.isOpen()
-	if not p or Store.get("Cutscene") or (Kit.panelOpen() and not Phone.isOpen() and not garage and not rewards and not results) then
+	if not p or Store.busy() or (Kit.panelOpen() and not Phone.isOpen() and not garage and not rewards and not results) then
 		return nil
 	end
 	local d, raid, offers, gifts = Store.get("Delivery"), Store.get("Raid"), Store.get("Offers"), Store.get("Rewards")

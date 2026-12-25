@@ -3,7 +3,7 @@
 The layout is fixed by the points below; everything random comes from seeded generators, so a rebuild gives the same town.
 """
 import math
-import outskirts
+import outskirts, speedway
 from dsl import Asset
 from region import LANE, MAIN, STREET, Region, dist, draw_bridges, draw_roads, heading
 
@@ -287,7 +287,7 @@ def build(lib, vehicles):
             px, pz = x + dx * (other + 4) + dz * (mine + 4), z + dz * (other + 4) - dx * (mine + 4)
             R.place("Signal", px, pz, ry, SLAB if max(abs(px), abs(pz)) < 218 else -0.4)
     centre(R); approaches(R)
-    outskirts.draw_track(R); outskirts.docks(R)
+    speedway.draw(R); outskirts.docks(R)
     neighbourhoods(R); outskirts.countryside(R)
     signs(R); greenery(R); outskirts.woods(R)
     outskirts.draw_edges(R)

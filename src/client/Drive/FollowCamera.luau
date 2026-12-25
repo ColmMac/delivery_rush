@@ -77,7 +77,7 @@ end
 local function update(dt: number)
 	local ride = DriveController.ride
 	local camera = Workspace.CurrentCamera
-	if not ride or not camera or Store.get("GarageOpen") then
+	if not ride or not camera or Store.get("GarageOpen") or Store.get("Finish") then
 		return
 	end
 	dt = math.min(dt, 0.1)

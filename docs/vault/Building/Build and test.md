@@ -12,6 +12,8 @@ Needs `rojo`, `lune`, `stylua` and `selene`.
 | Every check | `bash tools/check.sh` |
 | Only the game rules and menus | `lune run tests/integration` |
 | Raider chases and next minute trips | `lune run tests/raids` |
+| Whole [[Speedway]] races | `lune run tests/race one`, then `two` |
+| Are our racers fair, for every car | `lune run tests/racecheck` |
 | The settings page | `lune run tests/settings` |
 | Rebuild the map | `bash tools/assets/build.sh` |
 | One of six parts of the world checks | `lune run tests/world 1/6` |
@@ -28,4 +30,4 @@ In the command bar while playing, on either side (**Server** or **Client**). The
 workspace:SetAttribute("Dev", "cash 100000")
 ```
 
-Also `xp 5000`, `deliveries 10`, `raid 1`, `car Supercar`, `map Manhaven` (or `map Pinebrook`), and `event` with `RushHour`, `Surge`, `Rain`, `CrateDrop` or `BigOrder`. They do nothing in the published game.
+Also `xp 5000`, `deliveries 10`, `raid 1`, `car Supercar`, `map Manhaven` (or `map Pinebrook`), and `event` with `RushHour`, `Surge`, `Rain`, `CrateDrop`, `BigOrder` or `Race`. `race` skips the invitation and goes straight to the grid. They do nothing in the published game.

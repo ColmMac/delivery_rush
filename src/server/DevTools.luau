@@ -4,7 +4,8 @@
 
 		workspace:SetAttribute("Dev", "cash 100000")
 
-	cash N | xp N | raid N | event RushHour|Surge|Rain|CrateDrop|BigOrder|Invasion |
+	cash N | xp N | raid N | event RushHour|Surge|Rain|CrateDrop|BigOrder|Invasion|Race |
+	race (everybody straight to the grid) |
 	next raid|rush|breakdown|none (what happens at the next pickup) | offer <JobType> | car <VehicleId> | map <MapId> |
 	season N (points) | pass (the Season Pass, free) | robux <key in MonetizationConfig> (as if it was bought) |
 	gift <key> (as if a friend sent it)
@@ -25,6 +26,7 @@ local MapConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Sha
 local MonetizationConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").MonetizationConfig)
 local MonetizationService = require(script.Parent.MonetizationService)
 local Network = require(script.Parent.Network)
+local RaceService = require(script.Parent.RaceService)
 local RaidService = require(script.Parent.RaidService)
 local SeasonService = require(script.Parent.SeasonService)
 local TravelService = require(script.Parent.TravelService)
@@ -50,8 +52,21 @@ local function run(player: Player, command: string, argument: string): boolean
 			end
 		end)
 	elseif command == "event" and EventConfig.Town[argument] then
+		if argument == "Race" and data.deliveries == 0 then -- nobody is asked before a first delivery
+			data.deliveries = 1
+			EconomyService.pushProfile(player)
+		end
 		EventService.finish()
 		EventService.begin(argument)
+		local event = EventService.current()
+		task.spawn(function()
+			while event and EventService.current() == event do -- the game itself only watches the ones it started
+				task.wait(0.15)
+				EventService.step()
+			end
+		end)
+	elseif command == "race" then
+		RaceService.now(Players:GetPlayers())
 	elseif command == "next" and (argument == "none" or argument == "raid" or argument == "rush" or argument == "breakdown") then
 		DeliveryService.forceNext = argument
 	elseif command == "season" and n then

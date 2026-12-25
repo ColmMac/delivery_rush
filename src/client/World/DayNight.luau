@@ -1,10 +1,11 @@
 --!strict
--- Slow day and night. Street lamps near the camera get real lights from a small pool after dark.
+-- Slow day and night. Street lamps and floodlights near the camera get real lights from a small pool after dark.
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local DayCycle = require(ReplicatedStorage:WaitForChild("Shared").DayCycle)
+local RaceTrack = require(ReplicatedStorage.Shared.RaceTrack)
 local Audio = require(script.Parent.Parent.Audio)
 local DriveController = require(script.Parent.Parent.Drive.DriveController)
 local CityModels = require(script.Parent.CityModels)
@@ -18,6 +19,11 @@ DayNight.darkness = 0
 local POOL = if Kit.touch then 8 else 14
 local CUTSCENE_HOUR = 16.4 -- a low sun
 local LAMP_HEAD = CFrame.new(0, 15.9, -5.4)
+type Lamp = { angle: number, range: number, brightness: number, color: Color3, reach: number } -- reach: from the camera, in studs
+local STREET: Lamp = { angle = 120, range = 38, brightness = 3.2, color = Color3.fromRGB(255, 214, 150), reach = 230 }
+-- The masts along the speedway are too tall for a light of their own to get down to the track, so it hangs over the middle
+local FLOOD: Lamp = { angle = 150, range = 60, brightness = 0.9, color = Color3.fromRGB(235, 241, 255), reach = 400 }
+local FLOOD_HEIGHT, FLOOD_EVERY = 30, 52
 local NIGHT = { Ambient = Color3.fromRGB(122, 128, 168), OutdoorAmbient = Color3.fromRGB(118, 130, 178), Brightness = 2, Exposure = 0.45 }
 
 -- The player's own headlights. They live on the car, so each new car gets its own.
@@ -54,22 +60,25 @@ function DayNight.start()
 		part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = false, false, false, false
 		local light = Instance.new("SpotLight")
 		light.Face = Enum.NormalId.Bottom
-		light.Angle, light.Range, light.Shadows = 120, 38, false
-		light.Color = Color3.fromRGB(255, 214, 150)
-		light.Brightness = 0
+		light.Brightness, light.Shadows = 0, false
 		light.Parent = part
 		part.Parent = folder
 		pool[i], lights[i] = part, light
 	end
 	folder.Parent = Workspace
 
-	local heads: { CFrame } = {}
+	local heads: { { at: CFrame, lamp: Lamp } } = {}
 	CityModels.each("StreetLamp", function(model)
-		table.insert(heads, (model:GetAttribute("Base") :: CFrame) * LAMP_HEAD)
+		table.insert(heads, { at = (model:GetAttribute("Base") :: CFrame) * LAMP_HEAD, lamp = STREET })
 	end, true)
 	CityModels.each("TownLamp", function(model)
-		table.insert(heads, (model:GetAttribute("Base") :: CFrame) * CFrame.new(0, 11.4, 0))
+		table.insert(heads, { at = (model:GetAttribute("Base") :: CFrame) * CFrame.new(0, 11.4, 0), lamp = STREET })
 	end, true)
+	for s = 0, RaceTrack.Length - FLOOD_EVERY / 2, FLOOD_EVERY do
+		local x, z = RaceTrack.at(s, 0)
+		table.insert(heads, { at = CFrame.new(x, FLOOD_HEIGHT, z), lamp = FLOOD })
+	end
+	local shining: { Lamp } = table.create(POOL, STREET)
 
 	task.spawn(function()
 		while true do
@@ -90,17 +99,13 @@ function DayNight.start()
 				headlights(ride.chassis, dark > 0.15)
 			end
 			local camera = Workspace.CurrentCamera
-			for i, light in lights do
-				light.Brightness = 3.2 * dark
-				light.Enabled = dark > 0 and i <= POOL / 2 ^ Quality.level
-			end
 			if dark > 0.02 and camera then
 				local focus = camera.CFrame.Position + camera.CFrame.LookVector * 45
 				local near = {}
 				for _, head in heads do
-					local offset = head.Position - focus
+					local offset = head.at.Position - focus
 					local d = offset.X * offset.X + offset.Z * offset.Z
-					if d < 230 * 230 then
+					if d < head.lamp.reach ^ 2 then
 						table.insert(near, { head, d } :: { any })
 					end
 				end
@@ -109,9 +114,14 @@ function DayNight.start()
 				end)
 				for i, part in pool do
 					if near[i] then
-						part.CFrame = near[i][1]
+						part.CFrame, shining[i] = near[i][1].at, near[i][1].lamp
 					end
 				end
+			end
+			for i, light in lights do
+				local lamp = shining[i]
+				light.Angle, light.Range, light.Color, light.Brightness = lamp.angle, lamp.range, lamp.color, lamp.brightness * dark
+				light.Enabled = dark > 0 and i <= POOL / 2 ^ Quality.level
 			end
 			task.wait(0.4)
 		end

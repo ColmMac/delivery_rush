@@ -213,7 +213,7 @@ end
 -- Opening ----------------------------------------------------------------------------------------------
 -- In the menu, or stopped with nothing to deliver. Never over a drive, a cutscene or another window.
 local function calm(): boolean
-	if picking or opening or Store.get("Cutscene") or Store.get("GarageOpen") or Store.get("Repairing") then
+	if picking or opening or Store.busy() or Store.get("GarageOpen") or Store.get("Repairing") then
 		return false
 	elseif Store.get("PhoneOpen") then
 		return true

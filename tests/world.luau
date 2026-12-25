@@ -99,6 +99,84 @@ if part == 1 then
 		end
 	end
 	check("race track is paved all round and clear", #onTrack == 0 and gaps == 0, `{gaps} gaps {onTrack[1]}`)
+	-- the speedway is for racing: deliveries stay off the track, off its run-off and out of the middle
+	local Lap = R("RaceTrack")
+	local function onSpeedway(x, z, room)
+		local inside, nearest = false, math.huge
+		for i, p in track do
+			local q = track[i % #track + 1]
+			nearest = math.min(nearest, math.sqrt((p.x - x) ^ 2 + (p.z - z) ^ 2))
+			if (p.z > z) ~= (q.z > z) and x < (q.x - p.x) * (z - p.z) / (q.z - p.z) + p.x then
+				inside = not inside
+			end
+		end
+		return inside or nearest < room
+	end
+	local stray = {}
+	for _, l in City.Locations do
+		if onSpeedway(l.x, l.z, 60) then
+			table.insert(stray, l.name)
+		end
+	end
+	check("no delivery starts or ends at the speedway", #stray == 0, stray[1])
+	for _, e in City.Edges do
+		local a, b = City.Nodes[e[1]], City.Nodes[e[2]]
+		for k = 0, 1, 0.05 do
+			local x, z = a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k
+			if onSpeedway(x, z, 40) then
+				table.insert(stray, `{x}, {z}`)
+			end
+		end
+	end
+	check("and no way to one leads over it", #stray == 0, stray[1])
+	-- walled in on both sides, but for the way in at the start line
+	local cells = {}
+	for _, s in solids do
+		if s[1].Z < -1450 and s[1].Y - s[2] < 2 then
+			for i = (s[1].X - s[2]) // 16, (s[1].X + s[2]) // 16 do
+				for k = (s[1].Z - s[2]) // 16, (s[1].Z + s[2]) // 16 do
+					local key = i * 10000 + k
+					cells[key] = cells[key] or {}
+					table.insert(cells[key], s[3])
+				end
+			end
+		end
+	end
+	local function solid(x, z)
+		for _, p in cells[x // 16 * 10000 + z // 16] or {} do
+			local at, half = p.CFrame:PointToObjectSpace(Engine.roblox.Vector3.new(x, 2, z)), p.Size / 2
+			if math.abs(at.X) <= half.X and math.abs(at.Y) <= half.Y and math.abs(at.Z) <= half.Z then
+				return true
+			end
+		end
+		return false
+	end
+	local open, widest = {}, 0
+	for s = 0, Lap.Length, 6 do
+		for _, side in { -1, 1 } do
+			local off = Lap.Half
+			local x, z = Lap.at(s, side * off)
+			while off < 75 and not solid(x, z) do
+				off += 0.8
+				x, z = Lap.at(s, side * off)
+			end
+			if off >= 75 then
+				x, z = Lap.at(s, 0)
+				table.insert(open, { x = x, z = z, side = side })
+				widest = math.max(widest, math.abs(x))
+			end
+		end
+	end
+	local elsewhere = 0
+	for _, hole in open do
+		elsewhere += if hole.side == 1 and math.abs(hole.x) < 36 and hole.z > -1561 then 0 else 1
+	end
+	check("the way in is open at the start line, and there is no other", #open >= 7 and elsewhere == 0, `{#open} open, {elsewhere} elsewhere, up to {widest}`)
+	local lamps = service("Workspace").City
+	check(
+		"the starting lamps light from the drivers' left",
+		lamps:FindFirstChild("StartLight1", true).Position.Z < lamps:FindFirstChild("StartLight5", true).Position.Z
+	)
 	local holes = {}
 	for _, e in City.Edges do
 		local a, b = City.Nodes[e[1]], City.Nodes[e[2]]

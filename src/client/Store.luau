@@ -16,6 +16,11 @@ function Store.set(topic: string, value: any)
 	end
 end
 
+-- The opening scene or a race has the player's attention: no windows and no prompts
+function Store.busy(): boolean
+	return not not (values.Cutscene or values.Race)
+end
+
 -- Calls back immediately when a value is already known
 function Store.on(topic: string, listener: (any) -> ())
 	listeners[topic] = listeners[topic] or {}
