@@ -2,7 +2,7 @@
 	Boots the real server and client from the built place and drives real deliveries end to end.
 	Driving takes most of the time, so it can be shared out: "integration drive" makes the four deliveries and stops,
 	"integration raids" makes one and is robbed, "integration events" plays what can
-	happen on the way, "integration throws" loads and unloads every kind of parcel, "integration rest" makes one and runs everything else.
+	happen on the way, "integration chances" checks how often and to whom, "integration throws" loads and unloads every kind of parcel, "integration rest" makes one and runs everything else.
 ]]
 local roblox = require("@lune/roblox")
 local Engine = require("./engine")
@@ -337,7 +337,10 @@ end
 
 print("deliveries")
 local half = process.args[1]
-local count = if half == "throws" then 0 elseif half == "rest" or half == "raids" or half == "events" or half == "invasion" then 1 else tonumber(half) or 4
+local count = if half == "throws"
+	then 0
+	elseif half == "rest" or half == "raids" or half == "events" or half == "chances" or half == "invasion" then 1
+	else tonumber(half) or 4
 local cash0 = Data.get(player).cash
 local total, onTime = 0, 0
 for i = 1, count do
@@ -483,8 +486,9 @@ local function raids()
 	end
 end
 
--- The things that can happen on the way: next minute deliveries, fragile parcels, breakdowns and thefts
-local function moments()
+-- The things that can happen on the way: next minute deliveries, fragile parcels, breakdowns and thefts ("events"), and
+-- how often they do and to whom ("chances")
+local function moments(chances)
 	print("moments")
 	local data = Data.get(player)
 	local V3, CF = Engine.roblox.Vector3, Engine.roblox.CFrame
@@ -515,8 +519,97 @@ local function moments()
 		end)
 		return Store.get("Delivery"), planned
 	end
+	local d
 
-	local d = load("Standard", "rush")
+	if chances then
+		-- the same without the drive to the pickup: put there once there was time to get there
+		local function collect(kind)
+			Engine.run(0.5)
+			Delivery.offer(player, kind)
+			Engine.run(0.2)
+			local job = Store.get("Offers").jobs[1]
+			assert(job.type == kind and remote("AcceptJob", job.id))
+			local at = serverEnv.require(Shared.RoadNetwork).LocationById[job.pickup]
+			Engine.skip(60)
+			goTo(at.x, at.z)
+			for _ = 1, 20 do
+				Engine.run(0.2)
+				local now_ = Store.get("Delivery")
+				if now_ and now_.stage == "ToDropoff" then
+					return now_
+				end
+			end
+			error("never collected")
+		end
+		-- a new player's first chase is about one parcel
+		data.raidsEscaped, data.deliveries, data.eventIn = 0, 1, 3
+		local chased, single, longest = 0, 0, 0
+		for _ = 1, 8 do
+			Engine.skip(160) -- past the cooldown
+			d = collect("Standard")
+			chased += if Raids.isActive(player) then 1 else 0
+			single += if #d.job.dropoffs == 1 then 1 else 0
+			longest = math.max(longest, #d.job.dropoffs)
+			remote("CancelJob")
+			Engine.run(1.1)
+		end
+		check("the first chase is for one parcel", chased == 8 and single == 8, `{chased} chased, up to {longest} doors`)
+		Engine.skip(160)
+		d = collect("MultiDrop")
+		check("and never lands on a multi-drop", #d.job.dropoffs > 1 and not Raids.isActive(player))
+		remote("CancelJob")
+		data.raidsEscaped, data.deliveries = 1, 10
+		Engine.run(1.1)
+		Delivery.forceNext = "raid"
+		d = collect("MultiDrop")
+		check("later ones can", #d.job.dropoffs >= 1 and Raids.isActive(player))
+		remote("CancelJob")
+		Engine.run(1.1)
+		local offersOf, multis = S("JobGenerator").offers, { [true] = 0, [false] = 0 }
+		for newcomer in multis do
+			for seed = 1, 200 do
+				for _, job in offersOf(serverEnv.Random.new(seed), 0, 0, 2, 1, 3, newcomer) do
+					multis[newcomer] += if #job.dropoffs > 1 then 1 else 0
+				end
+			end
+		end
+		check("multi-drops are offered from the third delivery", multis[true] == 0 and multis[false] > 0, multis[true])
+
+		-- something happens every 5 to 7 deliveries, whatever they are
+		local Moments = S("Moments")
+		local since, gaps = 0, {}
+		data.eventIn = 5
+		for i = 1, 26 do
+			local kind = ({ "Standard", "Express", "MultiDrop", "LongDistance" })[i % 4 + 1]
+			collect(kind)
+			since += 1
+			if Moments.current(player) then
+				table.insert(gaps, since)
+				since = 0
+			end
+			Engine.run(1)
+			remote("CancelJob")
+		end
+		local good = #gaps >= 3
+		for _, gap in gaps do
+			good = good and gap >= 5 and gap <= 7
+		end
+		check(`something happens after {table.concat(gaps, ", ")} deliveries`, good)
+		local drawn = { raid = 0, rush = 0, breakdown = 0 }
+		for _ = 1, 2000 do
+			local order = Delivery.drawEvents()
+			assert(#order == 3)
+			drawn[order[1]] += 1
+		end
+		check(
+			`mostly raiders: {drawn.raid} of 2000, {drawn.rush} next minute, {drawn.breakdown} breakdowns`,
+			drawn.raid > 1200 and drawn.raid < 1600 and drawn.rush > 150 and drawn.breakdown > 150
+		)
+		check("no script errors on the way", #Engine.errors == 0, #Engine.errors)
+		return
+	end
+
+	d = load("Standard", "rush")
 	check("next minute: a minute on the clock", d.job.rush and math.abs(d.deadline - now() - 60) < 1.5, d.deadline - now())
 	brisk = true
 	local done, seconds = drive(120, function()
@@ -659,84 +752,6 @@ local function moments()
 	check("with its words and the streak", news:FindFirstChild("Title", true).Visible and count.Visible)
 	Engine.run(4)
 	check("and it goes away by itself", not news.Enabled and #news:GetChildren() == 0)
-
-	-- a new player's first chase is about one parcel
-	data.raidsEscaped, data.deliveries, data.eventIn = 0, 1, 3
-	local chased, single, longest = 0, 0, 0
-	for _ = 1, 8 do
-		Engine.skip(160) -- past the cooldown
-		d = load("Standard", nil)
-		chased += if Raids.isActive(player) then 1 else 0
-		single += if #d.job.dropoffs == 1 then 1 else 0
-		longest = math.max(longest, #d.job.dropoffs)
-		remote("CancelJob")
-		Engine.run(1.1)
-	end
-	check("the first chase is for one parcel", chased == 8 and single == 8, `{chased} chased, up to {longest} doors`)
-	Engine.skip(160)
-	d = load("MultiDrop", nil)
-	check("and never lands on a multi-drop", #d.job.dropoffs > 1 and not Raids.isActive(player))
-	remote("CancelJob")
-	data.raidsEscaped, data.deliveries = 1, 10
-	Engine.run(1.1)
-	d = load("MultiDrop", "raid")
-	check("later ones can", #d.job.dropoffs >= 1 and Raids.isActive(player))
-	remote("CancelJob")
-	Engine.run(1.1)
-	local offersOf, multis = S("JobGenerator").offers, { [true] = 0, [false] = 0 }
-	for newcomer in multis do
-		for seed = 1, 200 do
-			for _, job in offersOf(serverEnv.Random.new(seed), 0, 0, 2, 1, 3, newcomer) do
-				multis[newcomer] += if #job.dropoffs > 1 then 1 else 0
-			end
-		end
-	end
-	check("multi-drops are offered from the third delivery", multis[true] == 0 and multis[false] > 0, multis[true])
-
-	-- something happens every 5 to 7 deliveries, whatever they are
-	local Moments = S("Moments")
-	local since, gaps = 0, {}
-	data.eventIn = 5
-	for i = 1, 26 do
-		local kind = ({ "Standard", "Express", "MultiDrop", "LongDistance" })[i % 4 + 1]
-		Engine.run(0.5)
-		Delivery.offer(player, kind)
-		Engine.run(0.2)
-		local job = Store.get("Offers").jobs[1]
-		assert(remote("AcceptJob", job.id))
-		local at = serverEnv.require(Shared.RoadNetwork).LocationById[job.pickup]
-		Engine.skip(60) -- long enough to have driven there
-		goTo(at.x, at.z)
-		for _ = 1, 20 do
-			Engine.run(0.2)
-			local now_ = Store.get("Delivery")
-			if now_ and now_.stage == "ToDropoff" then
-				break
-			end
-		end
-		since += 1
-		if Moments.current(player) then
-			table.insert(gaps, since)
-			since = 0
-		end
-		Engine.run(1)
-		remote("CancelJob")
-	end
-	local good = #gaps >= 3
-	for _, gap in gaps do
-		good = good and gap >= 5 and gap <= 7
-	end
-	check(`something happens after {table.concat(gaps, ", ")} deliveries`, good)
-	local drawn = { raid = 0, rush = 0, breakdown = 0 }
-	for _ = 1, 2000 do
-		local order = Delivery.drawEvents()
-		assert(#order == 3)
-		drawn[order[1]] += 1
-	end
-	check(
-		`mostly raiders: {drawn.raid} of 2000, {drawn.rush} next minute, {drawn.breakdown} breakdowns`,
-		drawn.raid > 1200 and drawn.raid < 1600 and drawn.rush > 150 and drawn.breakdown > 150
-	)
 
 	check("no script errors on the way", #Engine.errors == 0, #Engine.errors)
 end
@@ -1074,13 +1089,15 @@ end
 if half == "raids" then
 	raids()
 elseif half == "events" then
-	moments()
+	moments(false)
+elseif half == "chances" then
+	moments(true)
 elseif half == "invasion" then
 	invasion()
 elseif half == "throws" then
 	throws()
 end
-if half == "drive" or half == "raids" or half == "events" or half == "invasion" or half == "throws" then
+if half == "drive" or half == "raids" or half == "events" or half == "chances" or half == "invasion" or half == "throws" then
 	print(`{passed} passed, {failed} failed`)
 	process.exit(if failed == 0 then 0 else 1)
 end
