@@ -42,7 +42,10 @@ local function open(userId: number, change: ({ Gift }) -> { Gift }?): boolean
 		local ok, err = pcall(function()
 			(mailbox :: any):UpdateAsync(`Gift_{userId}`, function(old)
 				local list = change(if type(old) == "table" and type(old.list) == "table" then old.list else {})
-				return if list then { list = list } else nil
+				if not list then
+					return nil
+				end
+				return { list = list }, { userId }
 			end)
 		end)
 		if ok then

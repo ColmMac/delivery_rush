@@ -4,6 +4,7 @@
 
 	* UpdateAsync everywhere, so two servers can never interleave writes.
 	* A lock (job id + timestamp) stops a new server loading data the old one has not finished saving.
+	* Every save names its player, so that Roblox can find what to delete when somebody asks to be forgotten.
 	* If loading fails the player can still play, but on a throwaway profile that is NEVER written back,
 	  so an outage cannot wipe anyone's progress.
 ]]
@@ -400,7 +401,7 @@ local function tryLoad(player: Player): (string, SaveData?)
 			end
 			data = DataService.reconcile(old.data)
 			status = "ok"
-			return { data = data, lock = { id = SESSION, time = os.time() } }
+			return { data = data, lock = { id = SESSION, time = os.time() } }, { player.UserId }
 		end)
 	end)
 	if not ok then
@@ -454,7 +455,7 @@ local function writeNow(player: Player, data: SaveData, release: boolean): boole
 					return nil -- another server owns this save now
 				end
 				written = true
-				return { data = data, lock = if release then nil else { id = SESSION, time = os.time() } }
+				return { data = data, lock = if release then nil else { id = SESSION, time = os.time() } }, { player.UserId }
 			end)
 		end)
 		if ok then

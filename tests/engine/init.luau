@@ -1031,9 +1031,10 @@ method("DataStoreService", "GetDataStore", function(_, name)
 			Engine.storeFailures -= 1
 			error("DataStore request failed (injected)")
 		end
-		local result = f(deep(data[key]))
+		local result, userIds = f(deep(data[key]))
 		if result ~= nil then
 			Engine.checkPayload(result, "DataStore")
+			assert(type(userIds) == "table" and tostring(userIds[1]) == key:match("%d+$"), `{key} is saved without its UserId`)
 			data[key] = deep(result)
 		end
 		return result
