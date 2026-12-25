@@ -409,11 +409,11 @@ WORDS = {}
 
 
 def lettering(words):
-    """A word as flat triangles, one unit high and centred."""
+    """A word, or several lines, as flat triangles, one unit high in all and centred."""
     if words not in WORDS:
         text = bpy.data.curves.new("words", "FONT")
         text.body, text.align_x, text.align_y = words, "CENTER", "CENTER"
-        text.resolution_u, text.offset, text.space_character = 2, 0.022, 1.08
+        text.resolution_u, text.offset, text.space_character, text.space_line = 2, 0.022, 1.08, 0.85
         ob = bpy.data.objects.new("words", text)
         bpy.context.scene.collection.objects.link(ob)
         dg = bpy.context.evaluated_depsgraph_get()

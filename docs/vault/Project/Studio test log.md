@@ -446,3 +446,12 @@ Frame time after, typical and slowest 1%: driving in Pinebrook 17.2 and 26.5, a 
 - Saving, coming back, and buying with real Robux: these need the published game
 - How it sounds, and how it feels to drive: this was a script driving
 - Several players in wraps on a phone, and two players in one invasion
+
+## The new name on the cars, 25 December 2026
+
+**Checked in Studio**
+- DELIVER OR GET ROBBED! on the doors of the Pip City (the first car), the Bubble 500 and the Wanderer, on both sides, and on the roof sign of the Pip City from the front and from the driving view
+- No script errors. The other 29 cars came out exactly as before
+
+**Not tested yet**
+- Reading the signs on a real phone

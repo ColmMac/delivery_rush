@@ -252,17 +252,17 @@ def roof_box(z, w, h, length, material="Trim"):
     return lambda c, s, shell, cab: c.box(material, (0, ground(cab, 0, z) + h / 2 + 0.1, z), (w, h, length), 0.22)
 
 
-def sign(words, z, w=2.1, look=SIGN):
+def sign(words, z, w=2.1, look=SIGN, top=0.62, h=0.34):
     """Lit box on the roof, lettered front and back."""
     def add(c, s, shell, cab):
         y = ground(cab, 0, z)
         c.box("Trim", (0, y + 0.07, z), (w * 0.8, 0.16, 0.5), 0.04)
-        n, top = 4, 0.62
+        n = 4
         V = [(sx * (w / 2 - (0.16 if up else 0)), y + 0.14 + up * top, z + sz * (0.34 - 0.1 * up)) for up in (0, 1) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
         F = [t for k in range(n) for t in ((k, k + 4, (k + 1) % n + 4), (k, (k + 1) % n + 4, (k + 1) % n))] + [(4, 7, 6), (4, 6, 5), (0, 1, 2), (0, 2, 3)]
         c.folded(look, V, F)
         P, T = lettering(words)
-        size = min(0.34, w * 0.74 / np.ptp(P[:, 0]))
+        size = min(h, w * 0.74 / np.ptp(P[:, 0]))
         for k in (-1, 1):
             up = 0.5 + P[:, 1] * size / top
             L = np.stack([k * P[:, 0] * size, y + 0.14 + up * top, z + k * (0.355 - 0.1 * up)], 1)
@@ -275,7 +275,8 @@ def door_sign(words, z, y, h=0.36, w=None, strip=True, panel=PAPER, ink=INK):
     def add(c, s, shell, cab):
         P, _ = lettering(words)
         half = (w or np.ptp(P[:, 0]) * h + 0.5) / 2
-        lo, hi = y - h * (1.45 if strip else 0.85), y + h * 0.95
+        line = h / len(words.split("\n"))
+        lo, hi = y - h / 2 - line * (0.95 if strip else 0.35), y + h / 2 + line * 0.45
         c.patch(panel, shell, "side", [(z - half, lo), (z + half, lo), (z + half, hi), (z - half, hi)], 0.03, mirror=True)
         c.write(ink, shell, "side", words, (z, y), h, 0.06)
         if strip:  # a row of dashes, like tape on a parcel

@@ -21,7 +21,8 @@ tags: [project]
 - [ ] Send a gift between two real accounts, once with the other player leaving first
 - [x] Upload the five horn sounds
 - [ ] Check the number plates on every car in Studio
-- [ ] Decide what the roof sign and doors of the cars should say: they still carry the old name, RUSH
+- [x] Put the new name on the roof sign and doors of the Pip City, the Bubble 500 and the Wanderer, in place of RUSH
+- [ ] Make seven of the ten [[Thumbnails]] again: 1, 2, 4, 5, 6, 7 and 10 show the old name. Number 4 has DELIVERY RUSH as its title
 - [ ] Publish privately and check that saving works
 - [ ] Check on a phone, with several players in wraps, that every wrap shows. Phones have less room for pictures ([[Body kits and looks]])
 
