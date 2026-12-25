@@ -328,11 +328,11 @@ local function lose(player: Player, session: Session): number
 	return streak
 end
 
--- Sends the parcel somewhere else, about `goal` seconds away for this player's car. Further away pays more.
-local function reroute(player: Player, active: Active, vehicle: VehicleService.Vehicle, goal: number): number?
+-- Sends the parcel somewhere else, about `goal` seconds away for this player's car, to `most` doors at most. Further away pays more.
+local function reroute(player: Player, active: Active, vehicle: VehicleService.Vehicle, goal: number, most: number?): number?
 	local data, job = DataService.get(player), active.job
 	local stats = VehicleStats.effective(vehicle.stats.id, data and data.upgrades[vehicle.stats.id])
-	local plan = RoutePlan.find(rng, job.pickup, stats, goal)
+	local plan = RoutePlan.find(rng, job.pickup, stats, goal, most)
 	if not plan then
 		return nil
 	end
@@ -344,7 +344,11 @@ local function reroute(player: Player, active: Active, vehicle: VehicleService.V
 end
 
 -- Raiders are on their way. The drop-off moves across town, so there is a chase worth the name.
+-- A player's first chase is about a single parcel: with several on the roof it waits for another delivery.
 local function startRaid(player: Player, session: Session, active: Active, vehicle: VehicleService.Vehicle): boolean
+	if #active.job.dropoffs > 1 and RaidService.isFirst(player) then
+		return false
+	end
 	local data = DataService.get(player)
 	local first = RaidService.send(player, function(outcome, grabbed)
 		if session.active ~= active then
@@ -366,7 +370,7 @@ local function startRaid(player: Player, session: Session, active: Active, vehic
 	local goal = if first then config.FirstDrive else config.Drive
 	local seconds = RoutePlan.trip(job.pickup, job.dropoffs, stats)
 	if seconds < goal * 0.85 then
-		seconds = reroute(player, active, vehicle, goal) or seconds
+		seconds = reroute(player, active, vehicle, goal, if first then 1 else nil) or seconds
 		Network.send(
 			player,
 			"Notice",

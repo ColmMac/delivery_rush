@@ -37,7 +37,7 @@ They chase you for 95 seconds. There are two ways to lose the parcel: they shoot
 - After about 3 seconds on a fast car, or 5 on a slow one, they all drop back together for 6 seconds.
 - After a hit nobody hits again for 2.5 seconds, so one bad moment is not the end.
 - Getting away, or reaching the door, adds 50% to the pay.
-- **The first chase always comes on the second job**, with one raider, 60 seconds, hits that take 5% and a grab bar that needs 8 seconds. If it is lost, it comes back until the player escapes one.
+- **The first chase always comes on the second job**, with one raider, one parcel for one door, 60 seconds, hits that take 5% and a grab bar that needs 8 seconds. If it is lost, it comes back until the player escapes one. Multi-drops are offered from the third delivery on, and a first chase never lands on one.
 - Two cars come, each with a job: one sits on your bumper, one leans on your door, one goes round to the front and brakes. A third turns up ahead after 30 seconds.
 - Each has a masked man who leans out and fires. The closer they are, the more often they hit. After five shots he reloads and the car drops back: the time to get away.
 - Below 45% the car smokes.

@@ -46,11 +46,11 @@ local function candidates(map: MapConfig.Map, kinds: { string }): { any }
 	return out
 end
 
-local function chooseType(rng: Random, level: number, tier: number, taken: { [string]: number })
+local function chooseType(rng: Random, level: number, tier: number, taken: { [string]: number }, newcomer: boolean?)
 	local total, pool = 0, {}
 	for _, id in DeliveryConfig.Order do
 		local t = DeliveryConfig.Types[id]
-		if level >= t.minLevel and tier >= t.minTier then
+		if level >= t.minLevel and tier >= t.minTier and not (newcomer and t.stops) then -- one parcel at a time to begin with
 			local weight = t.weight / (1 + 2 * (taken[id] or 0)) -- favour variety within one set of offers
 			total += weight
 			table.insert(pool, { t, weight })
@@ -119,7 +119,7 @@ function JobGenerator.create(
 ): Job
 	local C = DeliveryConfig
 	local map = MapConfig.at(x) -- a job never leaves the map it starts in
-	local t = if forced then C.Types[forced] else chooseType(rng, level, tier, taken)
+	local t = if forced then C.Types[forced] else chooseType(rng, level, tier, taken, newcomer)
 
 	local pickupBand = if newcomer then C.Newcomer.pickup else C.PickupDistance
 	local dropBand = if newcomer then C.Newcomer.distance else t.distance

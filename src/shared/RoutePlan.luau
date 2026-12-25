@@ -94,11 +94,11 @@ end
 
 --[[
 	Doors that make a trip of about `goal` seconds from a location. One door where the map is big enough for the car,
-	otherwise a few in a row, so that even the fastest cars get a trip of the full length.
+	otherwise a few in a row, so that even the fastest cars get a trip of the full length. `most` is how many doors at most.
 ]]
-function RoutePlan.find(rng: Random, fromId: string, stats: any, goal: number): Plan?
+function RoutePlan.find(rng: Random, fromId: string, stats: any, goal: number, most: number?): Plan?
 	local best: Plan? = nil
-	for count = 1, MOST_STOPS do
+	for count = 1, most or MOST_STOPS do
 		local at, used = RoadNetwork.LocationById[fromId], { [fromId] = true }
 		local plan: Plan = { stops = {}, seconds = 0, distance = 0 }
 		plan.seconds = STOP * (count - 1)
