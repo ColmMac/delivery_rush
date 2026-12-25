@@ -4,6 +4,7 @@
 
 		workspace:SetAttribute("Dev", "cash 100000")
 
+	fragile (a fragile parcel on the roof, at once) | breakdown (somebody stranded 220 to 420 studs ahead on your route) |
 	cash N | xp N | raid N | event RushHour|Surge|Rain|CrateDrop|BigOrder|Invasion|Race |
 	race (everybody straight to the grid) |
 	next raid|rush|breakdown|none (what happens at the next pickup) | offer <JobType> | car <VehicleId> | map <MapId> |
@@ -65,6 +66,10 @@ local function run(player: Player, command: string, argument: string): boolean
 				EventService.step()
 			end
 		end)
+	elseif command == "fragile" then
+		return DeliveryService.test(player, "Fragile", false)
+	elseif command == "breakdown" then
+		return DeliveryService.test(player, "LongDistance", true)
 	elseif command == "race" then
 		RaceService.now(Players:GetPlayers())
 	elseif command == "next" and (argument == "none" or argument == "raid" or argument == "rush" or argument == "breakdown") then

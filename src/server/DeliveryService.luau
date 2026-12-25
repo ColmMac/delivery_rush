@@ -395,7 +395,7 @@ local function startRush(player: Player, _session: Session, active: Active, vehi
 end
 
 -- Somebody is stranded beside the way; the delivery clock waits while the player helps
-local function startBreakdown(player: Player, session: Session, active: Active): boolean
+local function startBreakdown(player: Player, session: Session, active: Active, _vehicle: VehicleService.Vehicle?, near: Vector3?): boolean
 	return BreakdownService.begin(player, active.job.pickup, active.job.dropoffs[1], function(at)
 		if session.active ~= active then
 			return
@@ -408,7 +408,7 @@ local function startBreakdown(player: Player, session: Session, active: Active):
 			active.pausedAt = nil
 		end
 		pushActive(player, session)
-	end)
+	end, near)
 end
 
 type Start = (Player, Session, Active, VehicleService.Vehicle) -> boolean
@@ -469,20 +469,8 @@ local function surprise(player: Player, session: Session, active: Active, vehicl
 	end
 end
 
--- Sudden stops that the brakes cannot explain are crashes. The first breaks half of the parcel, the second the rest.
-local function checkCrash(player: Player, session: Session, active: Active, vehicle: VehicleService.Vehicle, speed: number, dt: number)
-	local at = vehicle.chassis.Position
-	local moved = (at - (active.lastAt or at)).Magnitude > active.lastSpeed * dt * 3 + 20 -- put back on the road, not crashed
-	active.lastAt = at
-	if vehicle.chassis.Anchored or moved or Moments.held(player) then
-		active.lastSpeed = 0
-		return
-	end
-	local lost = active.lastSpeed - speed - vehicle.stats.brake * 1.6 * dt
-	active.lastSpeed = speed
-	if lost <= DeliveryConfig.CrashThreshold or now() - active.hitAt < DeliveryConfig.CrashPause then
-		return
-	end
+-- A crash: the first breaks half of the parcel, the second the rest
+local function crack(player: Player, session: Session, active: Active)
 	active.hitAt = now()
 	active.integrity -= DeliveryConfig.CrashDamage
 	if active.integrity < 0.01 then
@@ -504,6 +492,46 @@ local function checkCrash(player: Player, session: Session, active: Active, vehi
 		tone = "bad",
 		sound = "Late",
 	})
+end
+
+--[[
+	The player ran into traffic or a parked car. Only their own client has those cars (World/Impacts), so it has to say so;
+	lying about it can only cost them their parcel.
+]]
+local function cargoHit(player: Player, closing: unknown): (boolean, string?)
+	local session, vehicle = sessions[player], VehicleService.get(player)
+	local active = session and session.active
+	if type(closing) ~= "number" or not (closing > DeliveryConfig.CarCrash) or not session or not active or not vehicle then
+		return false
+	elseif
+		active.stage ~= "ToDropoff"
+		or not DeliveryConfig.Types[active.job.type].fragile
+		or vehicle.chassis.Anchored
+		or Moments.held(player)
+		or Moments.racing(player)
+		or now() - active.hitAt < DeliveryConfig.CrashPause
+	then
+		return false
+	end
+	crack(player, session, active)
+	return true
+end
+
+-- Sudden stops that the brakes cannot explain are crashes into something solid
+local function checkCrash(player: Player, session: Session, active: Active, vehicle: VehicleService.Vehicle, speed: number, dt: number)
+	local at = vehicle.chassis.Position
+	local moved = (at - (active.lastAt or at)).Magnitude > active.lastSpeed * dt * 3 + 20 -- put back on the road, not crashed
+	active.lastAt = at
+	if vehicle.chassis.Anchored or moved or Moments.held(player) then
+		active.lastSpeed = 0
+		return
+	end
+	local lost = active.lastSpeed - speed - vehicle.stats.brake * 1.6 * dt
+	active.lastSpeed = speed
+	if lost <= DeliveryConfig.CrashThreshold or now() - active.hitAt < DeliveryConfig.CrashPause then
+		return
+	end
+	crack(player, session, active)
 end
 
 -- Has enough time passed for this leg to be physically possible?
@@ -563,6 +591,46 @@ function DeliveryService.step(dt: number)
 	end
 end
 
+-- For DevTools: straight onto the road with a parcel already loaded, and with `breakdown` somebody stranded just ahead
+function DeliveryService.test(player: Player, kind: string, breakdown: boolean): boolean
+	local session = sessions[player]
+	if not session or not VehicleService.get(player) or Moments.racing(player) then
+		return false
+	end
+	if session.active then
+		DeliveryService.cancel(player)
+	end
+	for _ = 1, 20 do -- a trip may have no straight piece of road to break down on
+		local p = position(player)
+		local job = JobGenerator.create(rng, p.X, p.Z, EconomyService.level(player), 1, kind, {}, {})
+		local active: Active = {
+			job = job,
+			stage = "ToDropoff",
+			legStart = now(),
+			legFrom = p,
+			deadline = now() + job.timeLimit,
+			dwell = 0,
+			stop = 1,
+			integrity = 1,
+			lastSpeed = 0,
+			hitAt = 0,
+			raid = nil,
+		}
+		session.active = active
+		if not breakdown or startBreakdown(player, session, active, nil, p) then
+			session.offers = {}
+			VehicleService.setCargo(player, kind, #job.dropoffs)
+			pushOffers(player, session)
+			pushActive(player, session)
+			return true
+		end
+	end
+	session.active = nil
+	newOffers(player, session)
+	pushActive(player, session)
+	return false
+end
+
 function DeliveryService.isBusy(player: Player): boolean
 	local session = sessions[player]
 	return session ~= nil and session.active ~= nil
@@ -612,6 +680,7 @@ end
 
 function DeliveryService.start()
 	Network.handle("AcceptJob", 0.3, DeliveryService.accept)
+	Network.handle("CargoHit", 0.3, cargoHit)
 	Network.handle("CancelJob", 1, DeliveryService.cancel)
 	Network.handle("RefreshJobs", 1, DeliveryService.refresh)
 	VehicleService.onSpawned(function(player)

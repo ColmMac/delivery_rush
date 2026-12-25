@@ -202,6 +202,7 @@ return {
 
 	-- Fragile cargo: sudden speed loss beyond what the brakes can do counts as a crash
 	CrashThreshold = 26, -- studs a second: scrapes and bumps are let off
+	CarCrash = 28, -- studs a second at which it met another car: those give way, so little speed is lost
 	CrashDamage = 0.5, -- of the parcel, and so of the pay. With nothing left of it the delivery is lost
 	CrashPause = 2, -- seconds in which one crash is only counted once
 	PerfectBonus = 0.25, -- not a scratch on it

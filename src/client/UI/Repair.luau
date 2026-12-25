@@ -61,6 +61,19 @@ local function shuffled(count: number): { number }
 	return list
 end
 
+-- In a random order with nothing left in its own place, so that nothing is straight across from its partner
+local function jumbled(count: number): { number }
+	while true do
+		local list, straight = shuffled(count), false
+		for i, k in list do
+			straight = straight or i == k
+		end
+		if not straight then
+			return list
+		end
+	end
+end
+
 -- Wires -------------------------------------------------------------------------------------------
 local WIRES = { { C.red, "A" }, { C.amber, "B" }, { C.blue, "C" }, { C.bright, "D" } } -- lettered, for those who cannot tell the colours
 
@@ -131,7 +144,7 @@ local function wires(): Job
 				end
 			end
 
-			for isRight, order in { [false] = shuffled(#WIRES), [true] = shuffled(#WIRES) } :: any do
+			for isRight, order in { [false] = { 1, 2, 3, 4 }, [true] = jumbled(#WIRES) } :: any do
 				for row, i in order do
 					local plug = Kit.new("TextButton", {
 						Name = `{if isRight then "Socket" else "Wire"}{i}`,

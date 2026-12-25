@@ -40,6 +40,7 @@
         "HireCourier": { "$className": "RemoteFunction" },
         "CollectDepot": { "$className": "RemoteFunction" },
         "HelpBreakdown": { "$className": "RemoteFunction" },
+        "CargoHit": { "$className": "RemoteFunction" },
         "BreakdownDone": { "$className": "RemoteFunction" },
         "Raiders": { "$className": "UnreliableRemoteEvent" },
         "JoinRace": { "$className": "RemoteFunction" },

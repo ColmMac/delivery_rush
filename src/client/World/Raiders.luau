@@ -171,6 +171,7 @@ local function drive(car: Car, dt: number)
 	local closing = (chassis.AssemblyLinearVelocity - now).Magnitude
 	if hull.CanCollide and deep > -0.4 and closing > 9 and os.clock() - lastBump > 0.8 then
 		lastBump = os.clock()
+		DriveController.thudAt = lastBump
 		Audio.play("Bump")
 		DriveController.impact = math.max(DriveController.impact, math.clamp(closing / 50, 0.25, 0.6))
 	end

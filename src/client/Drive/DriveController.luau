@@ -8,6 +8,9 @@
 
 	Walls are forgiving. A car about to brush one is eased off it, and one that does touch keeps its speed
 	along the wall instead of stopping dead. Only a head-on hit is a real crash.
+
+	A knock never spins the car round: for a moment afterwards its nose is led along the wall, or, after hitting
+	another car, only allowed to swing a little. World/Impacts adds the noise and the sparks.
 ]]
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -35,6 +38,8 @@ local STEP_MIN, STEP_MAX = 0.08, 1.05 -- rises the wheels climb by themselves; a
 local GLANCE = 0.68 -- how square-on a wall may be (cosine) and still count as a brush, about 43 degrees
 local GLANCE_LOOK, GLANCE_PUSH = 0.42, 150 -- seconds ahead that walls are looked for, strongest sideways help
 local GLANCE_KEEP = 0.93 -- share of the speed along a wall that survives touching it
+local KNOCK = 6 -- sudden change of speed, studs a second, that others are told about
+local STEADY_TIME, STEADY_SPIN = 0.45, 0.7 -- seconds after a knock that the car is kept straight, and its fastest swing then
 local HOLD_TIME = 4 -- longest wait for missing ground to stream in
 
 local player = Players.LocalPlayer
@@ -63,6 +68,8 @@ export type Ride = {
 	held: number,
 	rescue: boolean,
 	expected: Vector3?, -- velocity the last step should have led to
+	steady: number, -- seconds left of being kept straight after a knock
+	along: Vector3?, -- the way the nose is led meanwhile: along the wall it touched
 	boost: number, -- eased nitro, 0 to 1
 	mini: number, -- eased drift boost
 	miniTime: number,
@@ -83,9 +90,17 @@ DriveController.floating = nil :: { at: number, seconds: number, height: number,
 DriveController.impact = 0 -- strength of the latest knock, 0 to 1; the camera uses it up
 DriveController.pilot = nil :: (() -> Input.Reading)? -- drives instead of the player: on the grid and after a race (RaceRun)
 
+DriveController.thudAt = 0 -- when a collision was last heard, so that one never thuds twice
+
 local listeners: { (Ride?) -> () } = {}
 function DriveController.onChanged(callback: (Ride?) -> ())
 	table.insert(listeners, callback)
+end
+
+-- Called with every sudden change of the car's speed that it did not cause itself, flat along the ground
+local knocked: { (Ride, Vector3) -> () } = {}
+function DriveController.onKnock(callback: (Ride, Vector3) -> ())
+	table.insert(knocked, callback)
 end
 
 local wet = 1 -- grip multiplier while it rains
@@ -154,6 +169,7 @@ local function settle(ride: Ride)
 	ride.ground, ride.missing = { NONE, NONE, NONE, NONE }, { 1, 1, 1, 1 }
 	ride.landed, ride.held, ride.rescue, ride.expected = false, 0, false, nil
 	ride.boost, ride.mini, ride.miniTime, ride.driftTime = 0, 0, 0, 0
+	ride.steady, ride.along = 0, nil
 	DriveController.nitroActive, DriveController.miniBoost = false, false
 	DriveController.driftCharge, DriveController.impact = 0, 0
 	DriveController.throttle, DriveController.steer = 0, 0
@@ -212,6 +228,8 @@ local function begin(model: Model, seat: Seat): Ride?
 		held = 0,
 		rescue = false,
 		expected = nil,
+		steady = 0,
+		along = nil,
 		boost = 0,
 		mini = 0,
 		miniTime = 0,
@@ -402,13 +420,35 @@ local function deflect(ride: Ride, before: Vector3, after: Vector3): Vector3
 		return after -- pushed from behind, or square into it
 	end
 	local chassis = ride.chassis
-	local nose = chassis.CFrame.LookVector
-	local bend = nose:Cross(along.Unit).Y
-	chassis.AssemblyAngularVelocity = Vector3.new(0, math.clamp(bend * 5, -2.5, 2.5), 0)
+	if chassis.CFrame.LookVector:Dot(along.Unit) > 0.3 then -- not while reversing or sideways
+		ride.along = along.Unit
+	end
 	local kept = along.Unit * math.max(along.Magnitude * GLANCE_KEEP, Vector3.new(after.X, 0, after.Z):Dot(along.Unit))
 	local out = kept + normal * 4 + Vector3.new(0, math.min(after.Y, 6), 0)
 	chassis.AssemblyLinearVelocity = out
 	return out
+end
+
+-- After a knock: no spinning round. The nose is led along the wall, or just kept from swinging far.
+local function steady(ride: Ride, dt: number)
+	if ride.steady <= 0 then
+		ride.along = nil
+		return
+	end
+	ride.steady -= dt
+	local chassis = ride.chassis
+	local spin = chassis.AssemblyAngularVelocity
+	local turn = math.clamp(spin.Y, -STEADY_SPIN, STEADY_SPIN)
+	local along = ride.along
+	if along then
+		local nose = chassis.CFrame.LookVector
+		local off = math.atan2(nose:Cross(along).Y, nose:Dot(along))
+		if math.abs(off) < 0.04 then
+			ride.along = nil
+		end
+		turn = math.clamp(off * 9, -4.5, 4.5)
+	end
+	chassis.AssemblyAngularVelocity = Vector3.new(spin.X, turn, spin.Z)
 end
 
 -- A saucer has hold of the car: up it goes, once round, and down again, facing the way it was going.
@@ -509,12 +549,23 @@ local function simulate(ride: Ride, dt: number)
 	-- anything the car's own forces did not cause is a knock: a wall, traffic, a heavy landing
 	local expected = ride.expected
 	if expected then
-		local jolt = (velocity - expected).Magnitude
+		local change = velocity - expected
+		local jolt = change.Magnitude
+		change = Vector3.new(change.X, 0, change.Z)
 		if jolt > 9 then
 			DriveController.impact = math.max(DriveController.impact, math.clamp((jolt - 5) / 60, 0, 1))
 			velocity = deflect(ride, expected, velocity)
 		end
+		if change.Magnitude > KNOCK then
+			ride.steady = STEADY_TIME
+			for _, callback in knocked do
+				callback(ride, change)
+			end
+		elseif ride.steady > 0 and change.Magnitude > 1.5 then
+			ride.steady = math.max(ride.steady, 0.2) -- still leaning on it, which would slowly turn us sideways
+		end
 	end
+	steady(ride, dt)
 
 	local contacts, grounded, road = {}, 0, 0
 	local reach = ride.rest + Dynamics.RayTravel
