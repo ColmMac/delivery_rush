@@ -508,6 +508,7 @@ local function build(result: any)
 			Size = UDim2.fromOffset(wide, 56),
 			TextSize = if wide > 300 then 32 else 24,
 			BackgroundColor3 = color,
+			SelectionOrder = if wide > 300 then -1 else 0, -- a controller starts on the big one
 		}, function()
 			Results.close()
 			require(script.Parent.Phone).open(page)
@@ -693,7 +694,7 @@ function Results.start()
 		end
 	end)
 	UserInputService.InputBegan:Connect(function(input, processed)
-		if open and not processed and (input.KeyCode == Enum.KeyCode.Backspace or input.KeyCode == Enum.KeyCode.ButtonB) then
+		if open and not processed and input.KeyCode == Enum.KeyCode.Backspace then
 			Results.close()
 		end
 	end)

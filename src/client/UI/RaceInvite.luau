@@ -23,6 +23,11 @@ local RaceInvite = {}
 local WIDE, TALL = if Kit.touch then 716 else 660, if Kit.touch then 92 else 84
 local JOIN, DECLINE = { Enum.KeyCode.Y, Enum.KeyCode.ButtonR1 }, { Enum.KeyCode.X, Enum.KeyCode.ButtonL1 }
 
+local showing = false
+function RaceInvite.showing(): boolean
+	return showing
+end
+
 local function answer(yes: boolean)
 	local ok, message = Net.call("JoinRace", yes)
 	if not ok and message then
@@ -151,6 +156,7 @@ function RaceInvite.start()
 			Audio.play("Event")
 			Kit.pop(invite, 0.6, 1, 0.35)
 		end
+		showing = asks
 		invite.Visible, ready.Visible = asks, event ~= nil and clear and event.joined == true
 		-- under the delivery at the top, or under the warning below it. Notices make room when that is their place
 		local plate = if invite.Visible then invite elseif ready.Visible then ready else nil

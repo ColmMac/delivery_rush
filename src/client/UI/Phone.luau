@@ -164,6 +164,18 @@ function Phone.toggle(tab: string?)
 	end
 end
 
+-- With a controller LB and RB turn the pages. The garage is a room of its own, so it comes last
+local TURNS = { "Jobs", "Goals", "Rewards", "Depot", "Shop", "Garage" }
+local function turn(by: number)
+	local at = table.find(TURNS, if current == "Season" then before else current) or 1
+	repeat
+		at = (at - 1 + by) % #TURNS + 1
+	until TURNS[at] == "Jobs" or unlocked(TURNS[at])
+	if TURNS[at] ~= current then
+		Phone.toggle(TURNS[at])
+	end
+end
+
 function Phone.page(): string
 	return current
 end
@@ -364,7 +376,12 @@ function Phone.start()
 				Phone.toggle(if open then nil else "Jobs")
 			end
 			return
-		elseif key == Enum.KeyCode.DPadRight then
+		elseif open and (key == Enum.KeyCode.ButtonL1 or key == Enum.KeyCode.ButtonR1) then
+			if not require(script.Parent.RaceInvite).showing() then -- there they answer the invitation
+				turn(if key == Enum.KeyCode.ButtonL1 then -1 else 1)
+			end
+			return
+		elseif key == Enum.KeyCode.DPadRight and not open then
 			key = Enum.KeyCode.N
 		elseif open and key == Enum.KeyCode.Backspace then
 			Phone.close()

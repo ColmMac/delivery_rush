@@ -24,10 +24,10 @@ rojo serve
 | Drift | Space | X | DRIFT |
 | Nitro | Shift | A | NITRO |
 | Horn | F | Press the left stick | Horn |
-| Reset car | R | | Reset |
-| Job list / garage / maps | N / G / M | | Buttons; tap the small map for the road map |
-| Goals and progress / rewards / depot / shop | J / B / H / K | | Buttons |
-| Time trial (on the speedway start line) | T | | Button |
+| Reset car | R | D-pad down | Reset |
+| Job list / garage / maps | N / G / M | Y / RB or LB in a menu / View | Buttons; tap the small map for the road map |
+| Goals and progress / rewards / depot / shop | J / B / H / K | RB or LB in a menu | Buttons |
+| Time trial (on the speedway start line) | T | D-pad up | Button |
 | Join / decline a race | Y / X | RB / LB | Buttons |
 
 ## What is in it

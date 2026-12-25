@@ -333,6 +333,7 @@ function Plate.shade(gui: ScreenGui, transparency: number?): TextButton
 		Size = UDim2.new(1, Kit.Bleed * 2, 1, 0),
 		BackgroundColor3 = Color3.fromRGB(8, 10, 14),
 		BackgroundTransparency = transparency or 0.4,
+		Selectable = false,
 		ZIndex = 0,
 	})
 end

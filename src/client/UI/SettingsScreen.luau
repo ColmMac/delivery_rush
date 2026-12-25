@@ -93,7 +93,7 @@ local KEYS: { [string]: { Section } } = {
 				{ "Nitro", { "ButtonA" } },
 				{ "Horn", { "Press the left stick" } },
 				{ "Reset the car", { "D-pad down" } },
-				{ "Help at a breakdown", { "D-pad up" } },
+				{ "Breakdown or time trial", { "D-pad up" } },
 				{ "Join or decline a race", { "ButtonR1", "ButtonL1" } },
 			},
 		},
@@ -101,6 +101,7 @@ local KEYS: { [string]: { Section } } = {
 			title = "Menus",
 			rows = {
 				{ "Jobs", { "ButtonY" } },
+				{ "Other pages", { "ButtonL1", "ButtonR1" } },
 				{ "Maps", { "ButtonSelect" } },
 				{ "Settings", { "D-pad left" } },
 				{ "Close", { "ButtonB" } },
@@ -590,7 +591,7 @@ function SettingsScreen.start()
 		-- B counts even while a button is selected
 		if open and (key == Enum.KeyCode.ButtonB or (key == Enum.KeyCode.Backspace and not processed)) then
 			SettingsScreen.close()
-		elseif not processed and key == Enum.KeyCode.DPadLeft and not open then
+		elseif not processed and key == Enum.KeyCode.DPadLeft and not open and not Kit.panelOpen() then
 			toggle()
 		end
 	end)

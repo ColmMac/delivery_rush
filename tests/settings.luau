@@ -90,6 +90,33 @@ check("Backspace closes it", not Screen.isOpen())
 local junk = Config.clean({ volume = 0 / 0, Music = 1e9, World = "x", units = {}, shake = 1, nope = true })
 check("junk is repaired", junk.volume == 100 and junk.Music == 100 and junk.World == 100 and junk.units == "MPH" and junk.shake == true and junk.nope == nil)
 
+-- With a controller something is always chosen in the window on top, or nothing in it could be pressed
+do
+	local input, chooser = Engine.raw[service("UserInputService")].props, service("GuiService")
+	local Phone, Results = clientEnv.require(Client.UI.Phone), clientEnv.require(Client.UI.Results)
+	local pad = roblox.Enum.UserInputType.Gamepad1
+	local function tap(code)
+		Engine.fire(service("UserInputService"), "InputBegan", { KeyCode = code, UserInputType = pad }, false)
+		Engine.run(0.4)
+	end
+	Data.get(player).deliveries = 5
+	serverEnv.require(Server.EconomyService).pushProfile(player)
+	Engine.run(0.5)
+	Results.close()
+	input.PreferredInput = roblox.Enum.PreferredInput.Gamepad
+	tap(K.ButtonY)
+	local first = chooser.SelectedObject
+	check("a controller starts on the first job", Phone.isOpen() and first ~= nil and first.Name:find("Accept") ~= nil, first and first:GetFullName())
+	tap(K.ButtonR1)
+	local second = chooser.SelectedObject
+	check("RB turns the page", Phone.page() == "Goals" and second ~= nil and second:IsDescendantOf(player.PlayerGui.Phone), second and second:GetFullName())
+	tap(K.ButtonL1)
+	check("and LB turns it back", Phone.page() == "Jobs" and Phone.isOpen())
+	tap(K.ButtonB)
+	check("B closes the window and nothing stays chosen", not Phone.isOpen() and chooser.SelectedObject == nil)
+	input.PreferredInput = roblox.Enum.PreferredInput.KeyboardAndMouse
+end
+
 -- The same screens on a phone, where Roblox's own buttons fill the top left corner and take every tap there
 do
 	local input, corner = Engine.raw[service("UserInputService")].props, Engine.raw[service("GuiService")].props

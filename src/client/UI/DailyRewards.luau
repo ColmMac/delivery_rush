@@ -266,7 +266,7 @@ function DailyRewards.start()
 		end
 		if input.KeyCode == Enum.KeyCode.Return or input.KeyCode == Enum.KeyCode.ButtonA then
 			claim()
-		elseif input.KeyCode == Enum.KeyCode.Backspace or input.KeyCode == Enum.KeyCode.ButtonB then
+		elseif input.KeyCode == Enum.KeyCode.Backspace then
 			DailyRewards.close()
 		end
 	end)
