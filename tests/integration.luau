@@ -693,9 +693,9 @@ local function moments()
 	end
 	check("multi-drops are offered from the third delivery", multis[true] == 0 and multis[false] > 0, multis[true])
 
-	-- something happens every 5 to 7 deliveries, whatever they are
+	-- something happens every 4 to 6 deliveries, whatever they are, and on every long haul somebody has broken down as well
 	local Moments = S("Moments")
-	local since, gaps = 0, {}
+	local since, gaps, hauls, stranded = 0, {}, 0, 0
 	data.eventIn = 5
 	for i = 1, 26 do
 		local kind = ({ "Standard", "Express", "MultiDrop", "LongDistance" })[i % 4 + 1]
@@ -715,7 +715,10 @@ local function moments()
 			end
 		end
 		since += 1
-		if Moments.current(player) then
+		if kind == "LongDistance" then
+			hauls += 1
+			stranded += if Moments.current(player) == "Breakdown" then 1 else 0
+		elseif Moments.current(player) then
 			table.insert(gaps, since)
 			since = 0
 		end
@@ -724,9 +727,10 @@ local function moments()
 	end
 	local good = #gaps >= 3
 	for _, gap in gaps do
-		good = good and gap >= 5 and gap <= 7
+		good = good and gap >= 4 and gap <= 7 -- one more if a long haul was next, which has its own
 	end
 	check(`something happens after {table.concat(gaps, ", ")} deliveries`, good)
+	check("somebody has broken down on every long haul", hauls > 0 and stranded == hauls, `{stranded} of {hauls}`)
 	local drawn = { raid = 0, rush = 0, breakdown = 0 }
 	for _ = 1, 2000 do
 		local order = Delivery.drawEvents()
@@ -734,8 +738,8 @@ local function moments()
 		drawn[order[1]] += 1
 	end
 	check(
-		`mostly raiders: {drawn.raid} of 2000, {drawn.rush} next minute, {drawn.breakdown} breakdowns`,
-		drawn.raid > 1200 and drawn.raid < 1600 and drawn.rush > 150 and drawn.breakdown > 150
+		`raiders half of the time: {drawn.raid} of 2000, {drawn.rush} next minute, {drawn.breakdown} breakdowns`,
+		drawn.raid > 880 and drawn.raid < 1120 and drawn.rush > 200 and drawn.breakdown > 580
 	)
 
 	check("no script errors on the way", #Engine.errors == 0, #Engine.errors)

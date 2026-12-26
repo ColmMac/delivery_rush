@@ -689,7 +689,7 @@ function Engine.indexGround(ground)
 				co, si = 1, 0
 			end
 			local ex, ez = math.abs(co) * hx + math.abs(si) * hz, math.abs(si) * hx + math.abs(co) * hz
-			local box = { c.X - ex, c.X + ex, c.Z - ez, c.Z + ez, c.Y + hy, c.X, c.Z, co, si, hx, hz, disc }
+			local box = { c.X - ex, c.X + ex, c.Z - ez, c.Z + ez, c.Y + hy, c.X, c.Z, co, si, hx, hz, disc, p }
 			for gx = math.floor(box[1] / cell), math.floor(box[2] / cell) do
 				for gz = math.floor(box[3] / cell), math.floor(box[4] / cell) do
 					local k = gx * 10000 + gz
@@ -701,7 +701,7 @@ function Engine.indexGround(ground)
 	end
 end
 function Engine.groundY(x, z)
-	local best = -0.45 -- the terrain, which is this level near every road
+	local best, part = -0.45, nil -- the terrain, which is this level near every road
 	for _, b in groundBoxes[cellKey(x, z)] or {} do
 		if x >= b[1] and x <= b[2] and z >= b[3] and z <= b[4] and b[5] > best then
 			local dx, dz = x - b[6], z - b[7]
@@ -712,11 +712,11 @@ function Engine.groundY(x, z)
 				inside = math.abs(dx * b[8] + dz * b[9]) <= b[10] and math.abs(dz * b[8] - dx * b[9]) <= b[11]
 			end
 			if inside then
-				best = b[5]
+				best, part = b[5], b[13]
 			end
 		end
 	end
-	return best
+	return best, part
 end
 method("WorldRoot", "Raycast", function(_, origin, direction, params)
 	assert(typeof(origin) == "Vector3" and typeof(direction) == "Vector3", "Raycast needs vectors")
@@ -724,16 +724,23 @@ method("WorldRoot", "Raycast", function(_, origin, direction, params)
 	if direction.Y >= -0.3 * direction.Magnitude then
 		return nil
 	end
-	local y = Engine.groundY(origin.X, origin.Z)
+	local y, part = Engine.groundY(origin.X, origin.Z)
 	local t = (y - origin.Y) / direction.Y
 	if t < 0 or t > 1 then
 		return nil
 	end
-	return { Position = origin + direction * t, Normal = Vector3.yAxis, Distance = direction.Magnitude * t }
+	return {
+		Position = origin + direction * t,
+		Normal = Vector3.yAxis,
+		Distance = direction.Magnitude * t,
+		Instance = part or Engine.service("Workspace").Terrain,
+		Material = if part then part.Material else roblox.Enum.Material.Grass,
+	}
 end)
+-- finds nothing, unless a test sets Engine.overlap to look for itself
 method("WorldRoot", "GetPartBoundsInBox", function(_, cf, size)
 	assert(typeof(cf) == "CFrame" and typeof(size) == "Vector3", "GetPartBoundsInBox needs a CFrame and a Vector3")
-	return {}
+	return if Engine.overlap then Engine.overlap(cf, size) else {}
 end)
 method("Workspace", "GetServerTimeNow", function()
 	return 1.8e9 + clock
@@ -1005,7 +1012,7 @@ method("TweenService", "Create", function(_, object, info, goal)
 	local tween = make("Tween")
 	raw[tween].run = function()
 		task.delay(info.Time, function()
-			if not raw[object].destroyed then
+			if not raw[object].destroyed and not raw[tween].cancelled then
 				for k, v in goal do
 					object[k] = v
 				end
@@ -1016,6 +1023,9 @@ method("TweenService", "Create", function(_, object, info, goal)
 end)
 method("TweenBase", "Play", function(self)
 	raw[self].run()
+end)
+method("TweenBase", "Cancel", function(self)
+	raw[self].cancelled = true
 end)
 
 -- DataStores: JSON-like deep copies, failure injection

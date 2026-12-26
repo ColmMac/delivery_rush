@@ -20,6 +20,7 @@ local Icons = require(script.Parent.Icons)
 local Kit = require(script.Parent.Plate)
 local Maps = require(script.Parent.Maps)
 local Pages = require(script.Parent.Pages)
+local Prompts = require(script.Parent.Prompts)
 local Results = require(script.Parent.Results)
 local SeasonLook = require(script.Parent.SeasonLook)
 local Shiny = require(script.Parent.Shiny)
@@ -115,6 +116,13 @@ function Phone.show(name: string)
 	end
 end
 
+-- Where a controller starts: something to press on the page, or else the cross that shuts the window
+local function focus()
+	if not Kit.focus(pages[current], "Accept") then
+		Kit.focus(window.frame)
+	end
+end
+
 function Phone.open(tab: string?)
 	Results.close()
 	if tab ~= "Map" then
@@ -134,6 +142,7 @@ function Phone.open(tab: string?)
 	Store.set("PhoneOpen", true)
 	Phone.show(tab or current)
 	window.open()
+	focus()
 	if not reported then
 		reported = true
 		task.spawn(function()
@@ -146,8 +155,30 @@ function Phone.close()
 	open = false
 	Kit.panel("Phone", false)
 	Store.set("PhoneOpen", false)
+	Kit.unfocus(window.frame)
 	window.close()
 	pages[current].Visible = false -- hidden pages stop re-rendering
+end
+
+-- The next page that this player has, `way` 1 or -1, for a controller
+local function leaf(way: number)
+	local at = 1
+	for i, tab in TABS do
+		if tab.name == current then
+			at = i
+		end
+	end
+	for _ = 1, #TABS do
+		at = (at - 1 + way) % #TABS + 1
+		local tab = TABS[at]
+		if not tab.screen and tab.name ~= "Season" and (tab.name == "Jobs" or unlocked(tab.name)) then
+			if tab.name ~= current then
+				Audio.play("Click")
+				Phone.open(tab.name)
+			end
+			return
+		end
+	end
 end
 
 function Phone.toggle(tab: string?)
@@ -227,19 +258,15 @@ local function mainButton(tab: Tab, rail: Frame): TextButton
 		TextXAlignment = Enum.TextXAlignment.Center,
 		ZIndex = 4,
 	})
-	if not Kit.touch then -- just the letter: a key cap would cover the tile next door
-		Kit.label({
-			Parent = button,
-			Name = "Key",
-			Text = (tab.key :: Enum.KeyCode).Name,
-			TextSize = 16,
-			Font = Kit.Black,
-			Outline = 1.5,
-			Position = UDim2.fromOffset(7, 7),
-			Size = UDim2.fromOffset(18, 16),
-			ZIndex = 4,
-		})
-	end
+	-- just the letter: a key cap would cover the tile next door
+	local cap = Kit.new(
+		"Frame",
+		{ Name = "Key", Parent = button, BackgroundTransparency = 1, Position = UDim2.fromOffset(7, 6), Size = UDim2.fromOffset(18, 18), ZIndex = 4 }
+	)
+	local letter = Kit.label({ Parent = cap, TextSize = 16, Font = Kit.Black, Outline = 1.5, Size = UDim2.fromScale(1, 1), ZIndex = 4 })
+	Prompts.follow(cap, (tab.key :: Enum.KeyCode).Name, function(words)
+		letter.Text, letter.TextSize = words, if #words > 2 then 11 else 16
+	end)
 	return button
 end
 
@@ -349,7 +376,26 @@ function Phone.start()
 		warnOn("Rewards", gift)
 	end)
 
+	Prompts.on(function(device) -- picked up or put down a controller with the window open
+		if not open then
+			return
+		elseif device == "Gamepad" then
+			focus()
+		else
+			Kit.unfocus(window.frame)
+		end
+	end)
 	UserInputService.InputBegan:Connect(function(input, processed)
+		-- with a button selected Roblox has seen these already
+		if open and input.UserInputType.Name:sub(1, 7) == "Gamepad" and not Kit.covered() then
+			if input.KeyCode == Enum.KeyCode.ButtonB then
+				Phone.close()
+				return
+			elseif (input.KeyCode == Enum.KeyCode.ButtonL1 or input.KeyCode == Enum.KeyCode.ButtonR1) and not Store.get("RaceAsk") then
+				leaf(if input.KeyCode == Enum.KeyCode.ButtonR1 then 1 else -1)
+				return
+			end
+		end
 		if processed then
 			return
 		elseif input.KeyCode == Enum.KeyCode.G and Garage.page() then -- the same key shuts it again
@@ -365,7 +411,7 @@ function Phone.start()
 			end
 			return
 		elseif key == Enum.KeyCode.DPadRight then
-			key = Enum.KeyCode.N
+			key = Enum.KeyCode.G
 		elseif open and key == Enum.KeyCode.Backspace then
 			Phone.close()
 			return

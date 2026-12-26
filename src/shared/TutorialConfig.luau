@@ -37,7 +37,8 @@ export type State = {
 local TutorialConfig = {}
 
 -- Things only the player's own device can see them do. Everything else is worked out from their save.
-TutorialConfig.Skills = { "drive", "steer", "nitro", "drift", "goals", "prize" }
+-- "takedown" is taught in the first race, by UI/TakedownTip.
+TutorialConfig.Skills = { "drive", "steer", "nitro", "drift", "goals", "prize", "takedown" }
 TutorialConfig.IsSkill = {} :: { [string]: boolean }
 for _, skill in TutorialConfig.Skills do
 	TutorialConfig.IsSkill[skill] = true
@@ -49,15 +50,16 @@ TutorialConfig.HelpUntil = 5 -- deliveries; from then on only things never done 
 TutorialConfig.FirstJobTime = 2 -- the first delivery gets this many times the usual limit, so nobody starts by being late
 TutorialConfig.Praise = { "Nice!", "Great!", "Awesome!", "Well done!" }
 
+-- Keys as printed, controller buttons by their Roblox names (UI/Prompts says what is on them), and what to point at on a phone
 TutorialConfig.Keys = {
-	go = { keys = { "W" }, pad = { "RT" }, touch = { "gas" } },
-	steer = { keys = { "A", "D" }, pad = { "L" }, touch = { "left", "right" } },
-	stop = { keys = { "S" }, pad = { "LT" }, touch = { "brake" } },
-	nitro = { keys = { "SHIFT" }, pad = { "A" }, touch = { "nitro" } },
-	drift = { keys = { "A", "D" }, pad = { "L" }, touch = { "left", "right" } },
-	job = { keys = { "N" }, pad = { ">" } },
-	garage = { keys = { "G" }, pad = {} },
-	reset = { keys = { "R" }, pad = { "v" } },
+	go = { keys = { "W" }, pad = { "ButtonR2" }, touch = { "gas" } },
+	steer = { keys = { "A", "D" }, pad = { "Thumbstick1" }, touch = { "steer" } },
+	stop = { keys = { "S" }, pad = { "ButtonL2" }, touch = { "brake" } },
+	nitro = { keys = { "SHIFT" }, pad = { "ButtonA" }, touch = { "nitro" } },
+	drift = { keys = { "A", "D" }, pad = { "Thumbstick1" }, touch = { "steer" } },
+	job = { keys = { "N" }, pad = { "ButtonY" } },
+	garage = { keys = { "G" }, pad = { "DPadRight" } },
+	reset = { keys = { "R" }, pad = { "DPadDown" } },
 } :: { [string]: { keys: { string }, pad: { string }, touch: { string }? } }
 
 -- The one thing worth saying right now, or nil to stay quiet

@@ -34,6 +34,9 @@ One of the [[Events and raiders|town events]]. Three laps, for everybody who joi
 | Others | | 30 |
 
 - Our racers drive cars like the players' and are a little slower than somebody who drives well, so a Pip City can win.
+- **Cars go through each other**, players and ours, so nobody is pushed off the track. Walls stay solid. `solid` under `Race` in `EventConfig.luau` turns it back on for ours.
+- **A charged nitro still blows others up**, see [[Driving#Nitro takedowns]].
+- **Ours catch up a little** when a player leaves them all behind: nothing within 260 studs, 9% faster at most, and slowly in and out. Not while another player is more than 650 studs behind, who would be the one to suffer. `catchUp` in `EventConfig.luau`.
 - A delivery waits meanwhile, and its clock stands still.
 - A barrier closes the way in until the last player is home, so nobody else gets in the way.
 - Leaving pays nothing. The race is over 75 seconds after the first car is home, and whoever is still driving gets the place they are in.
@@ -66,5 +69,5 @@ It replaces the City Sprint from the cloud version, see [[Cloud session merge]].
 | Layout and scenery | `tools/assets/speedway.py`: a list of bends; everything else is placed along them |
 | The way round, for scripts | `src/shared/RaceTrack.luau` |
 | The race | `src/server/RaceService.luau`, our racers `RaceDriver.luau`, numbers under `Race` in `EventConfig.luau` |
-| What players see | `src/client/UI/RaceInvite.luau`, `UI/Race.luau`, `Drive/RaceRun.luau`, `World/Racers.luau`, `World/StartLights.luau` |
+| What players see | `src/client/UI/RaceInvite.luau`, `UI/Race.luau`, `Drive/RaceRun.luau`, `World/Racers.luau`, `World/StartLights.luau`, `UI/TakedownTip.luau` (the tip before the first race) |
 | Time trial | `src/shared/SpeedwayConfig.luau`, `src/server/SpeedwayService.luau`, `src/client/UI/Speedway.luau` |

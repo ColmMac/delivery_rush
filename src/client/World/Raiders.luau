@@ -1,8 +1,9 @@
 --!strict
 --[[
 	Draws raider cars from the server's 10 Hz positions. The ones after us are solid: each is a heavy box that is driven
-	to where the server says and that our car bumps into, cannot drive through and can only shove aside slowly, unless it uses nitro. Those
-	after somebody else are only drawn.
+	to where the server says and that our car bumps into, cannot drive through and can only shove aside slowly, unless it
+	uses nitro. How hard they push is in EventConfig (Raid.Shove). Those after somebody else are only drawn.
+	They leave the road when we do, so each one is stood on whatever ground it is over.
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -15,9 +16,11 @@ local Icons = require(script.Parent.Parent.UI.Icons)
 local Audio = require(script.Parent.Parent.Audio)
 local DriveController = require(script.Parent.Parent.Drive.DriveController)
 local Store = require(script.Parent.Parent.Store)
+local Blast = require(script.Parent.Blast)
 local Gunman = require(script.Parent.Gunman)
 local Config = require(ReplicatedStorage:WaitForChild("Shared").EventConfig).Raid
 
+local FORGET = 1.5 -- seconds that news of one that was just blown up is ignored; it was sent before the server knew
 local SMOKES = 0.45 -- health below which the car trails smoke
 
 local Raiders = {}
@@ -28,6 +31,8 @@ type Car = {
 	to: CFrame,
 	at: number,
 	userId: number,
+	id: number,
+	ground: number, -- height of what it is driving on
 	gunman: any,
 	out: number,
 	aim: number,
@@ -37,6 +42,7 @@ type Car = {
 	way: Vector3,
 }
 local cars: { [string]: Car } = {}
+local downed: { [string]: number } = {} -- when it was blown up
 local folder: Folder
 
 local function build(): Model
@@ -77,11 +83,29 @@ end
 
 local HULL = Vector3.new(VehicleGeometry.SportsSedan.width, 4.4, VehicleGeometry.SportsSedan.length)
 local HULL_Y = 3.1 -- its middle above the road
-local WEIGHT = 1.4 -- of a raider, against our own car
-local PUSH = 110 -- studs per second squared it can speed up or brake with: more than an engine, less than a run-up
-local KNOCK, NUDGE = 20, 4 -- the fastest it runs into a moving car, and into one that has all but stopped
-local GIVE = 7 -- the fastest a slow car can push it back
+local WEIGHT, PUSH, KNOCK, NUDGE, GIVE = Config.Shove.Weight, Config.Shove.Power, Config.Shove.Knock, Config.Shove.Nudge, Config.Shove.Give
+local LEVEL = 25 -- studs from our car within which it stands as high as we do
 local LOST = 30 -- studs from where it should be before it is simply put there
+
+-- What it is standing on: road, kerb, grass or a hill. Looked for from just above the last known ground, so that a bridge
+-- or a roof over the road is not taken for it
+local below: RaycastParams? = nil
+local function groundAt(x: number, z: number, last: number): number
+	local params = below
+	if not params then
+		local city = Workspace:FindFirstChild("City")
+		if not city then
+			return last
+		end
+		local new = RaycastParams.new()
+		new.FilterType = Enum.RaycastFilterType.Include
+		new.FilterDescendantsInstances = { city, Workspace.Terrain }
+		new.IgnoreWater, new.RespectCanCollide = true, true
+		below, params = new, new
+	end
+	local hit = Workspace:Raycast(Vector3.new(x, last + 5, z), Vector3.new(0, -40, 0), params)
+	return if hit then hit.Position.Y else last
+end
 
 local function newHull(ride: any, at: CFrame): Part
 	local hull = Instance.new("Part")
@@ -126,7 +150,7 @@ local function drive(car: Car, dt: number)
 	local away = goal.Position - hull.Position
 	away = Vector3.new(away.X, 0, away.Z)
 	if away.Magnitude > LOST then
-		hull.CFrame = goal + Vector3.new(0, chassis.Position.Y - ride.height + HULL_Y, 0)
+		hull.CFrame = goal + Vector3.new(0, HULL_Y, 0)
 		hull.AssemblyLinearVelocity = car.way
 	end
 	-- one that ends up inside us, after a reset for example, is let through until it is out again
@@ -145,9 +169,9 @@ local function drive(car: Car, dt: number)
 	local vx, vz = now.X + change.X, now.Z + change.Z
 	-- it may lean on us and give a moving car a knock, but not punt us out of the box they are making
 	local ours = chassis.AssemblyLinearVelocity
-	local towards = Vector3.new(chassis.Position.X - hull.Position.X, 0, chassis.Position.Z - hull.Position.Z)
-	if hull.CanCollide and towards.Magnitude > 0.1 then
-		towards = towards.Unit
+	local between = Vector3.new(chassis.Position.X - hull.Position.X, 0, chassis.Position.Z - hull.Position.Z)
+	if hull.CanCollide and between.Magnitude > 0.1 then
+		local towards = between.Unit
 		local speed = math.sqrt(ours.X ^ 2 + ours.Z ^ 2)
 		local most = (if speed > 25 then KNOCK else NUDGE) + math.max(0, -deep) * 5
 		local over = (vx - ours.X) * towards.X + (vz - ours.Z) * towards.Z - most
@@ -160,8 +184,11 @@ local function drive(car: Car, dt: number)
 			vx, vz = vx + towards.X * back, vz + towards.Z * back
 		end
 	end
-	-- level with our own wheels, so it never climbs on top or slips underneath
-	local floor = if DriveController.floating then ride.safeY else chassis.Position.Y - ride.height
+	-- level with our own wheels when it is close, so it never climbs on top or slips underneath
+	local floor = car.ground
+	if between.Magnitude < LEVEL then
+		floor = if DriveController.floating then ride.safeY else chassis.Position.Y - ride.height
+	end
 	local rise = math.clamp((floor + HULL_Y - hull.Position.Y) * 10, -30, 30)
 	hull.AssemblyLinearVelocity = Vector3.new(vx, rise, vz)
 	local tilt = hull.CFrame.UpVector:Cross(Vector3.yAxis) * 12
@@ -245,15 +272,61 @@ local function showDamage(health: number)
 	end
 end
 
-local function remove(id: string)
+local function remove(id: string, keep: boolean?)
 	local car = cars[id]
 	if car then
 		cars[id] = nil
-		car.model:Destroy()
+		if not keep then
+			car.model:Destroy()
+		end
 		if car.hull then
 			car.hull:Destroy()
 		end
 		car.gunman.flash.Parent:Destroy()
+	end
+end
+
+-- Blows one up on the screen at once; the server hears of it at the same time (Drive/Takedown). `way`: how it is thrown
+function Raiders.blast(userId: number, id: number, way: Vector3, slow: boolean): Vector3?
+	local key = `{userId}:{id}`
+	local car = cars[key]
+	if not car then
+		return nil
+	end
+	downed[key] = os.clock()
+	local face = car.model:FindFirstChildOfClass("BillboardGui")
+	if face then
+		face:Destroy()
+	end
+	remove(key, true)
+	local model, from = car.model, car.model:GetPivot()
+	Blast.fly(from, way, slow, model.PrimaryPart, function(cf)
+		model:PivotTo(cf)
+	end, function()
+		model:Destroy()
+	end)
+	return from.Position
+end
+
+-- Those a nitro takedown could hit, added to the list: ours, and the ones after anybody else
+function Raiders.targets(out: { Blast.Target }, near: Vector3, reach: number)
+	for _, car in cars do
+		local cf = car.model:GetPivot() * CFrame.new(0, HULL_Y, 0)
+		if (cf.Position - near).Magnitude < reach then
+			table.insert(out, {
+				kind = "Raider",
+				id = car.id,
+				owner = car.userId,
+				cf = cf,
+				name = "Raider",
+				size = HULL,
+				velocity = car.way,
+				model = car.model,
+				blow = function(way)
+					Raiders.blast(car.userId, car.id, way, true)
+				end,
+			})
+		end
 	end
 end
 
@@ -277,8 +350,15 @@ function Raiders.start()
 		for _, data in list do
 			local id = `{userId}:{data[4]}`
 			here[id] = true
+			if downed[id] then
+				if os.clock() - downed[id] < FORGET then
+					continue
+				end
+				downed[id] = nil
+			end
 			local car = cars[id]
-			local cf = CFrame.new(data[1], 0, data[2]) * CFrame.Angles(0, data[3], 0)
+			local ground = groundAt(data[1], data[2], if car then car.ground else 3)
+			local cf = CFrame.new(data[1], ground, data[2]) * CFrame.Angles(0, data[3], 0)
 			if x and z then
 				local gap = math.sqrt((data[1] - x) ^ 2 + (data[2] - z) ^ 2)
 				cf += late * math.clamp(1 - (gap - 30) / 70, 0, 1)
@@ -290,6 +370,8 @@ function Raiders.start()
 					to = cf,
 					at = os.clock(),
 					userId = userId,
+					id = data[4],
+					ground = ground,
 					gunman = Gunman.new(folder),
 					out = 0,
 					aim = 0,
@@ -303,7 +385,7 @@ function Raiders.start()
 				local way = (cf.Position - car.to.Position) / age
 				car.way = if way.Magnitude < 250 then car.way:Lerp(way, 0.6) else Vector3.zero
 				car.from = car.model:GetPivot()
-				car.to = cf
+				car.to, car.ground = cf, ground
 				if data[5] > car.shots then
 					car.shots = data[5]
 					car.fire = if data[6] == 1 then "hit" else "miss"

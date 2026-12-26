@@ -20,6 +20,28 @@ The aim: **pressing A or D at speed starts a drift straight away**, while a quic
 
 A slide never becomes a spin, because the game holds the angle. A long drift costs a little speed, and pays back with a boost.
 
+### With a thumb
+
+On a touch screen the car answers at once, and only a thumb past full lock starts a slide: after 0.1 s, and wider the further it goes. Steering normally never slides. Keyboard and controller do not notice any of this.
+
+## Nitro takedowns
+
+**Hold the nitro for 2 seconds, then hit another car: it blows up.** The same rules everywhere (`src/shared/TakedownConfig.luau`):
+
+| Who | When | What happens |
+|---|---|---|
+| [[Events and raiders#Raiders\|Raiders]] | Any time, your own or somebody else's | Out of the chase for good. Without any left the chase is won. £60 and 8 XP |
+| The others in a [[Speedway#The race\|race]] | Players and our racers | A player is thrown over, lands with 45% of their speed and cannot be hit again for 6 seconds. Ours stop for 2 seconds |
+| Traffic and parked cars | Outside a race | £15, at most every 10 seconds |
+
+- The nitro button fills a ring, the car starts to glow and spit embers, and **CHARGED!** says it is ready. The next car in reach is outlined. It stays ready for 1.6 seconds after the nitro has run out.
+- Cars do not have to bump, only to get within 2.5 studs. In a race they go through each other.
+- A takedown gives 35% of the nitro back, so several in a row are possible. They are counted.
+- The bang is after the arcade racers: a white flash, a ring of nitro over the road, two balls of fire, wheels and panels in the colour of the car, and a wreck that rolls over burning. Only the wreck is in slow motion; the player drives on at full speed.
+- The first race of all explains it once, with the right button for the device (`UI/TakedownTip.luau`).
+
+Code: `Drive/Takedown.luau` (charging and hitting), `World/Blast.luau` (the bang), `UI/TakedownBanner.luau`, `src/server/TakedownService.luau` (what comes of it).
+
 ## Not hitting walls
 
 - The town has wide avenues, and corners have room to run wide.
@@ -45,6 +67,9 @@ Thick dark skid marks, heavy white tyre smoke, body roll, underglow and a boost 
 | `SWAP_TIME` | 0.08 | How long opposite lock takes to swing the slide over, with the handbrake |
 | `DRIFT_TURN` | 2.1 | How sharply a drift can bend the path |
 | `DRIFT_BITE` | 1.06 | How much tighter a slide turns than gripping |
+| `THUMB_TIME` | 0.1 | Touch only: how long past full lock before the tail goes |
+| `THUMB_WIDE` | 0.55 | Touch only: how wide a thumb can open a slide. 1 is as wide as the handbrake |
+| `THUMB_RATE`, `THUMB_TURN` | 26, 1.3 | Touch only: how fast the wheel follows the thumb, and how much quicker the car turns in |
 
 `lune run tests/driftcheck` prints how four kinds of car drift with the current numbers.
 

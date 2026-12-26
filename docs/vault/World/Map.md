@@ -42,6 +42,12 @@ Snow on the roofs, falling snow, wreaths and strings of lights show from Decembe
 
 ![[farmhouse.jpg|420]] ![[farmhouse-no-snow.jpg|420]]
 
+## Guard rails
+
+Rails stand along the roads at the edge of each map, where there is nothing further out. They show the way and stop a car that would leave the map; it slides along instead of sticking. After every eight rails two are left out, which is where raiders come from. Junctions, addresses, trees and town streets are kept free. The rails round the motorway are solid now as well, except for one in ten.
+
+The game places them when a server starts (`src/server/Fences.luau`), so moving a road moves its rails. How many, how far apart and how high: `src/shared/FenceConfig.luau`. `lune run tests/fences` draws where they are, in `build/fences.svg`.
+
 ## The map screen
 
 ![[map.jpg|700]]

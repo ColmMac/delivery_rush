@@ -13,7 +13,8 @@ There are no lesson screens. The game watches what you are doing and shows at mo
 ![[first-delivery.jpg|700]]
 
 - **Daily goals** are taught after the third delivery: open Goals, look at the first one, and later collect the first prize.
+- **Nitro takedowns** are taught at the start of the first race, by a plate with a bar that fills while the nitro is held. It never takes over the controls, and once read or done it stays away.
 - The first jobs are short and have twice the time.
-- A handful of short words each. Keys are shown as pictures.
+- A handful of short words each. Keys are shown as pictures, or as controller buttons for whoever holds one. See [[Controls#The right button for the right device]].
 
 Code: `src/shared/TutorialConfig.luau` (what to say and when), `src/client/UI/Coach.luau` (showing it).

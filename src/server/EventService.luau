@@ -34,7 +34,7 @@ export type TownEvent = {
 local EventService = {}
 local current: TownEvent? = nil
 local rng = Random.new()
-local helpers: { [Player]: boolean } = {} -- who has delivered towards the big order
+local helpers: { [Player]: number } = {} -- what everybody has delivered towards the big order
 
 local dropped: { [string]: boolean } = {} -- maps that have had their crates or saucers in this event
 
@@ -64,6 +64,10 @@ function EventService.push(player: Player)
 			event = table.clone(event)
 			event[what] = here
 		end
+	end
+	if event and event.goal then
+		event = table.clone(event)
+		event.mine, event.prize = helpers[player] or 0, EconomyService.scale(player, EventConfig.Town.BigOrder.cash)
 	end
 	if event and hosts[event.kind] then
 		event = table.clone(event)
@@ -266,7 +270,7 @@ function EventService.delivered(player: Player)
 	local event = current
 	if event and event.goal and event.done and event.done < event.goal and workspace:GetServerTimeNow() < event.endsAt then
 		event.done += 1
-		helpers[player] = true
+		helpers[player] = (helpers[player] or 0) + 1
 		EventService.pushAll()
 	end
 end
@@ -286,8 +290,8 @@ function EventService.finish()
 			count += 1
 			local cash = EconomyService.scale(player, if filled then def.cash else def.cash / 2)
 			Network.send(player, "Notice", {
-				title = if filled then "Big order filled!" else "Big order finished",
-				body = `Your share: +{Format.money(cash)}`,
+				title = if filled then "Together you did it!" else "Time is up!",
+				body = if filled then `The bar is full. Your share: +{Format.money(cash)}` else `The bar was not full. Half pay: +{Format.money(cash)}`,
 				tone = "good",
 				sound = "Purchase",
 			})

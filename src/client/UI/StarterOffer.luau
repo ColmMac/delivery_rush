@@ -165,7 +165,7 @@ function StarterOffer.start()
 		Shiny.text(button, `{Format.money(ITEM.cash or 0)} + 2x cash`, 0, 147, WIDE, 17, { Name = "Gets", TextXAlignment = CENTRE, ZIndex = 8, Line = 2.5 })
 	Shiny.blend(Shiny.Gold).Parent = gets
 	if not Kit.touch then
-		Kit.key(button, KEY.Name, 24, { Position = UDim2.fromOffset(18, 14), ZIndex = 8 })
+		Kit.prompt(button, KEY.Name, 24, { Position = UDim2.fromOffset(18, 14), ZIndex = 8 })
 	end
 
 	-- just above the speedometer, and on a computer above the pay of the job, the streak and the bonus for friends
