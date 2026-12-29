@@ -12,6 +12,7 @@ local DepotService = require(script.DepotService)
 local DevTools = require(script.DevTools)
 local EconomyService = require(script.EconomyService)
 local EventService = require(script.EventService)
+local FilmService = require(script.FilmService)
 local FriendService = require(script.FriendService)
 local GiftService = require(script.GiftService)
 local GoalService = require(script.GoalService)
@@ -161,6 +162,7 @@ end
 
 -- in this order
 local LEAVING: { { removePlayer: (Player) -> () } } = {
+	FilmService,
 	RaceService,
 	DeliveryService,
 	VehicleService,

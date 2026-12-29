@@ -34,6 +34,8 @@ export type Raider = {
 	clip: number, -- shots left
 	shots: number, -- fired so far
 	hit: boolean, -- whether the last one did
+	shy: number, -- studs it keeps further off than it could
+	back: number, -- and how far behind that place it hangs
 }
 
 -- The car they are after. `wide` and `long` are how close a raider's middle can come to its middle, beside and in line.
@@ -66,6 +68,8 @@ function RaiderBrain.new(x: number, z: number, heading: number, side: number, ro
 		clip = Config.Clip,
 		shots = 0,
 		hit = false,
+		shy = 0,
+		back = 0,
 	}
 end
 
@@ -179,7 +183,7 @@ function RaiderBrain.step(r: Raider, tx: number, tz: number, vx: number, vz: num
 			fx, fz = vx / v, vz / v
 		end
 		local along = -(dx * fx + dz * fz) -- how far in front it is already
-		local ahead, beside = 0, (body.wide + 0.4) * r.side
+		local ahead, beside = 0, (body.wide + 0.4 + r.shy) * r.side
 		if v <= 5 then
 			r.stalled = 0 -- nobody backs off from a car that has stopped
 		end
@@ -187,7 +191,7 @@ function RaiderBrain.step(r: Raider, tx: number, tz: number, vx: number, vz: num
 			-- out of the way, by the side, and back
 			ahead, beside = -45, (if along > -body.long - 2 then body.wide + 3 else 2) * r.side
 		elseif r.role == "chase" then
-			ahead, beside = -body.long - 0.6, 1.5 * r.side
+			ahead, beside = -body.long - 0.6 - r.shy, 1.5 * r.side
 			if along > -body.long + 1 then
 				beside = (body.wide + 2.5) * r.side -- in front or level: let the car by first
 			end
@@ -197,6 +201,7 @@ function RaiderBrain.step(r: Raider, tx: number, tz: number, vx: number, vz: num
 				beside = (body.wide + 2.5) * r.side -- round the side first
 			end
 		end
+		ahead -= r.back
 		local gx, gz = tx + fx * ahead - fz * beside - r.x, tz + fz * ahead + fx * beside - r.z
 		if v > 5 then
 			-- in front already: stand on the brakes

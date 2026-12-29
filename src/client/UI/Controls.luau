@@ -156,7 +156,7 @@ function Controls.start()
 	DriveController.onChanged(changed)
 	changed()
 	UserInputService.InputBegan:Connect(function(input, processed)
-		if processed or Store.get("Cutscene") or Store.get("Finish") or Store.get("GarageOpen") or Store.get("Repairing") then
+		if processed or Store.get("Cutscene") or Store.get("Filming") or Store.get("Finish") or Store.get("GarageOpen") or Store.get("Repairing") then
 			return
 		end
 		-- in a menu the D-pad chooses a button

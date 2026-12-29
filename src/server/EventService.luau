@@ -32,6 +32,7 @@ export type TownEvent = {
 }
 
 local EventService = {}
+EventService.held = false -- no new ones for now (FilmService)
 local current: TownEvent? = nil
 local rng = Random.new()
 local helpers: { [Player]: boolean } = {} -- who has delivered towards the big order
@@ -348,7 +349,7 @@ end
 -- Waits for the next event to be due, or for one that was paid for
 local function pause(seconds: number)
 	local til = os.clock() + seconds
-	while os.clock() < til and not order() do
+	while (os.clock() < til and not order()) or EventService.held do
 		task.wait(0.5)
 	end
 end

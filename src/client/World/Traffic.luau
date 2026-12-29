@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local FilmConfig = require(Shared.FilmConfig)
 local MapConfig = require(Shared.MapConfig)
 local StreetCars = require(Shared.StreetCars)
 local StyleConfig = require(Shared.StyleConfig)
@@ -66,6 +67,13 @@ local combo, comboAt = 0, 0
 local function lane(car: Car, s: number): CFrame
 	local x, z, heading = TrafficPaths.at(car.loop, s)
 	return CFrame.new(x, 0, z) * CFrame.Angles(0, heading, 0)
+end
+
+-- Half the traffic stays away while the trailer is filmed, and all of it from the narrow corner the raiders cut
+local function offSet(car: Car): boolean
+	local quiet = FilmConfig.Quiet
+	local at = lane(car, car.s).Position
+	return car.extra or (at.X - quiet.x) ^ 2 + (at.Z - quiet.z) ^ 2 < quiet.radius ^ 2
 end
 
 local function nearMiss(car: Car, cf: CFrame, chassis: BasePart)
@@ -327,7 +335,7 @@ function Traffic.start()
 			if car.loop.map ~= Here.map.id and not car.visible then
 				continue
 			end
-			update(car, i, dt, eye, chassis, now, folder, hidden or (car.extra and Quality.level > 1))
+			update(car, i, dt, eye, chassis, now, folder, hidden or (car.extra and Quality.level > 1) or (Store.get("Filming") == true and offSet(car)))
 		end
 	end)
 end

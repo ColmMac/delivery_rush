@@ -37,6 +37,8 @@ type Raid = {
 	gentle: boolean,
 	slow: number, -- seconds the player has been sitting still
 	reinforceAt: number?, -- when one more turns up
+	pace: number, -- how fast they can go, against the usual
+	room: ((number, number) -> boolean)?, -- does the car need room to swing where it is?
 	finish: Finish,
 	counted: boolean?, -- a real one, not a test or the trailer
 }
@@ -112,10 +114,28 @@ function RaidService.begin(player: Player, count: number, finish: Finish, gentle
 		gentle = gentle == true,
 		slow = 0,
 		reinforceAt = if gentle then nil else starts + Config.ReinforceAfter,
+		pace = 1,
 		finish = finish,
 	}
 	for _ = 1, count do
 		add(raids[player])
+	end
+	push(player)
+end
+
+-- For the trailer (FilmService): they set off at once from where they are put, stay close without touching, and nobody shoots
+function RaidService.film(player: Player, starts: { Vector3 }, room: (number, number) -> boolean, finish: Finish)
+	RaidService.begin(player, #starts, finish)
+	local raid = raids[player]
+	raid.startsAt, raid.reinforceAt, raid.pace, raid.room = workspace:GetServerTimeNow(), nil, 1.3, room
+	for i, r in raid.raiders do
+		local at = starts[i]
+		local s = RoadNetwork.snap(at.X, at.Z)
+		r.x, r.z = s.x + (if i % 2 == 0 then 6 else -6), s.z
+		r.role = if i % 2 == 0 then "side" else "chase"
+		r.side = if r.role == "side" then -1 else 1 -- the kerb side: every corner of the route goes the other way
+		r.wait, r.hold = math.huge, math.huge
+		r.shy = if r.role == "side" then 5 else 15 -- one step at speed brings it 10 studs closer before our car has moved on
 	end
 	push(player)
 end
@@ -189,7 +209,10 @@ local function turn(player: Player, raid: Raid, now: number, dt: number)
 		if r.speed == 0 and r.x == 0 then
 			deploy(r, p.X, p.Z, v.X, v.Z)
 		end
-		local gap = RaiderBrain.step(r, p.X, p.Z, v.X, v.Z, vehicle.stats.topSpeed, body, dt)
+		if raid.room then
+			r.back = if raid.room(p.X, p.Z) then (if r.role == "side" then 26 else 6) else 0
+		end
+		local gap = RaiderBrain.step(r, p.X, p.Z, v.X, v.Z, vehicle.stats.topSpeed * raid.pace, body, dt)
 		if not held and RaiderBrain.shoot(r, p.X, p.Z, gap, slow, now - raid.hitAt < Config.HitPause, dt, rng) and r.hit then
 			raid.hitAt = now
 			raid.health = math.max(0, raid.health - damage)

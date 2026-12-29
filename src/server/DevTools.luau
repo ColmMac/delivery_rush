@@ -10,6 +10,7 @@
 	next raid|rush|breakdown|none (what happens at the next pickup) | offer <JobType> | car <VehicleId> | map <MapId> |
 	season N (points) | pass (the Season Pass, free) | robux <key in MonetizationConfig> (as if it was bought) |
 	gift <key> (as if a friend sent it) | track N (steps of the cash track already taken; "robux Track5" buys one)
+	film (the trailer: the car drives itself and the camera cuts to the music) | film stop
 	(An attribute works where require() does not: the command bar gets its own copy of every module.)
 ]]
 local Players = game:GetService("Players")
@@ -23,6 +24,7 @@ local DeliveryService = require(script.Parent.DeliveryService)
 local EconomyService = require(script.Parent.EconomyService)
 local EventConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").EventConfig)
 local EventService = require(script.Parent.EventService)
+local FilmService = require(script.Parent.FilmService)
 local MapConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").MapConfig)
 local MonetizationConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").MonetizationConfig)
 local MonetizationService = require(script.Parent.MonetizationService)
@@ -70,6 +72,10 @@ local function run(player: Player, command: string, argument: string): boolean
 		return DeliveryService.test(player, "Fragile", false)
 	elseif command == "breakdown" then
 		return DeliveryService.test(player, "LongDistance", true)
+	elseif command == "film" and argument == "stop" then
+		FilmService.stop(player)
+	elseif command == "film" and argument == "" then
+		return FilmService.start(player)
 	elseif command == "race" then
 		RaceService.now(Players:GetPlayers())
 	elseif command == "next" and (argument == "none" or argument == "raid" or argument == "rush" or argument == "breakdown") then

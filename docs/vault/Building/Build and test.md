@@ -14,6 +14,7 @@ Needs `rojo`, `lune`, `stylua` and `selene`.
 | Raider chases and next minute trips | `lune run tests/raids` |
 | Whole [[Speedway]] races | `lune run tests/race one`, then `two` |
 | Are our racers fair, for every car | `lune run tests/racecheck` |
+| [[#Filming the trailer\|Film mode]] | `lune run tests/film take`, then `stops` |
 | What is sent when players leave: [[Analytics]] | `lune run tests/analytics jobs`, then `places` |
 | The settings page | `lune run tests/settings` |
 | Rebuild the map | `bash tools/assets/build.sh` |
@@ -37,3 +38,15 @@ workspace:SetAttribute("Dev", "cash 100000")
 `fragile` puts a fragile parcel on your roof at once. `breakdown` gives you a long trip with somebody stranded 220 to 420 studs ahead. Both replace the delivery you are on.
 
 Also `xp 5000`, `deliveries 10`, `raid 1`, `car Supercar`, `map Manhaven` (or `map Pinebrook`), and `event` with `RushHour`, `Surge`, `Rain`, `CrateDrop`, `BigOrder`, `Invasion` or `Race`. `race` skips the invitation and goes straight to the grid. They do nothing in the published game.
+
+## Filming the trailer
+
+`film` hides the menus, counts down three seconds and films a 28-second chase: the car drives itself, two raiders follow, and the camera cuts to the song. `film stop` ends it early. A reset or a lost parcel ends it too. Everything goes back to how it was afterwards. Studio only.
+
+Shots, route, song and timing are in `src/shared/FilmConfig.luau`. The song is 90 beats a minute, so a cut falls every two to six beats. It has no real drop: its strongest hit, 10.7 seconds in, stands in for one.
+
+The game view has to be 16:9 before you record. Roblox's own two buttons, top left, cannot be hidden by a game. Run this once per play session in the command bar, on the **Client** side:
+
+```lua
+for _, g in game:GetService("CoreGui").TopBarApp:GetDescendants() do if g:IsA("LayerCollector") then g.Enabled = false end end
+```

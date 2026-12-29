@@ -83,8 +83,8 @@ function DayNight.start()
 	task.spawn(function()
 		while true do
 			local hour = DayCycle.hour(Workspace:GetServerTimeNow() + (Workspace:GetAttribute("ClockOffset") or 0)) -- offset is a Studio test tool
-			if Store.get("Cutscene") then
-				hour = CUTSCENE_HOUR -- the opening always plays in the same light
+			if Store.get("Cutscene") or Store.get("Filming") then
+				hour = CUTSCENE_HOUR -- the opening and the trailer always play in the same light
 			end
 			local dark = DayCycle.darkness(hour)
 			DayNight.darkness = dark
