@@ -327,7 +327,7 @@ function Hud.start()
 	alert = raidPill
 
 	local function status(icon: string, words: string, share: number, color: Color3, inside: string?, grab: number?)
-		raidPill.Visible = true
+		raidPill.Visible = not Store.get("TakedownShown")
 		-- a taller bar when it is worth reading, with its words inside
 		raidPill.Size = UDim2.fromOffset(330, if grab then 83 elseif inside then 60 else 48)
 		grabBar.Visible = grab ~= nil

@@ -392,7 +392,7 @@ function Race.start()
 		local pays = me.prizes[me.place]
 		prize.Text = if pays then `{ordinal(me.place):upper()} PLACE WINS {Format.money(pays)}` else "THE FIRST THREE WIN CASH"
 		prize.TextColor3 = if pays then C.cash else C.text
-		prize.Visible = left <= 0 -- on a phone it would hide the starting lamps
+		prize.Visible = left <= 0 and not Store.get("TakedownShown") -- on a phone it would hide the starting lamps
 		if me.stage == "Race" then
 			if lastPlace ~= me.place then
 				if lastPlace > me.place then
