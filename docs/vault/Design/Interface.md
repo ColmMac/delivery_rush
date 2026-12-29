@@ -36,7 +36,7 @@ The dial, nitro and reset are bottom right. On a phone the menu is a line of til
 
 ![[results.jpg|700]]
 
-The pay counts up line by line, the total lands with confetti, and **Next up** sells the next car as soon as there is money for it, else the cheapest part the car still needs. Buying plays a sound that rises with each one, then the next part slides in. If you cannot afford it, it shows how much is missing. With every part fitted it offers the next car.
+The pay counts up line by line, the total lands with confetti, and **Next up** sells the most expensive car you can afford as soon as there is money for the next one, else the cheapest part the car still needs. Buying plays a sound that rises with each one, then the next part slides in. If you cannot afford it, it shows how much is missing. With every part fitted it offers the next car to save for.
 
 A new player is sent to the garage for their first part, unless they can already afford a car. See [[Learning to play]].
 

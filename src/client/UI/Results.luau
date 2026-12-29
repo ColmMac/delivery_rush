@@ -1,7 +1,7 @@
 --!strict
 --[[
 	The pay-off after every delivery. The pay counts up line by line, the total lands with a stamp and confetti, and
-	"Next up" sells the next car as soon as there is money for it. Until then it sells the cheapest part the car still
+	"Next up" sells the best car there is money for, if it is a step up. Until then it sells the cheapest part the car still
 	needs, then the one after that, without leaving the screen. A first part is fitted in the garage instead.
 
 	It never takes the controls away: the game stays visible behind it, and driving off puts it away once the money
@@ -119,7 +119,7 @@ local function carOffer(p: any, car: any, line: string): Offer
 	return { kind = "car", id = car.id, name = car.name, line = line, text = text, icon = "car", price = car.price, stage = 0 }
 end
 
--- The next car if there is money for it, else the cheapest part the car in use still needs, else that car to save for
+-- The best car there is money for, else the cheapest part the car in use still needs, else the next car to save for
 function Results.next(p: any): Offer?
 	local car, better = GoalConfig.nextCar(p)
 	if car and better and p.cash >= car.price then

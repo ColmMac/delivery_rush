@@ -1766,9 +1766,28 @@ do
 	Engine.run(4)
 	local gui = player.PlayerGui.Results
 	local Goals = serverEnv.require(Shared.GoalConfig)
-	local wantedCar, better = Goals.nextCar(Store.get("Profile"))
+	local wantedCar, better = Goals.nextCar({ owned = data.owned, cash = 0 })
+	local dearest = nil
+	for _, stats in serverEnv.require(Shared.VehicleConfig).List do
+		if not stats.pass and not data.owned[stats.id] and stats.price <= data.cash and (not dearest or stats.price > dearest.price) then
+			dearest = stats
+		end
+	end
 	local rich = Results.next(Store.get("Profile"))
-	check("with the money for it, the next car comes before any part", better and rich.kind == "car" and rich.id == wantedCar.id, rich.id)
+	check(
+		"with money for several cars, the dearest of them comes before any part",
+		better and dearest.price > wantedCar.price and rich.kind == "car" and rich.id == dearest.id,
+		rich.id
+	)
+	local maxed = {}
+	for _, id in VS.UpgradeOrder do
+		maxed[id] = VS.MaxUpgrade
+	end
+	local function maxedWith(money)
+		return Results.next({ owned = data.owned, equipped = car, upgrades = { [car] = maxed }, cash = money })
+	end
+	check("a maxed out car is offered the next car to save for", maxedWith(0).id == wantedCar.id, maxedWith(0).id)
+	check("or the dearest there is money for", maxedWith(data.cash).id == dearest.id, maxedWith(data.cash).id)
 	data.cash = wantedCar.price - 1
 	Economy.pushProfile(player)
 	Engine.run(0.5)
