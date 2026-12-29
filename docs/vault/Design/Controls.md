@@ -10,7 +10,7 @@ tags: [design]
 | Steer | A / D | Left stick | The wheel, anywhere in the slot at the bottom left |
 | Drift | Space, or hold A / D | X, or hold the stick over | Slide the thumb on past the glowing end of the slot |
 | Nitro | Shift | A | NITRO, which is gas as well |
-| [[Driving#Nitro takedowns\|Takedown]] | Hold Shift for 2 seconds, then hit a car | Hold A | Hold NITRO |
+| [[Driving#Nitro takedowns\|Takedown]] | Hold Shift for 1.5 seconds, then hit a car | Hold A | Hold NITRO |
 | Horn | F | Press the left stick | Horn |
 | Reset the car | R | D-pad down | Reset |
 | Job list | N or Q | Y | Choose a job, or the track at the top |

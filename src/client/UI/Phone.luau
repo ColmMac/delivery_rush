@@ -74,6 +74,7 @@ for _, tab in TABS do
 end
 local BETWEEN = if Kit.touch then 6 else 7
 local TILE = if Kit.touch then 62 else math.floor((Kit.Column - (ACROSS - 1) * BETWEEN) / ACROSS)
+Phone.Tile = TILE
 
 local window: any
 local open = false

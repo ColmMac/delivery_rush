@@ -23,7 +23,7 @@ rojo serve
 | Steer | A / D | Left stick | Steering slot at the bottom left |
 | Drift | Space | X | Thumb past the glowing end of the slot |
 | Nitro | Shift | A | NITRO |
-| Blow up another car | Hold nitro 2 s, then hit it | same | same |
+| Blow up another car | Hold nitro 1.5 s, then hit it | same | same |
 | Horn | F | Press the left stick | Horn |
 | Reset car | R | D-pad down | Reset |
 | Job list / garage / maps | N / G / M | Y / D-pad right / Back | Buttons; tap the small map for the road map |
@@ -38,7 +38,7 @@ rojo serve
 - **Style:** any paint colour, 26 wraps in ten sets of colours (seven of them animated), wheel designs, window tint, body kits, hats, and moving effects: underglow, tyre smoke, nitro flames and skid marks. Trying a look is free; you pay once, and it is yours for every car.
 - **Drifting:** hold A or D at speed, or tap Space while steering. Taps and slight turns grip. A long drift gives a boost when you straighten up.
 - **World:** Pinebrook, a small country town with hills, a river and woods round it, a motorway ring, docks, a factory, farmland, and a speedway with races and a weekly time trial. From level 20 players can unlock Manhaven, a New York style city where deliveries pay double.
-- **Nitro takedowns:** hold the nitro for two seconds, then hit a raider, a rival in a race or a traffic car, and it blows up.
+- **Nitro takedowns:** hold the nitro for a second and a half, then hit a raider, a rival in a race or a traffic car, and it blows up.
 - **Events:** AI raiders who box you in, grab for your parcel and shoot at your car, rush hour, surge pricing, supply drops, rain, traffic with near-miss nitro, a shared bar the whole server fills together, three-lap races at the speedway, a rare UFO invasion, broken-down cars to repair, and next minute deliveries.
 - **Reasons to return:** an eight-day calendar that waits for you and ends in a free car, a five-stamp weekly shift card, quests that pay out even if you forget to collect them, playtime rewards and +10% pay while a friend is in town.
 - **Progress:** 28-day seasons with a free track and an optional paid one, ranks for every kind of delivery, a town book of 112 front doors with a daily regular who tips 50%, and titles worn over your head. The extra season track and two titles cost Robux.

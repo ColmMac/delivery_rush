@@ -2,7 +2,7 @@
 --[[
 	The town event in which everybody's parcels fill one bar together (EventConfig.Town.BigOrder). While it lasts this says
 	what the bar is, how full it is, what to do about it and what there is to win, and it jumps whenever anybody delivers.
-	On a computer it tops the left-hand column, on a phone it is beside the small map or under it, clear of both thumbs.
+	On a computer it tops the left-hand column, on a phone it is under the wallet, clear of both thumbs.
 ]]
 local Workspace = game:GetService("Workspace")
 
@@ -51,11 +51,7 @@ function BigOrder.start()
 	local prize = words("Prize", tall - size - 11, size + 4, { TextSize = size - 1, TextColor3 = C.cash, TextXAlignment = RIGHT })
 	if Kit.touch then
 		Kit.onLayout(function(inset, scale)
-			local camera = Workspace.CurrentCamera
-			local under = inset + 28 + (52 + 176) * scale -- the small map
-			local room = (if camera then camera.ViewportSize.Y else 390) - 230 * scale -- down to the horn
-			-- a tablet has room under the map, next to the cog at the edge
-			frame.Position = if under + tall * scale < room then UDim2.fromOffset(62, under) else UDim2.fromOffset(16 + 188 * scale, inset + 20 + 52 * scale)
+			frame.Position = UDim2.fromOffset(16, inset + 20 + 52 * scale)
 		end)
 	else
 		Kit.dock(frame, 8)

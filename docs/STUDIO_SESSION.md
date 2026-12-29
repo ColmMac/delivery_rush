@@ -28,7 +28,7 @@ A new player first sees the opening chase (any key or **Skip** ends it). It play
 - [ ] Nothing gets you out of the car: not Space, F or E. After Reset Character in the Roblox menu you are back in it.
 - [ ] The car sits level. Wheels touch the road, spin and steer.
 - [ ] It accelerates, brakes, reverses, drifts (Space) and boosts (Shift).
-- [ ] Hold Shift for two seconds at speed: the nitro tile fills, the car glows and **CHARGED!** shows. Hit a traffic car: it blows up and you drive on.
+- [ ] Hold Shift for a second and a half at speed: the nitro tile fills, the car glows and **CHARGED!** shows. Hit a traffic car: it blows up and you drive on.
 - [ ] Drive hard into a building and over kerbs. It should not flip or fly.
 - [ ] **F** gets you out next to the car. **R** puts a stuck car back on the road.
 - [ ] Press **N** for the job list and choose one, follow the blue line, roll slowly through the ring. The parcel loads in just over half a second, without stopping.
@@ -47,7 +47,7 @@ workspace:SetAttribute("Dev", "cash 100000")
 Other commands in place of `cash 100000`: `xp 5000`, `raid 1`, `event CrateDrop`, `event RushHour`, `event Surge`, `event Rain`, `event BigOrder`, `event Race`, `race`, `car VoltEV`, `car BigStomper`.
 
 - [ ] A raid can be escaped by driving hard, and lost by sitting still. The raiders come from behind or round a corner, follow over the grass, and a charged nitro blows them up.
-- [ ] `event BigOrder`: a green plate above the small map says how many parcels are in the bar. Deliver one and it counts up.
+- [ ] `event BigOrder`: a green plate (above the small map, on a phone under the wallet) says how many parcels are in the bar. Deliver one and it counts up.
 - [ ] `breakdown` puts somebody stranded just ahead. Take a long haul from the job list: there is always one on the way.
 - [ ] Open and close the job list ten times quickly, with N, the button and the cross, and take a job from it.
 - [ ] Rain looks like rain, and the road feels slippery but fair.

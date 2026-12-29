@@ -52,7 +52,7 @@ tags: [project]
 | Our racers are matched to the player's own car, and the player starts at the back | A starter car can win, and there is always somebody to catch. See [[Speedway]] |
 | A barrier closes the track during a race | Somebody just driving round would be in the way |
 | Cars in a race go through each other | Asked for. Bumping decided races by accident; a nitro takedown is on purpose |
-| Holding the nitro for 2 seconds and hitting a car blows it up, one set of rules for all of them | Asked for. See [[Driving#Nitro takedowns]] |
+| Holding the nitro for 1.5 seconds and hitting a car blows it up, one set of rules for all of them | Asked for. See [[Driving#Nitro takedowns]] |
 | Slow motion is for the wreck only, never for the player | A takedown should feel big and never cost the race |
 | Anybody may blow up anybody's raiders | Helping a friend is the best thing that can happen in a chase |
 | No drift button on a phone: past full lock the tail swings out | Asked for. One thumb steers, the other drives. See [[Controls#On a phone]] |

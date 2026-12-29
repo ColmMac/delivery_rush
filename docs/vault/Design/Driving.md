@@ -26,7 +26,7 @@ On a touch screen the car answers at once, and only a thumb past full lock start
 
 ## Nitro takedowns
 
-**Hold the nitro for 2 seconds, then hit another car: it blows up.** The same rules everywhere (`src/shared/TakedownConfig.luau`):
+**Hold the nitro for 1.5 seconds, then hit another car: it blows up.** The same rules everywhere (`src/shared/TakedownConfig.luau`):
 
 | Who | When | What happens |
 |---|---|---|
