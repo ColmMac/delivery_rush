@@ -554,6 +554,9 @@ function Repair.start()
 				current = nil
 				lights[i].BackgroundColor3 = C.bright
 				Audio.play("StepDone")
+				if i == 1 then
+					Net.track("Repaired")
+				end
 				task.wait(0.55)
 				if round ~= mine then
 					return

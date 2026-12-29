@@ -62,8 +62,10 @@ end
 local function stop(player: Player, reason: string?)
 	if runs[player] then
 		runs[player] = nil
+		Analytics.trial(player, false)
 		SpeedwayService.push(player)
 		if reason then
+			Analytics.setback(player, "Time trial failed")
 			Network.send(player, "Notice", { title = "Time trial over", body = reason, tone = "warn" })
 		end
 	end
@@ -96,6 +98,7 @@ function SpeedwayService.toggle(player: Player): (boolean, string?)
 		return false, "Drive to the start line first"
 	end
 	runs[player] = { vehicle = vehicle, next = 1, startedAt = 0, passedAt = now(), expires = now() + WARM_UP }
+	Analytics.trial(player, true)
 	SpeedwayService.push(player)
 	return true
 end
@@ -114,6 +117,7 @@ end
 
 local function finish(player: Player, run: Run, seconds: number)
 	runs[player] = nil
+	Analytics.trial(player, false)
 	SpeedwayService.lapped(seconds)
 	local data = DataService.get(player)
 	if not data then

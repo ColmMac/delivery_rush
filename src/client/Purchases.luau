@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").MonetizationConfig)
+local Net = require(script.Parent.Net)
 
 local Purchases = {}
 local prices: { [number]: number } = {}
@@ -27,6 +28,7 @@ function Purchases.buy(item: Config.Item)
 	if item.id <= 0 then
 		return
 	end
+	Net.track("Offer", item.key)
 	if isPass(item) then
 		MarketplaceService:PromptGamePassPurchase(Players.LocalPlayer, item.id)
 	else
@@ -45,6 +47,7 @@ end
 
 function Purchases.joinClub()
 	if Config.Club.subscription ~= "" then
+		Net.track("Offer", Config.Club.key)
 		MarketplaceService:PromptSubscriptionPurchase(Players.LocalPlayer, Config.Club.subscription)
 	end
 end

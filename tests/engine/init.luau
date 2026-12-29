@@ -897,6 +897,13 @@ method("RemoteEvent", "FireClient", function(self, player, ...)
 		Engine.onClientEvent(player, ...)
 	end
 end)
+method("RemoteEvent", "FireServer", function(self, ...)
+	local args = table.pack(...)
+	Engine.checkPayload(args, self.Name)
+	task.defer(function()
+		self.OnServerEvent:Fire(services.Players.LocalPlayer, table.unpack(args, 1, args.n))
+	end)
+end)
 for _, class in { "RemoteEvent", "UnreliableRemoteEvent" } do
 	method(class, "FireAllClients", function(self, ...)
 		Engine.checkPayload(table.pack(...), self.Name)

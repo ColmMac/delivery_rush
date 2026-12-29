@@ -227,6 +227,9 @@ local function addCard(look: CardLook, update: (Card) -> (), pick: () -> ()): Ca
 	button.Activated:Connect(function()
 		chosen = index
 		Audio.play("Click")
+		if page ~= "Home" then
+			Net.track("Tried")
+		end
 		pick()
 	end)
 	return card
@@ -1269,7 +1272,6 @@ function Garage.open(to: string?): boolean
 	Workshop.open()
 	go((to or "Home") :: Page)
 	Audio.play("Whoosh")
-	task.spawn(Net.call, "Milestone", "Garage")
 	return true
 end
 

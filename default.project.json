@@ -23,6 +23,7 @@
         "AcceptJob": { "$className": "RemoteFunction" },
         "CancelJob": { "$className": "RemoteFunction" },
         "Milestone": { "$className": "RemoteFunction" },
+        "Track": { "$className": "RemoteEvent" },
         "RefreshJobs": { "$className": "RemoteFunction" },
         "BuyVehicle": { "$className": "RemoteFunction" },
         "SpawnVehicle": { "$className": "RemoteFunction" },

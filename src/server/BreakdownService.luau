@@ -25,6 +25,8 @@ type Breakdown = {
 	seed: number, -- which car it is
 	cash: number,
 	startedAt: number?, -- when the player began to help
+	near: boolean, -- the player has been right beside it
+	how: string, -- how it ended, for the charts
 	paused: (number?) -> (), -- told when the clock should wait, and nil when it should go on
 }
 
@@ -108,9 +110,12 @@ function BreakdownService.begin(player: Player, fromId: string, toId: string, pa
 		seed = rng:NextInteger(1, 9999),
 		cash = EconomyService.scale(player, Config.Cash),
 		startedAt = nil,
+		near = false,
+		how = "Drove past",
 		paused = paused,
 	}
 	Moments.begin(player, "Breakdown")
+	Analytics.breakdown(player, "Breakdown on the way")
 	push(player)
 	return true
 end
@@ -125,6 +130,9 @@ function BreakdownService.stop(player: Player)
 		end
 		Moments.finish(player, "Breakdown")
 		push(player)
+		if b.how ~= "Fixed" then
+			Analytics.custom(player, "Breakdown", 0, `How - {b.how}`)
+		end
 	end
 end
 
@@ -149,8 +157,10 @@ function BreakdownService.help(player: Player): (boolean, string?)
 	if not b.startedAt then
 		local now = workspace:GetServerTimeNow()
 		b.startedAt = now
+		b.how = "Gave up"
 		b.paused(now)
 		push(player)
+		Analytics.breakdown(player, "Began the repair")
 	end
 	return true
 end
@@ -166,6 +176,7 @@ function BreakdownService.done(player: Player, fixed: unknown): (boolean, string
 		b.startedAt = nil
 		b.paused(nil)
 		push(player)
+		Analytics.setback(player, "Gave up a repair")
 		return true
 	elseif took < Config.Least then
 		return false, "That was a bit too quick"
@@ -174,9 +185,11 @@ function BreakdownService.done(player: Player, fixed: unknown): (boolean, string
 	end
 	local quick = took <= Config.Quick
 	local cash = b.cash + (if quick then EconomyService.scale(player, Config.QuickCash) else 0)
+	b.how = "Fixed"
 	BreakdownService.stop(player) -- before paying: once only
 	EconomyService.grant(player, cash, Config.XP)
-	Analytics.custom(player, "Breakdown", math.floor(took), if quick then "Quick" else "Steady")
+	Analytics.breakdown(player, "All fixed")
+	Analytics.custom(player, "Breakdown", math.floor(took), if quick then "How - Fixed quickly" else "How - Fixed")
 	Network.send(player, "Notice", {
 		icon = "wrench",
 		title = if quick then "Quick work! All fixed" else "All fixed!",
@@ -191,7 +204,27 @@ function BreakdownService.removePlayer(player: Player)
 	waiting[player] = nil
 end
 
+-- Notes when somebody comes right up to theirs
+function BreakdownService.step()
+	for player, b in waiting do
+		local vehicle = if b.near then nil else VehicleService.get(player)
+		local p = if vehicle then vehicle.chassis.Position else nil
+		if p and (Vector2.new(p.X, p.Z) - Vector2.new(b.x, b.z)).Magnitude <= Config.Near then
+			b.near = true
+			Analytics.breakdown(player, "Drove up to it")
+		end
+	end
+end
+
 function BreakdownService.start()
+	local acc = 0
+	game:GetService("RunService").Heartbeat:Connect(function(dt)
+		acc += dt
+		if acc >= 0.25 then
+			acc = 0
+			BreakdownService.step()
+		end
+	end)
 	Network.handle("HelpBreakdown", 0.3, BreakdownService.help)
 	Network.handle("BreakdownDone", 0.3, BreakdownService.done)
 end

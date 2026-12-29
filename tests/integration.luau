@@ -105,7 +105,7 @@ do
 end
 check("ends and hands the game back", Store.get("Cutscene") == false and service("Workspace"):FindFirstChild("Intro") == nil)
 check("no script errors in the cutscene", #Engine.errors == 0)
-check("funnel: joined, intro and in the car counted", Data.get(player).funnel == 3, Data.get(player).funnel)
+check("funnel: joined, loaded, intro and in the car counted", Data.get(player).funnel == 4, Data.get(player).funnel)
 
 print("learning by playing")
 local Coach, Tutorial = CL("UI", "Coach"), serverEnv.require(Shared.TutorialConfig)

@@ -14,6 +14,7 @@ Needs `rojo`, `lune`, `stylua` and `selene`.
 | Raider chases and next minute trips | `lune run tests/raids` |
 | Whole [[Speedway]] races | `lune run tests/race one`, then `two` |
 | Are our racers fair, for every car | `lune run tests/racecheck` |
+| What is sent when players leave: [[Analytics]] | `lune run tests/analytics jobs`, then `places` |
 | The settings page | `lune run tests/settings` |
 | Rebuild the map | `bash tools/assets/build.sh` |
 | One of six parts of the world checks | `lune run tests/world 1/6` |

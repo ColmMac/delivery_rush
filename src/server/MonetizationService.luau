@@ -70,6 +70,7 @@ local function confirm(player: Player, item: Config.Item, bought: boolean?)
 		grantPass(player, item, trial)
 		if not told then
 			told = true
+			Analytics.robux(player, item.key, item.robux, true)
 			Network.send(player, "Purchased", { name = item.name, text = item.text })
 		end
 	end
@@ -286,7 +287,7 @@ local function process(info: Receipt): Enum.ProductPurchaseDecision
 				return NotYet
 			end
 			name, text = "Gift sent!", `{item.name} is on its way to {to}`
-			Analytics.custom(player, "Gift", item.robux, item.giftOf)
+			Analytics.custom(player, "Gift", item.robux, `Item - {item.giftOf}`)
 		elseif item.giftOf then -- nobody was picked: the buyer keeps it
 			local kept, cash = MonetizationService.receive(player, Config.ByKey[item.giftOf])
 			if not kept then
@@ -300,6 +301,7 @@ local function process(info: Receipt): Enum.ProductPurchaseDecision
 			end
 			text = told or text
 		end
+		Analytics.robux(player, item.key, item.robux, true)
 		table.insert(data.receipts, info.PurchaseId)
 		while #data.receipts > MAX_RECEIPTS do
 			table.remove(data.receipts, 1)
@@ -376,12 +378,17 @@ function MonetizationService.start()
 		local item = Config.PassById[passId]
 		if purchased and item then
 			passBought(player, item)
+		elseif item then
+			Analytics.robux(player, item.key, item.robux, false)
 		end
 	end)
 	-- a gift that was not bought after all is forgotten, so it can never turn up later
 	MarketplaceService.PromptProductPurchaseFinished:Connect(function(userId, productId, purchased)
 		local player, item = Players:GetPlayerByUserId(userId), Config.ProductById[productId]
 		local data = player and DataService.get(player)
+		if player and item and not purchased then
+			Analytics.robux(player, item.key, item.robux, false)
+		end
 		if data and item and item.giftOf and not purchased then
 			data.shop.giving[item.giftOf] = nil
 		end

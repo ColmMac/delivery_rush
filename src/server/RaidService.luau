@@ -15,6 +15,7 @@ local EventConfig = require(Shared.EventConfig)
 local RoadNetwork = require(Shared.RoadNetwork)
 local Config = EventConfig.Raid
 
+local Analytics = require(script.Parent.Analytics)
 local DataService = require(script.Parent.DataService)
 local EconomyService = require(script.Parent.EconomyService)
 local Moments = require(script.Parent.Moments)
@@ -37,6 +38,7 @@ type Raid = {
 	slow: number, -- seconds the player has been sitting still
 	reinforceAt: number?, -- when one more turns up
 	finish: Finish,
+	counted: boolean?, -- a real one, not a test or the trailer
 }
 
 local RaidService = {}
@@ -80,6 +82,8 @@ end
 function RaidService.send(player: Player, finish: Finish): boolean
 	local gentle = RaidService.isFirst(player)
 	RaidService.begin(player, if gentle then 1 else 2, finish, gentle)
+	raids[player].counted = true
+	Analytics.raid(player, gentle, Config.Warning)
 	return gentle
 end
 
@@ -123,6 +127,14 @@ function RaidService.stop(player: Player, outcome: string?)
 		Moments.finish(player, "Raid")
 		Positions:FireAllClients(player.UserId, {})
 		push(player, outcome)
+		if raid.counted then
+			local how = if outcome == "escaped"
+				then "Escaped"
+				elseif outcome ~= "stolen" then "Called off"
+				elseif raid.grab >= 1 then "Grabbed"
+				else "Shot to pieces"
+			Analytics.raidOver(player, how, raid.gentle, workspace:GetServerTimeNow() - raid.startsAt)
+		end
 		if outcome then
 			raid.finish(outcome, raid.grab >= 1)
 		end
@@ -232,7 +244,21 @@ function RaidService.removePlayer(player: Player)
 	lastRaid[player] = nil
 end
 
+-- How a chase was going when the player left the game
+local function standing(player: Player): string?
+	local raid = raids[player]
+	if not raid then
+		return nil
+	elseif workspace:GetServerTimeNow() < raid.startsAt then
+		return "Not begun yet"
+	elseif raid.grab > 0 then
+		return "Being grabbed"
+	end
+	return if raid.health > 0.7 then "Hardly hit" elseif raid.health > 0.35 then "Hit a few times" else "Nearly lost"
+end
+
 function RaidService.start()
+	Analytics.describe("Chased by raiders", standing)
 	local acc = 0
 	game:GetService("RunService").Heartbeat:Connect(function(dt)
 		acc += dt

@@ -16,15 +16,15 @@ What the research says, what was built from it, and what to do next.
 | 6 | Simulators give the first upgrades quickly, then make each one much dearer. The first big milestone lands within the first session, and waits of several days for one thing draw complaints. [12] | First car in about 5 minutes, about four in the first hour, no wait over 4.5 hours of play, 42 hours for every car |
 | 7 | Everything that pays must be counted, events included, and matched by things to spend on. [13] | `tests/economy.luau` plays the whole game and fails if it runs too fast or too slow |
 | 8 | Season passes work best at about a month and ten steps, with a free track, a last prize worth having, and late buyers paid for the steps they have done. [14] Prices seen: 399 Robux in Jailbreak, 600 in A Dusty Trip. [15][16] | 28 days, ten steps, free and paid tracks, 399 Robux suggested |
-| 9 | You cannot fix what you do not measure. Roblox funnels show the exact step where players leave. [10][11] | Seven funnels, two lifetime ladders, all cash in and out |
+| 9 | You cannot fix what you do not measure. Roblox funnels show the exact step where players leave. [10][11] | Ten funnels, two lifetime ladders, all cash in and out |
 
 One summary said Roblox gives no extra credit for playing past 60 minutes a day. [4] That fits the house rules in [DESIGN_IDEAS.md](DESIGN_IDEAS.md): aim for a good half hour that people want to repeat, not for endless sessions.
 
 ## Working within Roblox's analytics limits
 
 - Only published games record events, and only from the server.
-- Up to 10 funnels of 100 steps, and three custom fields per event. The game uses 7 funnels.
-- About 120 events a minute plus 20 per player online. The game keeps below that and drops the least important first.
+- Up to 10 funnels of 100 steps, and three custom fields per event. The game uses all 10: see `docs/vault/Project/Analytics.md`.
+- About 120 events a minute plus 20 per player online. The game keeps below that, leaves out new runs of the busiest funnel first, and saves the last tenth for players who leave.
 
 ## What to do with the first real numbers
 

@@ -210,7 +210,7 @@ function DeliveryService.accept(player: Player, id: unknown): (boolean, string?)
 			session.offers = {} -- each offer can be used once
 			pushOffers(player, session)
 			pushActive(player, session)
-			Analytics.delivery(player, 1, job.type)
+			Analytics.accepted(player, job.type)
 			return true
 		end
 	end
@@ -228,7 +228,7 @@ function DeliveryService.cancel(player: Player): (boolean, string?)
 	Moments.finish(player, "Rush")
 	VehicleService.setCargo(player, nil)
 	EconomyService.breakStreak(player)
-	Analytics.cancelled(player)
+	Analytics.lost(player, "Cancelled a job")
 	pushActive(player, session)
 	newOffers(player, session)
 	return true
@@ -291,7 +291,7 @@ local function complete(player: Player, session: Session, active: Active, vehicl
 	local best = data.bestDelivery > 0 and payout.total > data.bestDelivery
 	data.bestDelivery = math.max(data.bestDelivery, payout.total)
 	EconomyService.rewardDelivery(player, payout.total, xp, payout.onTime)
-	Analytics.delivery(player, 3, job.type)
+	Analytics.delivered(player, payout.onTime, job.rush == true)
 	VehicleService.setCargo(player, nil)
 	Network.send(player, "Completed", { job = job, payout = payout, xp = xp, streak = data.streak, timeLeft = timeLeft, best = best })
 
@@ -316,13 +316,13 @@ local function complete(player: Player, session: Session, active: Active, vehicl
 end
 
 -- The parcel is gone, stolen or broken: no pay, and the streak goes with it. Nothing else is taken. Returns the streak there was.
-local function lose(player: Player, session: Session): number
+local function lose(player: Player, session: Session, why: string): number
 	local data = DataService.get(player)
 	local streak = if data then data.streak else 0
 	session.active = nil
 	VehicleService.setCargo(player, nil)
 	EconomyService.breakStreak(player)
-	Analytics.cancelled(player)
+	Analytics.lost(player, why)
 	pushActive(player, session)
 	newOffers(player, session)
 	return streak
@@ -354,7 +354,7 @@ local function startRaid(player: Player, session: Session, active: Active, vehic
 		if session.active ~= active then
 			return
 		elseif outcome == "stolen" then
-			Network.send(player, "Stolen", { grabbed = grabbed == true, streak = lose(player, session) }) -- UI/Stolen
+			Network.send(player, "Stolen", { grabbed = grabbed == true, streak = lose(player, session, "Parcel stolen") }) -- UI/Stolen
 			return
 		end
 		active.raid = outcome
@@ -478,7 +478,7 @@ local function crack(player: Player, session: Session, active: Active)
 	active.hitAt = now()
 	active.integrity -= DeliveryConfig.CrashDamage
 	if active.integrity < 0.01 then
-		local streak = lose(player, session)
+		local streak = lose(player, session, "Parcel smashed")
 		Network.send(player, "Notice", {
 			icon = "fragile",
 			title = "Smashed! Delivery lost",
@@ -577,7 +577,7 @@ local function turn(player: Player, session: Session, dt: number)
 				surprise(player, session, active, vehicle) -- may change where it goes and how long there is
 				active.deadline = now() + active.job.timeLimit
 				VehicleService.setCargo(player, active.job.type, #active.job.dropoffs)
-				Analytics.delivery(player, 2, active.job.type)
+				Analytics.collected(player)
 				pushActive(player, session)
 			elseif active.stop < #active.job.dropoffs then
 				active.stop += 1
@@ -589,6 +589,9 @@ local function turn(player: Player, session: Session, dt: number)
 			end
 		elseif (before > 0) ~= (active.dwell > 0) then
 			pushActive(player, session) -- start / stop the loading ring on the client
+			if active.dwell > 0 and (active.stage == "ToPickup" or active.stop == #active.job.dropoffs) then
+				Analytics.stopped(player, active.stage == "ToPickup")
+			end
 		end
 	end
 end
@@ -687,7 +690,21 @@ function DeliveryService.hold(player: Player, on: boolean)
 	pushActive(player, session)
 end
 
+-- How a delivery was going when the player left the game
+local function clock(player: Player): string?
+	local session = sessions[player]
+	local active = session and session.active
+	if not active or not active.deadline then
+		return nil
+	end
+	local left = active.deadline - now()
+	return if left < 0 then "Already late" elseif left < 30 then "Under 30 seconds left" else "Plenty of time"
+end
+
 function DeliveryService.start()
+	for _, doing in { "Delivering", "On a next minute delivery", "Near a breakdown" } do
+		Analytics.describe(doing, clock)
+	end
 	Network.handle("AcceptJob", 0.3, DeliveryService.accept)
 	Network.handle("CargoHit", 0.3, cargoHit)
 	Network.handle("CancelJob", 1, DeliveryService.cancel)

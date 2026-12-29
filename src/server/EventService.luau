@@ -292,7 +292,7 @@ function EventService.finish()
 				sound = "Purchase",
 			})
 			EconomyService.grant(player, cash, def.xp)
-			Analytics.custom(player, "BigOrder", count, if filled then "Filled" else "Not filled")
+			Analytics.custom(player, "BigOrder", count, if filled then "How - Filled" else "How - Not filled")
 		end
 	end
 	EventService.pushAll()

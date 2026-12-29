@@ -11,7 +11,6 @@ local UserInputService = game:GetService("UserInputService")
 local TutorialConfig = require(ReplicatedStorage:WaitForChild("Shared").TutorialConfig)
 
 local Audio = require(script.Parent.Parent.Audio)
-local Net = require(script.Parent.Parent.Net)
 local Purchases = require(script.Parent.Parent.Purchases)
 local Store = require(script.Parent.Parent.Store)
 local DailyRewards = require(script.Parent.DailyRewards)
@@ -76,7 +75,6 @@ local TILE = if Kit.touch then 62 else math.floor((Kit.Column - (ACROSS - 1) * B
 
 local window: any
 local open = false
-local reported = false -- told the server this player found the menu
 local pages: { [string]: Frame } = {}
 local rows: { [string]: TextButton } = {}
 local current = "Jobs"
@@ -134,12 +132,6 @@ function Phone.open(tab: string?)
 	Store.set("PhoneOpen", true)
 	Phone.show(tab or current)
 	window.open()
-	if not reported then
-		reported = true
-		task.spawn(function()
-			reported = Net.call("Milestone", "Phone")
-		end)
-	end
 end
 
 function Phone.close()

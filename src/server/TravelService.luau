@@ -37,7 +37,7 @@ function TravelService.unlock(player: Player, id: unknown): (boolean, string?)
 		return false, "Not enough cash"
 	end
 	data.maps[map.id] = true
-	Analytics.custom(player, "MapUnlocked", EconomyService.level(player), map.id)
+	Analytics.custom(player, "MapUnlocked", EconomyService.level(player), `Map - {map.id}`)
 	EconomyService.pushProfile(player)
 	return true
 end
@@ -85,7 +85,7 @@ function TravelService.travel(player: Player, id: unknown): (boolean, string?)
 		VehicleService.callEquipped(player, true)
 		return false, "Respawn first"
 	end
-	Analytics.custom(player, "Travelled", 1, map.id)
+	Analytics.custom(player, "Travelled", 1, `Map - {map.id}`)
 	return true
 end
 

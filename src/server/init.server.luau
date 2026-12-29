@@ -71,6 +71,7 @@ Network.handle("GetSnapshot", 0.5, function(player)
 	if not DataService.waitForProfile(player, 45) then
 		return false, "Your save is still loading"
 	end
+	Analytics.reached(player, "Game loaded")
 	SettingsService.push(player)
 	EconomyService.pushProfile(player)
 	DeliveryService.pushAll(player)
@@ -110,6 +111,7 @@ end
 DataService.onLost = warnUnsaved
 
 local function onPlayer(player: Player)
+	Analytics.arriving(player)
 	EconomyService.createLeaderstats(player)
 	local profile = DataService.load(player)
 	if not profile then
@@ -159,7 +161,6 @@ end
 
 -- in this order
 local LEAVING: { { removePlayer: (Player) -> () } } = {
-	Analytics,
 	RaceService,
 	DeliveryService,
 	VehicleService,
@@ -175,7 +176,11 @@ local LEAVING: { { removePlayer: (Player) -> () } } = {
 	EconomyService,
 	Personal,
 }
-Players.PlayerRemoving:Connect(function(player)
+Players.PlayerRemoving:Connect(function(player, reason)
+	local counted, trouble = pcall(Analytics.removePlayer, player, reason) -- first: it asks the others what was going on
+	if not counted then
+		warn(`[Server] {player.Name} leaving: {trouble}`)
+	end
 	for _, service in LEAVING do
 		local ok, problem = pcall(service.removePlayer, player)
 		if not ok then -- never at the cost of their last save
@@ -188,5 +193,6 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 
 game:BindToClose(function()
+	Analytics.closing = true
 	DataService.releaseAll()
 end)
