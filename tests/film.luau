@@ -105,6 +105,15 @@ local function enabled()
 	return n
 end
 
+-- After a take: on a road, standing still, free to drive off and with its driver in it
+local function parked(label)
+	Engine.run(1)
+	local vehicle = S("VehicleService").get(player)
+	local at, speed = vehicle.chassis.Position, vehicle.chassis.AssemblyLinearVelocity.Magnitude
+	local off = clientEnv.require(Shared.RoadNetwork).snap(at.X, at.Z).off
+	check(label, off < 14 and speed < 3 and not vehicle.chassis.Anchored and vehicle.seat.Occupant ~= nil, `{off} off, {speed} fast`)
+end
+
 local function take_(label)
 	print(label)
 	local before = { screens = enabled(), world = CL("Audio").group("World").Volume, menus = CL("Audio").group("Interface").Volume }
@@ -224,6 +233,7 @@ local function take_(label)
 	Engine.run(0.5)
 	check("the raiders and the parcel are gone", not Raids.isActive(player) and not Store.get("Delivery"), Raids.isActive(player))
 	check("the wheel is handed back", Drive.pilot == nil)
+	parked("the car stands on the road")
 	check("the screens are back", enabled() == before.screens, `{enabled()} of {before.screens}`)
 	check("the sound is back", CL("Audio").group("World").Volume == before.world and CL("Audio").group("Interface").Volume == before.menus)
 	check("the song is gone", service("SoundService"):FindFirstChild("FilmSong") == nil)
@@ -244,6 +254,7 @@ roll(8)
 send("film stop")
 roll(0.5)
 check("film stop ends it", Film.take == nil and Drive.pilot == nil and not Raids.isActive(player) and enabled() == guis)
+parked("and the car stands on the road")
 send("film")
 roll(8)
 check("filming again", Film.take ~= nil)

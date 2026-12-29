@@ -1,8 +1,10 @@
 --!strict
 -- "TAKEDOWN" slammed across the screen, who it was and what it paid, as it is in the racers it is taken from. It keeps to
--- the upper half, over the road that has already been read, and is gone in under two seconds.
+-- the upper half, over the road that has already been read, and is gone in under two seconds. What is read in the same
+-- place (the raiders panel in Hud, the prize in Race) makes way for it while "TakedownShown" is set.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
 
 local Format = require(ReplicatedStorage:WaitForChild("Shared").Format)
 
@@ -26,6 +28,13 @@ function TakedownBanner.start()
 		Rotation = -3,
 		Visible = false,
 	}, { Kit.scale() })
+	if Kit.touch then -- on a phone it would cover the time left for the delivery, so it starts where Hud has the raiders panel
+		Kit.onLayout(function(inset, scale)
+			local camera = Workspace.CurrentCamera
+			local third = if camera then camera.ViewportSize.Y * 0.34 else 0
+			place.Position = UDim2.new(0.5, 0, 0, math.max(third, 8 + inset + (110 + TALL / 2) * scale))
+		end)
+	end
 	-- a slash of colour that shoots out from the middle behind the words
 	local slash = Kit.new("Frame", {
 		Name = "Slash",
@@ -81,6 +90,7 @@ function TakedownBanner.start()
 		big.Text = if landed.chain > 1 then `TAKEDOWN x{landed.chain}` else "TAKEDOWN"
 		write()
 		place.Visible = true
+		Store.set("TakedownShown", true)
 		Kit.pop(place, 2.1, 1, 0.22)
 		slash.Size = UDim2.fromOffset(40, 58)
 		Kit.tween(slash, 0.35, { Size = UDim2.fromOffset(WIDE, 58) })
@@ -93,6 +103,7 @@ function TakedownBanner.start()
 		task.wait(0.2)
 		if mine == turn then
 			place.Visible = false
+			Store.set("TakedownShown", false)
 		end
 	end)
 	-- the server says what it was worth

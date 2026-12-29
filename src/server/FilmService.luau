@@ -30,22 +30,35 @@ local function swinging(x: number, z: number): boolean
 	return false
 end
 
-function FilmService.stop(player: Player)
+local function finish(player: Player): boolean
 	if not takes[player] then
-		return
+		return false
 	end
 	takes[player] = nil
 	EventService.held = next(takes) ~= nil
 	RaidService.stop(player)
 	DeliveryService.cancel(player)
 	Network.send(player, "Film", {})
+	return true
+end
+
+-- The car is still rolling when the autopilot lets go of it, so it is put on the nearest road, standing still
+function FilmService.stop(player: Player)
+	if not finish(player) then
+		return
+	end
+	local vehicle = VehicleService.get(player)
+	-- not a car that is being put somewhere already, nor one that nobody is in
+	if vehicle and vehicle.seat.Occupant and not vehicle.chassis.Anchored and not Moments.racing(player) then
+		task.spawn(VehicleService.reset, player)
+	end
 end
 
 function FilmService.start(player: Player): boolean
 	if not RunService:IsStudio() then
 		return false
 	end
-	FilmService.stop(player)
+	finish(player)
 	local vehicle = VehicleService.get(player)
 	if not vehicle or not vehicle.seat.Occupant or Moments.racing(player) or MapConfig.at(vehicle.chassis.Position.X) ~= MapConfig.Home then
 		return false

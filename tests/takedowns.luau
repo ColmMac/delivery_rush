@@ -210,6 +210,7 @@ if not half or half == "road" then
 	letGo()
 	check("held until charged, then into the other one", ended == "escaped", ended)
 	check("which the screen is told", Store.get("TakedownLanded") ~= landed)
+	check("the panels behind the banner make way", Store.get("TakedownShown") == true)
 	check("the charge is spent", Takedown.charge < 0.6 and not Takedown.ready, Takedown.charge)
 	check("and the parcel is safe", Moments.current(player) == nil)
 	Engine.run(4)
