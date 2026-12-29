@@ -13,6 +13,7 @@ local DevTools = require(script.DevTools)
 local EconomyService = require(script.EconomyService)
 local EventService = require(script.EventService)
 local FilmService = require(script.FilmService)
+local Fences = require(script.Fences)
 local FriendService = require(script.FriendService)
 local GiftService = require(script.GiftService)
 local GoalService = require(script.GoalService)
@@ -31,6 +32,7 @@ local Scenery = require(script.Scenery)
 local SeasonService = require(script.SeasonService)
 local SettingsService = require(script.SettingsService)
 local SpeedwayService = require(script.SpeedwayService)
+local TakedownService = require(script.TakedownService)
 local TitleService = require(script.TitleService)
 local TravelService = require(script.TravelService)
 local Treat = require(script.Treat)
@@ -42,6 +44,7 @@ Winter.start()
 CarMeshes.start()
 PartMeshes.start()
 Scenery.start()
+Fences.start()
 MeshOverrides.apply()
 VehicleService.start()
 ParkedCars.start()
@@ -65,6 +68,7 @@ TitleService.start()
 SettingsService.start()
 TravelService.start()
 RaceService.start()
+TakedownService.start()
 DevTools.start()
 Analytics.start()
 
@@ -171,6 +175,7 @@ local LEAVING: { { removePlayer: (Player) -> () } } = {
 	RaidService,
 	EventService,
 	BreakdownService,
+	TakedownService,
 	UfoService,
 	Moments,
 	FriendService,

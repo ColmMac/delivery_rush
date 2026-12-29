@@ -159,8 +159,12 @@ function Speedway.start()
 		end
 	end)
 	UserInputService.InputBegan:Connect(function(input, processed)
-		local pressed = input.KeyCode == Enum.KeyCode.T or input.KeyCode == Enum.KeyCode.DPadUp
-		if not processed and pressed and not Kit.panelOpen() and (offer.Visible or (state and state.active)) then
+		if
+			not processed
+			and (input.KeyCode == Enum.KeyCode.T or input.KeyCode == Enum.KeyCode.DPadUp)
+			and not Kit.panelOpen()
+			and (offer.Visible or (state and state.active))
+		then
 			toggle()
 		end
 	end)

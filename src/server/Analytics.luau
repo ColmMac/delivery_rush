@@ -431,7 +431,7 @@ function Analytics.raid(player: Player, first: boolean, warning: number)
 	later(session, run, warning + 40, "40 seconds in")
 end
 
--- how: "Escaped", "Shot to pieces", "Grabbed" or "Called off"
+-- how: "Escaped", "Blew them all up", "Shot to pieces", "Grabbed" or "Called off"
 function Analytics.raidOver(player: Player, how: string, first: boolean, seconds: number)
 	local session = sessions[player]
 	local run = session and session.runs.Raid
@@ -442,8 +442,8 @@ function Analytics.raidOver(player: Player, how: string, first: boolean, seconds
 	later(session, run, 60, "Still here a minute later")
 	await(session, run, "Delivered", "Delivered a parcel")
 	event(player, "RaidOver", math.floor(math.max(0, seconds)), `How - {how}`, if first then "Chase - The first" else "Chase - A later one", deliveries(player))
-	if how == "Escaped" then
-		did(session, "Escaped raiders")
+	if how == "Escaped" or how == "Blew them all up" then
+		did(session, if how == "Escaped" then "Escaped raiders" else "Blew up all the raiders")
 	end
 end
 

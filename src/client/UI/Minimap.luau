@@ -1,5 +1,5 @@
 --!strict
--- North-up minimap: roads, GPS route, target, crates, saucers, breakdowns, raiders, racers and you. Tap it for the road map.
+-- North-up minimap, on a phone a round one at the top right: roads, GPS route, target, crates, saucers, breakdowns, raiders, racers and you. Tap it for the road map.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -17,11 +17,13 @@ local Store = require(script.Parent.Parent.Store)
 local Kit = require(script.Parent.Plate)
 local MapDraw = require(script.Parent.MapDraw)
 local MapScreen = require(script.Parent.MapScreen)
+local Phone = require(script.Parent.Phone)
 
 local C = Kit.Color
 
 local Minimap = {}
 local WIDE, SIZE, SCALE = if Kit.touch then 176 else Kit.Column, 176, 0.17 -- pixels, pixels per stud
+local CORNER = if Kit.touch then SIZE / 2 else 12
 
 function Minimap.start()
 	local gui = Kit.screen("Minimap", 9)
@@ -30,12 +32,12 @@ function Minimap.start()
 		Size = UDim2.fromOffset(WIDE, SIZE),
 		BackgroundTransparency = 1,
 		Parent = gui,
-		AnchorPoint = if Kit.touch then Vector2.zero else Vector2.new(0, 1),
+		AnchorPoint = if Kit.touch then Vector2.new(1, 0) else Vector2.new(0, 1),
 		Position = UDim2.new(0, 16, 1, -16),
-	}, { Kit.corner(12), Kit.stroke(C.orange, 2.5), Kit.scale() })
+	}, { Kit.corner(CORNER), Kit.stroke(C.orange, 2.5), Kit.scale() })
 	if Kit.touch then
 		Kit.onLayout(function(inset, scale)
-			frame.Position = UDim2.fromOffset(16, inset + 20 + 52 * scale) -- under the wallet
+			frame.Position = UDim2.new(1, -14, 0, math.max(5 + Phone.Tile * scale, (inset + Phone.Tile * scale) / 2) + 8) -- under the menu, over the speed
 		end)
 	else
 		Kit.dock(frame, 1, 90)
@@ -44,7 +46,7 @@ function Minimap.start()
 	local window = Kit.new(
 		"CanvasGroup",
 		{ Name = "Window", Parent = frame, Size = UDim2.fromScale(1, 1), BackgroundColor3 = MapDraw.Water },
-		{ Kit.corner(12) }
+		{ Kit.corner(CORNER) }
 	)
 	local map, world = Here.map, nil :: Frame?
 	local drawn: { [string]: Frame } = {}
@@ -99,7 +101,11 @@ function Minimap.start()
 	end)
 	local me = MapDraw.arrow(window, 22)
 	me.Position = UDim2.fromScale(0.5, 0.5)
-	local press = Kit.new("TextButton", { Name = "Open", Parent = frame, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 10 })
+	local press = Kit.new(
+		"TextButton",
+		{ Name = "Open", Parent = frame, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 10 },
+		{ Kit.corner(CORNER) }
+	)
 	press.Activated:Connect(MapScreen.toggle)
 	if not Kit.touch then
 		Kit.new(
@@ -143,7 +149,14 @@ function Minimap.start()
 		if t then
 			target.BackgroundColor3 = t.color
 			-- pin distant targets to the edge of the map so there is always a direction to follow
-			target.Position = UDim2.fromOffset(x + math.clamp(across(t.x) - x, 12 - half, half - 12), z + math.clamp(down(t.z) - z, 12 - tall, tall - 12))
+			local dx, dz = across(t.x) - x, down(t.z) - z
+			if Kit.touch then -- round
+				local k = math.min(1, (half - 12) / math.max(math.sqrt(dx * dx + dz * dz), 1))
+				dx, dz = math.round(dx * k), math.round(dz * k)
+			else
+				dx, dz = math.clamp(dx, 12 - half, half - 12), math.clamp(dz, 12 - tall, tall - 12)
+			end
+			target.Position = UDim2.fromOffset(x + dx, z + dz)
 		end
 		local route = Navigator.path
 		local function corner(i: number): (number, number)

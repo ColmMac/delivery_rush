@@ -20,6 +20,7 @@ local TutorialConfig = require(Shared.TutorialConfig)
 
 local Audio = require(script.Parent.Parent.Audio)
 local DriveController = require(script.Parent.Parent.Drive.DriveController)
+local Takedown = require(script.Parent.Parent.Drive.Takedown)
 local Navigator = require(script.Parent.Parent.World.Navigator)
 local Settings = require(script.Parent.Parent.Settings)
 local Store = require(script.Parent.Parent.Store)
@@ -368,13 +369,14 @@ function Hud.start()
 	Kit.scale().Parent = nextButton
 
 	-- speedometer: a dial with a needle, or just the numbers where thumbs need the room --------------
-	local DIAL = 214
+	local DIAL, TILE_RIM = 214, Color3.fromRGB(140, 180, 255)
 	local ticks: { Frame } = {}
 	local speedo: Frame
 	local speedText: TextLabel
 	local nitroFill: Frame
 	local needle: Frame
 	local nitroTile: any = nil
+	local nitroWord: TextLabel, chargeBar: Frame, chargeFill: Frame
 	local unit: TextLabel
 	if Kit.touch then
 		speedText = Kit.label({
@@ -462,7 +464,7 @@ function Hud.start()
 			Size = UDim2.fromOffset(78, 78),
 			BackgroundColor3 = Color3.fromRGB(38, 62, 120),
 			Visible = false,
-		}, { rim = Color3.fromRGB(140, 180, 255) })
+		}, { rim = TILE_RIM })
 		nitroFill = Kit.new("Frame", {
 			Name = "Tank",
 			Parent = nitroTile,
@@ -472,7 +474,7 @@ function Hud.start()
 			BackgroundTransparency = 0.1,
 		})
 		Kit.icon(nitroTile, "nitro", 17, 6, 44, { ZIndex = 3 })
-		Kit.label({
+		nitroWord = Kit.label({
 			Parent = nitroTile,
 			Text = "NITRO",
 			Font = Kit.Black,
@@ -483,7 +485,16 @@ function Hud.start()
 			TextXAlignment = Enum.TextXAlignment.Center,
 			ZIndex = 4,
 		})
-		Kit.key(nitroTile, "Shift", 22, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(10, 3) })
+		Kit.prompt(nitroTile, "Shift", 22, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(10, 3) })
+		-- holding it charges a takedown (Drive/Takedown)
+		chargeBar, chargeFill = Kit.bar({
+			Name = "Charge",
+			Parent = nitroTile,
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.fromOffset(0, -7),
+			Size = UDim2.new(1, 0, 0, 11),
+			Visible = false,
+		}, C.amber)
 		Kit.scale().Parent = nitroTile
 		Kit.dock(wallet, 7) -- the minimap is 1, the menu 6
 	end
@@ -537,7 +548,7 @@ function Hud.start()
 		end
 	end)
 
-	local lastTick, shownTicks = 0, -1
+	local lastTick, shownTicks, charged = 0, -1, false
 	RunService.Heartbeat:Connect(function()
 		local d, profile = Store.get("Delivery"), Store.get("Profile")
 		local started = profile ~= nil and profile.deliveries > 0 -- the first delivery has the screen to itself
@@ -606,6 +617,17 @@ function Hud.start()
 			nitroFill.BackgroundColor3 = if hot then C.orange else C.blue
 			if nitroTile then
 				nitroFill.Size = UDim2.new(1, -10, DriveController.nitro, -10 * DriveController.nitro)
+				local ready, charge = Takedown.ready, Takedown.charge
+				chargeBar.Visible, chargeFill.Size = charge > 0, UDim2.fromScale(charge, 1)
+				chargeFill.BackgroundColor3 = if ready and os.clock() * 8 % 2 < 1 then C.red else C.amber
+				if ready ~= charged then
+					charged = ready
+					nitroWord.Text = if ready then "HIT!" else "NITRO"
+					Kit.rim(nitroTile, if ready then C.red else TILE_RIM)
+					if ready then
+						Kit.pop(nitroTile, 1.25, 1, 0.35)
+					end
+				end
 				local share = math.clamp(speed / (ride.stats.topSpeed * 1.25), 0, 1)
 				needle.Rotation = -135 + 270 * share
 				local lit = math.floor(share * 40 + 0.5)

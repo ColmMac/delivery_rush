@@ -170,7 +170,7 @@ function Toasts.start()
 		task.wait(0.5) -- the count comes just after the pay
 		local event = Store.get("TownEvent")
 		if event and event.goal and event.done > 0 and event.done < event.goal then
-			Toasts.notice(event.title, `{event.done} of {event.goal} delivered`, "good", event.icon)
+			Toasts.notice(event.title, `{event.done} of {event.goal} parcels are in the town's bar`, "good", event.icon)
 		end
 	end)
 	-- Something big that has just happened to this player alone, told like a town event

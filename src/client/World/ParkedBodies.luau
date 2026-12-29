@@ -5,12 +5,13 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local DriveController = require(script.Parent.Parent.Drive.DriveController)
+local Blast = require(script.Parent.Blast)
 local Bodies = require(script.Parent.Bodies)
 
 local ParkedBodies = {}
 local NEAR, FAR = 55, 280
 
-type Parked = { spot: BasePart, model: Model, id: string, stand: CFrame, body: Bodies.Body?, moved: boolean, asleep: boolean }
+type Parked = { spot: BasePart, model: Model, id: string, stand: CFrame, body: Bodies.Body?, moved: boolean, asleep: boolean, blown: boolean }
 local parked: { [Instance]: Parked } = {}
 
 local function find(folder: Instance, spot: Instance)
@@ -24,7 +25,7 @@ local function find(folder: Instance, spot: Instance)
 		and not parked[spot]
 		and (model:GetPivot().Position - spot.Position).Magnitude < 12
 	then -- close: its parts have arrived
-		parked[spot] = { spot = spot, model = model, id = id, stand = model:GetPivot(), body = nil, moved = false, asleep = false }
+		parked[spot] = { spot = spot, model = model, id = id, stand = model:GetPivot(), body = nil, moved = false, asleep = false, blown = false }
 	end
 end
 
@@ -41,13 +42,17 @@ local function update(car: Parked, chassis: BasePart?, dt: number)
 		return
 	end
 	if body.free then
-		if not car.asleep then
+		if car.blown then
+			if away < FAR then
+				return -- the space stays empty until the player has left
+			end
+		elseif not car.asleep then
 			car.model:PivotTo(Bodies.pose(body, dt))
 			car.asleep = os.clock() - body.freeAt > 1 and Bodies.resting(body)
 		elseif not Bodies.resting(body) then
 			car.asleep = false
 		end
-		if away < FAR and body.hull.Position.Y > -20 then
+		if away < FAR and body.hull.Position.Y > -20 and not car.blown then
 			return
 		end
 		car.model:PivotTo(car.stand)
@@ -57,8 +62,39 @@ local function update(car: Parked, chassis: BasePart?, dt: number)
 	end
 	-- nobody near: an ordinary parked car again
 	body.hull:Destroy()
-	car.body, car.asleep = nil, false
+	car.body, car.asleep, car.blown = nil, false, false
 	car.spot.CanCollide = true
+end
+
+-- Those a nitro takedown could hit, added to the list. They count as traffic
+function ParkedBodies.targets(out: { Blast.Target }, near: Vector3, reach: number)
+	for _, car in parked do
+		local body = car.body
+		if body and not car.blown and (body.hull.Position - near).Magnitude < reach then
+			table.insert(out, {
+				kind = "Traffic",
+				id = 0,
+				cf = body.hull.CFrame,
+				name = "Parked car",
+				size = body.hull.Size,
+				velocity = Vector3.zero,
+				model = car.model,
+				blow = function(way)
+					car.blown, body.free = true, true
+					body.hull.Parent = nil
+					Blast.fly(car.model:GetPivot(), way, true, car.model:FindFirstChildWhichIsA("BasePart", true), function(cf)
+						if car.blown then
+							car.model:PivotTo(cf)
+						end
+					end, function()
+						if car.blown then
+							car.model:PivotTo(car.stand - Vector3.new(0, 400, 0)) -- out of sight
+						end
+					end)
+				end,
+			})
+		end
+	end
 end
 
 function ParkedBodies.start()

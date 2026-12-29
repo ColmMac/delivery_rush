@@ -28,6 +28,7 @@ A new player first sees the opening chase (any key or **Skip** ends it). It play
 - [ ] Nothing gets you out of the car: not Space, F or E. After Reset Character in the Roblox menu you are back in it.
 - [ ] The car sits level. Wheels touch the road, spin and steer.
 - [ ] It accelerates, brakes, reverses, drifts (Space) and boosts (Shift).
+- [ ] Hold Shift for a second and a half at speed: the nitro tile fills, the car glows and **CHARGED!** shows. Hit a traffic car: it blows up and you drive on.
 - [ ] Drive hard into a building and over kerbs. It should not flip or fly.
 - [ ] **F** gets you out next to the car. **R** puts a stuck car back on the road.
 - [ ] Press **N** for the job list and choose one, follow the blue line, roll slowly through the ring. The parcel loads in just over half a second, without stopping.
@@ -45,22 +46,27 @@ workspace:SetAttribute("Dev", "cash 100000")
 
 Other commands in place of `cash 100000`: `xp 5000`, `raid 1`, `event CrateDrop`, `event RushHour`, `event Surge`, `event Rain`, `event BigOrder`, `event Race`, `race`, `car VoltEV`, `car BigStomper`.
 
-- [ ] A raid can be escaped by driving hard, and lost by sitting still.
+- [ ] A raid can be escaped by driving hard, and lost by sitting still. The raiders come from behind or round a corner, follow over the grass, and a charged nitro blows them up.
+- [ ] `event BigOrder`: a green plate (above the small map, on a phone under the wallet) says how many parcels are in the bar. Deliver one and it counts up.
+- [ ] `breakdown` puts somebody stranded just ahead. Take a long haul from the job list: there is always one on the way.
+- [ ] Open and close the job list ten times quickly, with N, the button and the cross, and take a job from it.
 - [ ] Rain looks like rain, and the road feels slippery but fair.
 - [ ] At level 5, hire a courier in the phone's Depot tab. The safe fills and Collect pays you.
 - [ ] Buy some cars and drive them. Each has its own weight and grip.
 - [ ] In the garage, open Performance, Looks and Body kit. Fit something from each. The car on the street changes too.
 - [ ] Drive to the speedway north of town, stop on the start line and press **T**. Drive a lap for a medal.
-- [ ] Run `event Race` and press **Y**. After a minute you are on the grid. Drive the three laps, and you end up on the road outside the track. `race` skips the minute.
+- [ ] Run `event Race` and press **Y**. After a minute you are on the grid. Drive the three laps, and you end up on the road outside the track. `race` skips the minute. The first time, a plate at the bottom explains the nitro; `forget takedown` shows it again next race. Drive through one of the others, then blow one up.
 - [ ] Open Goals. The season, ranks, town book and titles all show, and a delivery moves them.
 - [ ] Jobs shows a different picture for each kind of delivery.
 - [ ] Hold A or D at speed with W held, then straighten up. You get a slide, then a short boost.
 
 ## 3. Phone and multiplayer
 
-- [ ] Test > Device: choose a phone in landscape. Buttons do not overlap each other or Roblox's own.
+- [ ] Test > Device: choose a phone in landscape. Buttons do not overlap each other or Roblox's own. Steer in the slot at the left; past its glowing end the car drifts.
+- [ ] Plug in a controller, or use Test > Controller emulator: every key cap on the screen turns into a controller button, and back when you press a key. The touch buttons go while it is used.
 - [ ] Test > start a local server with 2 players. Each sees the other's car move smoothly, with spinning wheels.
 - [ ] Two Roblox friends in one server both see +10% beside their cash. This has only been checked with imitation players.
+- [ ] With 2 players, run `race`. They go through each other; a charged nitro throws the other one over, and they can drive on.
 - [ ] A player who leaves takes their car with them.
 - [ ] Between jobs, a new player sees a goal under the track at the top. Finishing a goal pays out and shows the next one.
 - [ ] With 3 parcels delivered, the next one is chased by a single raider.
@@ -121,5 +127,9 @@ With `rojo serve` running, files in `src/` overwrite the scripts in Studio, so e
 | Too bouncy | `SAG`, `DAMPING_RATIO` in `VehicleDynamics.luau` |
 | Timers too tight or loose | `refSpeed` (lower is easier), `grace` in `DeliveryConfig.luau` |
 | Money too fast or slow | `basePay`, `payPerStud`, `LevelPayBonus` in `DeliveryConfig.luau` |
-| Raids too hard or frequent | `Raid` in `EventConfig.luau` |
+| Raids too hard or frequent | `Raid` and `Personal` in `EventConfig.luau` |
+| Takedowns too easy or too rare | `Hold`, `Armed`, `Reach` in `TakedownConfig.luau` |
+| Racers catch up too much | `catchUp` under `Race` in `EventConfig.luau`; `most = 0` turns it off |
+| Touch steering too quick or too tame | `LOCK`, `FIRST` in `UI/Controls.luau`; `THUMB_...` in `VehicleDynamics.luau` |
+| Too many or too few guard rails | `FenceConfig.luau`; `Most = 0` takes the new ones away |
 | Slow on phones | `StreamingTargetRadius` in `default.project.json` |

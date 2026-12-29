@@ -20,6 +20,7 @@ local VehicleGeometry = require(Shared.VehicleGeometry)
 local VehicleTemplates = require(Shared.VehicleTemplates)
 local DriveController = require(script.Parent.Parent.Drive.DriveController)
 local Store = require(script.Parent.Parent.Store)
+local Blast = require(script.Parent.Blast)
 local Bodies = require(script.Parent.Bodies)
 local Here = require(script.Parent.Here)
 local Quality = require(script.Parent.Quality)
@@ -51,7 +52,7 @@ type Car = {
 	queue: number, -- its place in the line behind a player (or a struck car), 1 at the front; math.huge outside one
 	turned: number, -- how far the wheels have rolled, radians
 	visible: boolean,
-	state: string, -- "drive", "loose" or "return"
+	state: string, -- "drive", "loose", "return", or "blown" while a takedown has it (Blast)
 	since: number,
 	still: number,
 	pose: CFrame, -- of the model, as last shown
@@ -192,6 +193,37 @@ local function follow(car: Car, dt: number): CFrame
 	return pose
 end
 
+-- Those a nitro takedown could hit, added to the list
+function Traffic.targets(out: { Blast.Target }, near: Vector3, reach: number)
+	for i, car in cars do
+		if not car.visible or car.state == "loose" or car.state == "blown" or (car.pose.Position - near).Magnitude > reach then
+			continue
+		end
+		table.insert(out, {
+			kind = "Traffic",
+			id = i,
+			cf = car.pose * car.body.offset:Inverse(),
+			size = car.body.hull.Size,
+			name = "Traffic",
+			velocity = if car.state == "drive" then car.pose.LookVector * car.speed else Vector3.zero,
+			model = car.model,
+			blow = function(way)
+				loosen(car)
+				car.state = "blown"
+				Bodies.store(car.body)
+				Blast.fly(car.pose, way, true, car.model:FindFirstChildWhichIsA("BasePart", true), function(cf)
+					car.pose = cf
+					Rig.move(car.rig, cf)
+				end, function() -- nothing left of it; another turns up on the far side of its round
+					car.s = (car.s + car.loop.length / 2) % car.loop.length
+					car.pose = lane(car, car.s)
+					car.speed, car.waited, car.state = 0, 0, "drive"
+				end)
+			end,
+		})
+	end
+end
+
 -- Waits for the player to get out of the way first
 local function pullBack(car: Car, dt: number, chassis: BasePart?): CFrame
 	local offset = if chassis then car.pose:PointToObjectSpace(chassis.Position) else nil
@@ -224,6 +256,9 @@ local function build(seed: number, cab: boolean): (Model, Rig.Rig, string)
 end
 
 local function update(car: Car, index: number, dt: number, eye: Vector3, chassis: BasePart?, now: number, folder: Folder, hidden: boolean)
+	if car.state == "blown" then
+		return
+	end
 	if car.state == "drive" then
 		if car.visible then
 			drive(car, index, dt, chassis, now)

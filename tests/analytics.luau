@@ -258,6 +258,17 @@ if only ~= "places" then
 	Engine.run(1)
 	check("the whole way through", funnel(player, "Raid") == "Delivered a parcel", (funnel(player, "Raid")))
 	leave(player)
+	-- and somebody who blows them all up with the nitro
+	player = somebody()
+	collect(player, "Standard", "raid")
+	Engine.run(6)
+	local at, blown = Vehicles.get(player).chassis.Position, 0
+	for id = 1, 6 do
+		blown += if Raids.takeDown(player, id, at, 1e5) then 1 else 0
+	end
+	check("blowing them all up is told apart", blown > 0 and not Raids.isActive(player) and last(player, "RaidOver")[1] == "How - Blew them all up", blown)
+	check("and is over for the funnel", funnel(player, "Raid") == "Chase over", (funnel(player, "Raid")))
+	leave(player)
 end
 
 if only ~= "places" then
@@ -402,6 +413,16 @@ if only ~= "jobs" then
 			break
 		end
 	end
+	local takeDown = Races.takeDown
+	Races.takeDown = function() -- a rival next to them does it
+		return Vehicles.get(player).chassis.Position, player
+	end
+	local rival = somebody()
+	Vehicles.get(rival).chassis.AssemblyLinearVelocity = Engine.roblox.Vector3.new(0, 0, -90)
+	assert(S("TakedownService").land(rival, "Racer", 1))
+	Races.takeDown = takeDown
+	check("being blown up is a setback", last(player, "Setback") ~= nil or funnel(player, "Setback") ~= "nothing", (funnel(player, "Setback")))
+	leave(rival)
 	assert(Races.leave(player))
 	Engine.run(5)
 	check("giving up is told apart", last(player, "Race")[2] == "How - Gave up" and funnel(player, "Race") == "Green light", (funnel(player, "Race")))

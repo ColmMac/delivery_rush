@@ -31,6 +31,7 @@ local Store = require(script.Parent.Parent.Store)
 local Workshop = require(script.Parent.Parent.World.Workshop)
 local Kit = require(script.Parent.Kit)
 local Preview = require(script.Parent.Preview)
+local Prompts = require(script.Parent.Prompts)
 local Toasts = require(script.Parent.Toasts)
 local C = Kit.Color
 
@@ -198,8 +199,8 @@ local function addCard(look: CardLook, update: (Card) -> (), pick: () -> ()): Ca
 			ZIndex = 4,
 		})
 	end
-	if look.badge and not Kit.touch then
-		Kit.key(button, look.badge, 24, { Position = UDim2.fromOffset(8, 8), ZIndex = 4 })
+	if look.badge then
+		Kit.prompt(button, look.badge, 24, { Position = UDim2.fromOffset(8, 8), ZIndex = 4 })
 	end
 	local drawIn = look.draw
 	local card: Card = {
@@ -1616,7 +1617,14 @@ end
 function Garage.start()
 	build()
 	Workshop.start()
-	hints.Text = "1-5 open     Q E tabs     Arrows choose     Drag or Z X turn the car     Enter buy     Backspace back"
+	Prompts.on(function(device)
+		hints.Visible = device ~= "Touch"
+		hints.Text = if device == "Gamepad"
+			then `{Prompts.printed("ButtonL1")} {Prompts.printed("ButtonR1")} tabs     D-pad choose     {Prompts.printed("ButtonA")} buy     {Prompts.printed(
+				"ButtonB"
+			)} back`
+			else "1-5 open     Q E tabs     Arrows choose     Drag or Z X turn the car     Enter buy     Backspace back"
+	end)
 	Store.on("Profile", function(p)
 		wallet.Text = Format.money(p.cash)
 		if open and not slide then

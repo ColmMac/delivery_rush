@@ -1,13 +1,15 @@
 --!strict
 -- Merges keyboard, gamepad and on-screen controls into one driving input.
+local GuiService = game:GetService("GuiService")
 local UserInputService = game:GetService("UserInputService")
 
 local Input = {}
 
-export type Reading = { throttle: number, steer: number, handbrake: boolean, nitro: boolean, analog: boolean }
+-- swing: only from a touch screen, how far past full lock the thumb is (VehicleDynamics)
+export type Reading = { throttle: number, steer: number, handbrake: boolean, nitro: boolean, analog: boolean, swing: number? }
 
--- written by UI/TouchControls
-Input.touch = { left = false, right = false, gas = false, brake = false, drift = false, nitro = false }
+-- written by UI/Controls. steer: -1 to 1; swing: 0 to 1; shown: there are buttons on the screen to drive with
+Input.touch = { steer = 0, swing = 0, gas = false, brake = false, nitro = false, shown = false }
 
 local DEADZONE = 0.12
 local K = Enum.KeyCode
@@ -34,12 +36,14 @@ function Input.read(): Reading
 		handbrake = UserInputService:IsKeyDown(K.Space)
 		nitro = key(K.LeftShift, K.RightShift)
 	end
+	-- with a button of a menu selected, the stick and A belong to the menu
+	local browsing = GuiService.SelectedObject ~= nil
 	if UserInputService.GamepadEnabled then
 		for _, state in UserInputService:GetGamepadState(Enum.UserInputType.Gamepad1) do
 			local code = state.KeyCode
 			if code == K.Thumbstick1 then
 				local stick = shape(state.Position.X, 1.4)
-				if stick ~= 0 then
+				if stick ~= 0 and not browsing then
 					steer, analog = stick, true
 				end
 			elseif code == K.ButtonR2 then
@@ -47,21 +51,24 @@ function Input.read(): Reading
 			elseif code == K.ButtonL2 then
 				throttle -= math.max(0, shape(state.Position.Z, 1))
 			elseif code == K.ButtonX then
-				handbrake = handbrake or state.Position.Z > 0.5
+				handbrake = handbrake or (state.Position.Z > 0.5 and not browsing)
 			elseif code == K.ButtonA then
-				nitro = nitro or state.Position.Z > 0.5
+				nitro = nitro or (state.Position.Z > 0.5 and not browsing)
 			end
 		end
 	end
 	local touch = Input.touch
-	throttle += axis(touch.gas, touch.brake)
-	steer += axis(touch.right, touch.left)
+	-- one thumb cannot hold two pedals, so nitro is gas as well
+	throttle += axis(touch.gas or touch.nitro, touch.brake)
+	local swing: number? = if touch.shown and steer == 0 then touch.swing else nil
+	steer += touch.steer
 	return {
 		throttle = math.clamp(throttle, -1, 1),
 		steer = math.clamp(steer, -1, 1),
-		handbrake = handbrake or touch.drift,
+		handbrake = handbrake,
 		nitro = nitro or touch.nitro,
 		analog = analog,
+		swing = swing,
 	}
 end
 

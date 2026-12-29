@@ -9,8 +9,12 @@
 	Around a car that has stopped they take the same places, which boxes it in. They never drive into the car: on the
 	player's own computer they are solid (World/Raiders), and here they are kept outside it.
 
-	Up close they match the player's speed, so simply holding the throttle does not lose them. Nitro is faster than
-	they are, corners cost them more than a good driver, and after a while alongside they all drop back.
+	Up close they are only just slower than the player's car at its best, so holding the throttle loses them slowly.
+	Nitro is a lot faster than they are, corners cost them more than a good driver, and after a while alongside they all
+	drop back.
+
+	They keep to the roads until the player leaves them. Then they come along: from close by they cut straight across
+	country, round whatever `open` says is in the way, and never stray much further from a road than the player has.
 ]]
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.EventConfig).Raid
@@ -36,10 +40,14 @@ export type Raider = {
 	hit: boolean, -- whether the last one did
 	shy: number, -- studs it keeps further off than it could
 	back: number, -- and how far behind that place it hangs
+	dodge: number, -- off the road: how far round something in the way it is steering, radians
 }
 
 -- The car they are after. `wide` and `long` are how close a raider's middle can come to its middle, beside and in line.
 export type Body = { heading: number, wide: number, long: number }
+
+-- Whether a car can drive from (x, z) to (x + dx, z + dz): no wall and no water in between
+export type Open = (x: number, z: number, dx: number, dz: number) -> boolean
 
 local RaiderBrain = {}
 local HALF_WIDE, HALF_LONG = VehicleGeometry.SportsSedan.width / 2, VehicleGeometry.SportsSedan.length / 2
@@ -47,9 +55,11 @@ local TURN_RATE = 3
 local LUNGE = 85
 local STALL_PACE = 0.5 -- share of its speed while it recovers
 local MOVING = 12
-local ROAD_LIMIT = 21 -- never strays further than this from a road centreline
-local SLOWEST, GAIN = 45, 1.35 -- the least they close in at, and that against the player's speed
-local FAR, FAR_PACE, NEAR_PACE, CLOSE_PACE = 220, 1.25, 1.1, 1.02 -- top speeds as a share of the player's
+local ROAD_LIMIT = 21 -- never strays further than this from a road centreline while the player is on one
+local FAR = 220 -- studs from which it hurries
+local COME_BACK = 45 -- studs a second at which one that is too far off the road is brought back to it
+local FEEL = 34 -- studs ahead that it looks for something in the way, off the road
+local WAYS = { 0, 0.5, -0.5, 1.1, -1.1, 1.8, -1.8 } -- radians either side it tries, the straightest first
 
 function RaiderBrain.new(x: number, z: number, heading: number, side: number, role: Role?, id: number?): Raider
 	return {
@@ -70,6 +80,7 @@ function RaiderBrain.new(x: number, z: number, heading: number, side: number, ro
 		hit = false,
 		shy = 0,
 		back = 0,
+		dodge = 0,
 	}
 end
 
@@ -169,11 +180,14 @@ local function wrap(a: number): number
 	return (a + math.pi) % (2 * math.pi) - math.pi
 end
 
--- `tx, tz` target position, `vx, vz` its velocity, `top` the target car's top speed
-function RaiderBrain.step(r: Raider, tx: number, tz: number, vx: number, vz: number, top: number, body: Body, dt: number): number
+-- `tx, tz` target position, `vx, vz` its velocity, `top` the target car's top speed. Without `open` nothing is in the way.
+function RaiderBrain.step(r: Raider, tx: number, tz: number, vx: number, vz: number, top: number, body: Body, dt: number, open: Open?): number
 	local dx, dz = tx - r.x, tz - r.z
 	local gap = math.sqrt(dx * dx + dz * dz)
 	local v = math.sqrt(vx * vx + vz * vz)
+	local under, theirs = RoadNetwork.snap(r.x, r.z), RoadNetwork.snap(tx, tz)
+	local astray = math.max(0, theirs.off - theirs.half) -- how far off the road the player is
+	local rough = under.off > ROAD_LIMIT + 2 or (astray > 4 and gap < Config.Cut)
 	local wx, wz -- where it wants to go, and how fast
 	local cruise
 	if gap < LUNGE then
@@ -207,7 +221,7 @@ function RaiderBrain.step(r: Raider, tx: number, tz: number, vx: number, vz: num
 			-- in front already: stand on the brakes
 			local brake = if r.stalled > 0 then 0.75 elseif r.role == "block" and along > body.long - 1 and gap < 40 then 0.6 else 1
 			wx, wz = vx * brake + gx * 1.7, vz * brake + gz * 1.7
-			cruise = math.min(math.sqrt(wx * wx + wz * wz), math.max(26, top * CLOSE_PACE))
+			cruise = math.min(math.sqrt(wx * wx + wz * wz), math.max(26, top * Config.ClosePace))
 		else
 			local off = math.sqrt(gx * gx + gz * gz)
 			wx, wz = gx, gz
@@ -215,14 +229,38 @@ function RaiderBrain.step(r: Raider, tx: number, tz: number, vx: number, vz: num
 		end
 	else
 		wx, wz = dx, dz
-		for _, p in RoadNetwork.route(r.x, r.z, tx, tz) do
-			if (p.x - r.x) ^ 2 + (p.z - r.z) ^ 2 > 26 ^ 2 then
-				wx, wz = p.x - r.x, p.z - r.z
-				break
+		if not (astray > 4 and gap < Config.Cut) then -- by road, unless the player is out in the fields close by
+			for _, p in RoadNetwork.route(r.x, r.z, tx, tz) do
+				if (p.x - r.x) ^ 2 + (p.z - r.z) ^ 2 > 26 ^ 2 then
+					wx, wz = p.x - r.x, p.z - r.z
+					break
+				end
 			end
 		end
 		-- once in sight they close in at a pace that depends on yours, so a slower driver is not caught again at once
-		cruise = if gap > FAR then top * FAR_PACE else math.min(top * NEAR_PACE, math.max(SLOWEST, v * GAIN + 10))
+		cruise = if gap > FAR then top * Config.FarPace else math.min(top * Config.NearPace, math.max(Config.Slowest, v * Config.Gain + 10))
+	end
+	-- off the road there are trees, houses and ponds: the straightest way that is open
+	if rough and open and cruise > 1 then
+		local far = math.sqrt(wx * wx + wz * wz)
+		local ux, uz = wx / math.max(far, 0.1), wz / math.max(far, 0.1)
+		local look = math.min(FEEL, math.max(far, 8))
+		local want = r.dodge * 0.6 -- nothing is open: carry on the way it was going
+		for _, way in WAYS do
+			local c, s = math.cos(way), math.sin(way)
+			if open(r.x, r.z, (ux * c - uz * s) * look, (ux * s + uz * c) * look) then
+				want = way
+				break
+			end
+		end
+		r.dodge += math.clamp(want - r.dodge, -5 * dt, 5 * dt)
+		local c, s = math.cos(r.dodge), math.sin(r.dodge)
+		wx, wz = (ux * c - uz * s) * far, (ux * s + uz * c) * far
+	else
+		r.dodge = 0
+	end
+	if rough then
+		cruise *= Config.RoughPace
 	end
 	-- heading 0 faces -Z, like a Roblox CFrame yaw
 	local turn = if cruise > 1 then wrap(math.atan2(-wx, -wz) - r.heading) else 0
@@ -239,9 +277,11 @@ function RaiderBrain.step(r: Raider, tx: number, tz: number, vx: number, vz: num
 	r.x -= math.sin(r.heading) * r.speed * dt
 	r.z -= math.cos(r.heading) * r.speed * dt
 
+	-- No further from the road than the player goes, and back to it bit by bit once they have
 	local s = RoadNetwork.snap(r.x, r.z)
-	if s.off > ROAD_LIMIT then
-		local k = ROAD_LIMIT / s.off
+	local limit = if gap < Config.Cut then math.max(ROAD_LIMIT, theirs.off + Config.Margin) else ROAD_LIMIT
+	if s.off > limit then
+		local k = math.max(limit, s.off - COME_BACK * dt) / s.off
 		r.x, r.z = s.x + (r.x - s.x) * k, s.z + (r.z - s.z) * k
 	end
 	-- never inside the car: out by the shorter way

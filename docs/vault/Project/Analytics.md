@@ -50,7 +50,7 @@ Ten is Roblox's limit. A new one has to replace another.
 > In **Raid**, **Screens** and **Setback**, whoever is missing from a step **left the game**. It does not matter if they won or lost. The exceptions are the last "Delivered" steps: those players may simply not have delivered again.
 > In the others, a missing player may also have done something else, such as cancelled the job or driven past the breakdown. The events below tell those apart.
 
-What counts as a setback: parcel stolen, parcel smashed, delivered late, missed a next minute delivery, cancelled a job, gave up a repair, gave up a race, ran out of time in a race, won nothing in a race, time trial failed, caught by a saucer, reset the car.
+What counts as a setback: parcel stolen, parcel smashed, delivered late, missed a next minute delivery, cancelled a job, gave up a repair, gave up a race, blown up in a race, ran out of time in a race, won nothing in a race, time trial failed, caught by a saucer, reset the car.
 
 ## When somebody leaves
 
@@ -69,9 +69,10 @@ If a player is doing several things at once, "Doing" is the most telling one: a 
 | Event | Its number | Says |
 |---|---|---|
 | JobOver | Seconds since accepting | On time, late, cancelled (before or after the pickup), stolen or smashed. Which job, and what happened on the way |
-| RaidOver | Seconds | Escaped, shot to pieces, grabbed or called off |
-| Breakdown | Seconds the repair took, or 0 | Fixed quickly, fixed, gave up or drove past |
+| RaidOver | Seconds | Escaped, blew them all up, shot to pieces, grabbed or called off |
+| Breakdown | Seconds the repair took, or 0 | Fixed quickly, fixed, gave up, drove past or called away to a race |
 | Race | Place, or 0 | Finished, out of time or gave up |
+| Takedown | 1 | What was blown up with the nitro: a raider, a rival in a race or traffic |
 | Bought | Price | Car, part or look, which one, and where |
 | RobuxOffer | Robux | Which item, bought or closed, and where |
 

@@ -11,11 +11,15 @@
 	that follows one the other way is a correction, so it has to be held much longer to count as asking for a slide.
 	The handbrake swings the tail at once, and further. A controller holds the angle, so a slide never turns into a
 	spin. Letting go of the wheel, steering the other way or braking straightens the car in about half a second.
+
+	On a touch screen there is no handbrake: the wheel does both (UI/Controls). `swing` says how far past full lock the
+	thumb is, 0 to 1. There the car answers at once, only a swing starts a slide, and the further it goes the wider the tail
+	hangs out.
 ]]
 local Dynamics = {}
 
 export type Contact = { distance: number, normal: Vector3 }
-export type Input = { throttle: number, steer: number, handbrake: boolean, analog: boolean? }
+export type Input = { throttle: number, steer: number, handbrake: boolean, analog: boolean?, swing: number? }
 export type Body = {
 	cframe: CFrame, -- centre of mass
 	velocity: Vector3,
@@ -61,6 +65,9 @@ local SWING_SPEED, SWING_TIME = 34, 0.2 -- steering alone starts a slide above t
 local WEAVE_GAP, WEAVE_TIME = 0.8, 0.6 -- a turn this soon after one the other way has to be held this long instead
 local DRIFT_ANGLE, WIDE_ANGLE = math.rad(24), math.rad(41) -- by steering alone, and with the handbrake
 local SWAP_TIME = 0.08 -- seconds of opposite lock that swing a slide over to the other side, with the handbrake on
+local THUMB_TIME = 0.1 -- the same for a thumb past full lock on a touch screen
+local THUMB_WIDE = 0.55 -- how wide a thumb can open a slide: 0 is as by steering alone, 1 as with the handbrake
+local THUMB_RATE, THUMB_TURN = 26, 1.3 -- how quickly the wheel follows a thumb, and how much quicker the car then turns in
 local SWING_RATE = 16 -- how quickly the tail swings out to its angle
 local COMMIT_TIME = 0.45 -- seconds until a slide carries on for a moment after the wheel is let go
 local DRIFT_TURN = 2.1 -- fastest a drift can bend the car's path, radians per second
@@ -119,11 +126,12 @@ local function updateDrift(state: State, input: Input, vf: number, planar: numbe
 		end
 		state.last, state.since = way, 0
 	end
-	local over = math.abs(input.steer) > 0.8 and input.steer * state.steer > 0
+	local swing = input.swing
+	local over = math.abs(input.steer) > 0.8 and input.steer * state.steer > 0 and (not swing or swing > 0)
 	state.held = if over and vf > SWING_SPEED and input.throttle > 0.3 then state.held + dt else 0
 	local yanked = input.handbrake and vf > DRIFT_MIN_SPEED and math.abs(input.steer) > 0.2 and power
 	if state.side == 0 or (state.idle >= 1 and (yanked or state.held > 0)) then
-		if yanked or state.held > (if state.weaving then WEAVE_TIME else SWING_TIME) then
+		if yanked or state.held > (if state.weaving then WEAVE_TIME elseif swing then THUMB_TIME else SWING_TIME) then
 			local side = math.sign(input.steer)
 			if state.side ~= side then
 				state.wide = 0
@@ -140,17 +148,20 @@ local function updateDrift(state: State, input: Input, vf: number, planar: numbe
 	local on = planar > DRIFT_END_SPEED and vf > 0 and power and state.idle < 1
 	if on then
 		-- with the handbrake on, opposite lock swings the car straight into a slide on that side; without, it catches it
-		state.counter = if input.handbrake and lean < -0.6 and input.throttle > 0.1 then state.counter + dt else 0
+		-- (on a touch screen: the thumb thrown right across to the other end)
+		local grab = input.handbrake or (swing ~= nil and swing > 0.3)
+		state.counter = if grab and lean < -0.6 and input.throttle > 0.1 then state.counter + dt else 0
 		if state.counter > SWAP_TIME then
 			state.side, state.counter, state.idle = -state.side, 0, 0
 			lean = -lean
 		end
-		state.idle = if input.handbrake or (input.steer * state.side > 0.1 and input.throttle > 0.1) then 0 else state.idle + dt
+		state.idle = if grab or (input.steer * state.side > 0.1 and input.throttle > 0.1) then 0 else state.idle + dt
 		on = state.idle < 0.01 + 0.2 * commit
 	end
 	if on then
 		state.age += dt
-		state.wide += ((if input.handbrake then 1 else 0) - state.wide) * (1 - math.exp(-(if input.handbrake then 9 else 0.9) * dt))
+		local open = if input.handbrake then 1 elseif swing then swing * THUMB_WIDE else 0
+		state.wide += (open - state.wide) * (1 - math.exp(-(if input.handbrake then 9 elseif swing then 4 else 0.9) * dt))
 		state.drift = math.min(1, state.drift + 12 * dt)
 		local lock = math.clamp((lean + 1) / 2, 0, 1)
 		local goal = mix(DRIFT_ANGLE, WIDE_ANGLE, state.wide) * mix(0.35, 1, lock) * state.side
@@ -216,7 +227,9 @@ local function forces(
 	-- steering: keys are eased, more gently at speed; a stick already is what the player wants --------
 	local blend = math.clamp(speed / (stats.steerTop or top), 0, 1) ^ 0.7
 	local steerRate = mix(7.5, 4.6, blend) * mix(0.88, 1.2, agility)
-	if input.analog then
+	if input.swing then
+		steerRate = THUMB_RATE -- full lock within two or three frames
+	elseif input.analog then
 		steerRate = 12
 	elseif math.abs(input.steer) < math.abs(state.steer) or input.steer * state.steer < 0 then
 		steerRate = 10
@@ -291,7 +304,7 @@ local function forces(
 			side = mix(side, bend, w)
 		end
 		force += push * mass * contact
-		local yawTorque = (-yaw - localAng.Y) * mix(9, 13, agility) * inertia.Y * contact
+		local yawTorque = (-yaw - localAng.Y) * mix(9, 13, agility) * (if input.swing then THUMB_TURN else 1) * inertia.Y * contact
 
 		-- body language: squat under power, dive on the brakes, lean out of corners
 		local ease = 1 - math.exp(-9 * dt)

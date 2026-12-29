@@ -2,17 +2,20 @@
 --[[
 	Draws the racers of our own that fill the grid (RaceService, RaceDriver). The server says ten times a second how far
 	round the lap each of them is; in between they are moved along RaceTrack here, so they glide instead of jumping.
-	Everybody near the speedway sees them. For a player who is racing they are solid as well: each has a heavy box that
-	is driven to where the server says, that our car bumps into and can only shove aside a little.
+	Everybody near the speedway sees them. Cars in a race go through each other. With EventConfig.Town.Race.solid ours do
+	have a body for a player who is racing: a heavy box that is driven to where the server says, that our car bumps into and
+	can only shove aside a little.
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local EventConfig = require(Shared.EventConfig)
 local RaceTrack = require(Shared.RaceTrack)
 local SoundConfig = require(Shared.SoundConfig)
 local StyleConfig = require(Shared.StyleConfig)
+local TakedownConfig = require(Shared.TakedownConfig)
 local VehicleConfig = require(Shared.VehicleConfig)
 local VehicleGeometry = require(Shared.VehicleGeometry)
 local VehicleTemplates = require(Shared.VehicleTemplates)
@@ -21,6 +24,7 @@ local Audio = require(script.Parent.Parent.Audio)
 local DriveController = require(script.Parent.Parent.Drive.DriveController)
 local Store = require(script.Parent.Parent.Store)
 local Kit = require(script.Parent.Parent.UI.Plate)
+local Blast = require(script.Parent.Blast)
 local Rig = require(script.Parent.Rig)
 
 local Racers = {}
@@ -52,6 +56,7 @@ type Racer = {
 	note: number,
 	hull: Part?,
 	tag: BillboardGui?,
+	thrownAt: number?, -- blown up by a nitro takedown
 }
 local racers: { Racer } = {}
 local race = 0 -- the one they are in
@@ -65,6 +70,8 @@ local HULL_Y = 3 -- the middle of the body above the road
 local WEIGHT, PUSH = 1.1, 130 -- of a racer against our own car, and the most it speeds up or brakes with
 local KNOCK, NUDGE = 14, 4 -- the fastest it runs into a moving car, and into one that has all but stopped
 local APART, ROOM = 13, 4 -- when the finish is filmed: studs of clear road round our car, and between two others
+local THROW, FLIPS = 12, 2 -- studs up and times over that a car is thrown by a takedown
+local AIR = 0.62 -- share of the time it is down that it spends in the air
 local SPREAD = 0.04 -- how much quicker each car ahead of us is then than the one behind it
 
 local function ease(rate: number, dt: number): number
@@ -174,7 +181,7 @@ local lastBump = 0
 local function push(racer: Racer, dt: number)
 	local ride, me = DriveController.ride, Store.get("Race")
 	local pose = road(racer)
-	local near = ride and me and not Racers.show and (ride.chassis.Position - pose.Position).Magnitude < SOLID
+	local near = EventConfig.Town.Race.solid and ride and me and not Racers.show and (ride.chassis.Position - pose.Position).Magnitude < SOLID
 	if not ride or not near then
 		if racer.hull then
 			racer.hull:Destroy()
@@ -274,6 +281,15 @@ local function draw(racer: Racer, dt: number)
 		local at = hull.CFrame * CFrame.new(0, -HULL_Y, -(g.front + g.back) / 2)
 		pose = CFrame.new(at.X, 0, at.Z) * at.Rotation
 	end
+	local thrown = racer.thrownAt
+	if thrown then
+		local t = (os.clock() - thrown) / (TakedownConfig.Racer.Down * AIR)
+		if t >= 1 then
+			racer.thrownAt = nil
+		else -- up, over and back on its wheels
+			pose *= CFrame.new(0, 4 * THROW * t * (1 - t) + 1.5, 0) * CFrame.Angles(0, 0, FLIPS * 2 * math.pi * t * t * (3 - 2 * t)) * CFrame.new(0, -1.5, 0)
+		end
+	end
 	racer.spin += (if Racers.show then Racers.show * racer.pace else racer.speed) * dt / (VehicleGeometry[racer.car].wheel / 2)
 	Rig.move(rig, pose, racer.spin, racer.steer, CFrame.new(0, 1, 0) * CFrame.Angles(racer.pitch, 0, racer.roll) * CFrame.new(0, -1, 0))
 	sing(racer, dt)
@@ -332,6 +348,48 @@ local function names()
 	for _, racer in racers do
 		if racer.tag then
 			racer.tag.Enabled = not me or racer == ahead or racer == behind
+		end
+	end
+end
+
+-- Shows one of ours being blown up. Returns where, if it is near enough to be drawn
+function Racers.toss(id: number): Vector3?
+	for _, racer in racers do
+		local model = racer.model
+		if racer.id == id and model and racer.told then
+			if not racer.thrownAt then
+				racer.thrownAt = os.clock()
+				local chassis = model:FindFirstChild("Chassis")
+				if chassis and chassis:IsA("BasePart") then
+					Blast.burn(chassis, TakedownConfig.Racer.Down)
+				end
+			end
+			return road(racer).Position
+		end
+	end
+	return nil
+end
+
+-- Those a nitro takedown could hit, added to the list
+function Racers.targets(out: { Blast.Target }, near: Vector3, reach: number)
+	for _, racer in racers do
+		if not racer.told or racer.thrownAt then
+			continue
+		end
+		local pose, g = road(racer), VehicleGeometry[racer.car]
+		if (pose.Position - near).Magnitude < reach then
+			table.insert(out, {
+				kind = "Racer",
+				id = racer.id,
+				name = racer.name,
+				cf = pose * CFrame.new(0, HULL_Y, (g.front + g.back) / 2),
+				size = Vector3.new(g.width, 4.2, g.length),
+				velocity = pose.LookVector * racer.speed,
+				model = racer.model,
+				blow = function()
+					Racers.toss(racer.id)
+				end,
+			})
 		end
 	end
 end

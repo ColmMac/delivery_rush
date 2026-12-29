@@ -8,6 +8,9 @@
 	All of it is judged here from where the cars are: how far round everybody is, who is ahead and when they cross the
 	line. A player's own computer only shows its finish at once (Drive/RaceRun). Afterwards they are taken back: to
 	Manhaven if that is where they came from, otherwise to the road just outside the track.
+
+	The cars go through each other (EventConfig.Town.Race.solid): a race is lost to a better driver, not to somebody who
+	parks across the track. The way to hurt a rival is a nitro takedown (TakedownService).
 ]]
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,6 +22,7 @@ local EventConfig = require(Shared.EventConfig)
 local MapConfig = require(Shared.MapConfig)
 local PaintConfig = require(Shared.PaintConfig)
 local RaceTrack = require(Shared.RaceTrack)
+local TakedownConfig = require(Shared.TakedownConfig)
 local VehicleConfig = require(Shared.VehicleConfig)
 local VehicleGeometry = require(Shared.VehicleGeometry)
 local VehicleStats = require(Shared.VehicleStats)
@@ -56,6 +60,7 @@ type Entry = { -- a car on the grid: a player's, or one of ours
 	finishedAt: number?,
 	place: number?, -- final, once the player has been told
 	timeUp: boolean?, -- was still driving when the race was called off
+	safeUntil: number?, -- nobody can blow them up again before then
 	told: string, -- lap and place on the player's screen
 }
 type Race = {
@@ -65,6 +70,7 @@ type Race = {
 	startsAt: number?,
 	firstHome: number?,
 	gate: Instance?,
+	chase: number, -- how hard ours are after a player who is far ahead, 0 to 1
 }
 
 local RaceService = {}
@@ -347,9 +353,9 @@ local function bring(race: Race, entry: Entry)
 		then (if MapConfig.at(at.X).id == data.map then at else Vector3.new(MapConfig.ById[data.map].arrive.x, 0, MapConfig.ById[data.map].arrive.z))
 		else OUTSIDE
 	RaidService.stop(player)
-	BreakdownService.stop(player)
+	local stranded = BreakdownService.stop(player, "Called away to a race")
 	SpeedwayService.cancel(player)
-	DeliveryService.hold(player, true)
+	DeliveryService.hold(player, true, stranded)
 	Moments.race(player, true)
 	push(race, entry, "Grid")
 	task.wait(DARK)
@@ -506,6 +512,54 @@ local function rivalOf(race: Race, entry: Entry): number?
 	return best
 end
 
+-- How much harder ours should be trying, 0 to 1. Only for a player who has left all of them well behind, and only as long as
+-- no other player is far behind that one: they would be the ones to be overtaken.
+function RaceService.gap(race: Race): number
+	local config = Config.catchUp
+	local lead, last, best = -math.huge, math.huge, -math.huge
+	for _, entry in race.entries do
+		if entry.finishedAt or entry.away then
+			continue
+		elseif entry.player then
+			lead, last = math.max(lead, entry.body.s), math.min(last, entry.body.s)
+		else
+			best = math.max(best, entry.body.s)
+		end
+	end
+	if last == math.huge or best == -math.huge or lead - last > config.behind then
+		return 0
+	end
+	return math.clamp((lead - best - config.from) / (config.full - config.from), 0, 1)
+end
+
+-- A nitro takedown (TakedownService), by one racer on another. `by` may be this far off on the server: `reach`.
+-- Returns where it happened and who it was, if that was a player.
+function RaceService.takeDown(player: Player, id: number, reach: number): (Vector3?, Player?)
+	local race, t = current, now()
+	local mine: Entry?, target: Entry? = nil, nil
+	for _, entry in if race then race.entries else {} do
+		if entry.player == player then
+			mine = entry
+		elseif entry.id == id then
+			target = entry
+		end
+	end
+	if not race or not race.startsAt or t < race.startsAt or not mine or not target then
+		return nil
+	elseif mine.away or mine.finishedAt or target.away or target.finishedAt or t < (target.safeUntil or 0) then
+		return nil
+	elseif math.abs(RaceTrack.gap(mine.body.s, target.body.s)) > reach then
+		return nil
+	end
+	local config = TakedownConfig.Racer
+	target.safeUntil = t + config.Down + config.Shield
+	if target.racer then
+		RaceDriver.takeDown(target.racer, config.Down)
+	end
+	local x, z = RaceTrack.at(target.body.s, target.body.side)
+	return Vector3.new(x, 0, z), target.player
+end
+
 local function ranking(race: Race): { Entry }
 	local order = table.clone(race.entries)
 	table.sort(order, function(a, b)
@@ -543,10 +597,13 @@ function RaceService.step(dt: number)
 		return
 	end
 	dt = math.min(dt, t - startsAt)
+	local step = Config.catchUp.ease * dt
+	race.chase += math.clamp(RaceService.gap(race) - race.chase, -step, step)
+	local extra = race.chase * Config.catchUp.most
 	for _, entry in race.entries do
 		local racer = entry.racer
 		if racer then
-			RaceDriver.step(racer, race.bodies, rivalOf(race, entry), entry.finishedAt ~= nil, dt)
+			RaceDriver.step(racer, race.bodies, rivalOf(race, entry), entry.finishedAt ~= nil, dt, extra)
 			if racer.s >= FINISH and not entry.finishedAt then
 				finish(race, entry, t - (racer.s - FINISH) / math.max(racer.speed, 20))
 			end
@@ -577,7 +634,7 @@ end
 local function run(players: { Player })
 	races += 1
 	local entries = lineUp(players)
-	local race: Race = { id = races, entries = entries, bodies = {}, startsAt = nil, firstHome = nil, gate = nil }
+	local race: Race = { id = races, entries = entries, bodies = {}, startsAt = nil, firstHome = nil, gate = nil, chase = 0 }
 	for i, entry in entries do
 		race.bodies[i] = entry.body
 	end

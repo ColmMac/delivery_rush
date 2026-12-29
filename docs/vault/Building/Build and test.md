@@ -21,6 +21,8 @@ Needs `rojo`, `lune`, `stylua` and `selene`.
 | One of six parts of the world checks | `lune run tests/world 1/6` |
 | The shop | `lune run tests/shop gifts`, then `town` and `screens` |
 | How cars drift | `lune run tests/driftcheck` |
+| Nitro takedowns, raiders out of sight, touch steering, prompts, the job list | `lune run tests/takedowns road`, `race`, `hands` |
+| Where the guard rails are, with a drawing in `build/fences.svg` | `lune run tests/fences` |
 | Refresh the tables in this vault | `lune run tools/vault` |
 
 Except for `check.sh`, build the game file first: the checks play the built file, not the scripts in `src`.

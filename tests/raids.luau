@@ -33,6 +33,7 @@ for _, l in City.Locations do
 	end
 end
 local ROLES = { "chase", "block", "side" }
+local FROM = (C.SpawnDistance[1] + C.SpawnDistance[2]) / 2 -- studs away that they start here
 local SIZE = { X = 7, Z = 15 }
 
 -- `pace`: share of the top speed on straights, `corner`: studs/s through a turn, `boosts`: uses nitro when they get close
@@ -50,7 +51,7 @@ local function chase(pace, corner, boosts, top, gentle)
 	local stuck = 0
 	local function add()
 		joined += 1
-		local s = Net.snap(x + C.SpawnDistance, z)
+		local s = Net.snap(x + FROM, z)
 		table.insert(raiders, Brain.new(s.x, s.z, 0, if joined % 2 == 0 then 1 else -1, ROLES[(joined - 1) % 3 + 1], joined))
 	end
 	add()
@@ -169,7 +170,7 @@ do -- parked: how long until the parcel is gone
 			t += 0.1
 			if #raiders < math.min(C.Most, 2 + t // C.BackupAfter) then
 				local i = #raiders + 1
-				local s = Net.snap(C.SpawnDistance, 0)
+				local s = Net.snap(FROM, 0)
 				table.insert(raiders, Brain.new(s.x, s.z, 0, if i % 2 == 0 then 1 else -1, ROLES[i], i))
 			end
 			local beside = false

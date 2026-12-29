@@ -4,13 +4,16 @@
 	cost the server no physics; the car being chased finds them solid (World/Raiders). There are two ways to lose the
 	parcel: the car has a health bar and they shoot at it, and a raider right beside it for 5 seconds in one go grabs the
 	parcel. Stay clear of them for the duration (or deliver) for a bonus.
-	Each car has its own job (RaiderBrain), and half a minute in another one turns up ahead of the player. After a few
-	shots each has to reload and drops back: the time to get away. Stopping is the worst thing to do: they box the
-	car in and more of them come.
+	Each car has its own job (RaiderBrain), and half a minute in another one turns up. They all start on a road out of
+	sight and drive up from there. After a few shots each has to reload and drops back: the time to get away. Stopping is
+	the worst thing to do: they box the car in and more of them come.
+	A nitro takedown (TakedownService) puts one out of the chase for good, and with the last one the chase is won.
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local CityData = require(Shared.CityData)
 local EventConfig = require(Shared.EventConfig)
 local RoadNetwork = require(Shared.RoadNetwork)
 local Config = EventConfig.Raid
@@ -27,6 +30,7 @@ type Finish = (string, boolean?) -> () -- "escaped" or "stolen", and whether the
 type Raid = {
 	raiders: { RaiderBrain.Raider },
 	joined: number, -- how many there have been, which numbers them for the clients
+	downed: number, -- how many of those were blown up
 	startsAt: number,
 	endsAt: number,
 	health: number, -- 1 is a car without a scratch, 0 the end
@@ -48,6 +52,9 @@ local raids: { [Player]: Raid } = {}
 local lastRaid: { [Player]: number } = {}
 local rng = Random.new()
 local Positions = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Raiders") :: UnreliableRemoteEvent
+local EYE = 3.5 -- studs above the ground that is looked along, over kerbs and under branches
+local RINGS = 3 -- distances at which a place to start is looked for, twelve directions each
+local lakes: { { x: number, z: number, w: number, d: number } } = {}
 
 function RaidService.isActive(player: Player): boolean
 	return raids[player] ~= nil
@@ -71,7 +78,7 @@ function RaidService.firstDue(player: Player): boolean
 	return data ~= nil
 		and data.raidsEscaped == 0
 		and data.deliveries >= Config.FirstAfter
-		and workspace:GetServerTimeNow() - (lastRaid[player] or 0) >= Config.Cooldown
+		and Workspace:GetServerTimeNow() - (lastRaid[player] or 0) >= Config.Cooldown
 end
 
 -- Whether the next chase would still be the gentle one
@@ -97,13 +104,14 @@ local function add(raid: Raid)
 end
 
 function RaidService.begin(player: Player, count: number, finish: Finish, gentle: boolean?)
-	local now = workspace:GetServerTimeNow()
+	local now = Workspace:GetServerTimeNow()
 	local starts = now + Config.Warning
 	lastRaid[player] = now
 	Moments.begin(player, "Raid")
 	raids[player] = {
 		raiders = {},
 		joined = 0,
+		downed = 0,
 		startsAt = starts,
 		endsAt = starts + (if gentle then Config.FirstDuration else Config.Duration),
 		health = 1,
@@ -127,7 +135,7 @@ end
 function RaidService.film(player: Player, starts: { Vector3 }, room: (number, number) -> boolean, finish: Finish)
 	RaidService.begin(player, #starts, finish)
 	local raid = raids[player]
-	raid.startsAt, raid.reinforceAt, raid.pace, raid.room = workspace:GetServerTimeNow(), nil, 1.3, room
+	raid.startsAt, raid.reinforceAt, raid.pace, raid.room = Workspace:GetServerTimeNow(), nil, 1.3, room
 	for i, r in raid.raiders do
 		local at = starts[i]
 		local s = RoadNetwork.snap(at.X, at.Z)
@@ -140,6 +148,23 @@ function RaidService.film(player: Player, starts: { Vector3 }, room: (number, nu
 	push(player)
 end
 
+-- Blown up by a nitro takedown, by the player it was after or by somebody who came to help. `reach`: studs that `by` may
+-- be from it. Returns where it was.
+function RaidService.takeDown(owner: Player, id: number, by: Vector3, reach: number): Vector3?
+	local raid = raids[owner]
+	for i, r in if raid then raid.raiders else {} do
+		if raid and r.id == id and (r.x ~= 0 or r.z ~= 0) and (Vector2.new(r.x, r.z) - Vector2.new(by.X, by.Z)).Magnitude < reach then
+			table.remove(raid.raiders, i)
+			raid.downed += 1
+			if #raid.raiders == 0 then
+				RaidService.stop(owner, "escaped")
+			end
+			return Vector3.new(r.x, by.Y, r.z)
+		end
+	end
+	return nil
+end
+
 function RaidService.stop(player: Player, outcome: string?)
 	local raid = raids[player]
 	if raid then
@@ -149,11 +174,11 @@ function RaidService.stop(player: Player, outcome: string?)
 		push(player, outcome)
 		if raid.counted then
 			local how = if outcome == "escaped"
-				then "Escaped"
+				then (if #raid.raiders == 0 then "Blew them all up" else "Escaped")
 				elseif outcome ~= "stolen" then "Called off"
 				elseif raid.grab >= 1 then "Grabbed"
 				else "Shot to pieces"
-			Analytics.raidOver(player, how, raid.gentle, workspace:GetServerTimeNow() - raid.startsAt)
+			Analytics.raidOver(player, how, raid.gentle, Workspace:GetServerTimeNow() - raid.startsAt)
 		end
 		if outcome then
 			raid.finish(outcome, raid.grab >= 1)
@@ -161,22 +186,93 @@ function RaidService.stop(player: Player, outcome: string?)
 	end
 end
 
--- Picks a road spot on a ring around the player. The one that blocks the way comes from in front.
-local function deploy(r: RaiderBrain.Raider, x: number, z: number, vx: number, vz: number)
-	local moving = r.role == "block" and vx * vx + vz * vz > 100
-	local start = if moving then math.atan2(vz, vx) else rng:NextNumber() * math.pi * 2
-	local best, bestMiss = nil :: any, math.huge
-	for k = 0, if moving then 4 else 11 do
-		-- fans out from straight ahead when it is meant to be in front
-		local a = start + (if moving then (if k % 2 == 0 then 1 else -1) * ((k + 1) // 2) * 0.35 else k * math.pi / 6)
-		local s = RoadNetwork.snap(x + math.cos(a) * Config.SpawnDistance, z + math.sin(a) * Config.SpawnDistance)
-		local miss = math.abs(math.sqrt((s.x - x) ^ 2 + (s.z - z) ^ 2) - Config.SpawnDistance)
-		if miss < bestMiss then
-			best, bestMiss = s, miss
+-- What counts as in the way: the town and the land, not the cars
+local solid: RaycastParams? = nil
+local function look(from: Vector3, way: Vector3): RaycastResult?
+	local params = solid
+	if not params then
+		local new = RaycastParams.new()
+		new.FilterType = Enum.RaycastFilterType.Include
+		new.FilterDescendantsInstances = { Workspace:FindFirstChild("City") or Workspace, Workspace.Terrain }
+		new.IgnoreWater, new.RespectCanCollide = true, true
+		solid, params = new, new
+	end
+	return Workspace:Raycast(from, way, params)
+end
+
+local function wet(x: number, z: number): boolean
+	local river = CityData.River
+	for i = 1, #river.points - 1 do
+		local a, b = river.points[i], river.points[i + 1]
+		if z >= a.z and z < b.z then
+			return math.abs(x - (a.x + (b.x - a.x) * (z - a.z) / (b.z - a.z))) < river.half + 6
 		end
 	end
-	r.x, r.z = best.x, best.z
-	r.heading = math.atan2(-(x - r.x), -(z - r.z))
+	return false
+end
+for _, areas in { CityData.Areas, CityData.Metro.Areas } do
+	for _, area in areas do
+		if area.kind == "lake" then
+			table.insert(lakes, area)
+		end
+	end
+end
+
+-- For RaiderBrain, off the road: is there a way through from here?
+local function open(x: number, z: number, dx: number, dz: number): boolean
+	local tx, tz = x + dx, z + dz
+	if wet(tx, tz) then
+		return false
+	end
+	for _, lake in lakes do
+		if ((tx - lake.x) / (lake.w / 2 + 6)) ^ 2 + ((tz - lake.z) / (lake.d / 2 + 6)) ^ 2 < 1 then
+			return false
+		end
+	end
+	local hit = look(Vector3.new(x, EYE, z), Vector3.new(dx, 0, dz))
+	return hit == nil or hit.Normal.Y > 0.6 -- a slope is no wall
+end
+
+-- Out of the player's sight: behind them or well to the side, or with something in between
+local function unseen(from: Vector3, facing: Vector3, x: number, z: number): (boolean, number)
+	local way = Vector3.new(x - from.X, 0, z - from.Z)
+	local ahead = way.Unit:Dot(facing)
+	if ahead < math.cos(math.rad(Config.SpawnView)) then
+		return true, ahead
+	end
+	local eye = Vector3.new(from.X, from.Y + EYE, from.Z)
+	return look(eye, Vector3.new(x, EYE, z) - eye) ~= nil, ahead
+end
+
+-- A road nearby where the player does not see it appear: never on the road in front of them. It drives up from there.
+function RaidService.deploy(r: RaiderBrain.Raider, at: Vector3, facing: Vector3, v: Vector3)
+	facing = Vector3.new(facing.X, 0, facing.Z).Unit
+	local soon = at + Vector3.new(v.X, 0, v.Z) * 0.8 -- not where the player is about to be either
+	local least, most = Config.SpawnDistance[1], Config.SpawnDistance[2]
+	local best, highest = nil :: RoadNetwork.Point?, -math.huge
+	local turn = rng:NextNumber() * math.pi * 2
+	for k = 0, RINGS * 12 - 1 do
+		local a, away = turn + k * math.pi / 6, least + (most - least) * (k // 12 + 0.5) / RINGS
+		local s = RoadNetwork.snap(at.X + math.cos(a) * away, at.Z + math.sin(a) * away)
+		local gap = (Vector2.new(s.x, s.z) - Vector2.new(at.X, at.Z)).Magnitude
+		local next = (Vector2.new(s.x, s.z) - Vector2.new(soon.X, soon.Z)).Magnitude
+		if gap < least * 0.75 then
+			continue
+		end
+		local hidden, ahead = unseen(at, facing, s.x, s.z)
+		-- The one that blocks the way would rather come out of a side road in front, the others from behind
+		local score = rng:NextNumber() * 0.4 + (if r.role == "block" then ahead * 0.5 else -ahead * 0.5)
+		if not hidden then
+			score -= 10 + ahead -- only if there is nothing else, and then as far from straight ahead as it gets
+		end
+		score -= math.max(0, least - next) * 0.02 + math.max(0, gap - most) * 0.01
+		if score > highest then
+			best, highest = { x = s.x, z = s.z }, score
+		end
+	end
+	local spot = best or RoadNetwork.snap(at.X - facing.X * least, at.Z - facing.Z * least) :: any
+	r.x, r.z = spot.x, spot.z
+	r.heading = math.atan2(-(at.X - r.x), -(at.Z - r.z))
 end
 
 local function turn(player: Player, raid: Raid, now: number, dt: number)
@@ -195,24 +291,24 @@ local function turn(player: Player, raid: Raid, now: number, dt: number)
 		raid.reinforceAt = nil
 		if #raid.raiders < Config.Most then
 			add(raid)
-			Network.send(player, "Notice", { icon = "raider", title = "Here comes another one!", body = "Watch the road ahead", tone = "warn" })
+			Network.send(player, "Notice", { icon = "raider", title = "Here comes another one!", body = "Charge your nitro and ram it", tone = "warn" })
 		end
 	end
 	local packed = {}
-	local look = vehicle.chassis.CFrame.LookVector
-	local body = RaiderBrain.body(vehicle.chassis.Size, math.atan2(-look.X, -look.Z))
+	local facing = vehicle.chassis.CFrame.LookVector
+	local body = RaiderBrain.body(vehicle.chassis.Size, math.atan2(-facing.X, -facing.Z))
 	local beside = false
 	local held = Moments.held(player) -- by a saucer: they wait below
 	local armoured = EconomyService.hasPass(player, "ArmouredCargo")
 	local damage = (if raid.gentle then Config.FirstDamage else Config.Damage) * (if armoured then Config.ArmouredDamage else 1)
 	for _, r in raid.raiders do
 		if r.speed == 0 and r.x == 0 then
-			deploy(r, p.X, p.Z, v.X, v.Z)
+			RaidService.deploy(r, p, facing, v)
 		end
 		if raid.room then
 			r.back = if raid.room(p.X, p.Z) then (if r.role == "side" then 26 else 6) else 0
 		end
-		local gap = RaiderBrain.step(r, p.X, p.Z, v.X, v.Z, vehicle.stats.topSpeed * raid.pace, body, dt)
+		local gap = RaiderBrain.step(r, p.X, p.Z, v.X, v.Z, vehicle.stats.topSpeed * raid.pace, body, dt, open)
 		if not held and RaiderBrain.shoot(r, p.X, p.Z, gap, slow, now - raid.hitAt < Config.HitPause, dt, rng) and r.hit then
 			raid.hitAt = now
 			raid.health = math.max(0, raid.health - damage)
@@ -235,7 +331,7 @@ end
 
 -- Each chase takes a turn of its own, so an error in one is reported and never holds up the rest
 function RaidService.step(dt: number)
-	local now = workspace:GetServerTimeNow()
+	local now = Workspace:GetServerTimeNow()
 	for player, raid in raids do
 		task.spawn(turn, player, raid, now, dt)
 	end
@@ -272,7 +368,7 @@ local function standing(player: Player): string?
 	local raid = raids[player]
 	if not raid then
 		return nil
-	elseif workspace:GetServerTimeNow() < raid.startsAt then
+	elseif Workspace:GetServerTimeNow() < raid.startsAt then
 		return "Not begun yet"
 	elseif raid.grab > 0 then
 		return "Being grabbed"

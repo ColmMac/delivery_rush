@@ -21,6 +21,7 @@ local Net = require(script.Parent.Parent.Net)
 local Purchases = require(script.Parent.Parent.Purchases)
 local Store = require(script.Parent.Parent.Store)
 local DailyRewards = require(script.Parent.DailyRewards)
+local Icons = require(script.Parent.Icons)
 local Kit = require(script.Parent.Plate)
 local Live = require(script.Parent.Live)
 local Goals = require(script.Parent.Goals)
@@ -110,6 +111,7 @@ end
 
 -- Jobs --------------------------------------------------------------------------------------------
 local JOB_WIDE, JOB_TALL, PHOTO = 238, 320, 112
+local PATIENCE = 6 -- seconds the page waits for the server to say yes to a job
 
 local function stop(f: Frame, name: string, color: Color3, y: number)
 	Kit.new("Frame", { Parent = f, Position = UDim2.fromOffset(15, y + 5), Size = UDim2.fromOffset(9, 9), BackgroundColor3 = color }, { Kit.corner(5) })
@@ -152,13 +154,15 @@ local function jobCard(parent: Instance, job: any, order: number, onAccept: (() 
 	text(f, Format.distance(job.distance), 32, 193, 80, 14)
 	Kit.icon(f, "@clock", 116, 196, 14, { ImageColor3 = C.muted })
 	text(f, Format.time(job.timeLimit), 135, 193, 80, 14)
-	text(f, Format.money(job.payment * job.mapPay), 15, 219, 150, 30, { TextColor3 = C.cash, Font = Kit.Black })
-	if job.mapPay > 1 then
-		text(f, `{job.mapPay}x city pay`, 116, 227, 100, 15, { TextColor3 = C.amber })
+	-- what it pays, with the city's share of that at the other end of the line
+	local pay, city = Format.money(job.payment * job.mapPay), job.mapPay > 1
+	text(f, pay, 15, 219, if city then 124 else JOB_WIDE - 30, if city and #pay > 6 then 24 else 30, { TextColor3 = C.cash, Font = Kit.Black })
+	if city then
+		text(f, `{job.mapPay}x city pay`, JOB_WIDE - 99, 228, 84, 14, { TextColor3 = C.amber, TextXAlignment = Enum.TextXAlignment.Right })
 	end
 	local book = Store.get("Book")
 	for i = 1, if book then BookConfig.hearts(book.visits[last.id] or 0) else 0 do
-		Kit.icon(f, "@heart", JOB_WIDE - 10 - i * 19, 230, 16, { ImageColor3 = C.pink })
+		Kit.icon(f, "@heart", JOB_WIDE - 10 - i * 19, PHOTO - 20, 16, { ImageColor3 = C.pink, ZIndex = 4 })
 	end
 	if onAccept then
 		Kit.button({
@@ -168,7 +172,7 @@ local function jobCard(parent: Instance, job: any, order: number, onAccept: (() 
 			Position = UDim2.fromOffset(13, JOB_TALL - 57),
 			Size = UDim2.fromOffset(JOB_WIDE - 26, 44),
 			TextSize = 24,
-		}, onAccept)
+		}, onAccept):SetAttribute("Job", job.id)
 	else
 		text(f, "On the road", 15, JOB_TALL - 48, JOB_WIDE - 30, 18, { TextColor3 = C.amber })
 	end
@@ -179,13 +183,62 @@ function Pages.Jobs(container: Frame, phone: any)
 	local list = Kit.scroller({ Parent = container, Size = UDim2.fromScale(1, 1) }, 10)
 	local refresh: TextButton? = nil
 	local refreshAt = 0
+	local shown: string? = nil -- what is drawn now: cards are only built again when they would come out different
+	local starting: string? = nil -- the job being accepted. The page holds still until the server has answered
+	local footer: (() -> ())? = nil
 	local function line(order: number, height: number): Frame
 		return Kit.new("Frame", { Parent = list, LayoutOrder = order, BackgroundTransparency = 1, Size = UDim2.fromOffset(WIDTH, height) })
 	end
-	local function render()
+	local render: () -> ()
+	local function accept(job: any)
+		starting = job.id
+		task.delay(PATIENCE, function() -- no answer at all: give the page back
+			if starting == job.id then
+				starting = nil
+				render()
+			end
+		end)
+		for _, item in list:GetDescendants() do
+			if item:IsA("TextButton") and item.Name == "Accept" then
+				local mine = item:GetAttribute("Job") == job.id
+				item.Text, item.BackgroundTransparency = if mine then "Starting..." else item.Text, if mine then 0 else 0.6
+			end
+		end
+		local ok = act("AcceptJob", job.id)
+		if starting == job.id then
+			starting = nil
+		end
+		if ok and phone.page() == "Jobs" then
+			phone.close()
+		end
+		render()
+	end
+	function render()
+		if starting then
+			return
+		end
+		local delivery, offers = Store.get("Delivery"), Store.get("Offers")
+		local p, book = Store.get("Profile"), Store.get("Book")
+		local key = { if p then tostring(p.lostStreak) else "" }
+		if delivery then
+			table.insert(key, `{delivery.job.id} {delivery.stage} {delivery.stop}`)
+		else
+			for _, job in if offers then offers.jobs else {} do
+				local last = job.dropoffs[#job.dropoffs]
+				table.insert(key, `{job.id} {job.payment} {job.mapPay} {if book then book.visits[last] or 0 else 0}`)
+			end
+			refreshAt = if offers then offers.refreshAt else 0
+		end
+		local now = table.concat(key, "|")
+		if now == shown then
+			if footer then
+				footer()
+			end
+			return
+		end
+		shown = now
 		Kit.clear(list)
-		refresh = nil
-		local delivery, offers, event = Store.get("Delivery"), Store.get("Offers"), Store.get("TownEvent")
+		refresh, footer = nil, nil
 		if delivery then
 			local both = line(1, JOB_TALL)
 			jobCard(both, delivery.job, 1)
@@ -220,7 +273,7 @@ function Pages.Jobs(container: Frame, phone: any)
 			return
 		end
 		-- a streak lost to raiders, a smashed parcel or a late one can be bought back until the next delivery
-		local p, saver = Store.get("Profile"), MonetizationConfig.ByKey.StreakSaver
+		local saver = MonetizationConfig.ByKey.StreakSaver
 		if p and p.lostStreak >= 3 and saver.id > 0 then
 			local f = Kit.block(
 				{ Name = "StreakSaver", Parent = list, LayoutOrder = 0, Size = UDim2.fromOffset(WIDTH, 60), BackgroundColor3 = C.card },
@@ -248,21 +301,26 @@ function Pages.Jobs(container: Frame, phone: any)
 				row = line(i, JOB_TALL)
 			end
 			jobCard(row, job, i, function()
-				if act("AcceptJob", job.id) then
-					phone.close()
-				end
-			end).Position =
-				UDim2.fromOffset(column * (JOB_WIDE + 11), 0)
+				accept(job)
+			end).Position = UDim2.fromOffset(column * (JOB_WIDE + 11), 0)
 		end
-		refreshAt = if offers then offers.refreshAt else 0
+		-- the event in town changes much more often than the jobs do, so it only changes its own words
 		local foot = line(100, 42)
-		if event then
-			Kit.icon(foot, event.icon, 2, 5, 32)
-			text(foot, event.title, 42, 2, 460, 16, { TextColor3 = C.amber })
-			text(foot, if event.goal then `{event.done} of {event.goal} delivered` else event.body, 42, 21, 460, 14, { TextColor3 = C.muted })
-		else
-			text(foot, "Don't fancy these? Swap them for new ones.", 6, 11, 460, 15, { TextColor3 = C.muted })
+		local picture = Kit.icon(foot, "friends", 2, 5, 32)
+		local title = text(foot, "", 42, 2, 460, 16, { Name = "Event", TextColor3 = C.amber })
+		local body = text(foot, "", 42, 21, 460, 14, { TextColor3 = C.muted })
+		local swap = text(foot, "Don't fancy these? Swap them for new ones.", 6, 11, 460, 15, { TextColor3 = C.muted })
+		local function town()
+			local event = Store.get("TownEvent")
+			picture.Visible, title.Visible, body.Visible, swap.Visible = not not event, not not event, not not event, not event
+			if event then
+				Icons.set(picture, event.icon)
+				title.Text = event.title
+				body.Text = if event.goal then `{event.done} of {event.goal} parcels delivered by everyone` else event.body
+			end
 		end
+		footer = town
+		town()
 		refresh = Kit.button({
 			Name = "Refresh",
 			Parent = foot,
@@ -276,7 +334,7 @@ function Pages.Jobs(container: Frame, phone: any)
 			act("RefreshJobs")
 		end)
 	end
-	Live(container, { "Offers", "Delivery", "TownEvent" }, render)
+	Live(container, { "Offers", "Delivery", "TownEvent", "Book" }, render)
 	local lost = 0
 	Store.on("Profile", function(p)
 		if p.lostStreak ~= lost then

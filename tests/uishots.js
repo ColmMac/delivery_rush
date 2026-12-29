@@ -28,9 +28,12 @@ function node(n, inList) {
   let text = '';
   if (/^Text/.test(n.class) && p.Text) {
     const align = { Left: 'flex-start', Center: 'center', Right: 'flex-end' }[p.TextXAlignment], v = { Top: 'flex-start', Center: 'center', Bottom: 'flex-end' }[p.TextYAlignment];
-    let t = p.RichText ? p.Text : p.Text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    let t = p.RichText ? p.Text.replace(/<font size="(\d+)">/g, (_, z) => `<span style="font-size:${z * 0.86}px">`).replace(/<\/font>/g, '</span>') : p.Text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
     const wrap = p.TextWrapped ? 'white-space:pre-wrap' : p.TextTruncate === 'AtEnd' ? 'white-space:pre;overflow:hidden;text-overflow:ellipsis' : 'white-space:pre';
-    text = `<div style="position:absolute;inset:0;display:flex;justify-content:${align};align-items:${v};"><span style="${wrap};max-width:${p.TextTruncate === 'AtEnd' || p.TextWrapped ? '100%' : 'none'};text-align:${p.TextXAlignment};font-size:${p.TextSize * 0.86}px;line-height:1.15;font-weight:${weight(p.Font || '')};color:${rgb(p.TextColor3, p.TextTransparency)}">${t}</span></div>`;
+    // in a row, a label as wide as its words
+    const wide = inList && p.AutomaticSize === 'X';
+    if (wide) s = s.replace(/width:calc\([^)]*\)/, 'width:auto');
+    text = `<div style="${wide ? 'height:100%' : 'position:absolute;inset:0'};display:flex;justify-content:${align};align-items:${v};"><span style="${wrap};max-width:${p.TextTruncate === 'AtEnd' || p.TextWrapped ? '100%' : 'none'};text-align:${p.TextXAlignment};font-size:${p.TextSize * 0.86}px;line-height:1.15;font-weight:${weight(p.Font || '')};color:${rgb(p.TextColor3, p.TextTransparency)}">${t}</span></div>`;
   }
   if (n.class === 'ViewportFrame') {
     const img = path.join(dir, `car_${p.Text}.png`);

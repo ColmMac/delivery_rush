@@ -14,6 +14,7 @@ local Settings = require(script.Parent.Parent.Settings)
 local Store = require(script.Parent.Parent.Store)
 local Cog = require(script.Parent.Cog)
 local Kit = require(script.Parent.Plate)
+local Prompts = require(script.Parent.Prompts)
 local Results = require(script.Parent.Results)
 local C = Kit.Color
 
@@ -52,6 +53,7 @@ local KEYS: { [string]: { Section } } = {
 				{ "Help at a breakdown", { "E" } },
 				{ "Time trial, at the line", { "T" } },
 				{ "Join or decline a race", { "Y", "X" } },
+				{ "Takedown", { "Hold nitro, then hit a car" } },
 			},
 		},
 		{
@@ -93,17 +95,20 @@ local KEYS: { [string]: { Section } } = {
 				{ "Nitro", { "ButtonA" } },
 				{ "Horn", { "Press the left stick" } },
 				{ "Reset the car", { "D-pad down" } },
-				{ "Breakdown or time trial", { "D-pad up" } },
+				{ "Help at a breakdown", { "D-pad up" } },
+				{ "Time trial, at the line", { "D-pad up" } },
 				{ "Join or decline a race", { "ButtonR1", "ButtonL1" } },
+				{ "Takedown", { "Hold nitro, then hit a car" } },
 			},
 		},
 		{
 			title = "Menus",
 			rows = {
 				{ "Jobs", { "ButtonY" } },
-				{ "Other pages", { "ButtonL1", "ButtonR1" } },
+				{ "Garage", { "D-pad right" } },
 				{ "Maps", { "ButtonSelect" } },
 				{ "Settings", { "D-pad left" } },
+				{ "Next page of the menu", { "ButtonL1", "ButtonR1" } },
 				{ "Close", { "ButtonB" } },
 			},
 		},
@@ -123,9 +128,10 @@ local KEYS: { [string]: { Section } } = {
 			rows = {
 				{ "Drive", { "Gas" } },
 				{ "Brake and reverse", { "Brake" } },
-				{ "Steer", { "<", ">" } },
-				{ "Drift", { "Drift" } },
+				{ "Steer", { "Slide on the wheel" } },
+				{ "Drift", { "Slide to its edge" } },
 				{ "Nitro", { "Nitro" } },
+				{ "Takedown", { "Hold nitro, then hit a car" } },
 				{ "Horn", { "Horn" } },
 				{ "Reset the car", { "Reset" } },
 				{ "Look around", { "Drag the screen" } },
@@ -148,51 +154,6 @@ local KEYS: { [string]: { Section } } = {
 }
 local DEVICES = { Keyboard = "Keyboard and mouse", Gamepad = "Controller", Touch = "Touch screen" }
 
--- What Roblox calls a button, and what is printed on it. PlayStation pads report names of their own.
-local PRINTED = {
-	ButtonA = "A",
-	ButtonB = "B",
-	ButtonX = "X",
-	ButtonY = "Y",
-	ButtonL1 = "LB",
-	ButtonR1 = "RB",
-	ButtonL2 = "LT",
-	ButtonR2 = "RT",
-	ButtonSelect = "View",
-	ButtonCross = "Cross",
-	ButtonCircle = "Circle",
-	ButtonSquare = "Square",
-	ButtonTriangle = "Triangle",
-	ButtonTouchpad = "Touchpad",
-	ButtonShare = "Share",
-}
-local SONY = { ButtonL1 = "L1", ButtonR1 = "R1", ButtonL2 = "L2", ButtonR2 = "R2" }
-
-function SettingsScreen.printed(button: string): string
-	if button:sub(1, 6) ~= "Button" then
-		return button
-	end
-	local function named(code: string): string
-		local ok, name = pcall(function()
-			return UserInputService:GetStringForKeyCode((Enum.KeyCode :: any)[code])
-		end)
-		return if ok and type(name) == "string" and name ~= "" then name else code
-	end
-	local name = named(button)
-	return (if named("ButtonA") == "ButtonCross" then SONY[button] else nil) or PRINTED[name] or PRINTED[button] or button
-end
-
--- What the player is using right now; plugging in a controller changes it
-local function device(): string
-	local preferred = (UserInputService :: any).PreferredInput
-	if preferred == Enum.PreferredInput.Gamepad then
-		return "Gamepad"
-	elseif preferred == Enum.PreferredInput.Touch or (preferred == nil and Kit.touch) then
-		return "Touch"
-	end
-	return "Keyboard"
-end
-
 -- One control in half of a section's plate: what it does, then its keys
 local function control(plate: Frame, x: number, y: number, row: Row)
 	Kit.label({
@@ -205,7 +166,7 @@ local function control(plate: Frame, x: number, y: number, row: Row)
 	local right = x + HALF
 	local keys = row[2] :: { string }
 	for i = #keys, 1, -1 do
-		local words = SettingsScreen.printed(keys[i])
+		local words = Prompts.printed(keys[i])
 		if #words > 9 then
 			Kit.label({
 				Parent = plate,
@@ -228,7 +189,7 @@ local function controlsPage(page: Frame)
 	local list = Kit.scroller({ Parent = page, Size = UDim2.fromScale(1, 1) }, 10)
 	local function render()
 		Kit.clear(list)
-		local kind = device()
+		local kind = Prompts.device()
 		for i, section in KEYS[kind] do
 			local lines = math.ceil(#section.rows / 2)
 			local plate = Kit.block({
@@ -277,8 +238,7 @@ local function controlsPage(page: Frame)
 			end
 		end
 	end
-	UserInputService:GetPropertyChangedSignal("PreferredInput" :: any):Connect(render)
-	render()
+	Prompts.on(render)
 end
 
 -- Rows --------------------------------------------------------------------------------------------
@@ -468,10 +428,7 @@ function SettingsScreen.close()
 	open, slide = false, nil
 	Kit.panel("Settings", false)
 	window.close()
-	local selected = GuiService.SelectedObject
-	if selected and selected:IsDescendantOf(window.frame) then
-		GuiService.SelectedObject = nil
-	end
+	Kit.unfocus(window.frame)
 end
 
 function SettingsScreen.open()
@@ -483,7 +440,7 @@ function SettingsScreen.open()
 	Kit.panel("Settings", true)
 	show(current)
 	window.open()
-	if device() == "Gamepad" then
+	if Prompts.device() == "Gamepad" then
 		GuiService.SelectedObject = tabs[current]
 	end
 end

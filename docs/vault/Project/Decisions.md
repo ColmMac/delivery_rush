@@ -51,5 +51,12 @@ tags: [project]
 | The old speedway was rebuilt for the races, not joined by a second track | Two tracks side by side would have been odd, and the road, the time trial and the way north were already there |
 | Our racers are matched to the player's own car, and the player starts at the back | A starter car can win, and there is always somebody to catch. See [[Speedway]] |
 | A barrier closes the track during a race | Somebody just driving round would be in the way |
+| Cars in a race go through each other | Asked for. Bumping decided races by accident; a nitro takedown is on purpose |
+| Holding the nitro for 1.5 seconds and hitting a car blows it up, one set of rules for all of them | Asked for. See [[Driving#Nitro takedowns]] |
+| Slow motion is for the wreck only, never for the player | A takedown should feel big and never cost the race |
+| Anybody may blow up anybody's raiders | Helping a friend is the best thing that can happen in a chase |
+| No drift button on a phone: past full lock the tail swings out | Asked for. One thumb steers, the other drives. See [[Controls#On a phone]] |
+| Guard rails only where nothing lies further out | A rail between a player and an address is worse than none. See [[Map#Guard rails]] |
+| Every long haul meets a breakdown, on top of the other events | Asked for. A long drive needs something half-way |
 | Molten and Starlight effects cost cash, £25,000 to £30,000 | Asked for: something just as special as Rainbow to earn by playing |
 | The cash track is eight steps, once per player, with a second free one after step 3 | Asked for, after Pet Simulator. It keeps the shop rules: every price in view, no countdown, nothing random |

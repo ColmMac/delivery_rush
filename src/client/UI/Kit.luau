@@ -9,6 +9,7 @@ local Workspace = game:GetService("Workspace")
 
 local Audio = require(script.Parent.Parent.Audio)
 local Icons = require(script.Parent.Icons)
+local Prompts = require(script.Parent.Prompts)
 
 local Kit = {}
 
@@ -251,6 +252,49 @@ function Kit.key(parent: Instance, text: string, size: number, props: { [string]
 	return cap
 end
 
+-- The same for a key the player should press now: it turns into the controller's button for it, and is gone on a touch screen
+function Kit.prompt(parent: Instance, key: string, size: number, props: { [string]: any }?, pad: string?): Frame
+	local cap = Kit.key(parent, key, size, props)
+	local label = cap:FindFirstChildOfClass("TextLabel") :: TextLabel
+	Prompts.follow(cap, key, function(words)
+		label.Text = words
+		cap.Size = UDim2.fromOffset(math.max(size, 10 + #words * size * 0.42), size)
+	end, pad)
+	return cap
+end
+
+-- With a controller, the button the stick starts from: the one called `name`, else the first there is. False when there is
+-- nothing to press in there
+function Kit.focus(container: Instance, name: string?): boolean
+	if Prompts.device() ~= "Gamepad" then
+		return true
+	end
+	local first: GuiButton? = nil
+	local named = name and container:FindFirstChild(name, true)
+	if named and named:IsA("GuiButton") then
+		first = named
+	else
+		for _, item in container:GetDescendants() do
+			if item:IsA("GuiButton") and item.Visible and item.Selectable then
+				first = item
+				break
+			end
+		end
+	end
+	if first then
+		GuiService.SelectedObject = first
+	end
+	return first ~= nil
+end
+
+-- Lets go of whatever the controller had selected in there, or the buttons of the car would stay with the menu
+function Kit.unfocus(container: Instance)
+	local selected = GuiService.SelectedObject
+	if selected and selected:IsDescendantOf(container) then
+		GuiService.SelectedObject = nil
+	end
+end
+
 -- Panels scale with the viewport so the same layout works on phones and monitors
 local scaled: { UIScale } = {}
 local function factor(): number
@@ -270,11 +314,22 @@ local function windowFactor(width: number): number
 	return math.clamp(math.min((size.X - 40) / width, (size.Y - 40) / Kit.Window.Y, math.max(1.15, size.Y / 660)), 0.5, 1.8)
 end
 
+-- Sizes that are being animated (Kit.pop). One that is still on its way to the old size would undo a new one
+local popping: { [UIScale]: Tween } = {}
+local function setScale(scale: UIScale, value: number)
+	local tween = popping[scale]
+	if tween then
+		popping[scale] = nil
+		tween:Cancel()
+	end
+	scale.Scale = value
+end
+
 -- A screen that works out its own size says so here, so that Kit.pop settles on it
 local own: { [UIScale]: number } = {}
 function Kit.setRest(scale: UIScale, value: number)
 	own[scale] = value
-	scale.Scale = value
+	setScale(scale, value)
 end
 
 function Kit.windowScale(): UIScale
@@ -288,7 +343,7 @@ function Kit.setWide(window: GuiObject, width: number)
 	local scale = window:FindFirstChildOfClass("UIScale") :: UIScale
 	if windows[scale] ~= width then
 		windows[scale] = width
-		scale.Scale = windowFactor(width)
+		setScale(scale, windowFactor(width))
 		window.Size = UDim2.fromOffset(width, window.Size.Y.Offset)
 	end
 end
@@ -374,10 +429,10 @@ function Kit.watchViewport()
 	local function apply()
 		local f = factor()
 		for _, s in scaled do
-			s.Scale = own[s] or f
+			setScale(s, own[s] or f)
 		end
 		for s, width in windows do
-			s.Scale = windowFactor(width)
+			setScale(s, windowFactor(width))
 		end
 		relayout()
 	end
@@ -433,7 +488,46 @@ function Kit.pop(object: GuiObject, from: number?, to: number?, seconds: number?
 	if from then
 		scale.Scale = rest * from
 	end
-	Kit.tween(scale, seconds or 0.25, { Scale = rest * (to or 1) }, Enum.EasingStyle.Back)
+	local tween = Kit.tween(scale, seconds or 0.25, { Scale = rest * (to or 1) }, Enum.EasingStyle.Back)
+	popping[scale] = tween
+	tween.Completed:Connect(function()
+		if popping[scale] == tween then
+			popping[scale] = nil
+		end
+	end)
+end
+
+-- What a button does, once at a time: presses while it is still busy are ignored. Something going wrong does not leave it
+-- dead for good
+function Kit.once(action: () -> ()): () -> ()
+	local busy = false
+	return function()
+		if busy then
+			return
+		end
+		busy = true
+		Audio.play("Click")
+		local ok, problem = pcall(action)
+		busy = false
+		if not ok then
+			error(problem, 0)
+		end
+	end
+end
+
+-- A finger that slides off a button, or a window that shuts under it, still lets go of it
+function Kit.release(button: GuiButton)
+	button.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+			Kit.pop(button, nil, 1, 0.2)
+		end
+	end)
+	button.AncestryChanged:Connect(function()
+		local scale = button:FindFirstChildOfClass("UIScale")
+		if scale and not button.Parent then
+			popping[scale] = nil
+		end
+	end)
 end
 
 -- Dark words on amber and other light colours, white on the rest
@@ -444,7 +538,7 @@ end
 --[[
 	Flat button with a hairline edge and a thin lip. Its Text, BackgroundColor3 and Visible can be changed freely
 	afterwards; the words turn dark on a light colour. Icon puts a picture before the text, Key a key cap at the end
-	(not on touch screens).
+	(Kit.prompt, so a controller sees its own button and a touch screen none).
 ]]
 -- Shrinks a label's words to its width. The limit is in real pixels, so it has to follow the size of the holder.
 function Kit.fit(label: TextLabel, holder: GuiObject, size: number)
@@ -465,7 +559,7 @@ function Kit.button(props: { [string]: any }, onClick: () -> ()): TextButton
 	local radius, textColor, fade = props.Radius or 9, props.TextColor3, props.TextTransparency or 0
 	local height = if props.Size then props.Size.Y.Offset else 0
 	local lip = if height > 0 then math.clamp(3 / height, 0.03, 0.1) else 0.06
-	local icon, key = props.Icon, if Kit.touch then nil else props.Key
+	local icon, key = props.Icon, props.Key
 	props.Radius, props.TextColor3, props.Icon, props.Key = nil, nil, nil, nil
 	props.TextTransparency = 1 -- the label below shows it
 	local button = Kit.new("TextButton", props, { Kit.corner(radius), Kit.shade(lip), Kit.edge() }) :: TextButton
@@ -489,7 +583,7 @@ function Kit.button(props: { [string]: any }, onClick: () -> ()): TextButton
 		Kit.tag(label, icon, math.ceil(size * 1.25))
 	end
 	if key then
-		Kit.key(button, key, math.floor(height * 0.56), { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5 - lip / 2, 0) })
+		Kit.prompt(button, key, math.floor(height * 0.56), { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5 - lip / 2, 0) })
 	end
 	button:GetPropertyChangedSignal("Text"):Connect(function()
 		label.Text = button.Text
@@ -514,16 +608,8 @@ function Kit.button(props: { [string]: any }, onClick: () -> ()): TextButton
 	button.MouseButton1Up:Connect(function()
 		Kit.pop(button, nil, 1, 0.3)
 	end)
-	local busy = false
-	button.Activated:Connect(function()
-		if busy then
-			return
-		end
-		busy = true
-		Audio.play("Click")
-		onClick()
-		busy = false
-	end)
+	Kit.release(button)
+	button.Activated:Connect(Kit.once(onClick))
 	return button
 end
 

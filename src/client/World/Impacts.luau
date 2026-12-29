@@ -14,6 +14,7 @@ local Audio = require(script.Parent.Parent.Audio)
 local DriveController = require(script.Parent.Parent.Drive.DriveController)
 local Net = require(script.Parent.Parent.Net)
 local Store = require(script.Parent.Parent.Store)
+local Bodies = require(script.Parent.Bodies)
 
 local Impacts = {}
 local SPREAD = 0.1 -- seconds over which the engine may spread one collision
@@ -25,21 +26,15 @@ local TOUCH = 2 -- studs between two boxes that count as touching
 type Knock = { at: number, change: Vector3, weight: number? } -- weight: of the car that was hit, if it was one
 local current: Knock? = nil
 
--- How far apart two boxes are, seen from above and measured along the first one's sides
-local function gap(a: BasePart, b: BasePart): number
-	local at = a.CFrame:PointToObjectSpace(b.Position)
-	local turned = math.abs(a.CFrame.LookVector:Dot(b.CFrame.LookVector))
-	local across = math.sqrt(math.max(0, 1 - turned * turned))
-	local long = (a.Size.Z + b.Size.Z * turned + b.Size.X * across) / 2
-	local wide = (a.Size.X + b.Size.X * turned + b.Size.Z * across) / 2
-	return math.max(math.abs(at.Z) - long, math.abs(at.X) - wide)
-end
-
 -- Weight of the traffic or parked car we are up against
 local function struck(chassis: BasePart): number?
 	local folder = Workspace:FindFirstChild("Bodies")
 	for _, hull in if folder then folder:GetChildren() else {} do
-		if hull:IsA("BasePart") and (hull.Position - chassis.Position).Magnitude < 30 and gap(chassis, hull) < TOUCH then
+		if
+			hull:IsA("BasePart")
+			and (hull.Position - chassis.Position).Magnitude < 30
+			and Bodies.gap(chassis.CFrame, chassis.Size, hull.CFrame, hull.Size) < TOUCH
+		then
 			return hull.AssemblyMass
 		end
 	end

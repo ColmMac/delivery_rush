@@ -14,7 +14,7 @@ Two looks, from two sets of reference pictures.
 - **Heavy italic capitals** with a black outline (Montserrat). Small print is grey.
 - **Coloured pictures** for everything you can open, win or deliver.
 - **Orange** for the way forward, **green** for accepting, buying and money, **yellow** for the shop and prizes, **blue** for a second choice, **red** to close.
-- Every button shows its key: a cap on the corner, or just the letter on the small menu tiles. See [[Controls]].
+- Every button shows its key, or its controller button: a cap on the corner, or just the letter on the small menu tiles. See [[Controls#The right button for the right device]].
 
 ## In the garage
 
@@ -26,9 +26,11 @@ Rounded dark glass, flat white icons, amber for what is chosen, Builder Sans. Th
 
 [[Events and raiders|Town events]] pop up as a notification when they start and then leave. After that they show on the job list, and crates on the small map.
 
+The one exception is **Deliver together**, the bar the whole town fills. It has a plate of its own with a green rim, above the small map on a computer and under the wallet on a phone, away from the delivery track at the top and from the thumbs. It says how many parcels of how many, what to do next, who just brought one, how many were yours and what a full bar pays you. A small mark shows where the bar will be with the parcel in your car. Code: `UI/BigOrder.luau`.
+
 The Starter Pack badge stands above the dial until the pack is owned, and makes way for menus and races. See [[Shop and fairness]].
 
-The dial, nitro and reset are bottom right. On a phone the menu is a line of tiles at the top, clear of the thumbs.
+The dial, nitro and reset are bottom right. On a phone the menu is a line of tiles at the top, clear of the thumbs, with the small map under it at the right: a circle. The Starter Pack badge is on the left there, and makes way for the shared bar.
 
 ## After a delivery
 

@@ -21,9 +21,9 @@ return {
 		BigOrder = {
 			weight = 2,
 			duration = 180,
-			title = "Big order!",
+			title = "Deliver together!",
 			icon = "friends",
-			body = "Deliver together, fill the bar!",
+			body = "Every parcel anyone delivers fills the bar",
 			base = 2,
 			perPlayer = 2,
 			most = 20,
@@ -70,6 +70,16 @@ return {
 			longest = 300, -- seconds; whoever is still driving then is placed where they are
 			after = 75, -- the same, from the moment the first car is home
 			show = 5, -- seconds from a player's finish until they are taken back
+			solid = false, -- whether the cars in a race bump into each other. Walls always count, and so does nitro (TakedownConfig)
+			-- A player who has the race to themselves is given somebody to look over their shoulder for: ours drive a
+			-- little faster than they normally can. Never while another player is far behind, who would pay for it.
+			catchUp = {
+				from = 260, -- studs the leading player is ahead of the best of ours before anything happens...
+				full = 1000, -- ...and where they try their hardest
+				most = 0.09, -- how much faster they are then
+				behind = 650, -- studs between the first and the last player still racing that switch it off
+				ease = 0.2, -- how much of it can come or go in a second, so that nobody sees it
+			},
 		},
 	},
 	FriendBonus = 1.1, -- pay while a Roblox friend is in the same server, however many there are
@@ -77,8 +87,8 @@ return {
 	-- Things that happen to one player during a delivery. One comes round every few deliveries, whatever kind of
 	-- delivery that is. It is mostly raiders; the others are there for a change now and then.
 	Personal = {
-		Every = { 5, 7 }, -- deliveries from one to the next
-		Weights = { raid = 70, breakdown = 15, rush = 15 },
+		Every = { 4, 6 }, -- deliveries from one to the next
+		Weights = { raid = 50, breakdown = 35, rush = 15 },
 	},
 
 	-- The parcel has just been loaded when the customer calls: it has to be there within the minute.
@@ -90,7 +100,10 @@ return {
 
 	-- Somebody stranded beside the road on the way to the customer
 	Breakdown = {
+		Always = { LongDistance = true }, -- deliveries that meet one every time
 		MinRoute = 550, -- studs; shorter trips have no room for one
+		Along = { 0.35, 0.7 }, -- how far along the trip they are, as a share of it: never at the start, never at the door
+		Widest = { 0.22, 0.8 }, -- the same where there is no room in between, for a delivery that must have one
 		Notice = 330, -- studs away when the player is told
 		Near = 75, -- studs within which help can be offered
 		Reach = 130, -- the same, as checked by the server: the car needs room to stop
@@ -112,13 +125,36 @@ return {
 		FirstDrive = 65,
 		TimeSlack = 1.55, -- a chased delivery gets this many times the driving time...
 		TimeExtra = 25, -- ...and this many seconds on top
-		SpawnDistance = 150,
+		-- Where they come from: a road out of sight, round a corner or behind the player. Then they drive up.
+		SpawnDistance = { 120, 250 }, -- studs away, at least and at most
+		SpawnView = 65, -- degrees either side of straight ahead in which one only appears if something hides the spot
 		SlowSpeed = 12, -- below this you are a sitting duck
 		BackupAfter = 3, -- seconds sitting still before another car joins in
-		ReinforceAfter = 30, -- seconds into a normal chase when one more turns up, ahead of you
+		ReinforceAfter = 30, -- seconds into a normal chase when one more turns up
 		Most = 3, -- raiders on one player
 		FirstAfter = 1, -- deliveries before a player's first, guaranteed chase: it comes on the second job
 		EscapeBonus = 0.5, -- share of the pay gained
+
+		-- How fast they are, as a share of the player's top speed: from far away, on the way in and up close
+		FarPace = 1.18,
+		NearPace = 1.04,
+		ClosePace = 0.97, -- below 1, so a clear road and a foot on the floor shakes them off
+		Gain = 1.25, -- on the way in they go this much faster than the player does...
+		Slowest = 42, -- ...and at least this fast, studs a second
+
+		-- Off the road: they follow wherever the player goes, and cut across country to get there
+		Cut = 260, -- studs from a player who has left the road within which they stop following it themselves
+		Margin = 16, -- studs further from the road than the player that they may stray
+		RoughPace = 0.88, -- of their speed on grass
+
+		-- How hard they push the player's car
+		Shove = {
+			Weight = 0.7, -- against our own car
+			Power = 60, -- studs a second squared they can speed up or brake with
+			Knock = 11, -- the fastest one runs into a moving car...
+			Nudge = 2, -- ...and into one that has all but stopped
+			Give = 16, -- the fastest an engine can push one back; nitro has no such limit
+		},
 
 		-- The other way to lose: with a raider right beside the car they grab the parcel, and once the bar is full it is gone
 		GrabTime = 5, -- seconds in one go that takes

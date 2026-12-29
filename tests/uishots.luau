@@ -95,6 +95,7 @@ local KEYS = {
 	"MaxTextSize",
 	"Enabled",
 	"ApplyStrokeMode",
+	"AutomaticSize",
 }
 local function dump(i)
 	local out = { class = i.ClassName, props = {}, children = {} }
@@ -228,6 +229,32 @@ end)
 Engine.run(4.5)
 Engine.keys.W = true
 Engine.run(2)
+-- the town's shared bar, a charged takedown, and the same with a controller
+S("EventService").begin("BigOrder")
+Engine.run(8)
+local other = Engine.addPlayer("Ben", 3)
+S("EventService").delivered(player)
+S("EventService").delivered(other)
+Engine.run(0.6)
+shot("together")
+local Store, Takedown = cEnv.require(Client.Store), cEnv.require(Client.Drive.Takedown)
+Store.set("TakedownLanded", { count = 1, chain = 2, name = "Raider" })
+Store.set("Takedown", { kind = "Raider", id = 1, owner = 1, x = 0, z = 0, by = player.UserId, name = "Tester", cash = 60 })
+Engine.run(0.6)
+shot("takedown")
+Engine.run(3)
+if not touch then
+	service("UserInputService").PreferredInput = Engine.roblox.Enum.PreferredInput.Gamepad
+	Engine.run(0.5)
+	shot("pad")
+	UI("Phone").open("Jobs")
+	Engine.run(0.5)
+	shot("pad_jobs")
+	UI("Phone").close()
+	service("UserInputService").PreferredInput = Engine.roblox.Enum.PreferredInput.KeyboardAndMouse
+end
+S("EventService").finish()
+Engine.run(1)
 S("RaidService").begin(player, 2, function() end)
 Engine.run(8)
 shot("driving")
@@ -247,4 +274,28 @@ service("ReplicatedStorage").Remotes.State:FireClient(player, "Completed", {
 })
 Engine.run(3)
 shot("receipt")
+-- a first race: how to blow somebody up, on the grid and charged
+Engine.keys.W = nil
+UI("Results").close()
+S("DeliveryService").cancel(player)
+S("EventService").finish()
+Engine.run(1)
+S("EventService").begin("Race")
+Engine.run(2)
+Engine.task.spawn(function()
+	service("ReplicatedStorage").Remotes.JoinRace:InvokeServer(true)
+end)
+Engine.run(1)
+S("EventService").finish()
+for _ = 1, 300 do
+	Engine.step(0.1)
+	local race = Store.get("Race")
+	if race and race.startsAt and service("Workspace"):GetServerTimeNow() > race.startsAt - 2 then
+		break
+	end
+end
+shot("race_grid")
+Engine.keys.LeftShift = true
+Engine.run(3.4)
+shot("race_tip")
 assert(#Engine.errors == 0, "script errors")

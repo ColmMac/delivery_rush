@@ -7,7 +7,6 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Players = game:GetService("Players")
-local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GoalConfig = require(Shared.GoalConfig)
@@ -24,6 +23,7 @@ local DailyRewards = require(script.Parent.DailyRewards)
 local Garage = require(script.Parent.Garage)
 local Kit = require(script.Parent.Kit)
 local Phone = require(script.Parent.Phone)
+local Prompts = require(script.Parent.Prompts)
 local Results = require(script.Parent.Results)
 local C = Kit.Color
 
@@ -57,11 +57,9 @@ local PLACES: { [string]: { string } } = {
 	Drive = { "Garage", "Main" },
 	Claim = { "DailyRewards", "ClaimDaily" },
 	gas = { "Controls", "gas" },
-	left = { "Controls", "left" },
-	right = { "Controls", "right" },
+	steer = { "Controls", "steer" },
 	brake = { "Controls", "brake" },
 	nitro = { "Controls", "nitro" },
-	drift = { "Controls", "drift" },
 }
 
 local function onScreen(object: GuiObject): boolean
@@ -259,9 +257,11 @@ end
 local function showKeys(action: string?)
 	Kit.clear(caps)
 	local entry = if action then TutorialConfig.Keys[action] else nil
-	local names = if not entry or Kit.touch then {} elseif UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then entry.pad else entry.keys
+	local device = Prompts.device()
+	local names = if not entry or device == "Touch" then {} elseif device == "Gamepad" then entry.pad else entry.keys
 	caps.Visible = #names > 0
-	for i, name in names do
+	for i, key in names do
+		local name = Prompts.printed(key)
 		local wide = math.max(36, 20 + #name * 10)
 		local cap = Kit.new("Frame", {
 			Name = "Key",
@@ -277,6 +277,9 @@ local function showKeys(action: string?)
 			Size = UDim2.fromScale(1, 1),
 			TextXAlignment = Enum.TextXAlignment.Center,
 		})
+		if device == "Gamepad" then
+			Prompts.draw(cap, key)
+		end
 	end
 end
 
@@ -322,7 +325,7 @@ local function targets(step: TutorialConfig.Step?): { GuiObject }
 	local out = {}
 	if step and os.clock() >= cheering then
 		local entry = if step.action then TutorialConfig.Keys[step.action] else nil
-		for _, name in step.point or (if Kit.touch and entry then entry.touch else nil) or {} do
+		for _, name in step.point or (if entry and Prompts.device() == "Touch" then entry.touch else nil) or {} do
 			local object = find(name)
 			if object then
 				table.insert(out, object)
@@ -499,6 +502,12 @@ function Coach.start()
 		end
 	end)
 	RunService.PreRender:Connect(drawPointers)
+	Prompts.on(function() -- another button does it once they pick up something else
+		local step = Coach.step
+		if step and bubble.Visible and os.clock() >= cheering then
+			showKeys(step.action)
+		end
+	end)
 end
 
 return Coach
