@@ -353,13 +353,16 @@ while at < #ladder and totalDays < 900 do
 		local personal = nil
 		if kind.fragile then
 			personal = nil
+		elseif Events.Breakdown.Always[job.type] then
+			personal = "breakdown" -- on top of what is due, which waits
 		elseif Events.Raid.Always[job.type] or deliveries == 1 then
 			personal = "raid"
 		elseif eventIn == 0 then
 			local roll = rng:NextNumber() * 100
-			personal = if roll < Events.Personal.Weights.raid then "raid" elseif roll < 85 then "breakdown" else "rush"
+			local weights = Events.Personal.Weights
+			personal = if roll < weights.raid then "raid" elseif roll < weights.raid + weights.breakdown then "breakdown" else "rush"
 		end
-		if personal then
+		if personal and not Events.Breakdown.Always[job.type] then
 			eventIn = rng:NextInteger(Events.Personal.Every[1], Events.Personal.Every[2])
 		end
 		if personal == "raid" then

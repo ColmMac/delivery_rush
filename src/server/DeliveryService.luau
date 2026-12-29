@@ -48,6 +48,7 @@ type Active = {
 	hitAt: number, -- when the parcel last took a knock
 	pausedAt: number?, -- the clock is waiting while the player helps somebody, or is in a race
 	heldAt: Vector3?, -- where the race took them from
+	stranded: boolean?, -- somebody was still waiting for help when it did
 	raid: string?, -- "escaped"
 }
 type Session = { offers: { JobGenerator.Job }, refreshAt: number, active: Active? }
@@ -228,7 +229,7 @@ function DeliveryService.cancel(player: Player): (boolean, string?)
 	Moments.finish(player, "Rush")
 	VehicleService.setCargo(player, nil)
 	EconomyService.breakStreak(player)
-	Analytics.cancelled(player)
+	Analytics.cancelled(player, "Cancelled")
 	pushActive(player, session)
 	newOffers(player, session)
 	return true
@@ -316,13 +317,13 @@ local function complete(player: Player, session: Session, active: Active, vehicl
 end
 
 -- The parcel is gone, stolen or broken: no pay, and the streak goes with it. Nothing else is taken. Returns the streak there was.
-local function lose(player: Player, session: Session): number
+local function lose(player: Player, session: Session, reason: string): number
 	local data = DataService.get(player)
 	local streak = if data then data.streak else 0
 	session.active = nil
 	VehicleService.setCargo(player, nil)
 	EconomyService.breakStreak(player)
-	Analytics.cancelled(player)
+	Analytics.cancelled(player, reason)
 	pushActive(player, session)
 	newOffers(player, session)
 	return streak
@@ -354,7 +355,7 @@ local function startRaid(player: Player, session: Session, active: Active, vehic
 		if session.active ~= active then
 			return
 		elseif outcome == "stolen" then
-			Network.send(player, "Stolen", { grabbed = grabbed == true, streak = lose(player, session) }) -- UI/Stolen
+			Network.send(player, "Stolen", { grabbed = grabbed == true, streak = lose(player, session, "Stolen") }) -- UI/Stolen
 			return
 		end
 		active.raid = outcome
@@ -399,8 +400,10 @@ local function startRush(player: Player, _session: Session, active: Active, vehi
 end
 
 -- Somebody is stranded beside the way; the delivery clock waits while the player helps
-local function startBreakdown(player: Player, session: Session, active: Active, _vehicle: VehicleService.Vehicle?, near: Vector3?): boolean
-	return BreakdownService.begin(player, active.job.pickup, active.job.dropoffs[1], function(at)
+-- `from`: where the player is, if that is not the pickup. `near`: just ahead of there (test commands)
+local function startBreakdown(player: Player, session: Session, active: Active, _vehicle: VehicleService.Vehicle?, from: Vector3?, near: boolean?): boolean
+	local start = if from then { x = from.X, z = from.Z } else RoadNetwork.LocationById[active.job.pickup]
+	return BreakdownService.begin(player, start, active.job.dropoffs[active.stop], function(at)
 		if session.active ~= active then
 			return
 		end
@@ -412,7 +415,7 @@ local function startBreakdown(player: Player, session: Session, active: Active, 
 			active.pausedAt = nil
 		end
 		pushActive(player, session)
-	end, near)
+	end, near, EventConfig.Breakdown.Always[active.job.type])
 end
 
 type Start = (Player, Session, Active, VehicleService.Vehicle) -> boolean
@@ -442,9 +445,10 @@ function DeliveryService.drawEvents(): { string }
 end
 
 --[[
-	What happens on the way, decided when the parcel is loaded. Something does every 5 to 7 deliveries, whatever kind they
-	are. Secure cargo is always chased, and that counts as the one. A regular's own order goes to their own door in peace
-	and fragile parcels are exciting enough: what was due then waits for the next delivery.
+	What happens on the way, decided when the parcel is loaded. Something does every few deliveries (EventConfig.Personal),
+	whatever kind they are. Secure cargo is always chased, and that counts as the one. A long haul always meets somebody
+	who has broken down, which comes on top: what was due waits for the next delivery. So it does behind a regular's own
+	order, which goes to their own door in peace, and a fragile parcel, which is exciting enough.
 ]]
 local function surprise(player: Player, session: Session, active: Active, vehicle: VehicleService.Vehicle)
 	local job, data = active.job, DataService.get(player)
@@ -457,6 +461,9 @@ local function surprise(player: Player, session: Session, active: Active, vehicl
 	local kinds: { string } = {}
 	if forced then
 		kinds = { forced }
+	elseif EventConfig.Breakdown.Always[job.type] then
+		startBreakdown(player, session, active, vehicle)
+		return
 	elseif job.regularDay or DeliveryConfig.Types[job.type].fragile then
 		return
 	elseif EventConfig.Raid.Always[job.type] or RaidService.firstDue(player) then
@@ -478,7 +485,7 @@ local function crack(player: Player, session: Session, active: Active)
 	active.hitAt = now()
 	active.integrity -= DeliveryConfig.CrashDamage
 	if active.integrity < 0.01 then
-		local streak = lose(player, session)
+		local streak = lose(player, session, "Smashed")
 		Network.send(player, "Notice", {
 			icon = "fragile",
 			title = "Smashed! Delivery lost",
@@ -621,7 +628,7 @@ function DeliveryService.test(player: Player, kind: string, breakdown: boolean):
 			raid = nil,
 		}
 		session.active = active
-		if not breakdown or startBreakdown(player, session, active, nil, p) then
+		if not breakdown or startBreakdown(player, session, active, nil, p, true) then
 			session.offers = {}
 			VehicleService.setCargo(player, kind, #job.dropoffs)
 			pushOffers(player, session)
@@ -658,16 +665,16 @@ end
 
 --[[
 	The clock waits while the player is away at the speedway (RaceService). Back again they get that time back, and what a
-	longer way from where they are now costs them.
+	longer way from where they are now costs them. If somebody was waiting for help on the way (`stranded`), somebody is again.
 ]]
-function DeliveryService.hold(player: Player, on: boolean)
+function DeliveryService.hold(player: Player, on: boolean, stranded: boolean?)
 	local session = sessions[player]
 	local active = session and session.active
 	if not session or not active then
 		return
 	end
 	if on then
-		active.pausedAt, active.heldAt = active.pausedAt or now(), position(player)
+		active.pausedAt, active.heldAt, active.stranded = active.pausedAt or now(), position(player), stranded
 	elseif active.pausedAt then
 		if active.deadline then
 			local p, goal = position(player), RoadNetwork.LocationById[targetId(active)]
@@ -678,6 +685,10 @@ function DeliveryService.hold(player: Player, on: boolean)
 			active.deadline += now() - active.pausedAt + 4 + math.max(0, further) / pace
 		end
 		active.pausedAt, active.heldAt, active.lastAt, active.lastSpeed, active.dwell = nil, nil, nil, 0, 0
+		if active.stranded then
+			active.stranded = nil
+			startBreakdown(player, session, active, nil, position(player))
+		end
 	end
 	pushActive(player, session)
 end

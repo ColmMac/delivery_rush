@@ -1,6 +1,6 @@
 --!strict
 --[[
-	The Starter Pack on the right edge of the screen: a round picture of the player's own car in the pack's wrap, with the
+	The Starter Pack on the right edge of the screen, on a phone on the left under the wallet: a round picture of the player's own car in the pack's wrap, with the
 	price above it. A press, or U, opens the shop on the pack.
 
 	It stays there while driving, and steps aside for menus and races. It keeps the shop's rules (docs/vault/Design/Shop and
@@ -42,7 +42,7 @@ local rest = UDim2.new()
 local pictured = "" -- the car and looks in the picture
 
 local function away(): UDim2
-	return rest + UDim2.fromOffset(WIDE * 1.6, 0)
+	return rest + UDim2.fromOffset(if Kit.touch then -WIDE * 1.6 else WIDE * 1.6, 0)
 end
 
 local function press()
@@ -52,7 +52,9 @@ end
 
 local function wanted(): boolean
 	local p = Store.get("Profile")
+	local event = Store.get("TownEvent")
 	return p ~= nil
+		and not (Kit.touch and event and event.goal) -- the shared bar has its place then (BigOrder)
 		and Purchases.shown(ITEM)
 		and not p.passes[ITEM.key]
 		and p.deliveries >= TutorialConfig.MenuAfter.Shop
@@ -121,7 +123,7 @@ function StarterOffer.start()
 	holder = Kit.new("Frame", {
 		Name = "Holder",
 		Parent = gui,
-		AnchorPoint = Vector2.new(1, 1),
+		AnchorPoint = if Kit.touch then Vector2.zero else Vector2.new(1, 1),
 		Size = UDim2.fromOffset(WIDE, TALL),
 		BackgroundTransparency = 1,
 		Visible = false,
@@ -165,16 +167,15 @@ function StarterOffer.start()
 		Shiny.text(button, `{Format.money(ITEM.cash or 0)} + 2x cash`, 0, 147, WIDE, 17, { Name = "Gets", TextXAlignment = CENTRE, ZIndex = 8, Line = 2.5 })
 	Shiny.blend(Shiny.Gold).Parent = gets
 	if not Kit.touch then
-		Kit.key(button, KEY.Name, 24, { Position = UDim2.fromOffset(18, 14), ZIndex = 8 })
+		Kit.prompt(button, KEY.Name, 24, { Position = UDim2.fromOffset(18, 14), ZIndex = 8 })
 	end
 
-	-- just above the speedometer, and on a computer above the pay of the job, the streak and the bonus for friends
-	local size = 1
+	-- on a computer above the speedometer, the pay of the job, the streak and the bonus for friends
+	local size, bar = 1, 0
 	local function place()
 		local p, friends = Store.get("Profile"), Store.get("Friends")
 		local extras = if friends and #friends.names > 0 then 122 elseif p and p.streak > 1 then 94 elseif Store.get("Delivery") then 66 else 0
-		local up = if Kit.touch then 14 + 392 * size else 34 + (214 + extras) * size
-		local at = UDim2.new(1, if Kit.touch then -10 else -22, 1, -math.floor(up))
+		local at = if Kit.touch then UDim2.fromOffset(12, math.floor(bar + 20 + 52 * size)) else UDim2.new(1, -22, 1, -math.floor(34 + (214 + extras) * size))
 		if at ~= rest then
 			rest = at
 			if shown then
@@ -184,8 +185,8 @@ function StarterOffer.start()
 			end
 		end
 	end
-	Kit.onLayout(function(_, scale)
-		size = scale
+	Kit.onLayout(function(inset, scale)
+		size, bar = scale, inset
 		place()
 	end)
 	Store.on("Profile", place)

@@ -11,8 +11,8 @@
 ]]
 local AssetService = game:GetService("AssetService")
 
-local Audio = require(script.Parent.Parent.Audio)
 local Kit = require(script.Parent.Kit)
+local Prompts = require(script.Parent.Prompts)
 
 local Plate = setmetatable({}, { __index = Kit }) :: any
 
@@ -239,6 +239,17 @@ function Plate.key(parent: Instance, text: string, size: number, props: { [strin
 	return cap
 end
 
+-- The same for a key the player should press now: it turns into the controller's button for it, and is gone on a touch screen
+function Plate.prompt(parent: Instance, key: string, size: number, props: { [string]: any }?, pad: string?): Frame
+	local cap = Plate.key(parent, key, size, props)
+	local label = cap:FindFirstChildOfClass("TextLabel") :: TextLabel
+	Prompts.follow(cap, key, function(words)
+		label.Text = words:upper()
+		cap.Size = UDim2.fromOffset(math.max(size, 12 + #words * size * 0.5), size)
+	end, pad)
+	return cap
+end
+
 -- Hover, press and click feel, shared by every kind of button here
 function Plate.press(button: any, onClick: () -> ())
 	button.MouseEnter:Connect(function()
@@ -255,27 +266,19 @@ function Plate.press(button: any, onClick: () -> ())
 	button.MouseButton1Up:Connect(function()
 		Kit.pop(button, nil, 1, 0.3)
 	end)
-	local busy = false
-	button.Activated:Connect(function()
-		if busy then
-			return
-		end
-		busy = true
-		Audio.play("Click")
-		onClick()
-		busy = false
-	end)
+	Kit.release(button)
+	button.Activated:Connect(Kit.once(onClick))
 end
 
 --[[
 	A plate to press. Text, BackgroundColor3 and Visible can be changed freely afterwards; words are set in capitals.
-	Icon puts a picture before the words, Key a key cap on the corner (not on touch screens).
+	Icon puts a picture before the words, Key a key cap on the corner (Plate.prompt).
 ]]
 function Plate.button(props: { [string]: any }, onClick: () -> ()): TextButton
 	props = table.clone(props)
 	props.BackgroundColor3 = props.BackgroundColor3 or C.accent
 	local textColor, look = props.TextColor3, { rim = props.Rim, cut = props.Cut }
-	local icon, key, size = props.Icon, if Kit.touch then nil else props.Key, props.TextSize or 18
+	local icon, key, size = props.Icon, props.Key, props.TextSize or 18
 	props.Radius, props.TextColor3, props.Icon, props.Key, props.Rim, props.Cut, props.Font = nil, nil, nil, nil, nil, nil, nil
 	props.TextTransparency = 1 -- the label below shows it
 	local button = Kit.new("TextButton", props) :: TextButton
@@ -299,7 +302,7 @@ function Plate.button(props: { [string]: any }, onClick: () -> ()): TextButton
 	end
 	if key then
 		local cap = math.clamp(math.floor(button.Size.Y.Offset * 0.5), 18, 26)
-		Plate.key(button, key, cap, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(6, 4) })
+		Plate.prompt(button, key, cap, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(6, 4) })
 	end
 	button:GetPropertyChangedSignal("Text"):Connect(function()
 		label.Text = button.Text:upper()

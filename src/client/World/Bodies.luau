@@ -72,6 +72,16 @@ function Bodies.create(id: string): Body
 	}
 end
 
+-- How far apart two boxes are, seen from above and measured along the first one's sides. Less than 0: in each other
+function Bodies.gap(a: CFrame, sizeA: Vector3, b: CFrame, sizeB: Vector3): number
+	local at = a:PointToObjectSpace(b.Position)
+	local turned = math.abs(a.LookVector:Dot(b.LookVector))
+	local across = math.sqrt(math.max(0, 1 - turned * turned))
+	local long = (sizeA.Z + sizeB.Z * turned + sizeB.X * across) / 2
+	local wide = (sizeA.X + sizeB.X * turned + sizeB.Z * across) / 2
+	return math.max(math.abs(at.Z) - long, math.abs(at.X) - wide)
+end
+
 -- Carries the body along with its car. Returns true when it has just been hit.
 function Bodies.carry(body: Body, pivot: CFrame, velocity: Vector3): boolean
 	local hull = body.hull

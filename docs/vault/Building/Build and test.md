@@ -18,6 +18,8 @@ Needs `rojo`, `lune`, `stylua` and `selene`.
 | Rebuild the map | `bash tools/assets/build.sh` |
 | One of six parts of the world checks | `lune run tests/world 1/6` |
 | How cars drift | `lune run tests/driftcheck` |
+| Nitro takedowns, raiders out of sight, touch steering, prompts, the job list | `lune run tests/takedowns road`, `race`, `hands` |
+| Where the guard rails are, with a drawing in `build/fences.svg` | `lune run tests/fences` |
 | Refresh the tables in this vault | `lune run tools/vault` |
 
 The checks run the real scripts in a small imitation of Roblox. They find broken rules and errors. They cannot tell you how it feels or looks, so play it in Studio too: [[Studio test log]].

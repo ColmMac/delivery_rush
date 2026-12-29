@@ -33,7 +33,7 @@ local C = Kit.Color
 
 local Race = {}
 local LAPS = EventConfig.Town.Race.laps
-local KEEP = { "RaceDark", "Hud", "Minimap", "Controls", "Toasts", "Settings", "SettingsButton" } -- layers that stay during a race
+local KEEP = { "RaceDark", "Hud", "Minimap", "Controls", "Toasts", "Settings", "SettingsButton", "Takedown", "TakedownTip" } -- layers that stay during a race
 local BARS = 0.11 -- of the height of the screen, above and below the picture
 local ARRIVE = 12 -- the longest it stays dark, seconds
 local CALL = 1.6 -- seconds that a new lap is called out

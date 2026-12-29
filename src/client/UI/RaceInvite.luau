@@ -15,7 +15,6 @@ local Store = require(script.Parent.Parent.Store)
 local Hud = require(script.Parent.Hud)
 local Kit = require(script.Parent.Plate)
 local Results = require(script.Parent.Results)
-local SettingsScreen = require(script.Parent.SettingsScreen)
 local Toasts = require(script.Parent.Toasts)
 local C = Kit.Color
 
@@ -81,8 +80,8 @@ function RaceInvite.start()
 		Size = UDim2.new(1, -82 - room, 0, 26),
 		TextSize = 21,
 	})
-	local function button(name: string, key: string, color: Color3, right: number, yes: boolean): TextButton
-		return Kit.button({
+	local function button(name: string, key: string, color: Color3, right: number, yes: boolean)
+		Kit.button({
 			Name = name,
 			Parent = invite,
 			Text = name,
@@ -96,8 +95,8 @@ function RaceInvite.start()
 			answer(yes)
 		end)
 	end
-	local join = button("Join", "Y", C.accent, 14 + wide + gap, true)
-	local decline = button("Decline", "X", C.slate, 14, false)
+	button("Join", "Y", C.accent, 14 + wide + gap, true)
+	button("Decline", "X", C.slate, 14, false)
 
 	-- once you have said yes
 	local ready = Kit.block({
@@ -151,6 +150,9 @@ function RaceInvite.start()
 			Audio.play("Event")
 			Kit.pop(invite, 0.6, 1, 0.35)
 		end
+		if asks ~= (Store.get("RaceAsk") == true) then
+			Store.set("RaceAsk", asks) -- LB and RB answer it, rather than leaf through the menu
+		end
 		invite.Visible, ready.Visible = asks, event ~= nil and clear and event.joined == true
 		-- under the delivery at the top, or under the warning below it. Notices make room when that is their place
 		local plate = if invite.Visible then invite elseif ready.Visible then ready else nil
@@ -175,18 +177,6 @@ function RaceInvite.start()
 		end
 	end)
 
-	local function caps()
-		local pad = UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
-		for each, keys in { [join] = JOIN, [decline] = DECLINE } do
-			local cap = each:FindFirstChild("Key")
-			local letter = cap and cap:FindFirstChildOfClass("TextLabel")
-			if letter then
-				letter.Text = SettingsScreen.printed(keys[if pad then 2 else 1].Name)
-			end
-		end
-	end
-	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(caps)
-	caps()
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if processed or not invite.Visible then
 			return

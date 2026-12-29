@@ -6,7 +6,7 @@
 
 	fragile (a fragile parcel on the roof, at once) | breakdown (somebody stranded 220 to 420 studs ahead on your route) |
 	cash N | xp N | raid N | event RushHour|Surge|Rain|CrateDrop|BigOrder|Invasion|Race |
-	race (everybody straight to the grid) |
+	race (everybody straight to the grid) | forget <skill> (shows a tip again, such as "forget takedown") |
 	next raid|rush|breakdown|none (what happens at the next pickup) | offer <JobType> | car <VehicleId> | map <MapId> |
 	season N (points) | pass (the Season Pass, free) | robux <key in MonetizationConfig> (as if it was bought) |
 	gift <key> (as if a friend sent it) | track N (steps of the cash track already taken; "robux Track5" buys one)
@@ -31,6 +31,7 @@ local RaceService = require(script.Parent.RaceService)
 local RaidService = require(script.Parent.RaidService)
 local SeasonService = require(script.Parent.SeasonService)
 local TravelService = require(script.Parent.TravelService)
+local TutorialConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").TutorialConfig)
 local VehicleConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").VehicleConfig)
 
 local DevTools = {}
@@ -70,6 +71,9 @@ local function run(player: Player, command: string, argument: string): boolean
 		return DeliveryService.test(player, "Fragile", false)
 	elseif command == "breakdown" then
 		return DeliveryService.test(player, "LongDistance", true)
+	elseif command == "forget" and TutorialConfig.IsSkill[argument] then
+		data.learned[argument] = nil
+		EconomyService.pushProfile(player)
 	elseif command == "race" then
 		RaceService.now(Players:GetPlayers())
 	elseif command == "next" and (argument == "none" or argument == "raid" or argument == "rush" or argument == "breakdown") then

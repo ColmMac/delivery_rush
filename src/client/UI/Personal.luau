@@ -10,6 +10,7 @@ local Net = require(script.Parent.Parent.Net)
 local Purchases = require(script.Parent.Parent.Purchases)
 local Store = require(script.Parent.Parent.Store)
 local Kit = require(script.Parent.Plate)
+local Prompts = require(script.Parent.Prompts)
 local Toasts = require(script.Parent.Toasts)
 local C = Kit.Color
 
@@ -160,9 +161,13 @@ local function horns()
 		end)
 	end
 	if has("HornPack") then
+		local device = Prompts.device()
 		Kit.label({
 			Parent = panel,
-			Text = if Kit.touch then "Press the horn button while you drive" else "Press F while you drive",
+			Text = if device == "Touch"
+				then "Press the horn button while you drive"
+				elseif device == "Gamepad" then "Press the left stick while you drive"
+				else "Press F while you drive",
 			Position = UDim2.fromOffset(28, TALL - 66),
 			Size = UDim2.fromOffset(WIDE - 56, 30),
 			TextSize = 18,

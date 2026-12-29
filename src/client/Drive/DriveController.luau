@@ -76,6 +76,13 @@ export type Ride = {
 	driftTime: number,
 }
 
+-- How a car comes down again when it was thrown instead of beamed up
+export type Landing = {
+	keep: number, -- share of its speed
+	speed: number, -- the fastest it is taken along meanwhile, studs per second
+	heading: () -> number, -- the way it should face
+}
+
 local DriveController = {}
 DriveController.ride = nil :: Ride?
 DriveController.telemetry = Dynamics.newTelemetry()
@@ -86,7 +93,8 @@ DriveController.throttle = 0
 DriveController.steer = 0 -- eased, -1 to 1
 DriveController.driftCharge = 0 -- 0 to 1 while a drift boost builds up
 DriveController.miniBoost = false -- the drift boost is firing
-DriveController.floating = nil :: { at: number, seconds: number, height: number, floor: number, travel: Vector3, yaw: number, over: () -> (number, number) }?
+DriveController.floating =
+	nil :: { at: number, seconds: number, height: number, floor: number, travel: Vector3, yaw: number, over: () -> (number, number), landing: Landing? }?
 DriveController.impact = 0 -- strength of the latest knock, 0 to 1; the camera uses it up
 DriveController.pilot = nil :: (() -> Input.Reading)? -- drives instead of the player: on the grid and after a race (RaceRun)
 
@@ -452,15 +460,16 @@ local function steady(ride: Ride, dt: number)
 end
 
 -- A saucer has hold of the car: up it goes, once round, and down again, facing the way it was going.
--- `over` says where the middle of the beam is.
-function DriveController.lift(height: number, seconds: number, over: () -> (number, number))
+-- `over` says where the middle of the beam is. With a `landing` it was blown up instead: it rolls over once in the air and
+-- lands on its wheels. False when there is no room for it, under a bridge.
+function DriveController.lift(height: number, seconds: number, over: () -> (number, number), landing: Landing?): boolean
 	local ride = DriveController.ride
 	if not ride or ride.chassis.Anchored or DriveController.floating then
-		return
+		return false
 	end
 	local chassis = ride.chassis
 	if Workspace:Raycast(chassis.Position, Vector3.new(0, height + 6, 0), ride.params) then
-		return -- under a bridge
+		return false -- under a bridge
 	end
 	local look, travel = chassis.CFrame.LookVector, chassis.AssemblyLinearVelocity
 	DriveController.floating = {
@@ -471,7 +480,20 @@ function DriveController.lift(height: number, seconds: number, over: () -> (numb
 		travel = Vector3.new(travel.X, 0, travel.Z),
 		yaw = math.atan2(-look.X, -look.Z),
 		over = over,
+		landing = landing,
 	}
+	return true
+end
+
+-- Blown up by a nitro takedown: over it goes, carried on by `over`. Where it cannot be thrown it just loses its speed
+function DriveController.toss(height: number, seconds: number, over: () -> (number, number), landing: Landing)
+	DriveController.impact = 1
+	DriveController.nitroActive = false
+	local ride = DriveController.ride
+	if not DriveController.lift(height, seconds, over, landing) and ride and not ride.chassis.Anchored then
+		ride.chassis.AssemblyLinearVelocity *= landing.keep
+		ride.expected = nil -- this was not a knock
+	end
 end
 
 -- True while the car is being held
@@ -482,28 +504,40 @@ local function float(ride: Ride): boolean
 	end
 	local chassis = ride.chassis
 	local t = (os.clock() - f.at) / f.seconds
+	local landing = f.landing
 	if t >= 1 then
 		DriveController.floating = nil
-		chassis.AssemblyLinearVelocity = f.travel * 0.75 + Vector3.new(0, -4, 0)
+		local away = f.travel * 0.75
+		if landing then
+			local heading = landing.heading()
+			away = Vector3.new(-math.sin(heading), 0, -math.cos(heading)) * f.travel.Magnitude * landing.keep
+			DriveController.impact = math.max(DriveController.impact, 0.5)
+		end
+		chassis.AssemblyLinearVelocity = away + Vector3.new(0, -4, 0)
 		chassis.AssemblyAngularVelocity = Vector3.zero
 		ride.expected = nil
 		return false
 	end
 	-- up in the first quarter, down in the last third
 	local share = if t < 0.25 then t / 0.25 elseif t > 0.68 then (1 - t) / 0.32 else 1
-	share = share * share * (3 - 2 * share)
+	share = if landing then 4 * t * (1 - t) else share * share * (3 - 2 * share)
 	local bob = math.sin(os.clock() * 5) * 0.5 * share
 	local mass, velocity, spin = chassis.AssemblyMass, chassis.AssemblyLinearVelocity, chassis.AssemblyAngularVelocity
 	local rise = (f.floor + 0.3 + f.height * share + bob - chassis.Position.Y) * 9
 	local x, z = f.over()
 	local pull = Vector3.new(x - chassis.Position.X, 0, z - chassis.Position.Z) * 3 -- into the middle of the beam
-	if pull.Magnitude > 40 then
-		pull = pull.Unit * 40
+	local most = if landing then landing.speed else 40
+	if pull.Magnitude > most then
+		pull = pull.Unit * most
 	end
 	local want = pull + Vector3.new(0, math.clamp(rise, -60, 60), 0)
 	ride.drive.Force = ((want - velocity) * 14 + Vector3.new(0, Workspace.Gravity, 0)) * mass
 	local around = t * t * (3 - 2 * t) * math.pi * 2
 	local goal = CFrame.Angles(0, f.yaw + around, 0) * CFrame.Angles(0.12 * share * math.sin(os.clock() * 3), 0, 0.14 * share)
+	if landing then
+		local turn = (landing.heading() - f.yaw + math.pi) % (2 * math.pi) - math.pi
+		goal = CFrame.Angles(0, f.yaw + turn * t, 0) * CFrame.Angles(0, 0, around)
+	end
 	local axis, angle = (goal * chassis.CFrame.Rotation:Inverse()):ToAxisAngle()
 	local s = chassis.Size
 	local inertia = (s.X ^ 2 + s.Z ^ 2) * mass / 12

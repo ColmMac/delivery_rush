@@ -57,7 +57,14 @@ function FollowCamera.glance(at: Vector3, seconds: number)
 	end
 end
 
--- 1 when nothing is between the car and the camera, less when a wall is. Poles and signs do not count.
+-- The view jumps wider by so many degrees and settles again
+function FollowCamera.punch(degrees: number)
+	if not calm and Settings.get("shake") then
+		fov += degrees
+	end
+end
+
+-- 1 when nothing is between the car and the camera, less when a wall is. Poles, signs and guard rails do not count.
 local function clearance(focus: Vector3, offset: Vector3): number
 	local city = Workspace:FindFirstChild("City")
 	if not params and city then
@@ -75,7 +82,7 @@ local function clearance(focus: Vector3, offset: Vector3): number
 	if part and part:IsA("BasePart") then
 		local s = part.Size
 		local thinnest, widest = math.min(s.X, s.Y, s.Z), math.max(s.X, s.Y, s.Z)
-		if s.X + s.Y + s.Z - thinnest - widest < 2.5 then
+		if s.X + s.Y + s.Z - thinnest - widest < 2.5 or part.Name == "Barrier" then
 			return 1
 		end
 	end

@@ -3,12 +3,15 @@
 	Shows where players drop off (Creator Hub > Analytics > Funnels and Custom events).
 
 	* Onboarding funnel: a new player's path from joining to buying a car. Logged once per player.
-	* Delivery funnel: every job, accepted -> collected -> delivered.
+	* Delivery funnel: every job, accepted -> collected -> delivered. DeliveryLost says why one ended early.
+	* Race funnel: every speedway race, invited -> joined -> on the grid -> green light -> lap 2 -> last lap -> finished ->
+	  on the podium.
 	* Garage funnel: every visit, opened -> could afford something -> bought.
 	* Starter goals funnel: how far along the opening goals each player gets.
 	* Returned event: days away, for anyone back after at least one day.
 	* ShiftDone, RankUp, Star, BookMilestone, SeasonTier, BigOrder: use of the long-term features.
 	* Learned event: the first time a player drives, steers, uses nitro or drifts, with their deliveries by then.
+	* Race, Raid, Takedown, Breakdown events: how each of those went.
 	* LeftGame event: minutes played, with how far they got and what they were doing when they left.
 
 	Roblox only records events from published servers. In Studio, set the workspace attribute
@@ -46,10 +49,11 @@ for i, name in STEPS do
 end
 local DELIVERY_STEPS = { "Accepted", "Collected", "Delivered" }
 local GARAGE_STEPS = { "Opened", "Could afford a car", "Bought" }
+local RACE_STEPS = { "Invited", "Joined", "On the grid", "Green light", "Lap 2", "Last lap", "Finished", "On the podium" }
 -- the only steps a client may report; everything else is seen by the server
 local CLIENT_STEPS = { Intro = "Finished intro", Phone = "Opened the phone" }
 
-type Session = { joined: number, doing: string, delivery: string?, garage: string? }
+type Session = { joined: number, doing: string, delivery: string?, garage: string?, race: { id: string, step: number }? }
 local sessions: { [Player]: Session } = {}
 
 local function fields(a: string?, b: string?, c: string?): { [string]: string }
@@ -149,11 +153,30 @@ function Analytics.delivery(player: Player, step: number, jobType: string)
 	end
 end
 
-function Analytics.cancelled(player: Player)
+-- Given up, stolen or smashed: `reason`
+function Analytics.cancelled(player: Player, reason: string)
 	local session = sessions[player]
 	if session then
+		Analytics.custom(player, "DeliveryLost", if session.doing == "Delivering" then 2 else 1, `Reason - {reason}`)
 		session.delivery = nil
 		session.doing = "Cancelled a job"
+	end
+end
+
+-- One funnel for every invitation. A step is only sent once, and never one from before.
+function Analytics.race(player: Player, name: string, detail: string?)
+	local session, step = sessions[player], table.find(RACE_STEPS, name)
+	if not session or not step then
+		return
+	end
+	local race = session.race
+	if step == 1 or not race then
+		race = { id = HttpService:GenerateGUID(false), step = 0 }
+		session.race = race
+	end
+	if race and step > race.step then
+		race.step = step
+		funnel(player, "Race", race.id, step, name, detail)
 	end
 end
 
@@ -210,7 +233,7 @@ local function returned(player: Player)
 end
 
 function Analytics.addPlayer(player: Player)
-	sessions[player] = { joined = os.clock(), doing = "On foot", delivery = nil, garage = nil }
+	sessions[player] = { joined = os.clock(), doing = "On foot", delivery = nil, garage = nil, race = nil }
 	Analytics.reached(player, "Joined")
 	returned(player)
 end

@@ -21,6 +21,7 @@ export type Racer = {
 	taste: number, -- how far beside the fast way round it likes to be
 	wait: number, -- seconds until it notices the green light
 	stuck: number, -- seconds it has been standing still; less than 0 while it drives on regardless
+	down: number, -- seconds until it drives on after a takedown
 }
 export type Other = { s: number, side: number, speed: number } -- any car on the track
 
@@ -31,6 +32,7 @@ local ROOM = RaceTrack.Half - 5.5 -- how far from the middle they go
 local LONG, WIDE = 19, 9 -- studs that two cars need, nose to tail and side by side
 local ACROSS = 16 -- the fastest they move over, studs a second
 local HOLD, EASE, PUSH = 3000, 0.08, 0.05 -- studs apart for all of it, the most they slow down and speed up
+local THROWN = 130 -- how quickly one that has been blown up loses its speed, studs a second squared
 local PATIENCE, BARGE = 3, 2.5 -- seconds stood still before it stops minding the others, and for how long
 local CURVE = 3 -- rows either side that a bend is measured over
 
@@ -80,7 +82,13 @@ function RaceDriver.new(stats: Stats, pace: number, s: number, side: number, rng
 		taste = rng:NextNumber(-3.5, 3.5),
 		wait = rng:NextNumber(0.1, 0.45),
 		stuck = 0,
+		down = 0,
 	}
+end
+
+-- Blown up: it comes down on its wheels where it was, and has to start again
+function RaceDriver.takeDown(r: Racer, seconds: number)
+	r.down = seconds
 end
 
 local function limitAt(r: Racer): number
@@ -109,11 +117,17 @@ end
 
 --[[
 	One step. `others` are all cars on the track, this one may be among them. `rival` is how far along the player is that
-	this racer is up against, if any. `cool` is for after the finish.
+	this racer is up against, if any. `cool` is for after the finish. `extra`: how much faster than usual it tries to be,
+	as a share, to catch a player who has run away with the race.
 ]]
-function RaceDriver.step(r: Racer, others: { Other }, rival: number?, cool: boolean, dt: number)
+function RaceDriver.step(r: Racer, others: { Other }, rival: number?, cool: boolean, dt: number, extra: number?)
 	if r.wait > 0 then
 		r.wait -= dt
+		return
+	elseif r.down > 0 then
+		r.down -= dt
+		r.speed, r.slide = math.max(0, r.speed - THROWN * dt), 0
+		r.s += r.speed * dt
 		return
 	end
 	r.stuck = if r.stuck < 0 then math.min(0, r.stuck + dt) elseif r.speed < 3 then r.stuck + dt else 0
@@ -123,7 +137,7 @@ function RaceDriver.step(r: Racer, others: { Other }, rival: number?, cool: bool
 	if r.stuck < 0 then -- no jam lasts, whatever the players park across the track
 		others = {}
 	end
-	local effort = if cool then 0.6 elseif rival then 1 + math.clamp((rival - r.s) / HOLD, -EASE, PUSH) else 1
+	local effort = if cool then 0.6 elseif rival then 1 + math.clamp((rival - r.s) / HOLD, -EASE, PUSH) + (extra or 0) else 1
 	local limit = limitAt(r) * effort
 	local goal = math.clamp(RaceTrack.line(r.s + 10 + r.speed * 0.35) + r.taste, -ROOM, ROOM)
 

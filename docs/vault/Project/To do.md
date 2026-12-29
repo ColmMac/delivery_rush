@@ -28,11 +28,17 @@ tags: [project]
 
 - [ ] Try [[Settings]] with a real controller, and check that choices are still there after leaving and coming back to the published game
 
+- [ ] Play with a real controller, both Xbox and PlayStation, and check every button on the screen is the right one ([[Controls]])
+- [ ] Steer with the thumb on a real phone for ten minutes ([[Controls#On a phone]])
+- [ ] Blow up a second person in a race, and be blown up ([[Driving#Nitro takedowns]])
+
 ## Feel
 
 - [ ] Drive for ten minutes and note anything still stiff ([[Driving]] lists what to change)
 - [ ] Time a few speedway laps by hand, and check gold is hard but fair
 - [ ] Drive a few [[Speedway#The race|races]] by hand, and check that winning is hard but fair. `PACE` in `RaceService.luau` changes how quick the others are
+
+- [ ] Drive along the edge of both maps, and take out any [[Map#Guard rails|guard rail]] that stands in the way
 
 ## Ideas set aside
 

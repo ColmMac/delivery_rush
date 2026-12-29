@@ -41,6 +41,8 @@ local Sounds: { [string]: SoundDef } = {
 	Shift = { id = 71913692162183, file = "gear_shift", group = "World", volume = 0.35, vary = 0.08 },
 	Bump = { id = 89842286197820, file = "crash_light", group = "World", fallback = BASS, volume = 0.6, vary = 0.12 },
 	Crash = { id = 78401655206682, file = "crash_heavy", group = "World", fallback = BASS, volume = 0.75, vary = 0.08 },
+	-- the heavy crash again, slowed down until it is a bang; it plays together with the crash itself (World/Blast)
+	Explosion = { id = 78401655206682, file = "crash_heavy", group = "World", fallback = BASS, volume = 1, speed = 0.55, vary = 0.06 },
 	Gunshot = { id = 89842286197820, file = "crash_light", group = "World", fallback = BASS, volume = 0.5, speed = 2.4, vary = 0.06 }, -- opening cutscene only
 	Landing = { id = 73077622278332, file = "landing", group = "World", volume = 0.6, vary = 0.1 },
 	Whoosh = { id = 126760155370223, file = "whoosh", group = "World", volume = 0.6, vary = 0.12 },

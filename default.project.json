@@ -45,6 +45,7 @@
         "Raiders": { "$className": "UnreliableRemoteEvent" },
         "JoinRace": { "$className": "RemoteFunction" },
         "Racers": { "$className": "UnreliableRemoteEvent" },
+        "Takedown": { "$className": "RemoteFunction" },
         "ResetVehicle": { "$className": "RemoteFunction" },
         "SaveSettings": { "$className": "RemoteFunction" },
         "PrepareGift": { "$className": "RemoteFunction" },

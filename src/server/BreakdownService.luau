@@ -1,6 +1,6 @@
 --!strict
 --[[
-	Stranded drivers. On some deliveries somebody has broken down beside the way to the customer. Stopping to help is up
+	Stranded drivers. On some deliveries, and on every long haul, somebody has broken down beside the way to the customer. Stopping to help is up
 	to the player: it opens a short repair on their screen (UI/Repair) while the delivery clock waits, and pays cash.
 
 	The repair itself happens on the client, so what it says is not trusted: the server decides who has a breakdown, checks
@@ -35,6 +35,7 @@ local rng = Random.new()
 local KERB = 5 -- studs beyond the edge of the road, so that it is clear of the traffic
 local CLOSE = { 220, 420 } -- studs ahead when one is asked for with a test command
 local ROOM = Vector3.new(9, 6, 19)
+local SEARCH = 60 -- places along the way that are looked at when a trip has to have one
 
 local function push(player: Player)
 	local b = waiting[player]
@@ -62,42 +63,64 @@ local function free(x: number, z: number, heading: number): boolean
 	return true
 end
 
--- A place on the left of the road, somewhere in the middle of the trip
-local function findSpot(route: { RoadNetwork.Point }, length: number, close: boolean): (number?, number?, number?)
-	for _ = 1, 24 do
-		local wanted, walked = if close then rng:NextNumber(CLOSE[1], CLOSE[2]) else length * rng:NextNumber(0.35, 0.7), 0
-		for i = 1, #route - 1 do
-			local a, b = route[i], route[i + 1]
-			local dx, dz = b.x - a.x, b.z - a.z
-			local len = math.sqrt(dx * dx + dz * dz)
-			if walked + len >= wanted then
-				if len > 90 then -- a straight piece, away from its junctions
-					local t = math.clamp(wanted - walked, 40, len - 40)
-					local hx, hz = dx / len, dz / len
-					local cx, cz = a.x + hx * t, a.z + hz * t
-					local out = RoadNetwork.snap(cx, cz).half + KERB
-					local x, z, heading = cx + hz * out, cz - hx * out, math.atan2(-hx, -hz)
-					if free(x, z, heading) then
-						return x, z, heading
-					end
-				end
-				break
+-- The place `wanted` studs along the way, on the left of the road: only on a straight of at least `straight` studs
+local function beside(route: { RoadNetwork.Point }, wanted: number, straight: number): (number?, number?, number?)
+	local walked = 0
+	for i = 1, #route - 1 do
+		local a, b = route[i], route[i + 1]
+		local dx, dz = b.x - a.x, b.z - a.z
+		local len = math.sqrt(dx * dx + dz * dz)
+		if walked + len >= wanted then
+			if len < straight then
+				return nil
 			end
-			walked += len
+			local clear = math.min(40, len / 2) -- away from its junctions
+			local t = math.clamp(wanted - walked, clear, len - clear)
+			local hx, hz = dx / len, dz / len
+			local cx, cz = a.x + hx * t, a.z + hz * t
+			local out = RoadNetwork.snap(cx, cz).half + KERB
+			return cx + hz * out, cz - hx * out, math.atan2(-hx, -hz)
+		end
+		walked += len
+	end
+	return nil
+end
+
+-- Somewhere in the middle of the trip. `must`: this trip has to have one, so if none of the usual places will do the
+-- whole way is searched, then shorter straights, and in the end a tree beside the car is no reason to leave it out.
+local function findSpot(route: { RoadNetwork.Point }, length: number, close: boolean, must: boolean): (number?, number?, number?)
+	for _ = 1, 24 do
+		local x, z, heading = beside(route, if close then rng:NextNumber(CLOSE[1], CLOSE[2]) else length * rng:NextNumber(Config.Along[1], Config.Along[2]), 90)
+		if x and z and heading and free(x, z, heading) then
+			return x, z, heading
+		end
+	end
+	for _, try in if must then { { 90, true }, { 50, true }, { 90, false }, { 0, false } } else {} do
+		local straight, tidy = try[1] :: number, try[2]
+		local middle, reach = length * 0.5, length * 0.5 - length * Config.Widest[1]
+		for step = 0, SEARCH do -- from the middle outwards, to both sides in turn
+			local wanted = middle + (if step % 2 == 0 then 1 else -1) * reach * step / SEARCH
+			local x, z, heading = beside(route, math.min(wanted, length * Config.Widest[2]), straight)
+			if x and z and heading and (not tidy or free(x, z, heading)) then
+				return x, z, heading
+			end
 		end
 	end
 	return nil
 end
 
--- For a trip that has just begun; false if there is no room for one. `paused` is called when the delivery clock should
--- stop and go on. `near`: for test commands, just ahead of here instead of somewhere on the trip.
-function BreakdownService.begin(player: Player, fromId: string, toId: string, paused: (number?) -> (), near: Vector3?): boolean
-	local from, to = RoadNetwork.LocationById[fromId], RoadNetwork.LocationById[toId]
-	local route, length = RoadNetwork.route(if near then near.X else from.x, if near then near.Z else from.z, to.x, to.z)
-	if length < Config.MinRoute then
+--[[
+	For a trip that has just begun; false if there is no room for one. `paused` is called when the delivery clock should
+	stop and go on. `near`: for test commands, just ahead of here instead of somewhere on the trip. `must`: a delivery
+	that always has one (Config.Always).
+]]
+function BreakdownService.begin(player: Player, from: RoadNetwork.Point, toId: string, paused: (number?) -> (), near: boolean?, must: boolean?): boolean
+	local to = RoadNetwork.LocationById[toId]
+	local route, length = RoadNetwork.route(from.x, from.z, to.x, to.z)
+	if length < Config.MinRoute and not must then
 		return false
 	end
-	local x, z, heading = findSpot(route, length, near ~= nil)
+	local x, z, heading = findSpot(route, length, near == true, must == true)
 	if not x or not z or not heading then
 		return false
 	end
@@ -115,8 +138,8 @@ function BreakdownService.begin(player: Player, fromId: string, toId: string, pa
 	return true
 end
 
--- Gone: helped, driven past or the delivery is over
-function BreakdownService.stop(player: Player)
+-- Gone: helped or the delivery is over. True if there was somebody.
+function BreakdownService.stop(player: Player): boolean
 	local b = waiting[player]
 	if b then
 		waiting[player] = nil
@@ -126,6 +149,7 @@ function BreakdownService.stop(player: Player)
 		Moments.finish(player, "Breakdown")
 		push(player)
 	end
+	return b ~= nil
 end
 
 function BreakdownService.isHelping(player: Player): boolean
