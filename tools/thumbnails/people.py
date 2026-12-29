@@ -2,7 +2,7 @@
 import math, random
 import bpy
 from mathutils import Matrix, Vector
-from kit import ORANGE, FONT_BLACK, FONT_ITALIC, ball, box, empty, lathe, mat, mesh, words
+from kit import NAME, ORANGE, FONT_BLACK, FONT_ITALIC, ball, box, empty, lathe, mat, mesh, words
 
 SKIN, DARK = "#f0b98d", "#17181d"
 R, TALL, EDGE = 0.64, 1.24, 0.24  # the head: a drum with rounded edges
@@ -214,7 +214,7 @@ def hair(head, color, style="messy", seed=1):
         lock(head, on(a, 0.38, 0.03), on(a + rng.uniform(-0.12, 0.12), -0.62 if long else rng.uniform(-0.3, -0.05), 0.12 if long else 0.07), 0.19, color, 0.05)
 
 
-def cap(head, color=ORANGE, badge="RUSH"):
+def cap(head, color=ORANGE, badge=NAME):
     """A baseball cap, pushed back a little so that the eyebrows show."""
     tilt = empty("cap", parent=head)
     tilt.matrix_local = Matrix.Translation((0, -0.05, 0.07)) @ Matrix.Rotation(math.radians(11), 4, "X")
@@ -242,8 +242,8 @@ def cap(head, color=ORANGE, badge="RUSH"):
     F += [(i * w + 4, (i + 1) * w + 4, o + (i + 1) * w + 4, o + i * w + 4) for i in range(n)]
     mesh("brim", V, F, mat("#d95f0c" if color == ORANGE else color, 0.55, spec=0.3), True, head)
     if badge:
-        box((0.6, 0.04, 0.24), (0, R + 0.06, top + 0.2), mat("#ffffff", 0.5), 0.02, (14, 0, 0), head)
-        words(badge, 0.2, mat("#17181d", 0.5), (0, R + 0.105, top + 0.2), (90 + 14, 0, 180), head, FONT_ITALIC, 0.012)
+        box((0.76, 0.04, 0.32), (0, R + 0.03, top + 0.27), mat("#ffffff", 0.5), 0.02, (24, 0, 0), head)  # high enough to clear the brim
+        words(badge, 0.125, mat("#17181d", 0.5), (0, R + 0.052, top + 0.28), (90 - 24, 0, 180), head, FONT_ITALIC, 0.012)
 
 
 def bone(a, b, wide, material, parent, bevel=0.14, face=None):
@@ -272,7 +272,7 @@ def reach(a, b, l1, l2, pole):
 
 
 def person(at, turn=0.0, lean=(0, 0, 0), head=(0, 0, 0), hands=(None, None), feet=(None, None), poles=((-0.6, -0.2, -1), (0.6, -0.2, -1)), role="courier",
-           mood="scared", look=(0, 0), shirt=ORANGE, trousers="#2b3240", skin=SKIN, hair_color="#4a2b17", style="cap", scale=1.0, head_size=1.25, parent=None, rot=None, seed=1, torso=True, raider_grin=True, grab=(None, None)):
+           mood="scared", look=(0, 0), shirt=ORANGE, trousers="#2b3240", skin=SKIN, hair_color="#4a2b17", style="cap", scale=1.0, head_size=1.25, parent=None, rot=None, seed=1, torso=True, raider_grin=True, grab=(None, None), badge=NAME):
     """`at` is the hip. The person faces +y. Angles in degrees as (nod, tilt, turn); hands and feet are points measured from the hip; `grab` gives hands in the world instead."""
     root = empty(role, at, turn, parent)
     if rot:
@@ -293,7 +293,7 @@ def person(at, turn=0.0, lean=(0, 0, 0), head=(0, 0, 0), hands=(None, None), fee
                 box((0.26, 1.06, 1.9), (s * 0.56, 0, 1.02), mat("#ffe9a8", 0.4, glow=0.15), 0.02, parent=body)
             box((2.04, 1.06, 0.24), (0, 0, 0.62), mat("#ffe9a8", 0.4, glow=0.15), 0.02, parent=body)
             box((0.05, 0.03, 1.9), (0, 0.52, 1.02), mat("#2a2c33", 0.4), 0.005, parent=body)
-            words("RUSH", 0.62, mat("#ffffff", 0.5), (0, -0.54, 1.35), (90, 0, 0), body, FONT_ITALIC, 0.004)
+            words(NAME, 0.28, mat("#ffffff", 0.5), (0, -0.54, 1.35), (90, 0, 0), body, FONT_ITALIC, 0.004)
         if raid:
             box((0.07, 0.04, 1.9), (0, 0.515, 1.02), mat("#8b8f99", 0.3, 0.8), 0.005, parent=body)
             for s in (-1, 1):
@@ -310,7 +310,7 @@ def person(at, turn=0.0, lean=(0, 0, 0), head=(0, 0, 0), hands=(None, None), fee
         draw(Face(skull), mood, hair_color, look)
         hair(skull, hair_color, style, seed)
         if style == "cap":
-            cap(skull)
+            cap(skull, badge=badge)
     glove = mat("#0f1013", 0.6) if raid else mat(skin, 0.55, spec=0.3)
     for i, s in enumerate((-1, 1)):
         shoulder = T @ Vector((s * 1.38, 0, 1.62))
@@ -337,5 +337,6 @@ def driver(car, mood="scared", hands=None, look=(0, 0), head=(0, 0, 0), drop=0.2
     """The courier at the wheel of a car made by kit.car."""
     x, y, z, lean = car["seat"]
     wheel = (0.42, 1.95, 1.0)
+    kw.setdefault("badge", None)  # it would stick out through a low roof
     return person((x, y - 0.1 + ahead, z + 0.55 - drop), lean=(lean * 0.7, 0, 0), head=(-lean * 0.7 + head[0], head[1], head[2]), hands=hands or ((-wheel[0], wheel[1], wheel[2]), (wheel[0], wheel[1], wheel[2])),
                   feet=((-0.5, 1.8, -0.5), (0.5, 1.8, -0.5)), mood=mood, look=look, scale=scale, parent=car, **kw)

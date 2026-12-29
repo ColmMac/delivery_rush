@@ -11,7 +11,8 @@ STREET = (60, 0)  # Pinebrook's high street runs along x
 
 def logo(x=0.5, y=0.86, k=1.0, turn=2.5, align="CENTER"):
     """The game's name: white over orange, leaning forward."""
-    return [dict(text="DELIVERY", at=(x, y + 0.052 * k), size=0.135 * k, look="white", turn=turn, tip=14), dict(text="RUSH", at=(x + 0.012 * k, y - 0.062 * k), size=0.2 * k, look="orange", turn=turn, tip=14)]
+    first, second = kit.NAME.split("\n")
+    return [dict(text=first, at=(x, y + 0.052 * k), size=0.135 * k, look="white", turn=turn, tip=14), dict(text=second, at=(x + 0.006 * k, y - 0.056 * k), size=0.165 * k, look="orange", turn=turn, tip=14)]
 
 
 def lean_out(at, turn, **kw):
@@ -39,8 +40,8 @@ def getaway():
     rush(t, (0.55, 0, 0))
     hero = car("Hatchback", (0.5, -3.4, 0), 90 + 13, spin=40, steer=-8, roll=2.5, inside=420, lights=2.0, tint=0.03)
     driver(hero, "scared", look=(-0.05, 0.0), head=(0, 0, 10), head_size=1.45, drop=0.0, ahead=1.0)
-    parcel(2.5, (0.2, -2.6, 7.35), (4, 3, 12), hero, True)
-    parcel(1.7, (-0.7, -2.4, 9.2), (-6, 10, -24), hero)
+    parcel(2.5, (0.2, -2.6, 7.35), (4, 3, 12), hero)
+    parcel(1.7, (-0.7, -2.4, 9.2), (-6, 10, -24), hero, True)
     parcel(1.7, (3.6, 2.4, 10.6), (30, 25, 50)); parcel(1.3, (9, 6.5, 13), (60, 15, 20))
     chase = car("Summit", (8.0, 8.8, 0), 90 + 3, color="#14161b", accent="#0c0d10", rim="#30333b", spin=40, inside=0)
     lean_out((4.4, 5.4, 4.6), 90 + 14, lean=(-22, -16, 0), head=(12, 8, 4), grab=((0.2, 0.9, 8.0), (2.6, 8.0, 5.0)), scale=1.15, head_size=1.45, look=(-0.05, 0))
@@ -302,7 +303,7 @@ def behind_the_wheel():
     for a in (190, -10, 270):
         a = math.radians(a); people.bone((0, 0, -0.03), (math.cos(a) * 0.95, math.sin(a) * 0.95, 0), (0.07, 0.24), mat("#8d93a0", 0.3, 0.7), w, 0.03, (0, 0, 1))
     box((0.8, 0.5, 0.18), (0, 0, 0.03), mat("#30333c", 0.5), 0.1, parent=w)
-    words("RUSH", 0.24, mat(ORANGE, 0.4, glow=0.8), (0, -0.01, 0.13), (0, 0, 0), w, depth=0.01)
+    words(kit.NAME, 0.115, mat(ORANGE, 0.4, glow=0.8), (0, -0.01, 0.13), (0, 0, 0), w, depth=0.01)
     bpy.context.view_layer.update()
     Wm = cab.matrix_world.inverted() @ w.matrix_world
     skin, sleeve = mat(people.SKIN, 0.55, spec=0.3), mat(ORANGE, 0.75)

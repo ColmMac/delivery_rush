@@ -22,7 +22,7 @@ tags: [project]
 - [x] Upload the five horn sounds
 - [ ] Check the number plates on every car in Studio
 - [x] Put the new name on the roof sign and doors of the Pip City, the Bubble 500 and the Wanderer, in place of RUSH
-- [ ] Make seven of the ten [[Thumbnails]] again: 1, 2, 4, 5, 6, 7 and 10 show the old name. Number 4 has DELIVERY RUSH as its title
+- [x] Make seven of the ten [[Thumbnails]] again with the new name: 1, 2, 4, 5, 6, 7 and 10
 - [ ] Publish privately and check that saving works
 - [ ] Once published, leave the game in the middle of a raid, and look for LeftGame under **View Events** on the Creator Hub ([[Analytics]])
 - [ ] Check on a phone, with several players in wraps, that every wrap shows. Phones have less room for pictures ([[Body kits and looks]])
