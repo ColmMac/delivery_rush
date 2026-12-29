@@ -290,6 +290,7 @@ function Phone.start()
 	}, { Kit.scale() })
 	if Kit.touch then
 		-- the empty right-hand end of Roblox's top bar
+		Kit.setMenu(TILES * (TILE + BETWEEN))
 		Kit.onLayout(function(inset, scale)
 			rail.Position = UDim2.new(1, -10, 0, math.max(5, (inset - TILE * scale) / 2))
 		end)

@@ -378,6 +378,27 @@ function Kit.onLayout(place: (number, number) -> ())
 end
 
 --[[
+	Where the delivery track starts and how big it is; whatever hangs below it (warnings, notices) follows from this.
+	On a phone it is smaller, and sits in Roblox's top bar between Roblox's buttons and the menu if there is room for it
+	there, so that a raid leaves the road in view.
+]]
+Kit.Track = if Kit.touch then 620 else 690 -- how wide it is, words included
+local menu = 0
+function Kit.setMenu(width: number) -- how much of the top right corner the menu takes on a phone
+	menu = width
+end
+function Kit.trackPlace(inset: number, scale: number): (number, number)
+	if not Kit.touch then
+		return 8, scale -- a computer has room between Roblox's own buttons
+	end
+	local size = scale * 0.88
+	local camera = Workspace.CurrentCamera
+	local wide, half = if camera then camera.ViewportSize.X else 1280, Kit.Track / 2 * size
+	local clear = wide / 2 - half >= GuiService.TopbarInset.Min.X and wide / 2 + half <= wide - 10 - menu * scale
+	return if clear then 6 else inset + 8, size
+end
+
+--[[
 	The left-hand column on a computer. Panels stack up from the minimap in the corner, lowest `rank` at the bottom, and
 	close up over the ones that are hidden. `least` lets a panel give up height in a short window, and hide below that.
 ]]

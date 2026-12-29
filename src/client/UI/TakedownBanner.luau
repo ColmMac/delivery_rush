@@ -32,7 +32,8 @@ function TakedownBanner.start()
 		Kit.onLayout(function(inset, scale)
 			local camera = Workspace.CurrentCamera
 			local third = if camera then camera.ViewportSize.Y * 0.34 else 0
-			place.Position = UDim2.new(0.5, 0, 0, math.max(third, 8 + inset + (110 + TALL / 2) * scale))
+			local top, size = Kit.trackPlace(inset, scale)
+			place.Position = UDim2.new(0.5, 0, 0, math.max(third, top + 110 * size + TALL / 2 * scale))
 		end)
 	end
 	-- a slash of colour that shoots out from the middle behind the words
