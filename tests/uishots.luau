@@ -15,6 +15,7 @@ if touch then
 	raw[service("UserInputService")].props.TouchEnabled = true
 	raw[service("UserInputService")].props.MouseEnabled = false
 	raw[service("Workspace").CurrentCamera].props.ViewportSize = Engine.roblox.Vector2.new(844, 390)
+	raw[service("GuiService")].props.TopbarInset = { Min = Engine.roblox.Vector2.new(164, 0), Max = Engine.roblox.Vector2.new(844, 58) }
 end
 local Shared = service("ReplicatedStorage").Shared
 local n = 100

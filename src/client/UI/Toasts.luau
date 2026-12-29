@@ -144,10 +144,10 @@ function Toasts.start()
 	local top, size = 0, 1
 	function place()
 		-- below the delivery track and the status strip, or at the very top while a window is open
-		stack.Position = UDim2.new(0.5, 0, 0, room + (if Kit.panelOpen() then 8 elseif Kit.touch then top + 12 + 204 * size else 20 + 200 * size))
+		stack.Position = UDim2.new(0.5, 0, 0, room + (if Kit.panelOpen() then 8 elseif Kit.touch then top + 4 + 204 * size else 20 + 200 * size))
 	end
 	Kit.onLayout(function(inset, scale)
-		top, size = inset, scale
+		top, size = Kit.trackPlace(inset, scale)
 		place()
 	end)
 	Results.onClose(pump)

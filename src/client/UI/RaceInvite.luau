@@ -131,9 +131,10 @@ function RaceInvite.start()
 		answer(false)
 	end)
 
-	local told, inset, scale = 0, 0, 1
-	Kit.onLayout(function(top, size)
-		inset, scale = top, size
+	local told, top, track, scale = 0, 0, 1, 1
+	Kit.onLayout(function(inset, size)
+		scale = size
+		top, track = Kit.trackPlace(inset, size)
 	end)
 	local function refresh()
 		local event = asked()
@@ -157,10 +158,7 @@ function RaceInvite.start()
 		-- under the delivery at the top, or under the warning below it. Notices make room when that is their place
 		local plate = if invite.Visible then invite elseif ready.Visible then ready else nil
 		local low = Hud.warning()
-		local y = if Kit.panelOpen()
-			then 8
-			elseif low then (if Kit.touch then inset + 12 + 204 * scale else 20 + 200 * scale)
-			else (if Kit.touch then inset else 0) + 8 + 110 * scale
+		local y = if Kit.panelOpen() then 8 elseif low then (if Kit.touch then top + 4 + 204 * track else 20 + 200 * scale) else top + 110 * track
 		invite.Position, ready.Position = UDim2.new(0.5, 0, 0, y), UDim2.new(0.5, 0, 0, y)
 		Toasts.room(if plate and (low or Kit.panelOpen()) then (plate.Size.Y.Offset + 8) * scale else 0)
 	end

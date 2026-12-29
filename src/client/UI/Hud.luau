@@ -173,13 +173,13 @@ function Hud.start()
 	end)
 
 	-- the track along the top -----------------------------------------------------------------
-	local TRACK, NODE = 330, 40 -- length of the bar, size of a stop on it
+	local TRACK, NODE = Kit.Track - (if Kit.touch then 330 else 360), 40 -- length of the bar, size of a stop on it
 	local card = Kit.new("Frame", {
 		Name = "Delivery",
 		Parent = gui,
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0.5, 0),
-		Size = UDim2.fromOffset(TRACK + 360, 98),
+		Size = UDim2.fromOffset(Kit.Track, 98),
 		Visible = false,
 	}, { Kit.scale() })
 	local function word(name: string, props: { [string]: any }): TextLabel
@@ -189,10 +189,13 @@ function Hud.start()
 	end
 	local heading = word("Heading", { Size = UDim2.new(0.5, -TRACK / 2 - 30, 0, 44), TextSize = 28, TextXAlignment = Enum.TextXAlignment.Right })
 	local distance = word("Distance", { Position = UDim2.new(0.5, TRACK / 2 + 30, 0, 0), Size = UDim2.new(0.5, -TRACK / 2 - 30, 0, 44), TextSize = 28 })
+	if Kit.touch then -- the menu is right beside it
+		Kit.fit(distance, card, 28)
+	end
 	local detail = word("Detail", {
 		Position = UDim2.fromOffset(0, 45),
 		Size = UDim2.new(1, 0, 0, 22),
-		TextSize = 18,
+		TextSize = if Kit.touch then 20 else 18, -- the whole track is smaller on a phone, but this has to stay readable
 		Outline = 2,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		TextTruncate = Enum.TextTruncate.AtEnd,
@@ -302,7 +305,7 @@ function Hud.start()
 		Name = "Health",
 		Parent = raidBar,
 		Size = UDim2.fromScale(1, 1),
-		TextSize = 14,
+		TextSize = if Kit.touch then 16 else 14,
 		Outline = 2,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		ZIndex = 5,
@@ -313,7 +316,7 @@ function Hud.start()
 	local grabText = Kit.label({
 		Parent = grabBar,
 		Size = UDim2.fromScale(1, 1),
-		TextSize = 14,
+		TextSize = if Kit.touch then 16 else 14,
 		Outline = 2,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		ZIndex = 5,
@@ -503,8 +506,11 @@ function Hud.start()
 	end)
 	Kit.onLayout(function(inset, scale)
 		local top = 12 + inset
-		card.Position = UDim2.new(0.5, 0, 0, if Kit.touch then top - 4 else 8) -- a computer has room between Roblox's own buttons
-		raidPill.Position = UDim2.new(0.5, 0, 0, card.Position.Y.Offset + 110 * scale)
+		local y, size = Kit.trackPlace(inset, scale)
+		card.Position, raidPill.Position = UDim2.new(0.5, 0, 0, y), UDim2.new(0.5, 0, 0, y + 110 * size)
+		for _, part in { card, raidPill } do
+			Kit.setRest(part:FindFirstChildOfClass("UIScale"), size)
+		end
 		if Kit.touch then -- across the top, because the thumbs need the bottom corners; a computer has Kit.dock
 			wallet.Position = UDim2.fromOffset(16, top)
 			side.Position = UDim2.new(1, -14 - 182 * scale, 1, -8 - 312 * scale) -- beside the speed, clear of it at any size

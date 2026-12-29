@@ -128,6 +128,13 @@ do
 	phoneEnv.require(Client.UI.Garage).start()
 	Engine.run(0.2)
 	check("a phone's way out of the garage is clear of Roblox's buttons", player.PlayerGui.Garage.Top.Position.X.Offset >= 164)
+	-- the delivery track shares the top bar with Roblox's buttons and the menu, and makes way when they need the room
+	local phoneKit = phoneEnv.require(Client.UI.Kit)
+	phoneKit.setMenu(6 * 68)
+	local high, size = phoneKit.trackPlace(58, 0.5)
+	check("on a phone the delivery is in the top bar, and smaller", high < 10 and size < 0.5, `{high}, {size}`)
+	corner.TopbarInset = { Min = roblox.Vector2.new(300, 0), Max = roblox.Vector2.new(705, 58) }
+	check("or below it when Roblox's buttons need the room", phoneKit.trackPlace(58, 0.5) >= 58)
 end
 check("no script errors", #Engine.errors == 0, Engine.errors[1])
 print(`{passed} passed, {failed} failed`)
