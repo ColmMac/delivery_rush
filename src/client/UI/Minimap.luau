@@ -115,35 +115,58 @@ function Minimap.start()
 		)
 	end
 
-	RunService.RenderStepped:Connect(function()
+	-- Roblox lays out and draws the whole map again after the smallest change to anything on it. So everything keeps to
+	-- whole pixels and moves at the same moment as the map does, or ten times a second, and most frames change nothing.
+	local function across(x: number): number
+		return math.round((x - map.bounds.x0) * SCALE)
+	end
+	local function down(z: number): number
+		return math.round((z - map.bounds.z0) * SCALE)
+	end
+	local function put(spot: Frame, x: number, z: number)
+		spot.Position = UDim2.fromOffset(across(x), down(z))
+	end
+
+	local lastX, lastZ, since = 0, 0, 0
+	RunService.RenderStepped:Connect(function(dt)
 		local character = Players.LocalPlayer.Character
 		local root = character and character.PrimaryPart
 		if not root or not world or not gui.Enabled then
 			return
 		end
 		local p, look = root.Position, root.CFrame.LookVector
-		world.Position = UDim2.fromOffset(WIDE / 2 - (p.X - map.bounds.x0) * SCALE, frame.Size.Y.Offset / 2 - (p.Z - map.bounds.z0) * SCALE)
-		me.Rotation = math.deg(math.atan2(look.X, -look.Z))
+		local x, z, half, tall = across(p.X), down(p.Z), WIDE // 2, frame.Size.Y.Offset // 2
+		me.Rotation = math.round(math.deg(math.atan2(look.X, -look.Z)))
+		since += dt
+		if x == lastX and z == lastZ and since < 0.1 then
+			return
+		end
+		lastX, lastZ, since = x, z, 0
+		world.Position = UDim2.fromOffset(half - x, tall - z)
 
 		local t = Navigator.target
 		target.Visible = t ~= nil
 		if t then
 			target.BackgroundColor3 = t.color
 			-- pin distant targets to the edge of the map so there is always a direction to follow
-			local side, limit = (WIDE / 2 - 12) / SCALE, (frame.Size.Y.Offset / 2 - 12) / SCALE
-			local dx, dz = t.x - p.X, t.z - p.Z
+			local dx, dz = across(t.x) - x, down(t.z) - z
 			if Kit.touch then -- round
-				local k = math.min(1, side / math.max(math.sqrt(dx * dx + dz * dz), 1))
-				dx, dz = dx * k, dz * k
+				local k = math.min(1, (half - 12) / math.max(math.sqrt(dx * dx + dz * dz), 1))
+				dx, dz = math.round(dx * k), math.round(dz * k)
 			else
-				dx, dz = math.clamp(dx, -side, side), math.clamp(dz, -limit, limit)
+				dx, dz = math.clamp(dx, 12 - half, half - 12), math.clamp(dz, 12 - tall, tall - 12)
 			end
-			target.Position = MapDraw.place(map, p.X + dx, p.Z + dz)
+			target.Position = UDim2.fromOffset(x + dx, z + dz)
 		end
 		local route = Navigator.path
+		local function corner(i: number): (number, number)
+			return map.bounds.x0 + across(route[i].x) / SCALE, map.bounds.z0 + down(route[i].z) / SCALE
+		end
 		for i = 1, math.max(#route - 1, #lines) do
 			if t and i < #route then
-				lines[i] = MapDraw.segment(map, world, route[i].x, route[i].z, route[i + 1].x, route[i + 1].z, 34, t.color, 6, lines[i])
+				local ax, az = corner(i)
+				local bx, bz = corner(i + 1)
+				lines[i] = MapDraw.segment(map, world, ax, az, bx, bz, 34, t.color, 6, lines[i])
 			elseif lines[i] then
 				lines[i].Visible = false
 			end
@@ -153,27 +176,27 @@ function Minimap.start()
 			local crate = event and event.crates and event.crates[i]
 			d.Visible = crate ~= nil and crate ~= false
 			if crate then
-				d.Position = MapDraw.place(map, crate.x, crate.z)
+				put(d, crate.x, crate.z)
 			end
 		end
 		for i, d in saucers do
 			local saucer = event and event.saucers and event.saucers[i]
 			d.Visible = saucer ~= nil and saucer ~= false
 			if saucer then
-				d.Position = MapDraw.place(map, SaucerPath.at(saucer, Workspace:GetServerTimeNow()))
+				put(d, SaucerPath.at(saucer, Workspace:GetServerTimeNow()))
 			end
 		end
 		local breakdown = Stranded.at
 		stranded.Visible = breakdown ~= nil
 		if breakdown then
-			stranded.Position = MapDraw.place(map, breakdown.X, breakdown.Z)
+			put(stranded, breakdown.X, breakdown.Z)
 		end
 		local spots = Racers.spots()
 		for i, d in rivals do
 			local at = spots[i]
 			d.Visible = at ~= nil
 			if at then
-				d.Position = MapDraw.place(map, at.X, at.Z)
+				put(d, at.X, at.Z)
 			end
 		end
 		local chasing = Raiders.mine()
@@ -181,7 +204,7 @@ function Minimap.start()
 			local r = chasing[i]
 			d.Visible = r ~= nil
 			if r then
-				d.Position = MapDraw.place(map, r.X, r.Z)
+				put(d, r.X, r.Z)
 			end
 		end
 	end)

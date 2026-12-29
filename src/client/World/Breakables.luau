@@ -145,8 +145,10 @@ end
 function Breakables.start()
 	task.spawn(function()
 		local city = Workspace:WaitForChild("City")
+		local watched: { [Instance]: boolean } = {}
 		local function group(item: Instance)
-			if item:IsA("Model") and item.Name == "Props" then
+			if item:IsA("Model") and item.Name == "Props" and not watched[item] then
+				watched[item] = true
 				item.ChildAdded:Connect(add)
 				item.ChildRemoved:Connect(remove)
 				for _, model in item:GetChildren() do

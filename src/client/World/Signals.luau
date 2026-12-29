@@ -10,10 +10,10 @@ local Signals = {}
 local LIT = { Green = Color3.fromRGB(40, 255, 130), Amber = Color3.fromRGB(255, 176, 30), Red = Color3.fromRGB(255, 50, 44) }
 
 type Lamp = { part: BasePart, dark: Color3 }
-type Post = { model: Model, axis: string, lamps: { [string]: { Lamp } }, showing: string? }
+type Post = { model: Model, axis: string, lamps: { [string]: { Lamp } }, showing: string?, link: RBXScriptConnection? }
 local posts: { Post } = {}
 
-local function show(post: Post, light: string)
+local function show(post: Post, light: string?)
 	if post.showing == light then
 		return
 	end
@@ -30,16 +30,28 @@ end
 function Signals.start()
 	local function found(model: Model)
 		local look = (model:GetAttribute("Base") :: CFrame).LookVector
-		local post: Post =
-			{ model = model, axis = if math.abs(look.Z) > math.abs(look.X) then "NS" else "EW", lamps = { Red = {}, Amber = {}, Green = {} }, showing = nil }
+		local post: Post = {
+			model = model,
+			axis = if math.abs(look.Z) > math.abs(look.X) then "NS" else "EW",
+			lamps = { Red = {}, Amber = {}, Green = {} },
+			showing = nil,
+			link = nil,
+		}
 		local function add(part: Instance)
 			local list = post.lamps[part.Name]
 			if list and part:IsA("BasePart") then
+				for i, lamp in list do
+					if lamp.part == part then -- back again after streaming out
+						part.Color, part.Material = lamp.dark, Enum.Material.SmoothPlastic
+						table.remove(list, i)
+						break
+					end
+				end
 				table.insert(list, { part = part, dark = part.Color })
 				post.showing = nil
 			end
 		end
-		model.ChildAdded:Connect(add)
+		post.link = model.ChildAdded:Connect(add)
 		for _, part in model:GetChildren() do
 			add(part)
 		end
@@ -54,7 +66,13 @@ function Signals.start()
 				if posts[i].model.Parent then
 					show(posts[i], TrafficSignals.state(posts[i].axis, t))
 				else
-					table.remove(posts, i) -- streamed out
+					-- streamed out: left as it came, since the same post may be back
+					show(posts[i], nil)
+					local link = posts[i].link
+					if link then
+						link:Disconnect()
+					end
+					table.remove(posts, i)
 				end
 			end
 			task.wait(0.25)

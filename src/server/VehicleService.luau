@@ -458,7 +458,10 @@ function VehicleService.start()
 		end
 		return ok, message
 	end)
-	Network.handle("ResetVehicle", GameConfig.Vehicle.ResetCooldown, VehicleService.reset)
+	Network.handle("ResetVehicle", GameConfig.Vehicle.ResetCooldown, function(player, outside)
+		Analytics.setback(player, "Reset the car") -- stuck, or upside down
+		return VehicleService.reset(player, outside)
+	end)
 
 	local acc = 0
 	RunService.Heartbeat:Connect(function(dt)

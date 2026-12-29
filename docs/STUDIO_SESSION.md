@@ -83,20 +83,7 @@ Other commands in place of `cash 100000`: `xp 5000`, `raid 1`, `event CrateDrop`
 
 Funnels fill in only from the published game, about a day after the first events. On the Creator Hub, open the game > Analytics.
 
-| Chart | Shows |
-|---|---|
-| Funnels > Onboarding | Joined, intro, car, phone, first job, collected, deliveries 1 to 3, first new car |
-| Funnels > Delivery | Every job: Accepted, Collected, Delivered. Filter by job type |
-| Funnels > Race | Every race: Invited, Joined, On the grid, Green light, Lap 2, Last lap, Finished, On the podium. Filter the last two by place |
-| Funnels > Garage | Every garage visit: Opened, Could afford a car, Bought |
-| Funnels > Starter goals | The six opening goals, in order: first parcel, upgrade, free cash, 3 parcels, first chase, next car |
-| Custom events > DeliveryLost | Why a job ended early: given up, stolen or smashed, and whether the parcel was loaded (2) or not yet (1) |
-| Custom events > Takedown | Every nitro takedown: raider, racer or traffic |
-| Custom events > Race, Raid, Breakdown | How each of those went |
-| Custom events > Learned | The first time each player drives, steers, uses nitro or drifts, and how many deliveries they had made |
-| Custom events > Returned | Players coming back, and after how many days |
-| Custom events > RankUp, Star, SeasonTier, BookMilestone, RegularServed, BigOrder | Which long-term goals people reach |
-| Custom events > LeftGame | Minutes played, how far they got and what they were doing when they left |
+What every chart means, and which one to open first, is in `docs/vault/Project/Analytics.md`.
 
 The biggest drop between two steps is the first thing to fix. To watch the steps in Studio, set the `FunnelLog` attribute on Workspace to true and read Output.
 

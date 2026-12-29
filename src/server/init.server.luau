@@ -12,6 +12,7 @@ local DepotService = require(script.DepotService)
 local DevTools = require(script.DevTools)
 local EconomyService = require(script.EconomyService)
 local EventService = require(script.EventService)
+local FilmService = require(script.FilmService)
 local Fences = require(script.Fences)
 local FriendService = require(script.FriendService)
 local GiftService = require(script.GiftService)
@@ -75,6 +76,7 @@ Network.handle("GetSnapshot", 0.5, function(player)
 	if not DataService.waitForProfile(player, 45) then
 		return false, "Your save is still loading"
 	end
+	Analytics.reached(player, "Game loaded")
 	SettingsService.push(player)
 	EconomyService.pushProfile(player)
 	DeliveryService.pushAll(player)
@@ -114,6 +116,7 @@ end
 DataService.onLost = warnUnsaved
 
 local function onPlayer(player: Player)
+	Analytics.arriving(player)
 	EconomyService.createLeaderstats(player)
 	local profile = DataService.load(player)
 	if not profile then
@@ -161,27 +164,42 @@ for _, player in Players:GetPlayers() do
 	task.spawn(onPlayer, player)
 end
 
-Players.PlayerRemoving:Connect(function(player)
-	Analytics.removePlayer(player)
-	RaceService.removePlayer(player)
-	DeliveryService.removePlayer(player)
-	VehicleService.removePlayer(player)
-	SpeedwayService.removePlayer(player)
-	TravelService.removePlayer(player)
-	RaidService.removePlayer(player)
-	EventService.removePlayer(player)
-	BreakdownService.removePlayer(player)
-	TakedownService.removePlayer(player)
-	UfoService.removePlayer(player)
-	Moments.removePlayer(player)
-	FriendService.removePlayer(player)
-	DepotService.removePlayer(player)
-	EconomyService.removePlayer(player)
+-- in this order
+local LEAVING: { { removePlayer: (Player) -> () } } = {
+	FilmService,
+	RaceService,
+	DeliveryService,
+	VehicleService,
+	SpeedwayService,
+	TravelService,
+	RaidService,
+	EventService,
+	BreakdownService,
+	TakedownService,
+	UfoService,
+	Moments,
+	FriendService,
+	DepotService,
+	EconomyService,
+	Personal,
+}
+Players.PlayerRemoving:Connect(function(player, reason)
+	local counted, trouble = pcall(Analytics.removePlayer, player, reason) -- first: it asks the others what was going on
+	if not counted then
+		warn(`[Server] {player.Name} leaving: {trouble}`)
+	end
+	for _, service in LEAVING do
+		local ok, problem = pcall(service.removePlayer, player)
+		if not ok then -- never at the cost of their last save
+			warn(`[Server] {player.Name} leaving: {problem}`)
+		end
+	end
 	Network.forget(player)
 	started[player] = nil
 	DataService.release(player)
 end)
 
 game:BindToClose(function()
+	Analytics.closing = true
 	DataService.releaseAll()
 end)

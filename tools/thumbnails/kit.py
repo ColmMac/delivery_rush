@@ -10,6 +10,7 @@ for folder in ("nature", "cars"):
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
+from specs import NAME  # the game's name on two lines, as on the cars
 
 FONT_BLACK, FONT_ITALIC = "C:/Windows/Fonts/seguibl.ttf", "C:/Windows/Fonts/seguibli.ttf"
 CARD, TAPE, ORANGE = "#c9925a", "#ffc21f", "#ff7a18"
@@ -223,7 +224,7 @@ def lathe(profile, material, at=(0, 0, 0), parent=None, n=40, rot=None, smooth=T
 def words(text, size, material, at=(0, 0, 0), rot=(90, 0, 0), parent=None, font=FONT_ITALIC, depth=0.02, bevel=0.0, shear=0.0, align="CENTER", offset=0.0):
     cu = bpy.data.curves.new("words", "FONT")
     cu.body, cu.size, cu.extrude, cu.bevel_depth, cu.shear, cu.offset = text, size, depth, bevel, shear, offset
-    cu.align_x, cu.align_y = align, "CENTER"
+    cu.align_x, cu.align_y, cu.space_line = align, "CENTER", 0.85
     cu.font = next((f for f in bpy.data.fonts if os.path.normcase(os.path.abspath(f.filepath)) == os.path.normcase(os.path.abspath(font))), None) or bpy.data.fonts.load(font)
     cu.materials.append(material)
     ob = link(bpy.data.objects.new("words", cu))

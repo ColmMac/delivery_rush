@@ -37,7 +37,7 @@ function TravelService.unlock(player: Player, id: unknown): (boolean, string?)
 		return false, "Not enough cash"
 	end
 	data.maps[map.id] = true
-	Analytics.custom(player, "MapUnlocked", EconomyService.level(player), map.id)
+	Analytics.custom(player, "MapUnlocked", EconomyService.level(player), `Map - {map.id}`)
 	EconomyService.pushProfile(player)
 	return true
 end
@@ -67,7 +67,10 @@ function TravelService.travel(player: Player, id: unknown): (boolean, string?)
 	data.map = map.id
 	local ok, placed = pcall(VehicleService.relocate, player, map.arrive.x, map.arrive.z)
 	if ok and placed then
-		VehicleService.callEquipped(player, true)
+		local out, problem = pcall(VehicleService.callEquipped, player, true)
+		if not out then -- they are there all the same, and Reset brings the car
+			warn(`[Travel] no car for {player.Name}: {problem}`)
+		end
 	else
 		data.map = before
 	end
@@ -82,7 +85,7 @@ function TravelService.travel(player: Player, id: unknown): (boolean, string?)
 		VehicleService.callEquipped(player, true)
 		return false, "Respawn first"
 	end
-	Analytics.custom(player, "Travelled", 1, map.id)
+	Analytics.custom(player, "Travelled", 1, `Map - {map.id}`)
 	return true
 end
 

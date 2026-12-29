@@ -11,7 +11,6 @@ local UserInputService = game:GetService("UserInputService")
 local TutorialConfig = require(ReplicatedStorage:WaitForChild("Shared").TutorialConfig)
 
 local Audio = require(script.Parent.Parent.Audio)
-local Net = require(script.Parent.Parent.Net)
 local Purchases = require(script.Parent.Parent.Purchases)
 local Store = require(script.Parent.Parent.Store)
 local DailyRewards = require(script.Parent.DailyRewards)
@@ -78,7 +77,6 @@ Phone.Tile = TILE
 
 local window: any
 local open = false
-local reported = false -- told the server this player found the menu
 local pages: { [string]: Frame } = {}
 local rows: { [string]: TextButton } = {}
 local current = "Jobs"
@@ -144,12 +142,6 @@ function Phone.open(tab: string?)
 	Phone.show(tab or current)
 	window.open()
 	focus()
-	if not reported then
-		reported = true
-		task.spawn(function()
-			reported = Net.call("Milestone", "Phone")
-		end)
-	end
 end
 
 function Phone.close()
@@ -387,12 +379,9 @@ function Phone.start()
 		end
 	end)
 	UserInputService.InputBegan:Connect(function(input, processed)
-		-- with a button selected Roblox has seen these already
+		-- with a button selected Roblox has seen these already. B is in UI/Focus, for all windows
 		if open and input.UserInputType.Name:sub(1, 7) == "Gamepad" and not Kit.covered() then
-			if input.KeyCode == Enum.KeyCode.ButtonB then
-				Phone.close()
-				return
-			elseif (input.KeyCode == Enum.KeyCode.ButtonL1 or input.KeyCode == Enum.KeyCode.ButtonR1) and not Store.get("RaceAsk") then
+			if (input.KeyCode == Enum.KeyCode.ButtonL1 or input.KeyCode == Enum.KeyCode.ButtonR1) and not Store.get("RaceAsk") then
 				leaf(if input.KeyCode == Enum.KeyCode.ButtonR1 then 1 else -1)
 				return
 			end
@@ -411,7 +400,7 @@ function Phone.start()
 				Phone.toggle(if open then nil else "Jobs")
 			end
 			return
-		elseif key == Enum.KeyCode.DPadRight then
+		elseif key == Enum.KeyCode.DPadRight and not open then
 			key = Enum.KeyCode.G
 		elseif open and key == Enum.KeyCode.Backspace then
 			Phone.close()

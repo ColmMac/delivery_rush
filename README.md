@@ -26,9 +26,9 @@ rojo serve
 | Blow up another car | Hold nitro 1.5 s, then hit it | same | same |
 | Horn | F | Press the left stick | Horn |
 | Reset car | R | D-pad down | Reset |
-| Job list / garage / maps | N / G / M | Y / D-pad right / Back | Buttons; tap the small map for the road map |
-| Goals and progress / rewards / depot / shop | J / B / H / K | | Buttons |
-| Time trial (on the speedway start line) | T | | Button |
+| Job list / garage / maps | N / G / M | Y / D-pad right / View | Buttons; tap the small map for the road map |
+| Goals and progress / rewards / depot / shop | J / B / H / K | RB or LB in a menu | Buttons |
+| Time trial (on the speedway start line) | T | D-pad up | Button |
 | Join / decline a race | Y / X | RB / LB | Buttons |
 
 ## What is in it

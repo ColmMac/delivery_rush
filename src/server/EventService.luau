@@ -32,6 +32,7 @@ export type TownEvent = {
 }
 
 local EventService = {}
+EventService.held = false -- no new ones for now (FilmService)
 local current: TownEvent? = nil
 local rng = Random.new()
 local helpers: { [Player]: number } = {} -- what everybody has delivered towards the big order
@@ -296,7 +297,7 @@ function EventService.finish()
 				sound = "Purchase",
 			})
 			EconomyService.grant(player, cash, def.xp)
-			Analytics.custom(player, "BigOrder", count, if filled then "Filled" else "Not filled")
+			Analytics.custom(player, "BigOrder", count, if filled then "How - Filled" else "How - Not filled")
 		end
 	end
 	EventService.pushAll()
@@ -352,7 +353,7 @@ end
 -- Waits for the next event to be due, or for one that was paid for
 local function pause(seconds: number)
 	local til = os.clock() + seconds
-	while os.clock() < til and not order() do
+	while (os.clock() < til and not order()) or EventService.held do
 		task.wait(0.5)
 	end
 end
@@ -368,39 +369,51 @@ local function thank(player: Player, kind: string)
 	end
 end
 
+local last = ""
+
+-- One event from start to finish, and the quiet time after it
+local function round()
+	while current do -- started by DevTools: it is not cut short
+		task.wait(0.5)
+		EventService.step()
+	end
+	local pool = {}
+	for kind, def in EventConfig.Town :: any do
+		if kind ~= last then
+			for _ = 1, def.weight do
+				table.insert(pool, kind)
+			end
+		end
+	end
+	local paid, buyer = order()
+	last = paid or pool[rng:NextInteger(1, #pool)]
+	local started = os.clock()
+	EventService.begin(last)
+	local data = buyer and DataService.get(buyer)
+	if paid and buyer and data then
+		table.remove(data.shop.events, 1)
+		thank(buyer, paid)
+		task.spawn(DataService.save, buyer)
+	end
+	while current do
+		task.wait(0.15)
+		EventService.step()
+	end
+	task.wait(5) -- a breath between two that were paid for
+	pause(EventConfig.Every - (os.clock() - started))
+end
+
 function EventService.start()
 	task.spawn(function()
 		pause(EventConfig.FirstEventAfter)
-		local last = ""
 		while true do
-			while current do -- started by DevTools: it is not cut short
-				task.wait(0.5)
-				EventService.step()
+			local ok, message = xpcall(round, debug.traceback)
+			if not ok then -- reported, and the town gets its next event all the same
+				task.spawn(error, message, 0)
+				current = nil
+				task.spawn(EventService.pushAll)
+				task.wait(5)
 			end
-			local pool = {}
-			for kind, def in EventConfig.Town :: any do
-				if kind ~= last then
-					for _ = 1, def.weight do
-						table.insert(pool, kind)
-					end
-				end
-			end
-			local paid, buyer = order()
-			last = paid or pool[rng:NextInteger(1, #pool)]
-			local started = os.clock()
-			EventService.begin(last)
-			local data = buyer and DataService.get(buyer)
-			if paid and buyer and data then
-				table.remove(data.shop.events, 1)
-				thank(buyer, paid)
-				task.spawn(DataService.save, buyer)
-			end
-			while current do
-				task.wait(0.15)
-				EventService.step()
-			end
-			task.wait(5) -- a breath between two that were paid for
-			pause(EventConfig.Every - (os.clock() - started))
 		end
 	end)
 end

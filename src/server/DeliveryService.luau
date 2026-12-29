@@ -211,7 +211,7 @@ function DeliveryService.accept(player: Player, id: unknown): (boolean, string?)
 			session.offers = {} -- each offer can be used once
 			pushOffers(player, session)
 			pushActive(player, session)
-			Analytics.delivery(player, 1, job.type)
+			Analytics.accepted(player, job.type)
 			return true
 		end
 	end
@@ -229,7 +229,7 @@ function DeliveryService.cancel(player: Player): (boolean, string?)
 	Moments.finish(player, "Rush")
 	VehicleService.setCargo(player, nil)
 	EconomyService.breakStreak(player)
-	Analytics.cancelled(player, "Cancelled")
+	Analytics.lost(player, "Cancelled a job")
 	pushActive(player, session)
 	newOffers(player, session)
 	return true
@@ -292,7 +292,7 @@ local function complete(player: Player, session: Session, active: Active, vehicl
 	local best = data.bestDelivery > 0 and payout.total > data.bestDelivery
 	data.bestDelivery = math.max(data.bestDelivery, payout.total)
 	EconomyService.rewardDelivery(player, payout.total, xp, payout.onTime)
-	Analytics.delivery(player, 3, job.type)
+	Analytics.delivered(player, payout.onTime, job.rush == true)
 	VehicleService.setCargo(player, nil)
 	Network.send(player, "Completed", { job = job, payout = payout, xp = xp, streak = data.streak, timeLeft = timeLeft, best = best })
 
@@ -317,13 +317,13 @@ local function complete(player: Player, session: Session, active: Active, vehicl
 end
 
 -- The parcel is gone, stolen or broken: no pay, and the streak goes with it. Nothing else is taken. Returns the streak there was.
-local function lose(player: Player, session: Session, reason: string): number
+local function lose(player: Player, session: Session, why: string): number
 	local data = DataService.get(player)
 	local streak = if data then data.streak else 0
 	session.active = nil
 	VehicleService.setCargo(player, nil)
 	EconomyService.breakStreak(player)
-	Analytics.cancelled(player, reason)
+	Analytics.lost(player, why)
 	pushActive(player, session)
 	newOffers(player, session)
 	return streak
@@ -355,7 +355,7 @@ local function startRaid(player: Player, session: Session, active: Active, vehic
 		if session.active ~= active then
 			return
 		elseif outcome == "stolen" then
-			Network.send(player, "Stolen", { grabbed = grabbed == true, streak = lose(player, session, "Stolen") }) -- UI/Stolen
+			Network.send(player, "Stolen", { grabbed = grabbed == true, streak = lose(player, session, "Parcel stolen") }) -- UI/Stolen
 			return
 		end
 		active.raid = outcome
@@ -485,7 +485,7 @@ local function crack(player: Player, session: Session, active: Active)
 	active.hitAt = now()
 	active.integrity -= DeliveryConfig.CrashDamage
 	if active.integrity < 0.01 then
-		local streak = lose(player, session, "Smashed")
+		local streak = lose(player, session, "Parcel smashed")
 		Network.send(player, "Notice", {
 			icon = "fragile",
 			title = "Smashed! Delivery lost",
@@ -553,52 +553,60 @@ local function plausible(player: Player, active: Active, target: Vector3): boole
 	return now() - active.legStart >= minimum
 end
 
-function DeliveryService.step(dt: number)
-	for player, session in sessions do
-		local active = session.active
-		local vehicle = active and VehicleService.get(player)
-		if active and vehicle and not Moments.racing(player) then
-			local location = RoadNetwork.LocationById[targetId(active)]
-			local target = Vector3.new(location.x, 0, location.z)
-			local p, v = vehicle.chassis.Position, vehicle.chassis.AssemblyLinearVelocity
-			local inside = (Vector2.new(p.X, p.Z) - Vector2.new(target.X, target.Z)).Magnitude <= DeliveryConfig.ZoneRadius
-				and math.abs(p.Y) < 25
-				and Vector3.new(v.X, 0, v.Z).Magnitude <= DeliveryConfig.RollSpeed
-				and vehicle.seat.Occupant ~= nil
-				and plausible(player, active, target)
+local function turn(player: Player, session: Session, dt: number)
+	local active = session.active
+	local vehicle = active and VehicleService.get(player)
+	if active and vehicle and not Moments.racing(player) then
+		local location = RoadNetwork.LocationById[targetId(active)]
+		local target = Vector3.new(location.x, 0, location.z)
+		local p, v = vehicle.chassis.Position, vehicle.chassis.AssemblyLinearVelocity
+		local inside = (Vector2.new(p.X, p.Z) - Vector2.new(target.X, target.Z)).Magnitude <= DeliveryConfig.ZoneRadius
+			and math.abs(p.Y) < 25
+			and Vector3.new(v.X, 0, v.Z).Magnitude <= DeliveryConfig.RollSpeed
+			and vehicle.seat.Occupant ~= nil
+			and plausible(player, active, target)
 
-			if active.stage == "ToDropoff" and DeliveryConfig.Types[active.job.type].fragile then
-				checkCrash(player, session, active, vehicle, v.Magnitude, dt)
-				if session.active ~= active then
-					continue
-				end
-			end
-			if BreakdownService.isHelping(player) then
-				continue
-			end
-			local before = active.dwell
-			active.dwell = if inside then active.dwell + dt else math.max(0, active.dwell - dt * DeliveryConfig.DwellDrain)
-			if active.dwell >= DeliveryConfig.DwellTime then
-				if active.stage == "ToPickup" then
-					active.stage = "ToDropoff"
-					active.legStart, active.legFrom, active.dwell = now(), target, 0
-					surprise(player, session, active, vehicle) -- may change where it goes and how long there is
-					active.deadline = now() + active.job.timeLimit
-					VehicleService.setCargo(player, active.job.type, #active.job.dropoffs)
-					Analytics.delivery(player, 2, active.job.type)
-					pushActive(player, session)
-				elseif active.stop < #active.job.dropoffs then
-					active.stop += 1
-					VehicleService.setCargo(player, active.job.type, #active.job.dropoffs - active.stop + 1)
-					active.legStart, active.legFrom, active.dwell = now(), target, 0
-					pushActive(player, session)
-				else
-					complete(player, session, active, vehicle)
-				end
-			elseif (before > 0) ~= (active.dwell > 0) then
-				pushActive(player, session) -- start / stop the loading ring on the client
+		if active.stage == "ToDropoff" and DeliveryConfig.Types[active.job.type].fragile then
+			checkCrash(player, session, active, vehicle, v.Magnitude, dt)
+			if session.active ~= active then
+				return
 			end
 		end
+		if BreakdownService.isHelping(player) then
+			return
+		end
+		local before = active.dwell
+		active.dwell = if inside then active.dwell + dt else math.max(0, active.dwell - dt * DeliveryConfig.DwellDrain)
+		if active.dwell >= DeliveryConfig.DwellTime then
+			if active.stage == "ToPickup" then
+				active.stage = "ToDropoff"
+				active.legStart, active.legFrom, active.dwell = now(), target, 0
+				surprise(player, session, active, vehicle) -- may change where it goes and how long there is
+				active.deadline = now() + active.job.timeLimit
+				VehicleService.setCargo(player, active.job.type, #active.job.dropoffs)
+				Analytics.collected(player)
+				pushActive(player, session)
+			elseif active.stop < #active.job.dropoffs then
+				active.stop += 1
+				VehicleService.setCargo(player, active.job.type, #active.job.dropoffs - active.stop + 1)
+				active.legStart, active.legFrom, active.dwell = now(), target, 0
+				pushActive(player, session)
+			else
+				complete(player, session, active, vehicle)
+			end
+		elseif (before > 0) ~= (active.dwell > 0) then
+			pushActive(player, session) -- start / stop the loading ring on the client
+			if active.dwell > 0 and (active.stage == "ToPickup" or active.stop == #active.job.dropoffs) then
+				Analytics.stopped(player, active.stage == "ToPickup")
+			end
+		end
+	end
+end
+
+-- Each player takes a turn of their own, so an error in one is reported and never holds up the rest
+function DeliveryService.step(dt: number)
+	for player, session in sessions do
+		task.spawn(turn, player, session, dt)
 	end
 end
 
@@ -693,7 +701,21 @@ function DeliveryService.hold(player: Player, on: boolean, stranded: boolean?)
 	pushActive(player, session)
 end
 
+-- How a delivery was going when the player left the game
+local function clock(player: Player): string?
+	local session = sessions[player]
+	local active = session and session.active
+	if not active or not active.deadline then
+		return nil
+	end
+	local left = active.deadline - now()
+	return if left < 0 then "Already late" elseif left < 30 then "Under 30 seconds left" else "Plenty of time"
+end
+
 function DeliveryService.start()
+	for _, doing in { "Delivering", "On a next minute delivery", "Near a breakdown" } do
+		Analytics.describe(doing, clock)
+	end
 	Network.handle("AcceptJob", 0.3, DeliveryService.accept)
 	Network.handle("CargoHit", 0.3, cargoHit)
 	Network.handle("CancelJob", 1, DeliveryService.cancel)
@@ -709,8 +731,9 @@ function DeliveryService.start()
 	RunService.Heartbeat:Connect(function(dt)
 		acc += dt
 		if acc >= 0.1 then
-			DeliveryService.step(acc)
+			local passed = acc
 			acc = 0
+			DeliveryService.step(passed)
 		end
 	end)
 end

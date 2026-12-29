@@ -71,6 +71,17 @@ local function build(): Model
 	return model
 end
 
+-- Where the ones after us are drawn right now, on the road
+function Raiders.shown(): { [string]: CFrame }
+	local out = {}
+	for id, car in cars do
+		if car.userId == Players.LocalPlayer.UserId then
+			out[id] = car.model:GetPivot()
+		end
+	end
+	return out
+end
+
 function Raiders.mine(): { Vector3 }
 	local out = {}
 	for _, car in cars do
@@ -212,7 +223,7 @@ local function lean(car: Car, cf: CFrame, dt: number)
 	local model = vehicles and vehicles:FindFirstChild(tostring(car.userId))
 	local target = model and model:FindFirstChild("Chassis") :: BasePart?
 	local offset = if target then cf:PointToObjectSpace(target.Position) else Vector3.zero
-	local near = target ~= nil and offset.Magnitude < Config.Range * 1.2 and offset.Z < 8
+	local near = target ~= nil and offset.Magnitude < Config.Range * 1.2 and offset.Z < 8 and not Store.get("Filming")
 	local was = car.out
 	car.out = math.clamp(car.out + (if near then 1 else -1) * dt * 2.5, 0, 1)
 	if car.out == 0 and was == 0 then

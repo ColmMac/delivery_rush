@@ -62,6 +62,8 @@ type Rig = {
 	burning: boolean,
 	glowing: number, -- seconds since the underglow last moved
 	parked: boolean,
+	made: { Instance }, -- what was put on the car, and what listens to it: taken off again when it streams out
+	links: { RBXScriptConnection },
 }
 local rigs: { [Instance]: Rig } = {}
 local pending: { [Instance]: boolean } = {} -- cars whose parts are still arriving
@@ -108,6 +110,10 @@ local function build(model: Model): Rig?
 		hubs[i], rest[i] = hub :: Weld, hub:GetAttribute("Rest") :: any
 	end
 
+	local came: { [Instance]: boolean } = {}
+	for _, item in chassis:GetChildren() do
+		came[item] = true
+	end
 	local contacts, cores, smoke, marks, sparks, flames = {}, {}, {}, {}, {}, {}
 	for i = 3, 4 do
 		local at = rest[i].Position - Vector3.new(0, g.wheel / 2, 0)
@@ -164,6 +170,13 @@ local function build(model: Model): Rig?
 		end
 		return sound
 	end
+	local low, high, skid = loop(voice[1]), loop(voice[2]), loop("Skid")
+	local made = {}
+	for _, item in chassis:GetChildren() do
+		if not came[item] then
+			table.insert(made, item)
+		end
+	end
 	return {
 		model = model,
 		chassis = chassis,
@@ -176,10 +189,10 @@ local function build(model: Model): Rig?
 		id = id,
 		spin = 0,
 		steer = 0,
-		low = loop(voice[1]),
-		high = loop(voice[2]),
+		low = low,
+		high = high,
 		pitch = 1,
-		skid = loop("Skid"),
+		skid = skid,
 		contacts = contacts,
 		cores = cores,
 		zigzag = false,
@@ -195,7 +208,22 @@ local function build(model: Model): Rig?
 		burning = false,
 		glowing = 0,
 		parked = false,
+		made = made,
+		links = {},
 	}
+end
+
+-- A car that streams out comes back as the same object with everything still on it, so it must leave as it came
+local function strip(rig: Rig)
+	for _, link in rig.links do
+		link:Disconnect()
+	end
+	for _, item in rig.made do
+		item:Destroy()
+	end
+	for _, light in rig.brakes do
+		light.Color = BRAKE_OFF
+	end
 end
 
 local function quiet(rig: Rig)
@@ -433,8 +461,11 @@ function VehicleEffects.start()
 	end)
 	folder.ChildRemoved:Connect(function(model)
 		pending[model] = nil
-		rigs[model] = nil
 		reveal(model)
+		if rigs[model] then
+			strip(rigs[model])
+			rigs[model] = nil
+		end
 	end)
 	for _, model in folder:GetChildren() do
 		pending[model] = true
@@ -449,8 +480,7 @@ function VehicleEffects.start()
 			local rig = build(model :: Model)
 			if rig then
 				rigs[model] = rig
-				Paintwork.follow(model :: Model)
-				Horn.follow(model :: Model)
+				rig.links = { Paintwork.follow(model :: Model), Horn.follow(model :: Model) }
 				pending[model] = nil
 			end
 		end

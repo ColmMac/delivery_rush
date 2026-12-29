@@ -65,6 +65,12 @@ function TakedownService.land(player: Player, kind: unknown, id: unknown, owner:
 		EconomyService.grant(player, cash, xp)
 	end
 	Analytics.custom(player, "Takedown", 1, `Target - {kind}`)
+	if kind == "Racer" then
+		Analytics.did(player, "Blew up a rival")
+		if victim then
+			Analytics.setback(victim, "Blown up in a race")
+		end
+	end
 	local told = {
 		kind = kind,
 		id = id,

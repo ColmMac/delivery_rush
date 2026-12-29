@@ -904,6 +904,13 @@ method("RemoteEvent", "FireClient", function(self, player, ...)
 		Engine.onClientEvent(player, ...)
 	end
 end)
+method("RemoteEvent", "FireServer", function(self, ...)
+	local args = table.pack(...)
+	Engine.checkPayload(args, self.Name)
+	task.defer(function()
+		self.OnServerEvent:Fire(services.Players.LocalPlayer, table.unpack(args, 1, args.n))
+	end)
+end)
 for _, class in { "RemoteEvent", "UnreliableRemoteEvent" } do
 	method(class, "FireAllClients", function(self, ...)
 		Engine.checkPayload(table.pack(...), self.Name)
@@ -1041,9 +1048,10 @@ method("DataStoreService", "GetDataStore", function(_, name)
 			Engine.storeFailures -= 1
 			error("DataStore request failed (injected)")
 		end
-		local result = f(deep(data[key]))
+		local result, userIds = f(deep(data[key]))
 		if result ~= nil then
 			Engine.checkPayload(result, "DataStore")
+			assert(type(userIds) == "table" and tostring(userIds[1]) == key:match("%d+$"), `{key} is saved without its UserId`)
 			data[key] = deep(result)
 		end
 		return result

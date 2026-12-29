@@ -137,6 +137,18 @@ part("gifts", "passes", function()
 	check("but its cash is not paid out", not data.shop.starter and data.cash < 2000, data.cash)
 	check("and it still counts as something to give", not Economy.keeps(me, "StarterPack") and Economy.keeps(me, "DepotManager"))
 	check("nothing they do not own", not has("CourierPlus") and not has("HornPack"))
+	do -- anybody can send the signal that a purchase went through
+		local plus = MC.ByKey.CourierPlus
+		sent[me].Purchased = nil
+		for _ = 1, 5 do
+			Engine.fire(service("MarketplaceService"), "PromptGamePassPurchaseFinished", me, plus.id, true)
+		end
+		Engine.run(4)
+		check("saying that you paid is not enough", not has("CourierPlus") and sent[me].Purchased == nil)
+		Engine.owned[`1:{plus.id}`] = true
+		Engine.run(5)
+		check("but one that Roblox is slow about does arrive", has("CourierPlus") and sent[me].Purchased.name == plus.name)
+	end
 	do
 		local rate = Depot.rate(10)
 		local owed = math.min(rate * 600 * Depot.OfflineShare, Depot.cap(10, true))
@@ -272,7 +284,7 @@ end)
 part("gifts", "gifts", function()
 	meet()
 	local function give(key, userId, note)
-		Engine.run(1.2)
+		Engine.run(3.2) -- a gift can be prepared every three seconds
 		return remote("PrepareGift", key, userId, note or 1)
 	end
 	check("not to yourself", not give("Overdrive", 1))
@@ -284,6 +296,11 @@ part("gifts", "gifts", function()
 	Engine.fire(service("MarketplaceService"), "PromptProductPurchaseFinished", 1, MC.GiftFor.Overdrive.id, false)
 	check("changing your mind forgets it", data.shop.giving.Overdrive == nil)
 	give("Overdrive", 2, 3)
+	local early
+	Engine.task.spawn(function()
+		early = Money.processReceipt({ PlayerId = 1, ProductId = MC.GiftFor.Overdrive.id, PurchaseId = "g1" })
+	end)
+	check("asked twice at once, the second has to wait", not receipt(me, MC.GiftFor.Overdrive.id, "g1") and tostring(early):find("PurchaseGranted") ~= nil)
 	check("it is paid for", receipt(me, MC.GiftFor.Overdrive.id, "g1"))
 	check("the other player has the pass", Economy.hasPass(other, "Overdrive") and theirs.shop.gifted.Overdrive == true)
 	check("and it is saved", Engine.stores.DeliveryRush_Player_v1.Player_2.data.shop.gifted.Overdrive == true)
@@ -413,8 +430,13 @@ part("town", "plates and horns", function()
 			select(2, plates())
 		)
 		Engine.run(2.5)
+		do
+			local ok, message = remote("SetPlate", "HELLO")
+			check("one plate a minute, or people would chat with them", not ok and tostring(message):find("seconds") and data.shop.plate == "ANNA 1", message)
+		end
+		Engine.skip(60)
 		check("rude ones are refused", not remote("SetPlate", "RUDE 1") and data.shop.plate == "ANNA 1")
-		Engine.run(2.5)
+		Engine.skip(60)
 		Engine.filterDown = true
 		check("none get through while the filter is down", not remote("SetPlate", "BEN 2") and data.shop.plate == "ANNA 1")
 		Engine.filterDown = false

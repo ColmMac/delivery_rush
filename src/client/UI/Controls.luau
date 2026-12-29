@@ -442,10 +442,11 @@ function Controls.start()
 	DriveController.onChanged(changed)
 	Prompts.on(changed)
 	UserInputService.InputBegan:Connect(function(input, processed)
-		if processed or Store.get("Cutscene") or Store.get("Finish") or Store.get("GarageOpen") or Store.get("Repairing") then
+		if processed or Store.get("Cutscene") or Store.get("Filming") or Store.get("Finish") or Store.get("GarageOpen") or Store.get("Repairing") then
 			return
 		end
-		if input.KeyCode == Enum.KeyCode.R or input.KeyCode == Enum.KeyCode.DPadDown then
+		-- in a menu the D-pad chooses a button
+		if input.KeyCode == Enum.KeyCode.R or (input.KeyCode == Enum.KeyCode.DPadDown and not Kit.panelOpen()) then
 			reset()
 		elseif input.KeyCode == Enum.KeyCode.F or input.KeyCode == Enum.KeyCode.ButtonL3 then
 			Horn.honk()

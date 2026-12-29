@@ -2,7 +2,7 @@
 	Boots the real server and client from the built place and drives real deliveries end to end.
 	Driving takes most of the time, so it can be shared out: "integration drive" makes the four deliveries and stops,
 	"integration raids" makes one and is robbed, "integration events" plays what can
-	happen on the way, "integration throws" loads and unloads every kind of parcel, "integration rest" makes one and runs everything else.
+	happen on the way, "integration chances" checks how often and to whom, "integration throws" loads and unloads every kind of parcel, "integration rest" makes one and runs everything else.
 ]]
 local roblox = require("@lune/roblox")
 local Engine = require("./engine")
@@ -49,6 +49,10 @@ local CL = function(...)
 end
 
 print("boot")
+if process.args[1] == "faults" then -- no waiting for the town events
+	local events = serverEnv.require(Shared.EventConfig)
+	events.FirstEventAfter, events.Every = 20, 5
+end
 Engine.task.spawn(Engine.load(Server, serverEnv))
 local player = Engine.addPlayer("Tester", 1001, true)
 Engine.fire(service("Players"), "PlayerAdded", player)
@@ -101,7 +105,7 @@ do
 end
 check("ends and hands the game back", Store.get("Cutscene") == false and service("Workspace"):FindFirstChild("Intro") == nil)
 check("no script errors in the cutscene", #Engine.errors == 0)
-check("funnel: joined, intro and in the car counted", Data.get(player).funnel == 3, Data.get(player).funnel)
+check("funnel: joined, loaded, intro and in the car counted", Data.get(player).funnel == 4, Data.get(player).funnel)
 
 print("learning by playing")
 local Coach, Tutorial = CL("UI", "Coach"), serverEnv.require(Shared.TutorialConfig)
@@ -337,7 +341,10 @@ end
 
 print("deliveries")
 local half = process.args[1]
-local count = if half == "throws" then 0 elseif half == "rest" or half == "raids" or half == "events" or half == "invasion" then 1 else tonumber(half) or 4
+local count = if half == "throws"
+	then 0
+	elseif half == "rest" or half == "raids" or half == "events" or half == "chances" or half == "invasion" or half == "faults" then 1
+	else tonumber(half) or 4
 local cash0 = Data.get(player).cash
 local total, onTime = 0, 0
 for i = 1, count do
@@ -483,8 +490,9 @@ local function raids()
 	end
 end
 
--- The things that can happen on the way: next minute deliveries, fragile parcels, breakdowns and thefts
-local function moments()
+-- The things that can happen on the way: next minute deliveries, fragile parcels, breakdowns and thefts ("events"), and
+-- how often they do and to whom ("chances")
+local function moments(chances)
 	print("moments")
 	local data = Data.get(player)
 	local V3, CF = Engine.roblox.Vector3, Engine.roblox.CFrame
@@ -515,8 +523,101 @@ local function moments()
 		end)
 		return Store.get("Delivery"), planned
 	end
+	local d
 
-	local d = load("Standard", "rush")
+	if chances then
+		-- the same without the drive to the pickup: put there once there was time to get there
+		local function collect(kind)
+			Engine.run(0.5)
+			Delivery.offer(player, kind)
+			Engine.run(0.2)
+			local job = Store.get("Offers").jobs[1]
+			assert(job.type == kind and remote("AcceptJob", job.id))
+			local at = serverEnv.require(Shared.RoadNetwork).LocationById[job.pickup]
+			Engine.skip(60)
+			goTo(at.x, at.z)
+			for _ = 1, 20 do
+				Engine.run(0.2)
+				local now_ = Store.get("Delivery")
+				if now_ and now_.stage == "ToDropoff" then
+					return now_
+				end
+			end
+			error("never collected")
+		end
+		-- a new player's first chase is about one parcel
+		data.raidsEscaped, data.deliveries, data.eventIn = 0, 1, 3
+		local chased, single, longest = 0, 0, 0
+		for _ = 1, 8 do
+			Engine.skip(160) -- past the cooldown
+			d = collect("Standard")
+			chased += if Raids.isActive(player) then 1 else 0
+			single += if #d.job.dropoffs == 1 then 1 else 0
+			longest = math.max(longest, #d.job.dropoffs)
+			remote("CancelJob")
+			Engine.run(1.1)
+		end
+		check("the first chase is for one parcel", chased == 8 and single == 8, `{chased} chased, up to {longest} doors`)
+		Engine.skip(160)
+		d = collect("MultiDrop")
+		check("and never lands on a multi-drop", #d.job.dropoffs > 1 and not Raids.isActive(player))
+		remote("CancelJob")
+		data.raidsEscaped, data.deliveries = 1, 10
+		Engine.run(1.1)
+		Delivery.forceNext = "raid"
+		d = collect("MultiDrop")
+		check("later ones can", #d.job.dropoffs >= 1 and Raids.isActive(player))
+		remote("CancelJob")
+		Engine.run(1.1)
+		local offersOf, multis = S("JobGenerator").offers, { [true] = 0, [false] = 0 }
+		for newcomer in multis do
+			for seed = 1, 200 do
+				for _, job in offersOf(serverEnv.Random.new(seed), 0, 0, 2, 1, 3, newcomer) do
+					multis[newcomer] += if #job.dropoffs > 1 then 1 else 0
+				end
+			end
+		end
+		check("multi-drops are offered from the third delivery", multis[true] == 0 and multis[false] > 0, multis[true])
+
+		-- something happens every 4 to 6 deliveries, whatever they are, and on every long haul somebody has broken down as well
+		local Moments = S("Moments")
+		local since, gaps, hauls, stranded = 0, {}, 0, 0
+		data.eventIn = 5
+		for i = 1, 26 do
+			local kind = ({ "Standard", "Express", "MultiDrop", "LongDistance" })[i % 4 + 1]
+			collect(kind)
+			since += 1
+			if kind == "LongDistance" then
+				hauls += 1
+				stranded += if Moments.current(player) == "Breakdown" then 1 else 0
+			elseif Moments.current(player) then
+				table.insert(gaps, since)
+				since = 0
+			end
+			Engine.run(1)
+			remote("CancelJob")
+		end
+		local good = #gaps >= 3
+		for _, gap in gaps do
+			good = good and gap >= 4 and gap <= 7 -- one more if a long haul was next, which has its own
+		end
+		check(`something happens after {table.concat(gaps, ", ")} deliveries`, good)
+		check("somebody has broken down on every long haul", hauls > 0 and stranded == hauls, `{stranded} of {hauls}`)
+		local drawn = { raid = 0, rush = 0, breakdown = 0 }
+		for _ = 1, 2000 do
+			local order = Delivery.drawEvents()
+			assert(#order == 3)
+			drawn[order[1]] += 1
+		end
+		check(
+			`raiders half of the time: {drawn.raid} of 2000, {drawn.rush} next minute, {drawn.breakdown} breakdowns`,
+			drawn.raid > 880 and drawn.raid < 1120 and drawn.rush > 200 and drawn.breakdown > 580
+		)
+		check("no script errors on the way", #Engine.errors == 0, #Engine.errors)
+		return
+	end
+
+	d = load("Standard", "rush")
 	check("next minute: a minute on the clock", d.job.rush and math.abs(d.deadline - now() - 60) < 1.5, d.deadline - now())
 	brisk = true
 	local done, seconds = drive(120, function()
@@ -628,6 +729,10 @@ local function moments()
 		Engine.run(0.5)
 		check("no instant repair", not remote("BreakdownDone", true) and data.cash == before)
 		Engine.run(8)
+		goTo(b.x + 300, b.z + 300)
+		check("nor from somewhere else", not remote("BreakdownDone", true) and data.cash == before)
+		goTo(b.x, b.z)
+		Engine.run(0.5)
 		check("fixing it pays", remote("BreakdownDone", true) and data.cash > before, data.cash - before)
 		before = data.cash
 		Engine.run(0.5)
@@ -659,88 +764,6 @@ local function moments()
 	check("with its words and the streak", news:FindFirstChild("Title", true).Visible and count.Visible)
 	Engine.run(4)
 	check("and it goes away by itself", not news.Enabled and #news:GetChildren() == 0)
-
-	-- a new player's first chase is about one parcel
-	data.raidsEscaped, data.deliveries, data.eventIn = 0, 1, 3
-	local chased, single, longest = 0, 0, 0
-	for _ = 1, 8 do
-		Engine.skip(160) -- past the cooldown
-		d = load("Standard", nil)
-		chased += if Raids.isActive(player) then 1 else 0
-		single += if #d.job.dropoffs == 1 then 1 else 0
-		longest = math.max(longest, #d.job.dropoffs)
-		remote("CancelJob")
-		Engine.run(1.1)
-	end
-	check("the first chase is for one parcel", chased == 8 and single == 8, `{chased} chased, up to {longest} doors`)
-	Engine.skip(160)
-	d = load("MultiDrop", nil)
-	check("and never lands on a multi-drop", #d.job.dropoffs > 1 and not Raids.isActive(player))
-	remote("CancelJob")
-	data.raidsEscaped, data.deliveries = 1, 10
-	Engine.run(1.1)
-	d = load("MultiDrop", "raid")
-	check("later ones can", #d.job.dropoffs >= 1 and Raids.isActive(player))
-	remote("CancelJob")
-	Engine.run(1.1)
-	local offersOf, multis = S("JobGenerator").offers, { [true] = 0, [false] = 0 }
-	for newcomer in multis do
-		for seed = 1, 200 do
-			for _, job in offersOf(serverEnv.Random.new(seed), 0, 0, 2, 1, 3, newcomer) do
-				multis[newcomer] += if #job.dropoffs > 1 then 1 else 0
-			end
-		end
-	end
-	check("multi-drops are offered from the third delivery", multis[true] == 0 and multis[false] > 0, multis[true])
-
-	-- something happens every 4 to 6 deliveries, whatever they are, and on every long haul somebody has broken down as well
-	local Moments = S("Moments")
-	local since, gaps, hauls, stranded = 0, {}, 0, 0
-	data.eventIn = 5
-	for i = 1, 26 do
-		local kind = ({ "Standard", "Express", "MultiDrop", "LongDistance" })[i % 4 + 1]
-		Engine.run(0.5)
-		Delivery.offer(player, kind)
-		Engine.run(0.2)
-		local job = Store.get("Offers").jobs[1]
-		assert(remote("AcceptJob", job.id))
-		local at = serverEnv.require(Shared.RoadNetwork).LocationById[job.pickup]
-		Engine.skip(60) -- long enough to have driven there
-		goTo(at.x, at.z)
-		for _ = 1, 20 do
-			Engine.run(0.2)
-			local now_ = Store.get("Delivery")
-			if now_ and now_.stage == "ToDropoff" then
-				break
-			end
-		end
-		since += 1
-		if kind == "LongDistance" then
-			hauls += 1
-			stranded += if Moments.current(player) == "Breakdown" then 1 else 0
-		elseif Moments.current(player) then
-			table.insert(gaps, since)
-			since = 0
-		end
-		Engine.run(1)
-		remote("CancelJob")
-	end
-	local good = #gaps >= 3
-	for _, gap in gaps do
-		good = good and gap >= 4 and gap <= 7 -- one more if a long haul was next, which has its own
-	end
-	check(`something happens after {table.concat(gaps, ", ")} deliveries`, good)
-	check("somebody has broken down on every long haul", hauls > 0 and stranded == hauls, `{stranded} of {hauls}`)
-	local drawn = { raid = 0, rush = 0, breakdown = 0 }
-	for _ = 1, 2000 do
-		local order = Delivery.drawEvents()
-		assert(#order == 3)
-		drawn[order[1]] += 1
-	end
-	check(
-		`raiders half of the time: {drawn.raid} of 2000, {drawn.rush} next minute, {drawn.breakdown} breakdowns`,
-		drawn.raid > 880 and drawn.raid < 1120 and drawn.rush > 200 and drawn.breakdown > 580
-	)
 
 	check("no script errors on the way", #Engine.errors == 0, #Engine.errors)
 end
@@ -1075,16 +1098,189 @@ local function throws()
 	check("no script errors on the way", #Engine.errors == 0, #Engine.errors)
 end
 
+-- Roblox takes far things off a player's device and later puts the same objects back, with all that was hung on them
+local function streaming()
+	print("streaming")
+	local CF, Color3, Instance = roblox.CFrame, roblox.Color3, clientEnv.Instance
+	local folder = service("Workspace").Vehicles
+	local car = Vehicles.get(player).model:Clone()
+	for _, item in car.Chassis:GetChildren() do -- what our own car has already been given
+		if item:IsA("Attachment") or item:IsA("Trail") or item:IsA("Sound") then
+			item:Destroy()
+		end
+	end
+	local plain = #car.Chassis:GetChildren()
+	car.Parent = folder
+	Engine.run(0.3)
+	local dressed = #car.Chassis:GetChildren()
+	check("a car that comes near is given its smoke, marks and sound", dressed > plain + 8, dressed)
+	for _ = 1, 3 do
+		car.Parent = nil
+		Engine.run(0.3)
+		check("they come off when it streams out", #car.Chassis:GetChildren() == plain, #car.Chassis:GetChildren())
+		car.Parent = folder
+		Engine.run(0.3)
+		check("and there is one set of them when it is back", #car.Chassis:GetChildren() == dressed, #car.Chassis:GetChildren())
+	end
+	car:Destroy()
+
+	local DARK = { Red = Color3.fromRGB(60, 10, 10), Amber = Color3.fromRGB(60, 40, 10), Green = Color3.fromRGB(10, 60, 20) }
+	local group = service("Workspace").City:GetChildren()[2]
+	local post = Instance.new("Model")
+	post:SetAttribute("Asset", "Signal")
+	post:SetAttribute("Base", CF.new(0, 0, 0))
+	local lamps = {}
+	for name, color in DARK do
+		local lamp = Instance.new("Part")
+		lamp.Name, lamp.Color = name, color
+		lamp.Parent = post
+		lamps[name] = lamp
+	end
+	local function lit(): number
+		local count = 0
+		for name, lamp in lamps do
+			count += if lamp.Color == DARK[name] then 0 else 1
+		end
+		return count
+	end
+	post.Parent = group
+	local wrong = 0
+	for _ = 1, 4 do
+		for _ = 1, 9 do -- a whole round of the lights
+			Engine.run(2.7)
+			wrong += if lit() == 1 then 0 else 1
+		end
+		post.Parent = nil
+		Engine.run(0.6)
+		wrong += lit()
+		post.Parent = group
+		Engine.run(0.6)
+	end
+	check("a traffic light that comes back still shows one light at a time", wrong == 0, wrong)
+	post:Destroy()
+end
+
+-- A script error for one player must be felt by nobody else on the server
+local function faults()
+	print("faults")
+	local Events, Deliveries = S("EventService"), S("DeliveryService")
+	local others = {}
+	for i, name in { "Bad", "Good" } do
+		local p = Engine.addPlayer(name, 12 + i, false)
+		Engine.fire(service("Players"), "PlayerAdded", p)
+		Engine.spawnCharacter(p, Points.player.x + 30 * i, Points.player.z)
+		others[i] = p
+	end
+	local bad, good = others[1], others[2]
+	Engine.run(1.5)
+	check("both are on a delivery", Deliveries.test(good, "Standard", false) and Deliveries.test(bad, "Standard", false))
+	Data.get(good).depot.couriers = 1
+	local depot, get, reported, asked = Data.get(bad).depot, Vehicles.get, #Engine.errors, 0
+	local clock, bank = Data.get(good).playtime.seconds, Data.get(good).depot.banked
+	Data.get(bad).depot = nil
+	Vehicles.get = function(p)
+		if p == bad then
+			error("injected")
+		elseif p == good then
+			asked += 1
+		end
+		return get(p)
+	end
+	Engine.run(6)
+	Vehicles.get, Data.get(bad).depot = get, depot
+	check("a fault for one player is reported", #Engine.errors > reported + 20, #Engine.errors - reported)
+	check("the deliveries of the others go on", asked >= 50, asked)
+	check("and so do their clock and their depot", Data.get(good).playtime.seconds >= clock + 5 and Data.get(good).depot.banked > bank)
+
+	local push, begin, begun = Events.push, Events.begin, 0
+	Events.begin = function(kind)
+		begun += 1
+		if begun == 1 then
+			Events.push = function() -- the first event cannot be told to anybody
+				error("injected")
+			end
+		end
+		begin("RushHour")
+	end
+	Events.finish()
+	Engine.run(30)
+	Events.push = push
+	local first = begun
+	Engine.run(30)
+	Events.begin = begin
+	check("a fault in one town event is not the end of them all", first >= 1 and begun > first and Events.current() ~= nil, `{first} {begun}`)
+	for i = #Engine.errors, reported + 1, -1 do -- made on purpose
+		table.remove(Engine.errors, i)
+	end
+	check("nothing else went wrong", #Engine.errors == 0, Engine.errors[1])
+end
+
+local function queueing()
+	print("stopping in front of traffic")
+	local Traffic, Paths = CL("World", "Traffic"), clientEnv.require(Shared.TrafficPaths)
+	local v = Vehicles.get(player)
+	-- the straightest stretch, so the line behind the player is a line
+	local first
+	for _, car in Traffic.cars do
+		if car.loop.map == "Pinebrook" then
+			for s = 0, car.loop.length, 40 do
+				local _, _, h0 = Paths.at(car.loop, s)
+				local _, _, h1 = Paths.at(car.loop, s + 110)
+				local _, _, h2 = Paths.at(car.loop, s + 220)
+				local free = true
+				for _, stop in car.loop.stops do
+					free = free and (stop.at - s) % car.loop.length > 230
+				end
+				if free and math.abs(h1 - h0) < 0.02 and math.abs(h2 - h1) < 0.02 then
+					first = first or { loop = car.loop, s = s }
+				end
+			end
+		end
+	end
+	check("there is a straight to stop on", first ~= nil)
+	local line = {}
+	for _, car in Traffic.cars do
+		if first and car.loop == first.loop then
+			table.insert(line, car)
+			car.s, car.speed, car.waited, car.state = first.s + 130 - #line * 45, 0, 0, "drive"
+		end
+	end
+	local x, z, heading = Paths.at(first.loop, first.s + 170)
+	v.model:PivotTo(roblox.CFrame.new(x, v.model:GetPivot().Y, z) * roblox.CFrame.Angles(0, heading, 0))
+	v.chassis.AssemblyLinearVelocity = roblox.Vector3.zero
+	Engine.run(2)
+	local at, moved = v.chassis.Position, 0
+	for _ = 1, 25 do
+		Engine.run(1)
+		moved = math.max(moved, (v.chassis.Position - at).Magnitude)
+	end
+	check("nobody drives into a player who has stopped", moved < 1 and line[1].state == "drive", moved)
+	local gap = (line[1].pose.Position - at).Magnitude - line[1].length / 2
+	check("the first car leaves room for the camera", line[1].speed < 1 and gap > 24 and gap < 45, gap)
+	local between = (line[2].pose.Position - line[1].pose.Position).Magnitude - (line[1].length + line[2].length) / 2
+	check("the next one waits behind it", line[2].speed < 1 and between > 4 and between < 20, between)
+	v.model:PivotTo(roblox.CFrame.new(x + 60, v.model:GetPivot().Y, z + 60))
+	Engine.run(4)
+	check("and they drive on when the player does", line[1].speed > 12, line[1].speed)
+end
+
 if half == "raids" then
 	raids()
 elseif half == "events" then
-	moments()
+	moments(false)
+elseif half == "chances" then
+	moments(true)
 elseif half == "invasion" then
 	invasion()
 elseif half == "throws" then
+	queueing()
 	throws()
+elseif half == "drive" then
+	streaming()
+elseif half == "faults" then
+	faults()
 end
-if half == "drive" or half == "raids" or half == "events" or half == "invasion" or half == "throws" then
+if half == "drive" or half == "faults" or half == "raids" or half == "events" or half == "chances" or half == "invasion" or half == "throws" then
 	print(`{passed} passed, {failed} failed`)
 	process.exit(if failed == 0 then 0 else 1)
 end
@@ -2356,7 +2552,11 @@ do -- bonuses
 end
 check("unknown product refused", receipt(5, "p3"):find("NotProcessedYet"))
 Engine.fire(service("MarketplaceService"), "PromptGamePassPurchaseFinished", player, MC.ByKey.VoltEV.id, true)
-check("gamepass car owned immediately", Economy.owns(player, "VoltEV"))
+Engine.run(1)
+check("a gamepass car needs more than a word that it was paid for", not Economy.owns(player, "VoltEV"))
+Engine.owned[`1001:{MC.ByKey.VoltEV.id}`] = true
+Engine.run(2)
+check("and is there as soon as Roblox agrees", Economy.owns(player, "VoltEV"))
 check("gamepass car never written to the save", data.owned.VoltEV == nil)
 Engine.run(4)
 check("gamepass car drives", remote("SpawnVehicle", "VoltEV"))
@@ -2499,6 +2699,27 @@ do -- saves of one player never overtake each other, even when some of them fail
 	Engine.run(1)
 	check("a refused save is not called saved", answer == false and Data.waitForProfile(third, 1).persistent == false)
 	stored.Player_9.lock = nil
+
+	local stale = join("Stale", 11)
+	Engine.run(1)
+	Data.get(stale).cash = 5
+	stored.Player_11 = { data = { cash = 777 } } -- played elsewhere in the meantime, and left again
+	Engine.task.spawn(Data.save, stale)
+	Engine.run(1)
+	check("an old server never writes over a newer save", stored.Player_11.data.cash == 777 and Data.waitForProfile(stale, 1).persistent == false)
+
+	local unlucky = join("Unlucky", 12)
+	Engine.run(1)
+	Data.get(unlucky).cash = 2468
+	local Raid = S("RaidService")
+	local tidy = Raid.removePlayer
+	Raid.removePlayer = function()
+		error("injected")
+	end
+	leave(unlucky)
+	Engine.run(1)
+	Raid.removePlayer = tidy
+	check("a fault on the way out never costs the save", stored.Player_12.data.cash == 2468 and stored.Player_12.lock == nil)
 
 	local fourth = join("Last", 10)
 	Engine.run(1)

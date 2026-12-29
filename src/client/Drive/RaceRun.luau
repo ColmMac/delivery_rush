@@ -89,7 +89,10 @@ end
 local function follow(dt: number)
 	local me, ride = Store.get("Race"), DriveController.ride
 	if not me then
-		RaceRun.placed, RaceRun.wrong, denied, DriveController.pilot, Racers.s = false, 0, false, nil, nil
+		RaceRun.placed, RaceRun.wrong, denied, Racers.s = false, 0, false, nil
+		if DriveController.pilot == cruise or DriveController.pilot == wait_ then -- film mode has a pilot of its own
+			DriveController.pilot = nil
+		end
 		cut()
 		return
 	end

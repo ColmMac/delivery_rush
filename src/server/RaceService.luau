@@ -59,6 +59,7 @@ type Entry = { -- a car on the grid: a player's, or one of ours
 	lapAt: number?, -- when the last one was over
 	finishedAt: number?,
 	place: number?, -- final, once the player has been told
+	timeUp: boolean?, -- was still driving when the race was called off
 	safeUntil: number?, -- nobody can blow them up again before then
 	told: string, -- lap and place on the player's screen
 }
@@ -169,10 +170,10 @@ function RaceService.answer(player: Player, yes: unknown): (boolean, string?)
 	elseif yes == true and not answers[player] and going() >= Config.most then
 		return false, "The grid is full"
 	end
-	answers[player] = yes == true
 	if yes == true then
-		Analytics.race(player, "Joined")
+		Analytics.race(player, "Said yes")
 	end
+	answers[player] = yes == true
 	EventService.pushAll() -- everybody sees how many are in
 	return true
 end
@@ -305,12 +306,18 @@ local function move(player: Player, at: Vector3): boolean
 		task.wait(0.1) -- on their way to the other map
 	end
 	VehicleService.moving[player] = true
-	local there = VehicleService.relocate(player, at.X, at.Z)
-	if player.Parent then
-		VehicleService.callEquipped(player, true)
-	end
+	local ok, there = pcall(function()
+		local done = VehicleService.relocate(player, at.X, at.Z)
+		if player.Parent then
+			VehicleService.callEquipped(player, true)
+		end
+		return done
+	end)
 	VehicleService.moving[player] = nil
-	return there
+	if not ok then -- the race has to go on, and to end, whatever happens to one car
+		warn(`[Race] {player.Name} could not be moved: {there}`)
+	end
+	return ok and there
 end
 
 -- Their car is not on the track any more, so nobody has to steer round it
@@ -330,6 +337,9 @@ local function sendBack(race: Race, entry: Entry)
 	VehicleService.spots[player] = nil
 	move(player, entry.from or OUTSIDE)
 	Moments.race(player, false)
+	if entry.finishedAt and not entry.timeUp then
+		Analytics.race(player, "Back in town")
+	end
 	DeliveryService.hold(player, false)
 	Network.send(player, "Race", false)
 end
@@ -343,7 +353,7 @@ local function bring(race: Race, entry: Entry)
 		then (if MapConfig.at(at.X).id == data.map then at else Vector3.new(MapConfig.ById[data.map].arrive.x, 0, MapConfig.ById[data.map].arrive.z))
 		else OUTSIDE
 	RaidService.stop(player)
-	local stranded = BreakdownService.stop(player)
+	local stranded = BreakdownService.stop(player, "Called away to a race")
 	SpeedwayService.cancel(player)
 	DeliveryService.hold(player, true, stranded)
 	Moments.race(player, true)
@@ -410,7 +420,7 @@ end
 
 -- The race ----------------------------------------------------------------------------------------
 local function finish(race: Race, entry: Entry, at: number, timeUp: boolean?)
-	entry.finishedAt = at
+	entry.finishedAt, entry.timeUp = at, timeUp
 	race.firstHome = math.min(race.firstHome or at, at)
 	local player = entry.player
 	if not player then
@@ -428,11 +438,19 @@ local function finish(race: Race, entry: Entry, at: number, timeUp: boolean?)
 	local xp = if timeUp and cash == 0 then 0 else Config.xp[math.min(place, #Config.xp)]
 	EconomyService.grant(player, cash, xp)
 	local vehicle = VehicleService.get(player)
-	Analytics.custom(player, "Race", if timeUp then 0 else place, `Car - {if vehicle then vehicle.stats.id else "None"}`)
-	if not timeUp then
-		Analytics.race(player, "Finished", `Place - {place}`)
-		if place <= #Config.shares then
-			Analytics.race(player, "On the podium", `Place - {place}`)
+	Analytics.custom(
+		player,
+		"Race",
+		if timeUp then 0 else place,
+		`Car - {if vehicle then vehicle.stats.id else "None"}`,
+		if timeUp then "How - Out of time" else "How - Finished"
+	)
+	if timeUp then
+		Analytics.setback(player, "Ran out of time in a race")
+	else
+		Analytics.race(player, "Finished")
+		if cash == 0 then
+			Analytics.setback(player, "Won nothing in a race")
 		end
 	end
 	Network.send(player, "RaceResult", {
@@ -475,10 +493,10 @@ local function follow(race: Race, entry: Entry, t: number, dt: number)
 		local at = t - math.min(late, 0.5)
 		SpeedwayService.lapped(at - (entry.lapAt or race.startsAt or at))
 		entry.laps, entry.lapAt = laps, at
-		if laps >= LAPS then
-			finish(race, entry, at)
+		if laps < LAPS then
+			Analytics.race(player, `Lap {laps} done`)
 		else
-			Analytics.race(player, if laps == LAPS - 1 then "Last lap" else "Lap 2")
+			finish(race, entry, at)
 		end
 	end
 end
@@ -651,11 +669,15 @@ local function run(players: { Player })
 	for _, entry in entries do
 		if not entry.away then
 			push(race, entry, "Grid")
-			if entry.player then
-				task.delay(Config.countdown, Analytics.race, entry.player, "Green light")
-			end
 		end
 	end
+	task.delay(Config.countdown, function()
+		for _, entry in entries do
+			if entry.player and not entry.away then
+				Analytics.race(entry.player, "Green light")
+			end
+		end
+	end)
 	-- until the last player has been taken back
 	while waiting(function(entry)
 		return Moments.racing(entry.player :: Player) and (entry.player :: Player).Parent ~= nil
@@ -672,7 +694,8 @@ function RaceService.leave(player: Player): boolean
 	local race = current
 	for _, entry in if race then race.entries else {} do
 		if race and entry.player == player and entry.ready and not entry.away and not entry.finishedAt then
-			Analytics.custom(player, "Race", 0, "Left")
+			Analytics.custom(player, "Race", 0, nil, "How - Gave up")
+			Analytics.setback(player, "Gave up a race")
 			task.spawn(sendBack, race, entry)
 			return true
 		end
@@ -705,14 +728,34 @@ function RaceService.removePlayer(player: Player)
 	end
 end
 
+-- How a race was going when the player left the game
+local function standing(player: Player): string?
+	local race = current
+	for place, entry in if race then ranking(race) else {} do
+		if race and entry.player == player then
+			if entry.finishedAt then
+				return "Over"
+			elseif not race.startsAt or now() < race.startsAt then
+				return "On the grid"
+			end
+			return `Lap {lapOf(entry)}, {if place <= 3 then "in the top 3" else "further back"}`
+		end
+	end
+	return nil
+end
+
 function RaceService.start()
+	Analytics.describe("In a race", standing)
 	Positions = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Racers") :: UnreliableRemoteEvent
 	Network.handle("JoinRace", 0.3, RaceService.answer)
 	EventService.host("Race", {
 		begin = function()
 			answers = {}
 			for _, player in Players:GetPlayers() do
-				Analytics.race(player, "Invited")
+				local data = DataService.get(player)
+				if data and data.deliveries > 0 and not current then -- as UI/RaceInvite does
+					Analytics.race(player, "Invited")
+				end
 			end
 		end,
 		view = function(player)
@@ -744,8 +787,9 @@ function RaceService.start()
 	RunService.Heartbeat:Connect(function(dt)
 		acc += dt
 		if acc >= 0.1 then
-			RaceService.step(math.min(acc, 0.25))
+			local passed = math.min(acc, 0.25)
 			acc = 0
+			RaceService.step(passed)
 		end
 	end)
 end

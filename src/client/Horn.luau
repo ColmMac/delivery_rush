@@ -28,8 +28,8 @@ function Horn.honk()
 end
 
 -- Listens to the horn of a car that has just appeared
-function Horn.follow(model: Model)
-	model:GetAttributeChangedSignal("HornAt"):Connect(function()
+function Horn.follow(model: Model): RBXScriptConnection
+	return model:GetAttributeChangedSignal("HornAt"):Connect(function()
 		local ride = DriveController.ride
 		if not ride or ride.model ~= model then
 			sound(model)

@@ -330,7 +330,7 @@ function Maps.start()
 		elseif input.KeyCode == Enum.KeyCode.M or input.KeyCode == Enum.KeyCode.ButtonSelect then
 			Audio.play("Click")
 			Maps.toggle()
-		elseif open and (input.KeyCode == Enum.KeyCode.Backspace or input.KeyCode == Enum.KeyCode.ButtonB) then
+		elseif open and input.KeyCode == Enum.KeyCode.Backspace then
 			Maps.close()
 		end
 	end)

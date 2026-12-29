@@ -13,6 +13,8 @@ local Network = require(script.Parent.Network)
 local VehicleService = require(script.Parent.VehicleService)
 
 local Personal = {}
+local PLATE_EVERY = 60 -- seconds between two plates of one player. Roblox asks for this, so that nobody chats with them
+local platedAt: { [Player]: number } = {}
 
 -- Everybody can read a plate, so the words must pass for everybody. nil when Roblox could not be asked.
 local function allowed(player: Player, words: string): boolean?
@@ -35,6 +37,11 @@ function Personal.setPlate(player: Player, raw: unknown): (boolean, string?)
 	if raw ~= "" and not words then
 		return false, `Use 1 to {NumberPlates.Longest} letters and numbers`
 	elseif words then
+		local left = PLATE_EVERY - (os.clock() - (platedAt[player] or -PLATE_EVERY))
+		if left > 0 then
+			return false, `You can change your plates again in {math.ceil(left)} seconds`
+		end
+		platedAt[player] = os.clock()
 		local fine = allowed(player, words)
 		if fine == nil then
 			return false, "Roblox could not check those words. Try again"
@@ -86,6 +93,10 @@ function Personal.addPlayer(player: Player)
 			EconomyService.pushProfile(player)
 		end
 	end)
+end
+
+function Personal.removePlayer(player: Player)
+	platedAt[player] = nil
 end
 
 function Personal.start()

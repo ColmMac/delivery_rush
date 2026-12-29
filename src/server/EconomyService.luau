@@ -310,7 +310,7 @@ function EconomyService.buy(player: Player, id: unknown): (boolean, string?)
 	data.cash -= stats.price
 	data.owned[stats.id] = true
 	data.equipped = stats.id
-	Analytics.bought(player, stats.id)
+	Analytics.bought(player, "Car", stats.id, stats.price)
 	EconomyService.pushProfile(player)
 	task.spawn(DataService.save, player)
 	return true, stats.name
@@ -333,6 +333,7 @@ function EconomyService.upgrade(player: Player, id: unknown, part: unknown): (bo
 	data.cash -= cost
 	levels[part] = level + 1
 	data.upgrades[id] = levels
+	Analytics.bought(player, "Part", `{part} {level + 1}`, cost)
 	EconomyService.pushProfile(player)
 	return true
 end
@@ -372,6 +373,9 @@ function EconomyService.restyle(player: Player, id: unknown, changes: unknown): 
 	data.cash -= cost
 	data.styles[id] = wanted
 	StyleConfig.keep(data.looks, wanted)
+	if cost > 0 then -- going back to one that was paid for is free
+		Analytics.bought(player, "Look", changed[1], cost)
+	end
 	EconomyService.pushProfile(player)
 	return true
 end

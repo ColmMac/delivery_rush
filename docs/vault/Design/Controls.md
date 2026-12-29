@@ -21,10 +21,12 @@ tags: [design]
 | [[Settings]] | P | D-pad left | The cog at the top |
 | Starter Pack, while its badge shows | U | | Tap the badge |
 | Road map | Click the small map | | Tap the small map |
-| Time trial, on the [[Speedway]] line | T | | Time trial |
+| Time trial, on the [[Speedway]] line | T | D-pad up | Time trial |
 | Join or decline a [[Speedway#The race|race]] | Y / X | RB / LB | Join / Decline |
 
 The Controls page in [[Settings]] shows this to players, for the device they are holding. Change it there too: `KEYS` in `SettingsScreen.luau`.
+
+**In a menu on a controller** one button is always chosen (`UI/Focus`): the left stick or the D-pad moves, A presses, B closes. LB and RB leaf through the pages.
 
 ## The right button for the right device
 

@@ -455,6 +455,17 @@ function Kit.panel(name: string, isOpen: boolean)
 	relayout() -- notices move out of a window's way
 end
 
+-- The window on top of the others that are open
+function Kit.topPanel(): ScreenGui?
+	local top: ScreenGui? = nil
+	for _, gui in screens do
+		if openPanels[gui.Name] and (not top or gui.DisplayOrder > top.DisplayOrder) then
+			top = gui
+		end
+	end
+	return top
+end
+
 function Kit.panelOpen(): boolean
 	return next(openPanels) ~= nil
 end

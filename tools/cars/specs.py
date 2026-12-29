@@ -297,15 +297,16 @@ def finish(id, plate, *extras, **kw):
 
 
 BLUE, TAN, GREEN, CREAM, YELLOW, SLATE, ORANGE = (f"Interior#{c}" for c in ("2f62c9", "a8713f", "2f8a5b", "e4dac2", "f0b21c", "6d7482", "e8662a"))
-finish("Hatchback", ("PIP 01", 1.65, 2.2), sign("RUSH", -0.5), door_sign("RUSH", -0.9, 2.75, 0.36), aerial(-1.9, 4.2), markers=2.3)
-finish("Bean", ("BB 500", 1.65, 2.3), door_sign("RUSH", -0.1, 2.75, 0.34), badge("500", 3.2, 0.24), seat_look=CREAM)
+NAME = "DELIVER OR\nGET ROBBED!"
+finish("Hatchback", ("PIP 01", 1.65, 2.2), sign(NAME, -0.5, 3.0, top=0.84, h=0.58), door_sign(NAME, -0.8, 2.75, 0.58), aerial(-1.9, 4.2), markers=2.3)
+finish("Bean", ("BB 500", 1.65, 2.3), door_sign(NAME, -0.1, 2.75, 0.58), badge("500", 3.2, 0.24), seat_look=CREAM)
 finish("DeliveryVan", ("VAN 02", 1.7, 1.75), gills(-3.3, 2.6, 3, 0.6), seat_look=GREEN, markers=2.4)
 finish("Crumpet", ("TEA 4 2", 1.5, 1.55), aerial(-1.6, -1.2, 1.3), door_sign("7", -0.5, 2.6, 0.75, 1.5, False), seat_look=TAN, plate_out=0.42)
 finish("Fielder", ("FLD 8", 1.5, 2.3), badge("FIELDER", 3.15, 0.2), aerial(1.7, 5.4), seat_look=TAN, markers=2.2)
 finish("Mule", ("MULE 15", 2.0, 2.0), door_sign("MULE", -0.5, 3.1, 0.4), flaps(), badge("MULE 1500", 3.4, 0.36), aerial(2.4, -4.3, 1.5, False), seat_look=ORANGE, markers=2.9, plate_out=0.48)
 finish("Civet", ("CVT 7", 1.45, 1.75), badge("CIVET", 2.45, 0.2), seat_look=BLUE, markers=2.2)
 finish("PipGTi", ("GTI 16", 1.5, 1.9), gills(-2.95, 2.2, 2, 0.55), badge("GTi", 2.55, 0.26), aerial(0, 4.3, 1.1), markers=2.2)
-finish("Wanderer", ("HOME 1", 2.35, 2.2), badge("WANDERER", 3.2, 0.22), door_sign("RUSH", 1.9, 2.85, 0.34), seat_look=TAN, load=True, markers=2.5)
+finish("Wanderer", ("HOME 1", 2.35, 2.2), badge("WANDERER", 3.2, 0.22), door_sign(NAME, 1.6, 2.85, 0.54), seat_look=TAN, load=True, markers=2.5)
 finish("BlackCab", ("CAB 9", 1.5, 2.1), door_sign("TAXI", -1.0, 2.75, 0.4), aerial(-1.8, 4.4, 1.2), seat_look=TAN, plate_out=0.4)
 finish("SportsSedan", ("STR 4", 1.4, 1.95), gills(-2.95, 2.2, 2, 0.6), badge("STRADA", 2.45, 0.2), aerial(1.4, 3.0, 1.0), markers=2.1)
 finish("Ladybird", ("LDY 63", 1.95, 2.0), aerial(-2.0, -3.0, 1.4, False), seat_look=CREAM)

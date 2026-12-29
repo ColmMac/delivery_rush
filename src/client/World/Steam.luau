@@ -6,6 +6,9 @@ local Steam = {}
 
 function Steam.start()
 	CityModels.each("SteamStack", function(model)
+		if model:FindFirstChild("Steam") then
+			return -- it streamed out and came back with its steam
+		end
 		local at = Instance.new("Part")
 		at.Name = "Steam"
 		at.Anchored, at.Transparency, at.Size = true, 1, Vector3.new(1.6, 0.2, 1.6)
@@ -24,7 +27,7 @@ function Steam.start()
 		steam.Color = ColorSequence.new(Color3.fromRGB(226, 230, 234))
 		steam.Acceleration = Vector3.new(1.5, 0.5, 0)
 		steam.Parent = at
-		at.Parent = model -- goes when the chimney streams out
+		at.Parent = model -- goes when the chimney streams out, and comes back with it
 	end)
 end
 

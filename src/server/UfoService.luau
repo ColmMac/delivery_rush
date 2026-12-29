@@ -71,6 +71,7 @@ local function catch(player: Player, visit: Visit, id: number, now: number)
 	visit.safeUntil = now + Config.lift + Config.rest
 	Moments.hold(player, now + Config.lift + 1)
 	DeliveryService.forgive(player, Config.lift + 1)
+	Analytics.setback(player, "Caught by a saucer")
 	for _, other in Players:GetPlayers() do -- everybody sees it happen
 		Network.send(other, "Beam", { userId = player.UserId, id = id, caught = true })
 	end

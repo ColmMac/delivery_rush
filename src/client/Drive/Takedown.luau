@@ -58,7 +58,7 @@ local function allowed(): boolean
 	elseif me and me.stage ~= "Race" then
 		return false
 	end
-	return not (Store.get("GarageOpen") or Store.get("Repairing") or Store.get("Cutscene"))
+	return not (Store.get("GarageOpen") or Store.get("Repairing") or Store.get("Cutscene") or Store.get("Filming"))
 end
 
 -- The other players in our race

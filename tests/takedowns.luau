@@ -223,6 +223,18 @@ if not half or half == "road" then
 		return out
 	end
 	check("there is some", #nearest() > 5, #nearest())
+	local wreck = CL("World", "Traffic").cars[nearest()[1].id]
+	local stood = wreck.pose.Position
+	nearest()[1].blow(Engine.roblox.Vector3.new(20, 0, 0))
+	local apart, seen = 0, 0
+	for _ = 1, 10 do
+		Engine.step(0.05)
+		if wreck.state == "blown" then
+			seen += 1
+			apart = math.max(apart, (wreck.rig.root.Position - (wreck.pose * wreck.rig.offset).Position).Magnitude)
+		end
+	end
+	check("the wreck is drawn where the car was hit", seen > 5 and apart < 0.1 and (wreck.pose.Position - stood).Magnitude < 60, `{seen} {apart}`)
 	local count = Takedown.count
 	Engine.keys.W, Engine.keys.LeftShift = true, true
 	cash = data.cash
@@ -424,7 +436,7 @@ if not half or half == "race" then
 	check("and it stays subtle", C.most <= 0.12, C.most)
 	Engine.run(1)
 	local seen = table.concat(funnels, ", ")
-	check("the funnel follows both of them", seen:find("Tester Joined") and seen:find("Friend On the grid") and seen:find("Tester Green light"), seen)
+	check("the funnel follows both of them", seen:find("Tester Said yes") and seen:find("Friend On the grid") and seen:find("Tester Green light"), seen)
 end
 
 if not half or half == "hands" then

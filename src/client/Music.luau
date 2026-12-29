@@ -31,11 +31,12 @@ function Music.start()
 			cruise = if cruise == CRUISE[1] then CRUISE[2] else CRUISE[1]
 			changeAt = os.clock() + LOOPS * 40
 		end
+		local filming = Store.get("Filming") -- it brings its own song
 		local wanted = if chased then "Chase" else cruise
 		for name, sound in tracks do
-			local goal = if name ~= wanted then 0 elseif chased then 1 elseif DriveController.ride then 0.85 else 0.5
+			local goal = if name ~= wanted or filming then 0 elseif chased then 1 elseif DriveController.ride then 0.85 else 0.5
 			-- a chase cuts in quickly and lets go slowly
-			local rate = if chased then 2.5 else 0.6
+			local rate = if chased or filming then 2.5 else 0.6
 			level[name] += math.clamp(goal - level[name], -rate * dt, rate * dt)
 			sound.Volume = SoundConfig[name].volume * level[name]
 			if sound.SoundId ~= "" then

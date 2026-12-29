@@ -56,6 +56,8 @@ blender -b --factory-startup -P tools/thumbnails/build.py -- --only getaway --dr
 
 `--draft` makes a small quick one in `build/thumbnails`. Without it the full picture goes to `assets/thumbnails`. `--blend` saves the scene as well, to change by hand. `--relight` only repeats the colours and lettering.
 
+The game's name on cars, caps and titles is `NAME` in `tools/cars/specs.py`. Change it there, build the cars, then make the pictures again.
+
 | File | Makes |
 |---|---|
 | `scenes.py` | The ten pictures. **Start here** |

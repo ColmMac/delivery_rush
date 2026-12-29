@@ -548,7 +548,7 @@ function SettingsScreen.start()
 		-- B counts even while a button is selected
 		if open and (key == Enum.KeyCode.ButtonB or (key == Enum.KeyCode.Backspace and not processed)) then
 			SettingsScreen.close()
-		elseif not processed and key == Enum.KeyCode.DPadLeft and not open then
+		elseif not processed and key == Enum.KeyCode.DPadLeft and not open and not Kit.panelOpen() then
 			toggle()
 		end
 	end)

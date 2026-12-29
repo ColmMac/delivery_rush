@@ -41,7 +41,10 @@ type Raid = {
 	gentle: boolean,
 	slow: number, -- seconds the player has been sitting still
 	reinforceAt: number?, -- when one more turns up
+	pace: number, -- how fast they can go, against the usual
+	room: ((number, number) -> boolean)?, -- does the car need room to swing where it is?
 	finish: Finish,
+	counted: boolean?, -- a real one, not a test or the trailer
 }
 
 local RaidService = {}
@@ -88,6 +91,8 @@ end
 function RaidService.send(player: Player, finish: Finish): boolean
 	local gentle = RaidService.isFirst(player)
 	RaidService.begin(player, if gentle then 1 else 2, finish, gentle)
+	raids[player].counted = true
+	Analytics.raid(player, gentle, Config.Warning)
 	return gentle
 end
 
@@ -117,10 +122,28 @@ function RaidService.begin(player: Player, count: number, finish: Finish, gentle
 		gentle = gentle == true,
 		slow = 0,
 		reinforceAt = if gentle then nil else starts + Config.ReinforceAfter,
+		pace = 1,
 		finish = finish,
 	}
 	for _ = 1, count do
 		add(raids[player])
+	end
+	push(player)
+end
+
+-- For the trailer (FilmService): they set off at once from where they are put, stay close without touching, and nobody shoots
+function RaidService.film(player: Player, starts: { Vector3 }, room: (number, number) -> boolean, finish: Finish)
+	RaidService.begin(player, #starts, finish)
+	local raid = raids[player]
+	raid.startsAt, raid.reinforceAt, raid.pace, raid.room = Workspace:GetServerTimeNow(), nil, 1.3, room
+	for i, r in raid.raiders do
+		local at = starts[i]
+		local s = RoadNetwork.snap(at.X, at.Z)
+		r.x, r.z = s.x + (if i % 2 == 0 then 6 else -6), s.z
+		r.role = if i % 2 == 0 then "side" else "chase"
+		r.side = if r.role == "side" then -1 else 1 -- the kerb side: every corner of the route goes the other way
+		r.wait, r.hold = math.huge, math.huge
+		r.shy = if r.role == "side" then 5 else 15 -- one step at speed brings it 10 studs closer before our car has moved on
 	end
 	push(player)
 end
@@ -149,8 +172,15 @@ function RaidService.stop(player: Player, outcome: string?)
 		Moments.finish(player, "Raid")
 		Positions:FireAllClients(player.UserId, {})
 		push(player, outcome)
+		if raid.counted then
+			local how = if outcome == "escaped"
+				then (if #raid.raiders == 0 then "Blew them all up" else "Escaped")
+				elseif outcome ~= "stolen" then "Called off"
+				elseif raid.grab >= 1 then "Grabbed"
+				else "Shot to pieces"
+			Analytics.raidOver(player, how, raid.gentle, Workspace:GetServerTimeNow() - raid.startsAt)
+		end
 		if outcome then
-			Analytics.custom(player, "Raid", raid.downed, outcome)
 			raid.finish(outcome, raid.grab >= 1)
 		end
 	end
@@ -245,57 +275,65 @@ function RaidService.deploy(r: RaiderBrain.Raider, at: Vector3, facing: Vector3,
 	r.heading = math.atan2(-(at.X - r.x), -(at.Z - r.z))
 end
 
+local function turn(player: Player, raid: Raid, now: number, dt: number)
+	local vehicle = VehicleService.get(player)
+	if not vehicle or now < raid.startsAt then
+		return
+	end
+	local p, v = vehicle.chassis.Position, vehicle.chassis.AssemblyLinearVelocity
+	local slow = v.Magnitude < Config.SlowSpeed and not Moments.held(player)
+	raid.slow = if slow then raid.slow + dt else math.max(0, raid.slow - dt * 0.5) -- being shoved about is not driving
+	if raid.slow > Config.BackupAfter and #raid.raiders < (if raid.gentle then 2 else Config.Most) then
+		raid.slow = 0
+		add(raid)
+	end
+	if raid.reinforceAt and now >= raid.reinforceAt then
+		raid.reinforceAt = nil
+		if #raid.raiders < Config.Most then
+			add(raid)
+			Network.send(player, "Notice", { icon = "raider", title = "Here comes another one!", body = "Charge your nitro and ram it", tone = "warn" })
+		end
+	end
+	local packed = {}
+	local facing = vehicle.chassis.CFrame.LookVector
+	local body = RaiderBrain.body(vehicle.chassis.Size, math.atan2(-facing.X, -facing.Z))
+	local beside = false
+	local held = Moments.held(player) -- by a saucer: they wait below
+	local armoured = EconomyService.hasPass(player, "ArmouredCargo")
+	local damage = (if raid.gentle then Config.FirstDamage else Config.Damage) * (if armoured then Config.ArmouredDamage else 1)
+	for _, r in raid.raiders do
+		if r.speed == 0 and r.x == 0 then
+			RaidService.deploy(r, p, facing, v)
+		end
+		if raid.room then
+			r.back = if raid.room(p.X, p.Z) then (if r.role == "side" then 26 else 6) else 0
+		end
+		local gap = RaiderBrain.step(r, p.X, p.Z, v.X, v.Z, vehicle.stats.topSpeed * raid.pace, body, dt, open)
+		if not held and RaiderBrain.shoot(r, p.X, p.Z, gap, slow, now - raid.hitAt < Config.HitPause, dt, rng) and r.hit then
+			raid.hitAt = now
+			raid.health = math.max(0, raid.health - damage)
+		end
+		beside = beside or RaiderBrain.beside(r, p.X, p.Z, body, Config.GrabReach)
+		table.insert(packed, { r.x, r.z, r.heading, r.id, r.shots, if r.hit then 1 else 0 })
+	end
+	RaiderBrain.spread(raid.raiders)
+	RaiderBrain.regroup(raid.raiders, rng)
+	raid.grab = RaiderBrain.grab(raid.grab, beside and not held, raid.gentle, dt, armoured)
+	Positions:FireAllClients(player.UserId, packed, p.X, p.Z)
+	if raid.health < 0.001 or raid.grab >= 1 then
+		RaidService.stop(player, "stolen")
+	elseif now >= raid.endsAt then
+		RaidService.stop(player, "escaped")
+	elseif raid.health < raid.told or math.abs(raid.grab - raid.toldGrab) > 0.03 or (raid.grab == 0) ~= (raid.toldGrab == 0) then
+		push(player)
+	end
+end
+
+-- Each chase takes a turn of its own, so an error in one is reported and never holds up the rest
 function RaidService.step(dt: number)
 	local now = Workspace:GetServerTimeNow()
 	for player, raid in raids do
-		local vehicle = VehicleService.get(player)
-		if not vehicle or now < raid.startsAt then
-			continue
-		end
-		local p, v = vehicle.chassis.Position, vehicle.chassis.AssemblyLinearVelocity
-		local slow = v.Magnitude < Config.SlowSpeed and not Moments.held(player)
-		raid.slow = if slow then raid.slow + dt else math.max(0, raid.slow - dt * 0.5) -- being shoved about is not driving
-		if raid.slow > Config.BackupAfter and #raid.raiders < (if raid.gentle then 2 else Config.Most) then
-			raid.slow = 0
-			add(raid)
-		end
-		if raid.reinforceAt and now >= raid.reinforceAt then
-			raid.reinforceAt = nil
-			if #raid.raiders < Config.Most then
-				add(raid)
-				Network.send(player, "Notice", { icon = "raider", title = "Here comes another one!", body = "Charge your nitro and ram it", tone = "warn" })
-			end
-		end
-		local packed = {}
-		local facing = vehicle.chassis.CFrame.LookVector
-		local body = RaiderBrain.body(vehicle.chassis.Size, math.atan2(-facing.X, -facing.Z))
-		local beside = false
-		local held = Moments.held(player) -- by a saucer: they wait below
-		local armoured = EconomyService.hasPass(player, "ArmouredCargo")
-		local damage = (if raid.gentle then Config.FirstDamage else Config.Damage) * (if armoured then Config.ArmouredDamage else 1)
-		for _, r in raid.raiders do
-			if r.speed == 0 and r.x == 0 then
-				RaidService.deploy(r, p, facing, v)
-			end
-			local gap = RaiderBrain.step(r, p.X, p.Z, v.X, v.Z, vehicle.stats.topSpeed, body, dt, open)
-			if not held and RaiderBrain.shoot(r, p.X, p.Z, gap, slow, now - raid.hitAt < Config.HitPause, dt, rng) and r.hit then
-				raid.hitAt = now
-				raid.health = math.max(0, raid.health - damage)
-			end
-			beside = beside or RaiderBrain.beside(r, p.X, p.Z, body, Config.GrabReach)
-			table.insert(packed, { r.x, r.z, r.heading, r.id, r.shots, if r.hit then 1 else 0 })
-		end
-		RaiderBrain.spread(raid.raiders)
-		RaiderBrain.regroup(raid.raiders, rng)
-		raid.grab = RaiderBrain.grab(raid.grab, beside and not held, raid.gentle, dt, armoured)
-		Positions:FireAllClients(player.UserId, packed, p.X, p.Z)
-		if raid.health < 0.001 or raid.grab >= 1 then
-			RaidService.stop(player, "stolen")
-		elseif now >= raid.endsAt then
-			RaidService.stop(player, "escaped")
-		elseif raid.health < raid.told or math.abs(raid.grab - raid.toldGrab) > 0.03 or (raid.grab == 0) ~= (raid.toldGrab == 0) then
-			push(player)
-		end
+		task.spawn(turn, player, raid, now, dt)
 	end
 end
 
@@ -325,13 +363,28 @@ function RaidService.removePlayer(player: Player)
 	lastRaid[player] = nil
 end
 
+-- How a chase was going when the player left the game
+local function standing(player: Player): string?
+	local raid = raids[player]
+	if not raid then
+		return nil
+	elseif Workspace:GetServerTimeNow() < raid.startsAt then
+		return "Not begun yet"
+	elseif raid.grab > 0 then
+		return "Being grabbed"
+	end
+	return if raid.health > 0.7 then "Hardly hit" elseif raid.health > 0.35 then "Hit a few times" else "Nearly lost"
+end
+
 function RaidService.start()
+	Analytics.describe("Chased by raiders", standing)
 	local acc = 0
 	game:GetService("RunService").Heartbeat:Connect(function(dt)
 		acc += dt
 		if acc >= 0.1 then
-			RaidService.step(math.min(acc, 0.25))
+			local passed = math.min(acc, 0.25)
 			acc = 0
+			RaidService.step(passed)
 		end
 	end)
 end

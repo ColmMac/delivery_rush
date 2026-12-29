@@ -398,7 +398,7 @@ function QuestService.start()
 		while true do
 			task.wait(1)
 			for _, player in game:GetService("Players"):GetPlayers() do
-				QuestService.tick(player, 1)
+				task.spawn(QuestService.tick, player, 1) -- an error for one player must not stop the clock for all
 			end
 		end
 	end)

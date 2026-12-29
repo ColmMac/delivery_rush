@@ -285,6 +285,7 @@ function MapScreen.start()
 		Size = UDim2.new(1, Kit.Bleed * 2, 1, 0),
 		BackgroundColor3 = Color3.fromRGB(12, 14, 22),
 		BackgroundTransparency = 0.25,
+		Selectable = false,
 		ZIndex = 0,
 	})
 	window = Kit.new("CanvasGroup", {
@@ -404,8 +405,10 @@ function MapScreen.start()
 	-- one finger or the mouse moves the map; a press that never moved is a tap
 	local held: InputObject? = nil
 	local from, moved = Vector2.zero, 0
-	local surface =
-		Kit.new("TextButton", { Name = "Surface", Parent = window, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 20 }) :: TextButton
+	local surface = Kit.new(
+		"TextButton",
+		{ Name = "Surface", Parent = window, BackgroundTransparency = 1, Selectable = false, Size = UDim2.fromScale(1, 1), ZIndex = 20 }
+	) :: TextButton
 	surface.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 			held, from, moved = input, Vector2.new(input.Position.X, input.Position.Y), 0
@@ -444,7 +447,7 @@ function MapScreen.start()
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if processed then
 			return
-		elseif open and (input.KeyCode == Enum.KeyCode.Backspace or input.KeyCode == Enum.KeyCode.ButtonB) then
+		elseif open and input.KeyCode == Enum.KeyCode.Backspace then
 			MapScreen.close()
 		end
 	end)
