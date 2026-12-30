@@ -4,7 +4,7 @@ tags: [project]
 
 # Robux products
 
-What to create on the Creator Hub, and where each number goes. Prices are suggestions. Paste every number into `src/shared/MonetizationConfig.luau`, in place of `id = 0` on the line with that key. An item without a number stays hidden.
+All of these except `AdBoost` were created on 29 December 2026, with regional pricing off, and their numbers are in the game. The list stays here as the record of names and prices. To add one, create it on the Creator Hub and paste its number into `src/shared/MonetizationConfig.luau`, in place of `id = 0` on the line with that key. An item without a number stays hidden.
 
 ## Gamepasses (22)
 
@@ -24,7 +24,7 @@ What to create on the Creator Hub, and where each number goes. Prices are sugges
 | Rainbow glow | 99 | `RainbowGlow` |
 | Rainbow smoke | 99 | `RainbowSmoke` |
 | Rainbow flames | 99 | `RainbowFlames` |
-| Rainbow skid marks | 99 | `RainbowMarks` |
+| Rainbow tyre marks (Roblox censored "Rainbow skid marks") | 99 | `RainbowMarks` |
 | Thunder glow | 99 | `ThunderGlow` |
 | Thunder smoke | 99 | `ThunderSmoke` |
 | Thunder flames | 99 | `ThunderFlames` |

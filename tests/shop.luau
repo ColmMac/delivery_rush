@@ -686,9 +686,17 @@ for _, message in Engine.errors do
 	print("SCRIPT ERROR", message)
 end
 check("no script errors", #Engine.errors == 0)
+local ids, twice = {}, nil
+for id in hidden:gmatch("id = ([1-9]%d*)") do
+	twice = if ids[id] then id else twice
+	ids[id] = true
+	table.insert(ids, id)
+end
+check("every item sold has a number of its own", #ids == 63 and not twice, `{#ids} {twice or ""}`)
+check("only the ad reward has none", select(2, hidden:gsub("id = 0", "")) == 1 and hidden:find('key = "AdBoost", id = 0', 1, true) ~= nil)
 check(
-	"everything is off until the ids are filled in",
-	not hidden:find("id = [1-9]") and hidden:find('subscription = ""') and hidden:find("PrivateServers = false") and hidden:find("on = false")
+	"the club, ads and private servers are still off",
+	hidden:find('subscription = ""') and hidden:find("PrivateServers = false") and hidden:find("on = false")
 )
 print(`{passed} passed, {failed} failed`)
 if failed > 0 then

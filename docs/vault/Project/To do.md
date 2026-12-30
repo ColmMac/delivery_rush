@@ -10,14 +10,15 @@ tags: [project]
 - [ ] Play with a second person on another computer. On one computer, two players saw each other's cars, raced together and played on different maps (25 December 2026)
 - [ ] Join a [[Speedway#The race|race]] with a second person, one of you from [[Manhaven]]
 - [ ] Answer the age questionnaire, and decide whether to go for players under 16 ([[Publishing#Age ratings]])
-- [ ] Upload `Icons.png` again: the UFO and 2x cash icons are not in the uploaded one yet
+- [x] Upload `Icons.png` again, with the UFO and 2x cash icons. Done 29 December 2026
 - [x] Upload the sounds and music ([[Sound and music]]). Done 25 December 2026, owned by the group
-- [ ] Upload the new cars, part and body kit models, and the new trees ([[Publishing]])
+- [x] Upload the new cars, part and body kit models, and the new trees ([[Publishing]]). Done 29 December 2026
 - [ ] Check the new town on a phone: it has 15% more parts than the old one, plus terrain and tall grass ([[Map]])
 - [ ] Check [[Manhaven]] on a phone: it adds about 30,000 parts to the file, though only nearby ones are sent, and devices now drop the ones left behind
 - [ ] Check that Manhaven stays unlocked after leaving and coming back, once published
 - [ ] Check the new cars and garage cards on a phone: they have more detail than before ([[Car look]])
-- [ ] Create the [[Robux products]] and buy one of each kind in a private test
+- [x] Create the [[Robux products]]. Done 29 December 2026
+- [ ] Buy one of each kind in a private test, and take the Track and Gift products out of the Store tab ([[Publishing]])
 - [ ] Send a gift between two real accounts, once with the other player leaving first
 - [x] Upload the five horn sounds
 - [ ] Check the number plates on every car in Studio

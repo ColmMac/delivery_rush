@@ -10,9 +10,11 @@ The step-by-step list is `docs/STUDIO_SESSION.md` in the project. In short:
 - [ ] Experience Settings > Security: turn on **Allow Mesh / Image APIs**. Without it, anything not uploaded shows as plain blocks, and **wraps never show**, uploaded or not
 - [ ] Game Settings > Security: turn on **Studio Access to API Services**, then check a save comes back
 - [x] Upload the sounds with `python tools/audio/upload.py --group`
-- [ ] Upload the new models: `lune run tools/link_uploads prepare`, then follow the note at the top of `tools/upload_assets.luau`. It skips the few plants and icons already uploaded. **All 32 cars must be sent again**, because their models changed. An older `build/UploadAssets.rbxl` has to be moved away first
+- [x] Upload the models and both icon sheets: all 486, on 29 December 2026, owned by the group. After changing a model or icon, take its line out of `MeshIds.luau` (or set `SHEET_ID` or `GLYPHS_ID` to 0), then `lune run tools/link_uploads prepare` and follow the note at the top of `tools/upload_assets.luau`
 - [ ] Creator Hub > Data stores: set up the "right to be forgotten" templates `Player_{UserId}` and `Gift_{UserId}`, so Roblox can clear a player's save when asked
-- [ ] Shop items, if wanted. They stay hidden until their numbers are in `MonetizationConfig.luau`. The list to create is in [[Robux products]]. Keep to [[Shop and fairness]]
+- [x] Create the shop items and put their numbers in `MonetizationConfig.luau`: 22 passes and 41 products, on 29 December 2026. The numbers are in that file, the prices in [[Robux products]]
+- [ ] Creator Hub: take the 6 "Track:" and 22 "Gift:" products out of the Store tab. This cannot be done by script
+- [ ] Give the passes and products pictures. They all have Roblox's plain one
 
 ## What players see if a step is missed
 
@@ -30,9 +32,10 @@ Seen in Studio on 25 December 2026, in a copy where the mesh and image calls fai
 |---|---|---|
 | 41 sounds | The group | Works. In a game owned by anybody else they are silent |
 | 5 stand-in sounds | Roblox's library | Works |
-| 10 plant models, the icon sheet | UncommonMac (personal) | Works, unless **Asset Privacy** was on for that account when they were uploaded. Then the game needs permission for each |
+| 484 models, both icon sheets | The group | Works |
+| The 10 plant models and icon sheet uploaded first | UncommonMac (personal) | No longer used |
 
-`tools/upload_assets.luau` sends new models to the signed-in personal account too. Check that Asset Privacy is off before uploading (Creator Dashboard > Settings > Advanced). It also skips the icon sheet, because one is already noted. To send the new sheet, set `SHEET_ID` to 0 in `Icons.luau` before `prepare`, and empty `LATER` afterwards.
+`tools/upload_assets.luau` uploads to the group. Run by Claude, it only works in a place whose Assistant permissions allow `asset:write`. The live game does, a loose file does not.
 
 ## Age ratings
 

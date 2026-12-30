@@ -1,5 +1,6 @@
 --[[
 	lune run tools/link_uploads prepare   copies the game file to build/UploadAssets.rbxl with the uploader inside
+	lune run tools/link_uploads prepare build/UploadAssets.rbxl everything   the same, but sends what was uploaded before again
 	lune run tools/link_uploads           copies the uploaded ids from that file into the source
 ]]
 local fs = require("@lune/fs")
@@ -24,15 +25,16 @@ if process.args[1] == "prepare" then
 		entry.Parent = log
 		known += 1
 	end
-	for key, id in fs.readFile("src/server/MeshIds.luau"):gmatch('%["([^"]+)"%] = (%d+)') do
+	local again = process.args[3] == "everything"
+	for key, id in (if again then "" else fs.readFile("src/server/MeshIds.luau")):gmatch('%["([^"]+)"%] = (%d+)') do
 		note(key, id)
 	end
 	local sheet = fs.readFile("src/client/UI/Icons.luau"):match("local SHEET_ID = (%d+)")
-	if sheet and sheet ~= "0" then
+	if sheet and sheet ~= "0" and not again then
 		note("Icons", sheet)
 	end
 	local glyphs = fs.readFile("src/client/UI/Icons.luau"):match("local GLYPHS_ID = (%d+)")
-	if glyphs and glyphs ~= "0" then
+	if glyphs and glyphs ~= "0" and not again then
 		note("Glyphs", glyphs)
 	end
 	log.Parent = module.Parent

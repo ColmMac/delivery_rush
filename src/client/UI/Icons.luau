@@ -16,8 +16,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Icons = {}
 
-local SHEET_ID = 99823121740364
-local GLYPHS_ID = 0
+local SHEET_ID = 111297715062515
+local GLYPHS_ID = 81076441260989
 local CELL, COLUMNS, WIDTH = 128, 8, 1024
 local STAND_IN: { [string]: string } = {
 	cash = "💵",
@@ -77,7 +77,7 @@ local coloured: Sheet = { value = "Icons", id = SHEET_ID, height = 1024, channel
 local flat: Sheet = { value = "Glyphs", id = GLYPHS_ID, height = 768, channels = 1, places = {}, content = nil, failed = false }
 -- Drawn since Icons.png was last uploaded, so these come from the copy in the place file. After uploading it again and
 -- putting the new id in SHEET_ID, empty this list.
-local LATER: { [string]: boolean } = { ufo = true, double = true }
+local LATER: { [string]: boolean } = {}
 local later: Sheet = { value = "Icons", id = 0, height = 1024, channels = 4, places = {}, content = nil, failed = false }
 local waiting: { [ImageLabel]: boolean } = {}
 

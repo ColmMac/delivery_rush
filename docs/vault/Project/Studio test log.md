@@ -455,3 +455,15 @@ Frame time after, typical and slowest 1%: driving in Pinebrook 17.2 and 26.5, a 
 
 **Not tested yet**
 - Reading the signs on a real phone
+
+## Uploaded models and the shop, 29 December 2026
+
+**Checked in Studio**, in a loose copy of the game file
+- All 738 model parts, cars, trees and garage parts, came from the uploaded models. 32 cars ready in 19 seconds and the plants in 35, on a computer that was short of memory
+- All 63 passes and products answered with the right price from inside the game. The names match too, except Rainbow tyre marks, which the shop still calls Rainbow skid marks
+- The shop opened with those prices and the uploaded icons, and the Fade wrap lay properly on an uploaded car
+- No script errors
+
+**Not tested yet**
+- Buying anything. The owner's account already counts as having all 22 passes, so passes need a second account
+- The published game, and a real phone
