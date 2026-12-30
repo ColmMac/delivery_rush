@@ -4,9 +4,14 @@ tags: [project]
 
 # Publishing
 
+**Published on 30 December 2026** as [Deliver or Get Robbed!](https://www.roblox.com/games/81650256826768), owned by the group, over the page made there on 26 December. Its settings and numbers are on the [Creator Hub](https://create.roblox.com/dashboard/creations/experiences/10795131510/overview).
+
+To send a new version: run `tools/check.sh`, which also rebuilds the game file, open `build/DeliveryRush.rbxl` in Studio, and use **File > Publish to Roblox As** over that same game. The passes, products and uploads belong to it, so never make a new one. Servers that are already running keep the old version until they are restarted.
+
 The step-by-step list is `docs/STUDIO_SESSION.md` in the project. In short:
 
-- [ ] Publish to Roblox under the **group**, **private** first. The sounds belong to the group and are not allowed in a game owned by anyone else
+- [x] Publish to Roblox under the **group**. The sounds belong to the group and are not allowed in a game owned by anyone else
+- [ ] Check on the Creator Hub who can play it. Keep it private until the boxes here are ticked
 - [ ] Experience Settings > Security: turn on **Allow Mesh / Image APIs**. Without it, anything not uploaded shows as plain blocks, and **wraps never show**, uploaded or not
 - [ ] Game Settings > Security: turn on **Studio Access to API Services**, then check a save comes back
 - [x] Upload the sounds with `python tools/audio/upload.py --group`
@@ -39,7 +44,7 @@ Seen in Studio on 25 December 2026, in a copy where the mesh and image calls fai
 
 ## Age ratings
 
-Read in Roblox's own guide, dated 18 December 2026. Check it again before publishing.
+Read in Roblox's own guide, dated 18 December 2026. Check it again before opening the game to everybody.
 
 - A new game starts for players of **16 and over** only.
 - To reach younger players the group's owner needs: a verified account, 2-step verification, the full questionnaire, and either two months of Roblox Plus or Premium, or 1,000 Robux held per game. The game is then judged after 100 plays by active players over 16 within 60 days, or sooner for 50,000 Robux held.

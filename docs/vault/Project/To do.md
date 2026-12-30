@@ -6,7 +6,7 @@ tags: [project]
 
 ## Before players see it
 
-- [ ] Play it on a real mid-range phone, and check it stays smooth
+- [ ] Play it on a real mid-range phone, and check it stays smooth. Play a raid there too: the delivery track is smaller and higher since 30 December 2026 ([[Interface]])
 - [ ] Play with a second person on another computer. On one computer, two players saw each other's cars, raced together and played on different maps (25 December 2026)
 - [ ] Join a [[Speedway#The race|race]] with a second person, one of you from [[Manhaven]]
 - [ ] Answer the age questionnaire, and decide whether to go for players under 16 ([[Publishing#Age ratings]])
@@ -15,7 +15,7 @@ tags: [project]
 - [x] Upload the new cars, part and body kit models, and the new trees ([[Publishing]]). Done 29 December 2026
 - [ ] Check the new town on a phone: it has 15% more parts than the old one, plus terrain and tall grass ([[Map]])
 - [ ] Check [[Manhaven]] on a phone: it adds about 30,000 parts to the file, though only nearby ones are sent, and devices now drop the ones left behind
-- [ ] Check that Manhaven stays unlocked after leaving and coming back, once published
+- [ ] Check that Manhaven stays unlocked after leaving and coming back to the published game
 - [ ] Check the new cars and garage cards on a phone: they have more detail than before ([[Car look]])
 - [x] Create the [[Robux products]]. Done 29 December 2026
 - [ ] Buy one of each kind in a private test, and take the Track and Gift products out of the Store tab ([[Publishing]])
@@ -24,8 +24,9 @@ tags: [project]
 - [ ] Check the number plates on every car in Studio
 - [x] Put the new name on the roof sign and doors of the Pip City, the Bubble 500 and the Wanderer, in place of RUSH
 - [x] Make seven of the ten [[Thumbnails]] again with the new name: 1, 2, 4, 5, 6, 7 and 10
-- [ ] Publish privately and check that saving works
-- [ ] Once published, leave the game in the middle of a raid, and look for LeftGame under **View Events** on the Creator Hub ([[Analytics]])
+- [x] Publish it ([[Publishing]]). Done 30 December 2026
+- [ ] Check in the published game that saving works: earn some cash, leave, and come back
+- [ ] Leave the published game in the middle of a raid, and look for LeftGame under **View Events** on the Creator Hub ([[Analytics]])
 - [ ] Check on a phone, with several players in wraps, that every wrap shows. Phones have less room for pictures ([[Body kits and looks]])
 
 - [ ] Try the new menus on a real phone. They were only checked at phone size in Studio ([[Interface]])

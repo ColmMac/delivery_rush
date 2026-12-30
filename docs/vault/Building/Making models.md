@@ -59,4 +59,4 @@ To see a car while working on it, open Blender and use `live.py`: `live.show(["H
 
 ## How they reach players
 
-The server builds the shapes when it starts, or uses uploaded copies where it has their numbers. **Bushes, grass and icons are uploaded. The new cars, trees, tuning parts and body kits are not yet**, see [[Publishing]].
+The server builds the shapes when it starts, or uses uploaded copies where it has their numbers. **All of them were uploaded on 29 December 2026**, and so were the icons. A model that changes has to be sent again, see [[Publishing]].

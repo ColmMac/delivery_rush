@@ -73,7 +73,7 @@ Eight prizes at the top of the shop, taken in order, each once per player. Pet S
 - While the next step is free, the Shop button wears a green FREE tag and the shop opens on the track
 - Somebody who has the Volt EV already gets £89,800 more instead, and the step says so before they pay
 - It leaves the shop after the last step
-- It stays hidden in the published game until **all six** paid steps have a number, or it would stop half way
+- It only shows in the published game while **all six** paid steps have a number, or it would stop half way. They all have one since 29 December 2026
 
 Code: `UI/CashTrack.luau`, `MonetizationConfig.Track` and `MonetizationService`. In Studio, `track 3` sets how many steps are taken and `robux Track5` buys one.
 

@@ -43,4 +43,4 @@ An animated wrap has a second, small picture of when each spot lights up. Only t
 > Lights fade in and out slowly. Fast flicker can make people with photosensitive epilepsy ill.
 
 > [!warning] Add new choices at the end of a list
-> Once the game is published, saves remember the position in the list, not the name.
+> The game is published, and saves remember the position in the list, not the name. Moving or removing a choice would change what players have on their cars.

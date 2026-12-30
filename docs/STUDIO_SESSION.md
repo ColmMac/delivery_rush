@@ -74,7 +74,9 @@ Other commands in place of `cash 100000`: `xp 5000`, `raid 1`, `event CrateDrop`
 
 ## 4. Publish and turn on saving
 
-1. File > Publish to Roblox. Keep it **private** for now.
+The full game was published on 30 December 2026, over the page made on 26 December. How to send a new version is in `docs/vault/Project/Publishing.md`.
+
+1. File > Publish to Roblox As, over **Deliver or Get Robbed!**. Keep it **private** while you test.
    Then turn on **Allow Mesh / Image APIs** in Experience Settings > Security, or the cars and trees will be plain blocks and the icons plain emoji.
 2. Game Settings > Security > enable **Studio Access to API Services**.
 3. Play, earn some cash, stop, play again. Cash, cars and level should return.

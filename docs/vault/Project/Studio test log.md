@@ -467,3 +467,11 @@ Frame time after, typical and slowest 1%: driving in Pinebrook 17.2 and 26.5, a 
 **Not tested yet**
 - Buying anything. The owner's account already counts as having all 22 passes, so passes need a second account
 - The published game, and a real phone
+
+## Published, 30 December 2026
+
+Every automated check passed on the game file, and Roblox showed the game as updated a few minutes after midnight. Besides the uploads and the shop, it was the first version with the smaller delivery track on phones ([[Interface]]) and the offer of the dearest car they can afford after a delivery.
+
+**Not tested yet**
+- Playing the published game: saving, buying, and whether the cars, wraps and icons all show
+- The new place of the delivery track on a real phone. It was only looked at in approximate pictures of a phone

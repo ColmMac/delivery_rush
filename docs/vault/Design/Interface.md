@@ -30,7 +30,7 @@ The one exception is **Deliver together**, the bar the whole town fills. It has 
 
 The Starter Pack badge stands above the dial until the pack is owned, and makes way for menus and races. See [[Shop and fairness]].
 
-The dial, nitro and reset are bottom right. On a phone the menu is a line of tiles at the top, clear of the thumbs, with the small map under it at the right: a circle. The Starter Pack badge is on the left there, and makes way for the shared bar.
+The dial, nitro and reset are bottom right. On a phone the menu is a line of tiles at the top, clear of the thumbs, with the small map under it at the right: a circle. The Starter Pack badge is on the left there, and makes way for the shared bar. The delivery track is a little smaller there and sits in Roblox's own top bar, between Roblox's buttons and the menu, so that the raiders panel under it leaves the road in view. Where there is no room for it, as on some tablets, it goes below that bar.
 
 ## After a delivery
 

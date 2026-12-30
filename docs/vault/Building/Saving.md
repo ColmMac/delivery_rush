@@ -10,6 +10,6 @@ Progress is saved every two minutes, when a player leaves and when a server clos
 - [[Speedway]] times and medals are kept for the current week.
 - Which maps are unlocked, and which one the player was on. Older saves start with only Pinebrook. See [[Manhaven]].
 - [[Settings]] are saved too. Graphics is kept separately for touch screens and computers.
-- In Studio nothing is saved until the place is published and Studio is allowed to use saving. See [[Publishing]].
+- The game is published, so treat every save as a real one. In Studio nothing is saved unless the published game is open and Studio is allowed to use saving. See [[Publishing]].
 
 Code: `src/server/DataService.luau`.
