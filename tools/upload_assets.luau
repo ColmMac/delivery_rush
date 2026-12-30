@@ -1,5 +1,5 @@
 --[[
-	Uploads the car, wheel, plant and tuning part meshes and the icon sheet to the signed-in Roblox account.
+	Uploads the car, wheel, plant and tuning part meshes and the icon sheets to the group that owns the game.
 
 	`lune run tools/link_uploads prepare` puts this in build/UploadAssets.rbxl. Open that file in Studio and run
 	this in the command bar:
@@ -23,6 +23,7 @@ if not log then
 	log.Parent = ServerStorage
 end
 local FOLDERS = { ServerStorage.CarMeshes, ServerStorage.NatureMeshes, ServerStorage.PartMeshes }
+local GROUP = 403036413 -- the owner of the game, so it may always use what is uploaded
 local TOTAL = 2 -- the two icon sheets; the meshes are added when it starts
 local DRY = true
 local started, built, uploaded, failed = os.clock(), 0, 0, 0
@@ -57,7 +58,12 @@ local function publish(key: string, object: any, kind: Enum.AssetType): boolean
 			return AssetService:CreatePlatformContentAsync(
 				object,
 				kind,
-				{ Name = `Deliver or Get Robbed {key:gsub("/", " ")}`, Description = "Made for Deliver or Get Robbed!" }
+				{
+					Name = `Deliver or Get Robbed {(key:gsub("/", " "))}`,
+					Description = "Made for Deliver or Get Robbed!",
+					CreatorId = GROUP,
+					CreatorType = Enum.AssetCreatorType.Group,
+				}
 			)
 		end)
 		if ok then
@@ -189,11 +195,12 @@ local function meshes(): boolean
 			local at = 4
 			for _ = 1, buffer.readu32(data, 0) do
 				local letters = buffer.readu8(data, at)
-				local key = `{value.Name}/{buffer.readstring(data, at + 1, letters)}`
+				local name = buffer.readstring(data, at + 1, letters)
+				local key = `{value.Name}/{name}`
 				at += 1 + letters
 				local length = buffer.readu32(data, at)
 				if not log:FindFirstChild(key) then
-					local mesh = buildMesh(data, at + 4, length)
+					local mesh = buildMesh(data, at + 4, length, folder.Name == "CarMeshes" and name == "Paint") -- as in MeshStore
 					local ok = publish(key, mesh, Enum.AssetType.Mesh)
 					mesh:Destroy()
 					if not ok then
